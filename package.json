@@ -217,7 +217,7 @@
     "graphql": "catalog:",
     "graphql-config": "catalog:",
     "husky": "9.1.7",
-    "jsonc-eslint-parser": "3.3.0",
+    "jsonc-eslint-parser": "3.3.1",
     "knip": "6.48.0",
     "lodash.filter": "4.6.0",
     "markdownlint-cli2": "^0.24.0",
