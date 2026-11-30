@@ -19,7 +19,7 @@ import TabItem from "@theme/TabItem";
 
 `@graphql-markdown/nuxt-theme` is a [Nuxt layer](https://nuxt.com/docs/guide/going-further/layers) that turns a GraphQL schema into a complete, standalone API reference site — you don't need an existing documentation framework. It provides navigation, search, generation, and a layout with prose on the left and schema definitions and examples on the right. It renders your API either as one page per type or as a [single scrollable page](#single-page-reference).
 
-See it live in the [Nuxt demo](https://graphql-markdown.dev/demo-nuxt/api-reference/), a single-page reference built with this layer.
+See it live in the [Nuxt demo](https://graphql-markdown.dev/demo-nuxt/api-reference/), a single-page reference built with this layer. The demo adds its own branding, Variables and Response examples, and a deprecation callout on top of what the layer provides.
 
 Extend it from your own Nuxt project instead of building on the CLI's raw Markdown output. This is the recommended path for a [Nuxt](https://nuxt.com) stack; see [Integration with frameworks](/docs/guides/other-frameworks) for the others.
 
@@ -154,9 +154,11 @@ export const generate = createGenerateDocs({
 
 The page has three columns:
 
-- a sidebar of in-page anchor links, grouped into Queries, Mutations, Subscriptions, and Types (empty groups are hidden)
+- a sidebar of in-page anchor links, grouped into Queries, Mutations, Subscriptions, Types, and Directives (empty groups are hidden)
 - the description, arguments, and fields of each entry
-- its SDL definition and examples, each with a copy button
+- its SDL definition, with a copy button
+
+The code column gets an **Example** tab when you configure [examples](/docs/guides/examples). It gets **Variables** and **Response** tabs when an operation's page has an `Example Variables` or `Example Response` section, for example one added by a [decorator](/docs/customize/decorators).
 
 There's no separate flag or route: the layer detects the flat layout from the generated content, and the single page replaces the per-type catalog. Links to old per-type pages (for example `/api-reference/user`) still work, because they redirect to that entry's anchor on the single page.
 
