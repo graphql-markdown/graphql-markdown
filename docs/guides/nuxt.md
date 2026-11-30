@@ -17,9 +17,11 @@ import TabItem from "@theme/TabItem";
 
 # Nuxt theme
 
-`@graphql-markdown/nuxt-theme` is a [Nuxt layer](https://nuxt.com/docs/guide/going-further/layers) that turns a GraphQL schema into a complete, standalone API reference site — you don't need an existing documentation framework. It provides navigation, search, generation, and a layout with prose on the left and schema definitions and examples on the right. It renders your API either as one page per type or as a [single scrollable page](#single-page-reference).
+`@graphql-markdown/nuxt-theme` is a [Nuxt layer](https://nuxt.com/docs/guide/going-further/layers) that turns a GraphQL schema into a complete, standalone API reference site. You don't need an existing documentation framework.
 
-See it live in the [Nuxt demo](https://graphql-markdown.dev/demo-nuxt/api-reference/), a single-page reference built with this layer. The demo adds its own branding, Variables and Response examples, and a deprecation callout on top of what the layer provides.
+The layer generates the pages and provides navigation, search, and a two-pane layout: descriptions on the left, schema definitions and examples on the right. It shows your API as one page per type, or as a [single scrollable page](#single-page-reference).
+
+See it live in the [Nuxt demo](https://graphql-markdown.dev/demo-nuxt/api-reference/), a single-page reference built with this layer. On top of the layer, the demo adds its own branding, example variables and responses, and a deprecation callout.
 
 Extend it from your own Nuxt project instead of building on the CLI's raw Markdown output. This is the recommended path for a [Nuxt](https://nuxt.com) stack; see [Integration with frameworks](/docs/guides/other-frameworks) for the others.
 
@@ -140,7 +142,7 @@ export const generate = createGenerateDocs({
 
 ## Single-page reference
 
-Set `printTypeOptions.hierarchy` to `"flat"` and the layer shows the entire API as one continuous page at the base route (for example `/api-reference`), instead of one page per type:
+To show the whole API on one scrollable page, set `printTypeOptions.hierarchy` to `"flat"`:
 
 ```ts
 // generate-docs.ts
@@ -152,21 +154,24 @@ export const generate = createGenerateDocs({
 });
 ```
 
-The page has three columns:
+The page is served at the base route, for example `/api-reference`, and has three columns:
 
-- a sidebar of in-page anchor links, grouped into Queries, Mutations, Subscriptions, Types, and Directives (empty groups are hidden)
-- the description, arguments, and fields of each entry
-- its SDL definition, with a copy button
+- **Sidebar**: links to each entry, grouped into Queries, Mutations, Subscriptions, Types, and Directives. Empty groups are hidden.
+- **Description**: the entry's description, arguments, and fields.
+- **Code**: the entry's SDL definition, with a copy button.
 
-The code column gets an **Example** tab when you configure [examples](/docs/guides/examples). It gets **Variables** and **Response** tabs when an operation's page has an `Example Variables` or `Example Response` section, for example one added by a [decorator](/docs/customize/decorators).
+The code column shows more tabs when your generated pages have the matching sections:
 
-There's no separate flag or route: the layer detects the flat layout from the generated content, and the single page replaces the per-type catalog. Links to old per-type pages (for example `/api-reference/user`) still work, because they redirect to that entry's anchor on the single page.
+- **Example**, when you configure [examples](/docs/guides/examples).
+- **Variables** and **Response**, when an operation has an `Example Variables` or `Example Response` section, for example one added by a [decorator](/docs/customize/decorators).
 
-With `"api"` or `"entity"` hierarchy (see [`printTypeOptions`](/docs/reference/settings#printtypeoptions)), you get the per-type catalog instead.
+You don't need another setting or route. The layer detects the flat hierarchy from the generated files and replaces the one-page-per-type view. Old per-type links, such as `/api-reference/user`, redirect to that entry on the single page.
+
+To go back to one page per type, use the `"api"` or `"entity"` [hierarchy](/docs/reference/settings#printtypeoptions).
 
 :::tip
 
-The single page highlights every definition and example up front, so it suits small and medium schemas best. For a schema with hundreds of types, use `"api"` or `"entity"` hierarchy.
+The single page renders and syntax-highlights every definition and example at once, so it works best for small and medium schemas. For a schema with hundreds of types, use one page per type.
 
 :::
 

@@ -19,7 +19,7 @@ import TabItem from "@theme/TabItem";
 
 GraphQL-Markdown turns a GraphQL schema into API documentation in two ways:
 
-- **A standalone API reference site.** Scaffold a complete site in one command with the [Nuxt theme](/docs/guides/nuxt), as one page per type or as a [single-page, three-column reference](/docs/guides/nuxt#single-page-reference). You can also scaffold a Docusaurus site.
+- **A standalone API reference site.** Scaffold a complete site in one command with the [Nuxt theme](/docs/guides/nuxt). It shows one page per type, or the whole API as a [single three-column page](/docs/guides/nuxt#single-page-reference). You can also scaffold a Docusaurus site.
 - **Markdown and MDX for your docs framework.** Add the official Docusaurus integration to an existing site, or use the CLI with formatter presets for Hugo, MkDocs, DocFX, mdBook, and other ecosystems.
 
 ## Why GraphQL Markdown?
