@@ -1,12 +1,15 @@
 ---
 sidebar_position: 20
-description: Scaffold or extend a Nuxt-based GraphQL API reference site with the @graphql-markdown/nuxt-theme layer and its create-graphql-markdown-docs CLI.
+description: Build a standalone GraphQL API reference site with the @graphql-markdown/nuxt-theme layer — one page per type, or a single-page, three-column reference — scaffolded in one command.
 keywords:
   - GraphQL-Markdown Nuxt
   - Nuxt layer
   - Nuxt Content
   - Nuxt UI
   - create-graphql-markdown-docs
+  - standalone GraphQL documentation
+  - single-page API reference
+  - three-column API reference
 ---
 
 import Tabs from "@theme/Tabs";
@@ -14,7 +17,9 @@ import TabItem from "@theme/TabItem";
 
 # Nuxt theme
 
-`@graphql-markdown/nuxt-theme` is a [Nuxt layer](https://nuxt.com/docs/guide/going-further/layers) that turns a GraphQL schema into a full API reference site. It provides a two-column layout (prose on the left, schema definitions and examples on the right), navigation, search, and generation.
+`@graphql-markdown/nuxt-theme` is a [Nuxt layer](https://nuxt.com/docs/guide/going-further/layers) that turns a GraphQL schema into a complete, standalone API reference site — you don't need an existing documentation framework. It provides navigation, search, generation, and a layout with prose on the left and schema definitions and examples on the right. It renders your API either as one page per type or as a [single scrollable page](#single-page-reference).
+
+See it live in the [Nuxt demo](https://graphql-markdown.dev/demo-nuxt/api-reference/), a single-page reference built with this layer.
 
 Extend it from your own Nuxt project instead of building on the CLI's raw Markdown output. This is the recommended path for a [Nuxt](https://nuxt.com) stack; see [Integration with frameworks](/docs/guides/other-frameworks) for the others.
 
@@ -132,6 +137,36 @@ export const generate = createGenerateDocs({
   loaders: { UrlLoader: "@graphql-tools/url-loader" },
 });
 ```
+
+## Single-page reference
+
+Set `printTypeOptions.hierarchy` to `"flat"` and the layer shows the entire API as one continuous page at the base route (for example `/api-reference`), instead of one page per type:
+
+```ts
+// generate-docs.ts
+import { createGenerateDocs } from "@graphql-markdown/nuxt-theme/generate";
+
+export const generate = createGenerateDocs({
+  schema: "./schema/your-schema.graphql",
+  printTypeOptions: { hierarchy: "flat" },
+});
+```
+
+The page has three columns:
+
+- a sidebar of in-page anchor links, grouped into Queries, Mutations, Subscriptions, and Types (empty groups are hidden)
+- the description, arguments, and fields of each entry
+- its SDL definition and examples, each with a copy button
+
+There's no separate flag or route: the layer detects the flat layout from the generated content, and the single page replaces the per-type catalog. Links to old per-type pages (for example `/api-reference/user`) still work, because they redirect to that entry's anchor on the single page.
+
+With `"api"` or `"entity"` hierarchy (see [`printTypeOptions`](/docs/reference/settings#printtypeoptions)), you get the per-type catalog instead.
+
+:::tip
+
+The single page highlights every definition and example up front, so it suits small and medium schemas best. For a schema with hundreds of types, use `"api"` or `"entity"` hierarchy.
+
+:::
 
 ## Customizing
 

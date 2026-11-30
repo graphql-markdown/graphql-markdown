@@ -133,11 +133,12 @@ function HomepageHeader() {
           >
             GraphQL
           </a>{" "}
-          schema into Markdown or MDX docs
+          schema into an API reference site or Markdown docs
         </h1>
 
         <p className={styles.heroSubtitle}>
-          Scaffold a new Nuxt or Docusaurus site, or add docs to an existing{" "}
+          Scaffold a standalone reference site, multi-page or single-page, or
+          add docs to an existing{" "}
           <span className={styles.accentGreen}>
             Docusaurus, Hugo, MkDocs, DocFX, mdBook
           </span>{" "}
@@ -253,7 +254,7 @@ export default function Home() {
   return (
     <Layout
       title="GraphQL-Markdown — GraphQL schema documentation generator"
-      description="Generate Markdown and MDX documentation from any GraphQL schema. Scaffold a Nuxt or Docusaurus site, or use formatter presets for Hugo, MkDocs, DocFX, mdBook, and other supported ecosystems."
+      description="Generate a standalone GraphQL API reference site (multi-page or single-page) or Markdown and MDX docs for Docusaurus, Hugo, MkDocs, DocFX, mdBook, and more. Open source, MIT licensed."
     >
       <HomepageHeader />
       <TrustedBy />
