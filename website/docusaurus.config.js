@@ -12,7 +12,7 @@ const sitemapLastmod =
 const config = {
   title: "GraphQL-Markdown — GraphQL schema documentation generator",
   tagline:
-    "Markdown and MDX documentation for GraphQL schemas with Docusaurus and supported formatter presets.",
+    "Standalone GraphQL API reference sites, or Markdown and MDX docs for your documentation framework.",
   url: "https://graphql-markdown.dev",
   baseUrl: "/",
   onBrokenLinks: "throw",
@@ -273,7 +273,7 @@ const config = {
         applicationSubCategory: "DocumentationTool",
         operatingSystem: "Linux, macOS, Windows",
         description:
-          "Generate customizable Markdown and MDX documentation from GraphQL schemas. Scaffold a Nuxt or Docusaurus site, use the official Docusaurus integration, or use formatter presets for supported documentation ecosystems.",
+          "Generate a standalone GraphQL API reference site (multi-page or single-page) or Markdown and MDX docs for Docusaurus, Hugo, MkDocs, DocFX, mdBook, and other documentation frameworks.",
         url: "https://graphql-markdown.dev",
         downloadUrl: "https://www.npmjs.com/package/@graphql-markdown/cli",
         softwareVersion: "latest",
@@ -374,7 +374,7 @@ const config = {
         {
           name: "description",
           content:
-            "Auto-generate beautiful Markdown and MDX docs from any GraphQL schema. Open-source CLI with type cross-linking, custom directives, and Docusaurus integration. MIT licensed.",
+            "Generate a standalone GraphQL API reference site (multi-page or single-page) or Markdown and MDX docs for Docusaurus, Hugo, MkDocs, DocFX, mdBook, and more. Open source, MIT licensed.",
         },
         { name: "author", content: "Grégory Heitz" },
         { name: "twitter:card", content: "summary_large_image" },
@@ -382,7 +382,7 @@ const config = {
         {
           name: "twitter:description",
           content:
-            "Auto-generate beautiful Markdown and MDX docs from any GraphQL schema. Open-source CLI, Docusaurus integration, MIT licensed.",
+            "Standalone GraphQL API reference sites, single-page or multi-page, or Markdown and MDX docs for your framework. Open source, MIT licensed.",
         },
         { property: "og:type", content: "website" },
         { property: "og:site_name", content: "GraphQL-Markdown" },

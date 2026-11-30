@@ -2,7 +2,7 @@
 sidebar_position: 10
 pagination_next: try-it
 hide_table_of_contents: true
-description: Generate human-friendly Markdown and MDX documentation from GraphQL schemas for Docusaurus and supported formatter-based documentation ecosystems.
+description: Generate a standalone GraphQL API reference site (multi-page or single-page, with Nuxt) or Markdown and MDX documentation for Docusaurus, Hugo, MkDocs, DocFX, mdBook, and other frameworks.
 keywords:
   - GraphQL
   - documentation generator
@@ -17,7 +17,10 @@ import TabItem from "@theme/TabItem";
 
 # Introduction
 
-GraphQL-Markdown generates Markdown and MDX documentation from a GraphQL schema. You can scaffold a complete Nuxt or Docusaurus site in one command. You can also add the official Docusaurus integration to an existing site. For other ecosystems such as Hugo, MkDocs, DocFX, and mdBook, use the CLI with formatter presets.
+GraphQL-Markdown turns a GraphQL schema into API documentation in two ways:
+
+- **A standalone API reference site.** Scaffold a complete site in one command with the [Nuxt theme](/docs/guides/nuxt). It shows one page per type, or the whole API as a [single three-column page](/docs/guides/nuxt#single-page-reference). You can also scaffold a Docusaurus site.
+- **Markdown and MDX for your docs framework.** Add the official Docusaurus integration to an existing site, or use the CLI with formatter presets for Hugo, MkDocs, DocFX, mdBook, and other ecosystems.
 
 ## Why GraphQL Markdown?
 
@@ -30,6 +33,7 @@ Managing API documentation can be time-consuming and prone to becoming outdated.
 
 ## Features
 
+- Standalone API reference site with the Nuxt theme, multi-page or single-page
 - Easy set up and customizable output
 - Full cross-linking between types with visual relationship hierarchy
 - MDX output fully customizable using your own components
