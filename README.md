@@ -109,7 +109,7 @@ Same generator, your framework. Click any screenshot to explore the live site.
   </tr>
 </table>
 
-Used in production by [30+ teams](https://graphql-markdown.dev/showcase) including Saleor, Sui, IOTA, Swan, Sablier, and Browserless. [Add your site](https://github.com/graphql-markdown/graphql-markdown/issues/1601).
+Used in production by [40+ teams](https://graphql-markdown.dev/showcase) including Saleor, Sui, IOTA, Swan, Sablier, and Browserless. [Add your site](https://github.com/graphql-markdown/graphql-markdown/issues/1601).
 
 ## Manual installation
 
