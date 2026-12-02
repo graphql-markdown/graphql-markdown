@@ -7,8 +7,11 @@
  * YARD:
  * - no YAML front matter (YARD would print it as text), only a `# @title`
  *   metadata comment;
+ * - every title is an `<h1 id="<name>-page">` heading, so no page name can
+ *   take one of YARD's layout ids (`search`, `menu`, `toc`, …);
  * - internal links point to `file.<name>.html`, where YARD writes extra files;
- * - code fences use `~~~`, the only fence kramdown's own syntax knows;
+ * - code fences use `~~~`, the only fence kramdown's own syntax knows, longer
+ *   than any tilde line inside the block;
  * - headings are raised one level so the table of contents has no empty level;
  * - the flat hierarchy is always used: YARD names each page after its file
  *   basename only, and the flat hierarchy prefixes the kind (`objects-user.md`),
@@ -78,7 +81,8 @@ export const formatMDXFrontmatter = (
  *
  * kramdown would give `# search` the id `search`, which is also the id of
  * YARD's mobile menu button: YARD's stylesheet hides `#search` on wide screens
- * and moves it to the top right corner otherwise, so the title would disappear.
+ * and pins it to the top right corner otherwise, so the title would be hidden
+ * or misplaced.
  * Every title gets the same suffixed id, so no page name can clash with YARD's
  * layout (`menu`, `footer`, `toc`, …).
  * @param title - The page title
@@ -238,7 +242,9 @@ const toTildeFence = (
  * Outside code fences, headings `###` to `######` are raised one level (the
  * printer starts sections at `###`, which leaves an empty level in YARD's table
  * of contents). Backtick fences become `~~~` fences, as kramdown's own syntax
- * only knows those: a backtick fence renders as inline code.
+ * only knows those: a backtick fence renders as inline code. The new fence is
+ * one tilde longer than the longest tilde run inside the block, since kramdown
+ * closes a `~~~` fence on any line of at least as many tildes.
  * @param content - Markdown page content
  * @returns The converted content
  */
@@ -356,8 +362,9 @@ const SECTION_ORDER = [
 /**
  * Returns the index section of a page.
  *
- * With `hierarchy: "flat"` every page has the category `schema`, and the kind
- * is the file name prefix (`queries-search.md`), as the renderer writes it.
+ * In the flat hierarchy, which this preset always uses, every page has the
+ * category `schema`, and the kind is the file name prefix
+ * (`queries-search.md`), as the renderer writes it.
  * @param category - Category of the page, as given by the renderer
  * @param filePath - Path of the page
  * @returns The section title, such as `Queries`

@@ -9,8 +9,11 @@ YARD:
 
 - no YAML front matter (YARD would print it as text), only a `# @title`
   metadata comment;
+- every title is an `<h1 id="<name>-page">` heading, so no page name can
+  take one of YARD's layout ids (`search`, `menu`, `toc`, …);
 - internal links point to `file.<name>.html`, where YARD writes extra files;
-- code fences use `~~~`, the only fence kramdown's own syntax knows;
+- code fences use `~~~`, the only fence kramdown's own syntax knows, longer
+  than any tilde line inside the block;
 - headings are raised one level so the table of contents has no empty level;
 - the flat hierarchy is always used: YARD names each page after its file
   basename only, and the flat hierarchy prefixes the kind (`objects-user.md`),
@@ -25,7 +28,7 @@ YARD:
 const afterRenderFilesHook: RenderFilesHook;
 ```
 
-Defined in: yard/index.ts:380
+Defined in: [yard/index.ts:387](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/formatters/src/yard/index.ts#L387)
 
 Writes `index.md`, the entry page listing every generated page.
 
@@ -43,7 +46,7 @@ Hook event with `outputDir`, `pages` and `outputAdapter`
 const afterRenderTypeEntitiesHook: RenderTypeEntitiesHook;
 ```
 
-Defined in: yard/index.ts:276
+Defined in: [yard/index.ts:282](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/formatters/src/yard/index.ts#L282)
 
 Rewrites each rendered page for kramdown (see [toYardMarkdown](#toyardmarkdown)).
 
@@ -55,7 +58,7 @@ Rewrites each rendered page for kramdown (see [toYardMarkdown](#toyardmarkdown))
 const mdxExtension: ".md";
 ```
 
-Defined in: yard/index.ts:54
+Defined in: [yard/index.ts:57](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/formatters/src/yard/index.ts#L57)
 
 File extension used for generated pages.
 
@@ -67,7 +70,7 @@ File extension used for generated pages.
 function afterConfigBuildHook(event): void;
 ```
 
-Defined in: yard/index.ts:296
+Defined in: [yard/index.ts:302](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/formatters/src/yard/index.ts#L302)
 
 Switches the run to the flat hierarchy.
 
@@ -101,7 +104,7 @@ Config build event, whose `data.config` is the resolved configuration
 function createMDXFormatter(_meta?): Formatter;
 ```
 
-Defined in: yard/index.ts:328
+Defined in: [yard/index.ts:334](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/formatters/src/yard/index.ts#L334)
 
 Creates a YARD formatter.
 
@@ -127,7 +130,7 @@ A complete Formatter implementation for YARD output
 function formatMDXAdmonition(admonition, _meta): MDXString;
 ```
 
-Defined in: yard/index.ts:151
+Defined in: [yard/index.ts:155](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/formatters/src/yard/index.ts#L155)
 
 Formats an admonition as a YARD note block.
 `markdown="1"` makes kramdown parse the Markdown inside the `div`.
@@ -160,7 +163,7 @@ Formatted admonition string
 function formatMDXBadge(badge): MDXString;
 ```
 
-Defined in: yard/index.ts:138
+Defined in: [yard/index.ts:142](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/formatters/src/yard/index.ts#L142)
 
 Formats a badge as YARD's own inline label (like `readonly`).
 
@@ -186,7 +189,7 @@ A `<span class="note title">` element, with `deprecated` when relevant
 function formatMDXDetails(option): MDXString;
 ```
 
-Defined in: yard/index.ts:181
+Defined in: [yard/index.ts:185](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/formatters/src/yard/index.ts#L185)
 
 Formats a collapsible section (deprecated fields) as a bold label.
 
@@ -218,7 +221,7 @@ Bold label + split marker
 function formatMDXFrontmatter(_props, formatted): MDXString;
 ```
 
-Defined in: yard/index.ts:65
+Defined in: [yard/index.ts:68](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/formatters/src/yard/index.ts#L68)
 
 Turns the front matter title into a YARD `# @title` metadata comment.
 YARD reads `# @key value` lines at the top of an extra file as metadata and
@@ -253,7 +256,7 @@ The metadata comment, or an empty string when there is no title
 function formatMDXLink(link): TypeLink;
 ```
 
-Defined in: yard/index.ts:113
+Defined in: [yard/index.ts:117](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/formatters/src/yard/index.ts#L117)
 
 Turns internal links into `file.<basename>.html` links.
 External links, `#`-only links and links already in YARD form are returned
@@ -281,13 +284,14 @@ Link object with the YARD page as URL
 function formatMDXTitle(title): MDXString;
 ```
 
-Defined in: yard/index.ts:87
+Defined in: [yard/index.ts:91](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/formatters/src/yard/index.ts#L91)
 
 Formats the page title as an HTML level 1 heading with a `<name>-page` id.
 
 kramdown would give `# search` the id `search`, which is also the id of
 YARD's mobile menu button: YARD's stylesheet hides `#search` on wide screens
-and moves it to the top right corner otherwise, so the title would disappear.
+and pins it to the top right corner otherwise, so the title would be hidden
+or misplaced.
 Every title gets the same suffixed id, so no page name can clash with YARD's
 layout (`menu`, `footer`, `toc`, …).
 
@@ -313,12 +317,13 @@ The `<h1 id="<name>-page">` heading
 function pageSection(category, filePath): string;
 ```
 
-Defined in: yard/index.ts:365
+Defined in: [yard/index.ts:372](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/formatters/src/yard/index.ts#L372)
 
 Returns the index section of a page.
 
-With `hierarchy: "flat"` every page has the category `schema`, and the kind
-is the file name prefix (`queries-search.md`), as the renderer writes it.
+In the flat hierarchy, which this preset always uses, every page has the
+category `schema`, and the kind is the file name prefix
+(`queries-search.md`), as the renderer writes it.
 
 #### Parameters
 
@@ -348,14 +353,16 @@ The section title, such as `Queries`
 function toYardMarkdown(content): string;
 ```
 
-Defined in: yard/index.ts:245
+Defined in: [yard/index.ts:251](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/formatters/src/yard/index.ts#L251)
 
 Converts generated Markdown to what YARD's kramdown renders correctly.
 
 Outside code fences, headings `###` to `######` are raised one level (the
 printer starts sections at `###`, which leaves an empty level in YARD's table
 of contents). Backtick fences become `~~~` fences, as kramdown's own syntax
-only knows those: a backtick fence renders as inline code.
+only knows those: a backtick fence renders as inline code. The new fence is
+one tilde longer than the longest tilde run inside the block, since kramdown
+closes a `~~~` fence on any line of at least as many tildes.
 
 #### Parameters
 
@@ -379,7 +386,7 @@ The converted content
 function yardPageName(path): string;
 ```
 
-Defined in: yard/index.ts:97
+Defined in: [yard/index.ts:101](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/formatters/src/yard/index.ts#L101)
 
 Returns the name YARD gives an extra file.
 YARD writes every extra file at the site root as `file.<basename>.html`.
