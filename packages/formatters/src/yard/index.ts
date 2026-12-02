@@ -1,0 +1,411 @@
+/**
+ * YARD formatter for GraphQL documentation output.
+ *
+ * YARD (the Ruby documentation tool) renders the generated pages as "extra
+ * files" (`yard doc - docs/graphql/index.md ...`) with its default kramdown
+ * Markdown provider. Builds on the mdBook preset and the shared defaults, and
+ * adapts the output to YARD:
+ * - no YAML front matter (YARD would print it as text), only a `# @title`
+ *   metadata comment;
+ * - internal links point to `file.<name>.html`, where YARD writes extra files;
+ * - code fences use `~~~`, the only fence kramdown's own syntax knows;
+ * - headings are raised one level so the table of contents has no empty level;
+ * - recommended with `printTypeOptions: { hierarchy: "flat" }`: YARD names each
+ *   page after its file basename only, and the flat hierarchy prefixes the kind
+ *   (`objects-user.md`), so names stay unique;
+ * - an `index.md` page listing every generated page is written at the end.
+ *
+ * @packageDocumentation
+ */
+
+import { join, relative } from "node:path";
+import process from "node:process";
+
+import type {
+  AdmonitionType,
+  Badge,
+  Formatter,
+  FrontMatterOptions,
+  Maybe,
+  MDXString,
+  MetaInfo,
+  OutputAdapter,
+  RenderFilesHook,
+  RenderTypeEntitiesHook,
+  TypeLink,
+} from "@graphql-markdown/types";
+import { extractFrontmatterTitle } from "@graphql-markdown/helpers";
+import {
+  firstUppercase,
+  MARKDOWN_EOL,
+  MARKDOWN_EOP,
+} from "@graphql-markdown/utils";
+import {
+  formatMDXBullet,
+  formatMDXNameEntity,
+  formatMDXPermalink,
+  formatMDXSpecifiedByLink,
+} from "../defaults.ts";
+import { formatMDXDetails } from "../mdbook/index.ts";
+import { rewriteRenderedPage, writeOutput } from "../output.ts";
+
+/** File extension used for generated pages. */
+export const mdxExtension = ".md" as const;
+
+/**
+ * Element ids YARD's own layout uses. A kramdown heading with one of these
+ * names would get a clashing id.
+ */
+export const YARD_LAYOUT_IDS = [
+  "content",
+  "filecontents",
+  "footer",
+  "full_list",
+  "header",
+  "listing",
+  "main",
+  "main_progress",
+  "menu",
+  "nav",
+  "resizer",
+  "search",
+  "toc",
+] as const;
+
+/**
+ * Turns the front matter title into a YARD `# @title` metadata comment.
+ * YARD reads `# @key value` lines at the top of an extra file as metadata and
+ * strips them along with the HTML comment, whereas YAML front matter would be
+ * printed as text.
+ * @param _props - Unused front matter options
+ * @param formatted - Pre-formatted front matter lines produced by the printer
+ * @returns The metadata comment, or an empty string when there is no title
+ */
+export const formatMDXFrontmatter = (
+  _props: Maybe<FrontMatterOptions>,
+  formatted: Maybe<string[]>,
+): MDXString => {
+  const title = extractFrontmatterTitle(formatted ?? []);
+  if (!title) {
+    return "" as MDXString;
+  }
+  return `<!--${MARKDOWN_EOL}# @title ${title}${MARKDOWN_EOL}-->${MARKDOWN_EOL}${MARKDOWN_EOL}` as MDXString;
+};
+
+/**
+ * Formats the page title as a level 1 heading.
+ *
+ * Titles matching an element id of YARD's layout (e.g. `search`) are rendered
+ * as an HTML heading with a distinct id: kramdown would give `# search` the id
+ * `search`, the id of YARD's mobile search box, which YARD hides on wide
+ * screens, so the title would disappear.
+ * @param title - The page title
+ * @returns The title heading
+ */
+export const formatMDXTitle = (title: string): MDXString => {
+  const lower = title.toLowerCase();
+  if ((YARD_LAYOUT_IDS as readonly string[]).includes(lower)) {
+    return `<h1 id="${lower}-page">${title}</h1>` as MDXString;
+  }
+  return `# ${title}` as MDXString;
+};
+
+/**
+ * Returns the name YARD gives an extra file.
+ * YARD writes every extra file at the site root as `file.<basename>.html`.
+ * @param path - Path of the Markdown page
+ * @returns The `file.<basename>.html` name
+ */
+export const yardPageName = (path: string): string => {
+  const base = path
+    .replaceAll("\\", "/")
+    .replace(/\.mdx?$/i, "")
+    .split("/")
+    .pop()!;
+  return `file.${base}.html`;
+};
+
+/**
+ * Turns internal links into `file.<basename>.html` links.
+ * External links, `#`-only links and links already in YARD form are returned
+ * unchanged.
+ * @param link - Link data with text and URL
+ * @returns Link object with the YARD page as URL
+ */
+export const formatMDXLink = (link: TypeLink): TypeLink => {
+  const { url } = link;
+  if (
+    !url ||
+    /^([a-z][a-z0-9+.-]*:|\/\/|#)/i.test(url) ||
+    url.startsWith("file.")
+  ) {
+    return link;
+  }
+
+  const [pathPart, ...anchor] = url.split("#");
+  const path = pathPart
+    .replaceAll("\\", "/")
+    .replace(/^(\.\.?\/)+/, "")
+    .replace(/^\/+/, "")
+    .replace(/\.mdx?$/i, "");
+  const hash = anchor.length > 0 ? `#${anchor.join("#")}` : "";
+  return { ...link, url: `${yardPageName(path)}${hash}` };
+};
+
+/**
+ * Formats a badge as YARD's own inline label (like `readonly`).
+ * @param badge - Badge data containing text
+ * @returns A `<span class="note title">` element, with `deprecated` when relevant
+ */
+export const formatMDXBadge = ({ text }: Badge): MDXString => {
+  const label = text as string;
+  const variant = /deprecated/i.test(label) ? " deprecated" : "";
+  return `<span class="note title${variant}">${label}</span>` as MDXString;
+};
+
+/**
+ * Formats an admonition as a YARD note block.
+ * `markdown="1"` makes kramdown parse the Markdown inside the `div`.
+ * @param admonition - Admonition data with text, title, and type
+ * @param _meta - Unused metadata parameter
+ * @returns Formatted admonition string
+ */
+export const formatMDXAdmonition = (
+  { text, title, type }: AdmonitionType,
+  _meta: Maybe<MetaInfo>,
+): MDXString => {
+  let variant = "";
+  if (
+    /deprecated/i.test(title ?? "") ||
+    type === "warning" ||
+    type === "danger"
+  ) {
+    variant = "deprecated";
+  } else if (type === "caution") {
+    variant = "todo";
+  }
+  const label = title?.trim() ? title.trim() : firstUppercase(type);
+  const cls = variant ? `note ${variant}` : "note";
+  return `${MARKDOWN_EOP}<div class="${cls}" markdown="1">${MARKDOWN_EOP}**${label}.** ${text.trim()}${MARKDOWN_EOP}</div>${MARKDOWN_EOP}` as MDXString;
+};
+
+export { formatMDXDetails } from "../mdbook/index.ts";
+
+export {
+  formatMDXBullet,
+  formatMDXNameEntity,
+  formatMDXPermalink,
+  formatMDXSpecifiedByLink,
+} from "../defaults.ts";
+
+/**
+ * Converts generated Markdown to what YARD's kramdown renders correctly.
+ *
+ * Outside code fences, headings `###` to `######` are raised one level (the
+ * printer starts sections at `###`, which leaves an empty level in YARD's table
+ * of contents). Backtick fences become `~~~` fences, as kramdown's own syntax
+ * only knows those: a backtick fence renders as inline code.
+ * @param content - Markdown page content
+ * @returns The converted content
+ */
+export const toYardMarkdown = (content: string): string => {
+  let fence: { char: string; length: number } | null = null;
+
+  return content
+    .split("\n")
+    .map((line) => {
+      const match = /^(\s*)(`{3,}|~{3,})(.*)$/.exec(line);
+
+      if (fence) {
+        if (
+          match?.[2].startsWith(fence.char) === true &&
+          match[2].length >= fence.length &&
+          match[3].trim() === ""
+        ) {
+          const backtick = match[2].startsWith("`");
+          fence = null;
+          return backtick ? `${match[1]}~~~` : line;
+        }
+        return line;
+      }
+
+      if (match) {
+        fence = { char: match[2][0], length: match[2].length };
+        if (match[2].startsWith("`")) {
+          const lang = match[3].trim();
+          return `${match[1]}~~~${lang ? ` ${lang}` : ""}`;
+        }
+        return line;
+      }
+
+      const heading = /^(#{3,6})(\s.*)$/.exec(line);
+      if (heading) {
+        return `${heading[1].slice(1)}${heading[2]}`;
+      }
+      return line;
+    })
+    .join("\n");
+};
+
+/**
+ * Rewrites each rendered page for kramdown (see {@link toYardMarkdown}).
+ */
+export const afterRenderTypeEntitiesHook: RenderTypeEntitiesHook = async (
+  event,
+): Promise<void> => {
+  await rewriteRenderedPage(event, toYardMarkdown);
+};
+
+/**
+ * Creates a YARD formatter.
+ * @param _meta - Unused metadata parameter
+ * @returns A complete {@link Formatter} implementation for YARD output
+ */
+export const createMDXFormatter = (_meta?: Maybe<MetaInfo>): Formatter => {
+  return {
+    formatMDXBadge,
+    formatMDXAdmonition,
+    formatMDXBullet,
+    formatMDXDetails,
+    formatMDXFrontmatter,
+    formatMDXLink,
+    formatMDXNameEntity,
+    formatMDXPermalink,
+    formatMDXSpecifiedByLink,
+    formatMDXTitle,
+  };
+};
+
+const SECTION_ORDER = [
+  "Queries",
+  "Mutations",
+  "Subscriptions",
+  "Objects",
+  "Interfaces",
+  "Unions",
+  "Inputs",
+  "Enums",
+  "Scalars",
+  "Directives",
+] as const;
+
+/**
+ * Returns the index section of a page.
+ *
+ * With `hierarchy: "flat"` every page has the category `schema`, and the kind
+ * is the file name prefix (`queries-search.md`), as the renderer writes it.
+ * @param category - Category of the page, as given by the renderer
+ * @param filePath - Path of the page
+ * @returns The section title, such as `Queries`
+ */
+export const pageSection = (category: string, filePath: string): string => {
+  if ((SECTION_ORDER as readonly string[]).includes(category)) {
+    return category;
+  }
+  const base = yardPageName(filePath).slice("file.".length);
+  const section = SECTION_ORDER.find((title) => {
+    return base.startsWith(`${title.toLowerCase()}-`);
+  });
+  return section ?? category;
+};
+
+/**
+ * Finds pages YARD would write to the same `file.<basename>.html`.
+ * Names are compared case-insensitively.
+ * @param paths - Page file paths
+ * @returns Map from each shared basename to the paths using it
+ */
+export const findNameCollisions = (paths: string[]): Map<string, string[]> => {
+  const byName = new Map<string, string[]>();
+  for (const path of paths) {
+    const name = yardPageName(path).slice("file.".length, -".html".length);
+    const key = name.toLowerCase();
+    byName.set(key, [...(byName.get(key) ?? []), path]);
+  }
+  return new Map(
+    [...byName].filter(([, group]) => {
+      return group.length > 1;
+    }),
+  );
+};
+
+/**
+ * Writes `index.md`, the entry page listing every generated page, and warns
+ * about pages whose names collide once YARD flattens them.
+ * @param event - Hook event with `outputDir`, `pages` and `outputAdapter`
+ */
+export const afterRenderFilesHook: RenderFilesHook = async (
+  event,
+): Promise<void> => {
+  const { outputDir, pages, outputAdapter } = (
+    event as {
+      data: {
+        outputDir: string;
+        pages: unknown[];
+        outputAdapter?: OutputAdapter;
+      };
+    }
+  ).data;
+
+  const allPages = pages
+    .flat()
+    .filter((p): p is { category: string; filePath: string; name: string } => {
+      return p !== null && typeof p === "object";
+    });
+
+  const grouped = new Map<string, { filePath: string; name: string }[]>();
+  for (const { category: pageCategory, filePath, name } of allPages) {
+    const category = pageSection(pageCategory, filePath);
+    grouped.set(category, [
+      ...(grouped.get(category) ?? []),
+      { filePath, name },
+    ]);
+  }
+
+  const known: string[] = SECTION_ORDER.filter((category) => {
+    return grouped.has(category);
+  });
+  const unknown = [...grouped.keys()]
+    .filter((category) => {
+      return !known.includes(category);
+    })
+    .sort();
+
+  const lines: string[] = [
+    "<!--",
+    "# @title GraphQL API Reference",
+    "-->",
+    "",
+    "# GraphQL API Reference",
+    "",
+  ];
+  for (const category of [...known, ...unknown]) {
+    lines.push(`## ${category}`, "");
+    const entries = [...grouped.get(category)!].sort((a, b) => {
+      return a.name.localeCompare(b.name);
+    });
+    for (const { filePath, name } of entries) {
+      lines.push(`- [\`${name}\`](${yardPageName(filePath)})`);
+    }
+    lines.push("");
+  }
+
+  await writeOutput(
+    join(outputDir, "index.md"),
+    lines.join(MARKDOWN_EOL),
+    outputAdapter,
+  );
+
+  const relPaths = [
+    ...allPages.map(({ filePath }) => {
+      return relative(outputDir, filePath).replaceAll("\\", "/");
+    }),
+    "index.md",
+  ];
+  for (const [name, group] of findNameCollisions(relPaths)) {
+    process.emitWarning(
+      `YARD writes every extra file as file.<basename>.html: "${name}" is used by ${group.join(", ")}; only one page is kept. Rename or exclude one of them, or set printTypeOptions.hierarchy to "flat" so pages are named after their kind (see the yard formatter README).`,
+      { code: "GRAPHQL_MARKDOWN_YARD_NAME_COLLISION" },
+    );
+  }
+};

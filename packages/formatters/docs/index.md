@@ -17,4 +17,5 @@
 - [starlight](starlight.md)
 - [version](version.md)
 - [vocs](vocs.md)
+- [yard](yard.md)
 - [zola](zola.md)

@@ -1,7 +1,7 @@
 {
   "name": "@graphql-markdown/formatters",
   "homepage": "https://graphql-markdown.dev",
-  "description": "Formatter presets for GraphQL-Markdown: Docusaurus, Starlight, Fumadocs, Vocs, HonKit, Hugo, Zola, MkDocs, DocFX, mdBook and generic MDX.",
+  "description": "Formatter presets for GraphQL-Markdown: Docusaurus, Starlight, Fumadocs, Vocs, HonKit, Hugo, Zola, MkDocs, DocFX, mdBook, YARD and generic MDX.",
   "bugs": {
     "url": "https://github.com/graphql-markdown/graphql-markdown/issues"
   },
@@ -25,6 +25,7 @@
     "mkdocs",
     "docfx",
     "mdbook",
+    "yard",
     "mdx",
     "documentation",
     "formatter"
@@ -145,6 +146,20 @@
       "default": {
         "types": "./dist/mdbook/index.d.ts",
         "default": "./dist/mdbook/index.js"
+      }
+    },
+    "./yard": {
+      "require": {
+        "types": "./dist/yard/index.d.ts",
+        "default": "./dist/yard/index.js"
+      },
+      "import": {
+        "types": "./dist/yard/index.d.ts",
+        "default": "./dist/yard/index.js"
+      },
+      "default": {
+        "types": "./dist/yard/index.d.ts",
+        "default": "./dist/yard/index.js"
       }
     },
     "./mdx": {

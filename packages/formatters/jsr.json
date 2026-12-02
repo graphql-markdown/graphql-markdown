@@ -12,6 +12,7 @@
     "./hugo": "./src/hugo/index.ts",
     "./zola": "./src/zola/index.ts",
     "./mdbook": "./src/mdbook/index.ts",
+    "./yard": "./src/yard/index.ts",
     "./mdx": "./src/mdx/index.ts",
     "./mkdocs": "./src/mkdocs/index.ts",
     "./starlight": "./src/starlight/index.ts",
