@@ -379,11 +379,11 @@ describe("afterConfigBuildHook", () => {
     vi.mocked(log).mockClear();
   });
 
-  test("switches the default hierarchy to flat silently, keeping other print options", async () => {
+  test("switches the default hierarchy to flat silently, keeping other print options", () => {
     const config = {
       printTypeOptions: { hierarchy: { api: {} }, codeSection: false },
     };
-    await afterConfigBuildHook({ data: { config } });
+    afterConfigBuildHook({ data: { config } });
     expect(config.printTypeOptions).toEqual({
       hierarchy: { flat: {} },
       codeSection: false,
@@ -391,11 +391,11 @@ describe("afterConfigBuildHook", () => {
     expect(log).not.toHaveBeenCalled();
   });
 
-  test("warns when another hierarchy was configured", async () => {
+  test("warns when another hierarchy was configured", () => {
     const config = {
       printTypeOptions: { hierarchy: { entity: { User: ["posts"] } } },
     };
-    await afterConfigBuildHook({ data: { config } });
+    afterConfigBuildHook({ data: { config } });
     expect(config.printTypeOptions).toEqual({ hierarchy: { flat: {} } });
     expect(log).toHaveBeenCalledTimes(1);
     expect(log).toHaveBeenCalledWith(
@@ -404,15 +404,15 @@ describe("afterConfigBuildHook", () => {
     );
   });
 
-  test("does not warn when flat is already set", async () => {
+  test("does not warn when flat is already set", () => {
     const config = { printTypeOptions: { hierarchy: { flat: {} } } };
-    await afterConfigBuildHook({ data: { config } });
+    afterConfigBuildHook({ data: { config } });
     expect(log).not.toHaveBeenCalled();
   });
 
-  test("sets print options when there are none", async () => {
+  test("sets print options when there are none", () => {
     const config: { printTypeOptions?: Record<string, unknown> } = {};
-    await afterConfigBuildHook({ data: { config } });
+    afterConfigBuildHook({ data: { config } });
     expect(config.printTypeOptions).toEqual({ hierarchy: { flat: {} } });
     expect(log).not.toHaveBeenCalled();
   });

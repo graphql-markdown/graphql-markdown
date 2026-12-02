@@ -4,8 +4,8 @@ YARD formatter for GraphQL documentation output.
 
 YARD (the Ruby documentation tool) renders the generated pages as "extra
 files" (`yard doc - docs/graphql/index.md ...`) with its default kramdown
-Markdown provider. Builds on the mdBook preset and the shared defaults, and
-adapts the output to YARD:
+Markdown provider. Builds on the shared defaults and adapts the output to
+YARD:
 
 - no YAML front matter (YARD would print it as text), only a `# @title`
   metadata comment;
@@ -25,7 +25,7 @@ adapts the output to YARD:
 const afterRenderFilesHook: RenderFilesHook;
 ```
 
-Defined in: yard/index.ts:357
+Defined in: yard/index.ts:402
 
 Writes `index.md`, the entry page listing every generated page.
 
@@ -43,7 +43,7 @@ Hook event with `outputDir`, `pages` and `outputAdapter`
 const afterRenderTypeEntitiesHook: RenderTypeEntitiesHook;
 ```
 
-Defined in: yard/index.ts:253
+Defined in: yard/index.ts:298
 
 Rewrites each rendered page for kramdown (see [toYardMarkdown](#toyardmarkdown)).
 
@@ -91,10 +91,10 @@ names would get a clashing id.
 ### afterConfigBuildHook()
 
 ```ts
-function afterConfigBuildHook(event): Promise<void>;
+function afterConfigBuildHook(event): void;
 ```
 
-Defined in: yard/index.ts:273
+Defined in: yard/index.ts:318
 
 Switches the run to the flat hierarchy.
 
@@ -118,7 +118,7 @@ Config build event, whose `data.config` is the resolved configuration
 
 #### Returns
 
-`Promise`&lt;`void`&gt;
+`void`
 
 ---
 
@@ -128,7 +128,7 @@ Config build event, whose `data.config` is the resolved configuration
 function createMDXFormatter(_meta?): Formatter;
 ```
 
-Defined in: yard/index.ts:305
+Defined in: yard/index.ts:350
 
 Creates a YARD formatter.
 
@@ -204,6 +204,38 @@ Badge data containing text
 `MDXString`
 
 A `<span class="note title">` element, with `deprecated` when relevant
+
+---
+
+### formatMDXDetails()
+
+```ts
+function formatMDXDetails(option): MDXString;
+```
+
+Defined in: yard/index.ts:203
+
+Formats a collapsible section (deprecated fields) as a bold label.
+
+kramdown would print the Markdown inside an HTML `<details>` block as text,
+and a heading would break the page outline at varying nesting depths.
+
+The output is split on `\r` into [openSection, closeSection], as the printer
+expects: the section items are inserted between the two halves.
+
+#### Parameters
+
+##### option
+
+`CollapsibleOption`
+
+Configuration for the section label
+
+#### Returns
+
+`MDXString`
+
+Bold label + split marker
 
 ---
 
@@ -307,7 +339,7 @@ The title heading
 function pageSection(category, filePath): string;
 ```
 
-Defined in: yard/index.ts:342
+Defined in: yard/index.ts:387
 
 Returns the index section of a page.
 
@@ -342,7 +374,7 @@ The section title, such as `Queries`
 function toYardMarkdown(content): string;
 ```
 
-Defined in: yard/index.ts:211
+Defined in: yard/index.ts:267
 
 Converts generated Markdown to what YARD's kramdown renders correctly.
 

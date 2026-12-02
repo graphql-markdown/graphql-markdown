@@ -3,8 +3,8 @@
  *
  * YARD (the Ruby documentation tool) renders the generated pages as "extra
  * files" (`yard doc - docs/graphql/index.md ...`) with its default kramdown
- * Markdown provider. Builds on the mdBook preset and the shared defaults, and
- * adapts the output to YARD:
+ * Markdown provider. Builds on the shared defaults and adapts the output to
+ * YARD:
  * - no YAML front matter (YARD would print it as text), only a `# @title`
  *   metadata comment;
  * - internal links point to `file.<name>.html`, where YARD writes extra files;
@@ -23,6 +23,7 @@ import { join } from "node:path";
 import type {
   AdmonitionType,
   Badge,
+  CollapsibleOption,
   Formatter,
   FrontMatterOptions,
   Maybe,
@@ -46,7 +47,6 @@ import {
   formatMDXPermalink,
   formatMDXSpecifiedByLink,
 } from "../defaults.ts";
-import { formatMDXDetails } from "../mdbook/index.ts";
 import { rewriteRenderedPage, writeOutput } from "../output.ts";
 
 /** File extension used for generated pages. */
@@ -189,7 +189,22 @@ export const formatMDXAdmonition = (
   return `${MARKDOWN_EOP}<div class="${cls}" markdown="1">${MARKDOWN_EOP}**${label}.** ${text.trim()}${MARKDOWN_EOP}</div>${MARKDOWN_EOP}` as MDXString;
 };
 
-export { formatMDXDetails } from "../mdbook/index.ts";
+/**
+ * Formats a collapsible section (deprecated fields) as a bold label.
+ *
+ * kramdown would print the Markdown inside an HTML `<details>` block as text,
+ * and a heading would break the page outline at varying nesting depths.
+ *
+ * The output is split on `\r` into [openSection, closeSection], as the printer
+ * expects: the section items are inserted between the two halves.
+ * @param option - Configuration for the section label
+ * @returns Bold label + split marker
+ */
+export const formatMDXDetails = ({
+  dataOpen,
+}: CollapsibleOption): MDXString => {
+  return `${MARKDOWN_EOP}**${firstUppercase(dataOpen.toLowerCase())}**${MARKDOWN_EOL}\r${MARKDOWN_EOP}` as MDXString;
+};
 
 export {
   formatMDXBullet,
@@ -197,6 +212,47 @@ export {
   formatMDXPermalink,
   formatMDXSpecifiedByLink,
 } from "../defaults.ts";
+
+interface Fence {
+  char: string;
+  length: number;
+}
+
+const fenceOf = (line: string): Maybe<RegExpExecArray> => {
+  return /^([ \t]*)(`{3,}|~{3,})/.exec(line);
+};
+
+const closesFence = (line: string, fence: Fence): boolean => {
+  const match = fenceOf(line);
+  return (
+    match?.[2].startsWith(fence.char) === true &&
+    match[2].length >= fence.length &&
+    line.slice(match[0].length).trim() === ""
+  );
+};
+
+/**
+ * Rewrites a backtick code block, `lines[open]` to `lines[close]`, with
+ * tilde fences. kramdown closes a `~~~` fence on any line of at least as many
+ * tildes, so the new fence is longer than every tilde run inside the block.
+ */
+const toTildeFence = (
+  lines: string[],
+  open: number,
+  close: number,
+  match: RegExpExecArray,
+): void => {
+  const longest = lines.slice(open + 1, close).reduce((max, line) => {
+    return Math.max(max, /^[ \t]*(~+)/.exec(line)?.[1].length ?? 0);
+  }, 2);
+  const tildes = "~".repeat(longest + 1);
+  const info = lines[open].slice(match[0].length).trim();
+  const language = info ? ` ${info}` : "";
+  lines[open] = `${match[1]}${tildes}${language}`;
+  if (close < lines.length) {
+    lines[close] = `${fenceOf(lines[close])![1]}${tildes}`;
+  }
+};
 
 /**
  * Converts generated Markdown to what YARD's kramdown renders correctly.
@@ -210,20 +266,6 @@ export {
  */
 export const toYardMarkdown = (content: string): string => {
   const lines = content.split("\n");
-  const fenceOf = (line: string): Maybe<RegExpExecArray> => {
-    return /^([ \t]*)(`{3,}|~{3,})/.exec(line);
-  };
-  const isClosing = (
-    line: string,
-    fence: { char: string; length: number },
-  ): boolean => {
-    const match = fenceOf(line);
-    return (
-      match?.[2].startsWith(fence.char) === true &&
-      match[2].length >= fence.length &&
-      line.slice(match[0].length).trim() === ""
-    );
-  };
 
   let index = 0;
   while (index < lines.length) {
@@ -236,26 +278,13 @@ export const toYardMarkdown = (content: string): string => {
       continue;
     }
 
-    const fence = { char: match[2][0], length: match[2].length };
+    const fence: Fence = { char: match[2][0], length: match[2].length };
     let close = index + 1;
-    while (close < lines.length && !isClosing(lines[close], fence)) {
+    while (close < lines.length && !closesFence(lines[close], fence)) {
       close += 1;
     }
-
     if (fence.char === "`") {
-      // kramdown closes a `~~~` fence on any line of at least as many
-      // tildes: the new fence must be longer than every tilde run inside.
-      const longest = lines.slice(index + 1, close).reduce((max, line) => {
-        const run = /^[ \t]*(~+)/.exec(line)?.[1].length ?? 0;
-        return Math.max(max, run);
-      }, 2);
-      const tildes = "~".repeat(longest + 1);
-      const info = lines[index].slice(match[0].length).trim();
-      const language = info ? ` ${info}` : "";
-      lines[index] = `${match[1]}${tildes}${language}`;
-      if (close < lines.length) {
-        lines[close] = `${fenceOf(lines[close])![1]}${tildes}`;
-      }
+      toTildeFence(lines, index, close, match);
     }
     index = close + 1;
   }
@@ -286,7 +315,7 @@ export const afterRenderTypeEntitiesHook: RenderTypeEntitiesHook = async (
  * other than a plain `api` is reported.
  * @param event - Config build event, whose `data.config` is the resolved configuration
  */
-export const afterConfigBuildHook = async (event: unknown): Promise<void> => {
+export const afterConfigBuildHook = (event: unknown): void => {
   const { config } = (
     event as {
       data: {
