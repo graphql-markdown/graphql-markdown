@@ -139,6 +139,20 @@ export const mdbook = {
     "List the generated pages in src/SUMMARY.md — mdBook only builds listed pages.",
 };
 
+/** YARD preset. */
+export const yard = {
+  id: "yard",
+  name: "YARD",
+  label: "YARD",
+  formatter: "@graphql-markdown/formatters/yard",
+  createCommand: "gem install yard && yard doc",
+  links: "relative",
+  contentRoot: "docs",
+  outputHint: "YARD reads extra files listed after `-` in .yardopts",
+  nextSteps: ({ outputDir }) =>
+    `List the pages in .yardopts after a \`-\` line: ${outputDir}/index.md, then ${outputDir}/*.md.`,
+};
+
 /** Zola preset. */
 export const zola = {
   id: "zola",

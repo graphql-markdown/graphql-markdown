@@ -31,6 +31,11 @@ describe("WIRE_FRAMEWORKS descriptors", () => {
     },
   );
 
+  it("yard nextSteps lists the pages of the chosen output folder", () => {
+    const steps = WIRE_FRAMEWORKS.yard.nextSteps({ outputDir: "docs/api" });
+    expect(steps).toContain("docs/api/index.md, then docs/api/*.md");
+  });
+
   it("nuxt and generic have no formatter", () => {
     expect(WIRE_FRAMEWORKS.nuxt.formatter).toBeUndefined();
     expect(WIRE_FRAMEWORKS.generic.formatter).toBeUndefined();

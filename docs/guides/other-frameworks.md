@@ -122,6 +122,7 @@ Then select your framework:
 | **Vocs**               | `@graphql-markdown/formatters/vocs`       | [Guide](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/formatters/src/vocs/README.md)       |
 | **HonKit**             | `@graphql-markdown/formatters/honkit`     | [Guide](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/formatters/src/honkit/README.md)     |
 | **Docsify**            | `@graphql-markdown/formatters/docsify`    | [Guide](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/formatters/src/docsify/README.md)    |
+| **YARD**               | `@graphql-markdown/formatters/yard`       | [Guide](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/formatters/src/yard/README.md)       |
 | **Hugo**               | `@graphql-markdown/formatters/hugo`       | [Guide](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/formatters/src/hugo/README.md)       |
 | **Zola**               | `@graphql-markdown/formatters/zola`       | [Guide](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/formatters/src/zola/README.md)       |
 | **MkDocs**             | `@graphql-markdown/formatters/mkdocs`     | [Guide](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/formatters/src/mkdocs/README.md)     |

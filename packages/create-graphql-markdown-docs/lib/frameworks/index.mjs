@@ -12,6 +12,7 @@ import {
   mkdocs,
   starlight,
   vocs,
+  yard,
   zola,
 } from "./presets.mjs";
 
@@ -51,6 +52,7 @@ export const WIRE_FRAMEWORKS = {
   mkdocs,
   docfx,
   mdbook,
+  yard,
   nuxt,
   mdx,
   zola,

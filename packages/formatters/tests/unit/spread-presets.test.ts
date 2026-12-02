@@ -9,6 +9,7 @@ import * as mdx from "../../src/mdx";
 import * as mkdocs from "../../src/mkdocs";
 import * as starlight from "../../src/starlight";
 import * as vocs from "../../src/vocs";
+import * as yard from "../../src/yard";
 
 const presets = {
   docfx,
@@ -22,6 +23,7 @@ const presets = {
   mkdocs,
   starlight,
   vocs,
+  yard,
 };
 
 const meta = {

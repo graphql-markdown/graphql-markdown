@@ -57,6 +57,7 @@ Each formatter has its own setup guide:
 | Hugo               | `@graphql-markdown/formatters/hugo`       | [Guide](src/hugo/README.md)       |
 | Zola               | `@graphql-markdown/formatters/zola`       | [Guide](src/zola/README.md)       |
 | mdBook             | `@graphql-markdown/formatters/mdbook`     | [Guide](src/mdbook/README.md)     |
+| YARD               | `@graphql-markdown/formatters/yard`       | [Guide](src/yard/README.md)       |
 | Generic MDX        | `@graphql-markdown/formatters/mdx`        | [Guide](src/mdx/README.md)        |
 | MkDocs             | `@graphql-markdown/formatters/mkdocs`     | [Guide](src/mkdocs/README.md)     |
 | Next.js + Fumadocs | `@graphql-markdown/formatters/fumadocs`   | [Guide](src/fumadocs/README.md)   |
