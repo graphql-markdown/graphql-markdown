@@ -214,13 +214,14 @@ export const toYardMarkdown = (content: string): string => {
   return content
     .split("\n")
     .map((line) => {
-      const match = /^(\s*)(`{3,}|~{3,})(.*)$/.exec(line);
+      const match = /^([ \t]*)(`{3,}|~{3,})/.exec(line);
+      const info = match ? line.slice(match[0].length).trim() : "";
 
       if (fence) {
         if (
           match?.[2].startsWith(fence.char) === true &&
           match[2].length >= fence.length &&
-          match[3].trim() === ""
+          info === ""
         ) {
           const backtick = match[2].startsWith("`");
           fence = null;
@@ -232,17 +233,13 @@ export const toYardMarkdown = (content: string): string => {
       if (match) {
         fence = { char: match[2][0], length: match[2].length };
         if (match[2].startsWith("`")) {
-          const lang = match[3].trim();
-          return `${match[1]}~~~${lang ? ` ${lang}` : ""}`;
+          const language = info ? ` ${info}` : "";
+          return `${match[1]}~~~${language}`;
         }
         return line;
       }
 
-      const heading = /^(#{3,6})(\s.*)$/.exec(line);
-      if (heading) {
-        return `${heading[1].slice(1)}${heading[2]}`;
-      }
-      return line;
+      return /^#{3,6}\s/.test(line) ? line.slice(1) : line;
     })
     .join("\n");
 };
@@ -389,7 +386,9 @@ export const afterRenderFilesHook: RenderFilesHook = async (
     .filter((category) => {
       return !known.includes(category);
     })
-    .sort();
+    .sort((a, b) => {
+      return a.localeCompare(b);
+    });
 
   const lines: string[] = [
     "<!--",

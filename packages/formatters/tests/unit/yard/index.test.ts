@@ -206,12 +206,7 @@ describe("toYardMarkdown", () => {
       toYardMarkdown(
         "# T\n## S\n### Fields\n###### Deep\n```\n### x\n```\n#### y",
       ),
-    ).toBe(
-      "# T\n## S\n## Fields\n##### Deep\n~~~\n### x\n~~~\n### y".replace(
-        "### y",
-        "### y",
-      ),
-    );
+    ).toBe("# T\n## S\n## Fields\n##### Deep\n~~~\n### x\n~~~\n### y");
   });
 
   test("a different fence inside a fence does not close it", () => {
