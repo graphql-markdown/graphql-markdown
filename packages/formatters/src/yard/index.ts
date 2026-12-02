@@ -209,39 +209,58 @@ export {
  * @returns The converted content
  */
 export const toYardMarkdown = (content: string): string => {
-  let fence: { char: string; length: number } | null = null;
+  const lines = content.split("\n");
+  const fenceOf = (line: string): Maybe<RegExpExecArray> => {
+    return /^([ \t]*)(`{3,}|~{3,})/.exec(line);
+  };
+  const isClosing = (
+    line: string,
+    fence: { char: string; length: number },
+  ): boolean => {
+    const match = fenceOf(line);
+    return (
+      match?.[2].startsWith(fence.char) === true &&
+      match[2].length >= fence.length &&
+      line.slice(match[0].length).trim() === ""
+    );
+  };
 
-  return content
-    .split("\n")
-    .map((line) => {
-      const match = /^([ \t]*)(`{3,}|~{3,})/.exec(line);
-      const info = match ? line.slice(match[0].length).trim() : "";
-
-      if (fence) {
-        if (
-          match?.[2].startsWith(fence.char) === true &&
-          match[2].length >= fence.length &&
-          info === ""
-        ) {
-          const backtick = match[2].startsWith("`");
-          fence = null;
-          return backtick ? `${match[1]}~~~` : line;
-        }
-        return line;
+  let index = 0;
+  while (index < lines.length) {
+    const match = fenceOf(lines[index]);
+    if (!match) {
+      if (/^#{3,6}\s/.test(lines[index])) {
+        lines[index] = lines[index].slice(1);
       }
+      index += 1;
+      continue;
+    }
 
-      if (match) {
-        fence = { char: match[2][0], length: match[2].length };
-        if (match[2].startsWith("`")) {
-          const language = info ? ` ${info}` : "";
-          return `${match[1]}~~~${language}`;
-        }
-        return line;
+    const fence = { char: match[2][0], length: match[2].length };
+    let close = index + 1;
+    while (close < lines.length && !isClosing(lines[close], fence)) {
+      close += 1;
+    }
+
+    if (fence.char === "`") {
+      // kramdown closes a `~~~` fence on any line of at least as many
+      // tildes: the new fence must be longer than every tilde run inside.
+      const longest = lines.slice(index + 1, close).reduce((max, line) => {
+        const run = /^[ \t]*(~+)/.exec(line)?.[1].length ?? 0;
+        return Math.max(max, run);
+      }, 2);
+      const tildes = "~".repeat(longest + 1);
+      const info = lines[index].slice(match[0].length).trim();
+      const language = info ? ` ${info}` : "";
+      lines[index] = `${match[1]}${tildes}${language}`;
+      if (close < lines.length) {
+        lines[close] = `${fenceOf(lines[close])![1]}${tildes}`;
       }
+    }
+    index = close + 1;
+  }
 
-      return /^#{3,6}\s/.test(line) ? line.slice(1) : line;
-    })
-    .join("\n");
+  return lines.join("\n");
 };
 
 /**

@@ -195,6 +195,16 @@ describe("toYardMarkdown", () => {
     expect(toYardMarkdown("  ```\nx\n  ```")).toBe("  ~~~\nx\n  ~~~");
   });
 
+  test("uses a fence longer than the tilde runs inside the block", () => {
+    expect(toYardMarkdown("```md\na\n~~~\n~~~~ x\nb\n```\n### c")).toBe(
+      "~~~~~ md\na\n~~~\n~~~~ x\nb\n~~~~~\n## c",
+    );
+  });
+
+  test("converts an unclosed backtick fence and leaves the rest as code", () => {
+    expect(toYardMarkdown("```graphql\n### a")).toBe("~~~ graphql\n### a");
+  });
+
   test("tracks existing ~~~ fences", () => {
     expect(toYardMarkdown("~~~ json\n### a\n~~~\n### b")).toBe(
       "~~~ json\n### a\n~~~\n## b",
