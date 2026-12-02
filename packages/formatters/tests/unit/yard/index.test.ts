@@ -20,7 +20,6 @@ import {
   mdxExtension,
   pageSection,
   toYardMarkdown,
-  YARD_LAYOUT_IDS,
   yardPageName,
 } from "../../../src/yard";
 
@@ -69,16 +68,12 @@ describe("formatMDXFrontmatter", () => {
 });
 
 describe("formatMDXTitle", () => {
-  test("renders a level 1 heading", () => {
-    expect(formatMDXTitle("User")).toBe("# User");
-  });
-
-  test.each(YARD_LAYOUT_IDS)("uses an html heading for %s", (id) => {
-    expect(formatMDXTitle(id)).toBe(`<h1 id="${id}-page">${id}</h1>`);
-  });
-
-  test("keeps the title case in the html heading", () => {
-    expect(formatMDXTitle("Search")).toBe('<h1 id="search-page">Search</h1>');
+  test.each([
+    ["User", '<h1 id="user-page">User</h1>'],
+    ["ProjectEvent", '<h1 id="project-event-page">ProjectEvent</h1>'],
+    ["search", '<h1 id="search-page">search</h1>'],
+  ])("renders %s as an html heading with a -page id", (title, heading) => {
+    expect(formatMDXTitle(title)).toBe(heading);
   });
 });
 

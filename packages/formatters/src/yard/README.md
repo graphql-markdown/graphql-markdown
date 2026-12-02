@@ -68,7 +68,7 @@ Link to a generated page from a Ruby docstring with:
 - **YARD links**: internal links become `file.<basename>.html` (anchors are kept, external links are unchanged)
 - **kramdown fences**: backtick fences become `~~~ lang` fences, the only fence kramdown's own syntax knows (backticks render as inline code)
 - **Heading levels**: headings are raised one level so YARD's table of contents has no empty level
-- **Safe titles**: titles such as `search` are rendered as `<h1 id="search-page">`, since kramdown would reuse the id of YARD's mobile search box, hidden on wide screens
+- **Safe titles**: every title is an `<h1 id="<name>-page">` heading. kramdown would give `# search` the id of YARD's mobile menu button (`#search`), which YARD's stylesheet hides on wide screens, so no page name can clash with YARD's layout ids
 - **YARD notes**: badges and admonitions use YARD's own `note` styles (`deprecated`, `todo`) with `markdown="1"` blocks
 - **Index page**: `index.md` lists every generated page by category
 - **Flat hierarchy**: set by an `afterConfigBuildHook`, so page names stay unique once YARD flattens them

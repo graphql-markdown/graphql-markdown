@@ -40,6 +40,7 @@ import {
   firstUppercase,
   MARKDOWN_EOL,
   MARKDOWN_EOP,
+  slugify,
 } from "@graphql-markdown/utils";
 import {
   formatMDXBullet,
@@ -51,26 +52,6 @@ import { rewriteRenderedPage, writeOutput } from "../output.ts";
 
 /** File extension used for generated pages. */
 export const mdxExtension = ".md" as const;
-
-/**
- * Element ids YARD's own layout uses. A kramdown heading with one of these
- * names would get a clashing id.
- */
-export const YARD_LAYOUT_IDS = [
-  "content",
-  "filecontents",
-  "footer",
-  "full_list",
-  "header",
-  "listing",
-  "main",
-  "main_progress",
-  "menu",
-  "nav",
-  "resizer",
-  "search",
-  "toc",
-] as const;
 
 /**
  * Turns the front matter title into a YARD `# @title` metadata comment.
@@ -93,21 +74,18 @@ export const formatMDXFrontmatter = (
 };
 
 /**
- * Formats the page title as a level 1 heading.
+ * Formats the page title as an HTML level 1 heading with a `<name>-page` id.
  *
- * Titles matching an element id of YARD's layout (e.g. `search`) are rendered
- * as an HTML heading with a distinct id: kramdown would give `# search` the id
- * `search`, the id of YARD's mobile search box, which YARD hides on wide
- * screens, so the title would disappear.
+ * kramdown would give `# search` the id `search`, which is also the id of
+ * YARD's mobile menu button: YARD's stylesheet hides `#search` on wide screens
+ * and moves it to the top right corner otherwise, so the title would disappear.
+ * Every title gets the same suffixed id, so no page name can clash with YARD's
+ * layout (`menu`, `footer`, `toc`, …).
  * @param title - The page title
- * @returns The title heading
+ * @returns The `<h1 id="<name>-page">` heading
  */
 export const formatMDXTitle = (title: string): MDXString => {
-  const lower = title.toLowerCase();
-  if ((YARD_LAYOUT_IDS as readonly string[]).includes(lower)) {
-    return `<h1 id="${lower}-page">${title}</h1>` as MDXString;
-  }
-  return `# ${title}` as MDXString;
+  return `<h1 id="${slugify(title)}-page">${title}</h1>` as MDXString;
 };
 
 /**

@@ -25,7 +25,7 @@ YARD:
 const afterRenderFilesHook: RenderFilesHook;
 ```
 
-Defined in: yard/index.ts:402
+Defined in: yard/index.ts:380
 
 Writes `index.md`, the entry page listing every generated page.
 
@@ -43,7 +43,7 @@ Hook event with `outputDir`, `pages` and `outputAdapter`
 const afterRenderTypeEntitiesHook: RenderTypeEntitiesHook;
 ```
 
-Defined in: yard/index.ts:298
+Defined in: yard/index.ts:276
 
 Rewrites each rendered page for kramdown (see [toYardMarkdown](#toyardmarkdown)).
 
@@ -55,36 +55,9 @@ Rewrites each rendered page for kramdown (see [toYardMarkdown](#toyardmarkdown))
 const mdxExtension: ".md";
 ```
 
-Defined in: yard/index.ts:53
+Defined in: yard/index.ts:54
 
 File extension used for generated pages.
-
----
-
-### YARD\_LAYOUT\_IDS
-
-```ts
-const YARD_LAYOUT_IDS: readonly [
-  "content",
-  "filecontents",
-  "footer",
-  "full_list",
-  "header",
-  "listing",
-  "main",
-  "main_progress",
-  "menu",
-  "nav",
-  "resizer",
-  "search",
-  "toc",
-];
-```
-
-Defined in: yard/index.ts:59
-
-Element ids YARD's own layout uses. A kramdown heading with one of these
-names would get a clashing id.
 
 ## Functions
 
@@ -94,7 +67,7 @@ names would get a clashing id.
 function afterConfigBuildHook(event): void;
 ```
 
-Defined in: yard/index.ts:318
+Defined in: yard/index.ts:296
 
 Switches the run to the flat hierarchy.
 
@@ -128,7 +101,7 @@ Config build event, whose `data.config` is the resolved configuration
 function createMDXFormatter(_meta?): Formatter;
 ```
 
-Defined in: yard/index.ts:350
+Defined in: yard/index.ts:328
 
 Creates a YARD formatter.
 
@@ -154,7 +127,7 @@ A complete Formatter implementation for YARD output
 function formatMDXAdmonition(admonition, _meta): MDXString;
 ```
 
-Defined in: yard/index.ts:173
+Defined in: yard/index.ts:151
 
 Formats an admonition as a YARD note block.
 `markdown="1"` makes kramdown parse the Markdown inside the `div`.
@@ -187,7 +160,7 @@ Formatted admonition string
 function formatMDXBadge(badge): MDXString;
 ```
 
-Defined in: yard/index.ts:160
+Defined in: yard/index.ts:138
 
 Formats a badge as YARD's own inline label (like `readonly`).
 
@@ -213,7 +186,7 @@ A `<span class="note title">` element, with `deprecated` when relevant
 function formatMDXDetails(option): MDXString;
 ```
 
-Defined in: yard/index.ts:203
+Defined in: yard/index.ts:181
 
 Formats a collapsible section (deprecated fields) as a bold label.
 
@@ -245,7 +218,7 @@ Bold label + split marker
 function formatMDXFrontmatter(_props, formatted): MDXString;
 ```
 
-Defined in: yard/index.ts:84
+Defined in: yard/index.ts:65
 
 Turns the front matter title into a YARD `# @title` metadata comment.
 YARD reads `# @key value` lines at the top of an extra file as metadata and
@@ -280,7 +253,7 @@ The metadata comment, or an empty string when there is no title
 function formatMDXLink(link): TypeLink;
 ```
 
-Defined in: yard/index.ts:135
+Defined in: yard/index.ts:113
 
 Turns internal links into `file.<basename>.html` links.
 External links, `#`-only links and links already in YARD form are returned
@@ -308,14 +281,15 @@ Link object with the YARD page as URL
 function formatMDXTitle(title): MDXString;
 ```
 
-Defined in: yard/index.ts:105
+Defined in: yard/index.ts:87
 
-Formats the page title as a level 1 heading.
+Formats the page title as an HTML level 1 heading with a `<name>-page` id.
 
-Titles matching an element id of YARD's layout (e.g. `search`) are rendered
-as an HTML heading with a distinct id: kramdown would give `# search` the id
-`search`, the id of YARD's mobile search box, which YARD hides on wide
-screens, so the title would disappear.
+kramdown would give `# search` the id `search`, which is also the id of
+YARD's mobile menu button: YARD's stylesheet hides `#search` on wide screens
+and moves it to the top right corner otherwise, so the title would disappear.
+Every title gets the same suffixed id, so no page name can clash with YARD's
+layout (`menu`, `footer`, `toc`, …).
 
 #### Parameters
 
@@ -329,7 +303,7 @@ The page title
 
 `MDXString`
 
-The title heading
+The `<h1 id="<name>-page">` heading
 
 ---
 
@@ -339,7 +313,7 @@ The title heading
 function pageSection(category, filePath): string;
 ```
 
-Defined in: yard/index.ts:387
+Defined in: yard/index.ts:365
 
 Returns the index section of a page.
 
@@ -374,7 +348,7 @@ The section title, such as `Queries`
 function toYardMarkdown(content): string;
 ```
 
-Defined in: yard/index.ts:267
+Defined in: yard/index.ts:245
 
 Converts generated Markdown to what YARD's kramdown renders correctly.
 
@@ -405,7 +379,7 @@ The converted content
 function yardPageName(path): string;
 ```
 
-Defined in: yard/index.ts:119
+Defined in: yard/index.ts:97
 
 Returns the name YARD gives an extra file.
 YARD writes every extra file at the site root as `file.<basename>.html`.
