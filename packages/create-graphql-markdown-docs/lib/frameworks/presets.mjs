@@ -149,8 +149,8 @@ export const yard = {
   links: "relative",
   contentRoot: "docs",
   outputHint: "YARD reads extra files listed after `-` in .yardopts",
-  nextSteps: () =>
-    "List the pages in .yardopts after a `-` line (docs/graphql/index.md, docs/graphql/*.md).",
+  nextSteps: ({ outputDir }) =>
+    `List the pages in .yardopts after a \`-\` line: ${outputDir}/index.md, then ${outputDir}/*.md.`,
 };
 
 /** Zola preset. */
