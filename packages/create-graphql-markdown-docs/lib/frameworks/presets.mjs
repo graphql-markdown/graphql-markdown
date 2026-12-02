@@ -150,7 +150,7 @@ export const yard = {
   contentRoot: "docs",
   outputHint: "YARD reads extra files listed after `-` in .yardopts",
   nextSteps: () =>
-    'Set printTypeOptions.hierarchy to "flat" so page names stay unique, then list the pages in .yardopts after a `-` line (docs/graphql/index.md, docs/graphql/*.md).',
+    "List the pages in .yardopts after a `-` line (docs/graphql/index.md, docs/graphql/*.md).",
 };
 
 /** Zola preset. */

@@ -226,7 +226,7 @@
       },
       {
         "from": "formatters",
-        "allow": ["helpers", "types", "utils"],
+        "allow": ["helpers", "logger", "types", "utils"],
       },
       {
         "from": "graphql",

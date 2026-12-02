@@ -10,16 +10,15 @@
  * - internal links point to `file.<name>.html`, where YARD writes extra files;
  * - code fences use `~~~`, the only fence kramdown's own syntax knows;
  * - headings are raised one level so the table of contents has no empty level;
- * - recommended with `printTypeOptions: { hierarchy: "flat" }`: YARD names each
- *   page after its file basename only, and the flat hierarchy prefixes the kind
- *   (`objects-user.md`), so names stay unique;
+ * - the flat hierarchy is always used: YARD names each page after its file
+ *   basename only, and the flat hierarchy prefixes the kind (`objects-user.md`),
+ *   so names stay unique;
  * - an `index.md` page listing every generated page is written at the end.
  *
  * @packageDocumentation
  */
 
-import { join, relative } from "node:path";
-import process from "node:process";
+import { join } from "node:path";
 
 import type {
   AdmonitionType,
@@ -35,6 +34,7 @@ import type {
   TypeLink,
 } from "@graphql-markdown/types";
 import { extractFrontmatterTitle } from "@graphql-markdown/helpers";
+import { log, LogLevel } from "@graphql-markdown/logger";
 import {
   firstUppercase,
   MARKDOWN_EOL,
@@ -257,6 +257,47 @@ export const afterRenderTypeEntitiesHook: RenderTypeEntitiesHook = async (
 };
 
 /**
+ * Switches the run to the flat hierarchy.
+ *
+ * YARD writes every extra file at the site root as `file.<basename>.html`, so
+ * the folders of the `api` and `entity` hierarchies are lost and pages of
+ * different kinds collide (the query `user` and the type `User` both become
+ * `file.user.html`). The flat hierarchy prefixes each page with its kind
+ * (`queries-user.md`, `objects-user.md`) and builds matching links.
+ *
+ * A warning is logged when another hierarchy was configured. The resolved
+ * config cannot tell an explicit `api` from the default, so only a hierarchy
+ * other than a plain `api` is reported.
+ * @param event - Config build event, whose `data.config` is the resolved configuration
+ */
+export const afterConfigBuildHook = async (event: unknown): Promise<void> => {
+  const { config } = (
+    event as {
+      data: {
+        config: { printTypeOptions?: Record<string, unknown> };
+      };
+    }
+  ).data;
+
+  const hierarchy = config.printTypeOptions?.hierarchy as
+    Record<string, Maybe<Record<string, unknown>>> | undefined;
+  const [configured] = Object.keys(hierarchy ?? {});
+  const isDefault =
+    configured === "api" && Object.keys(hierarchy?.api ?? {}).length === 0;
+  if (configured && configured !== "flat" && !isDefault) {
+    log(
+      `The YARD formatter uses the flat hierarchy: printTypeOptions.hierarchy "${configured}" is ignored. YARD writes every page at the site root, where pages of different kinds would share a name.`,
+      LogLevel.warn,
+    );
+  }
+
+  config.printTypeOptions = {
+    ...config.printTypeOptions,
+    hierarchy: { flat: {} },
+  };
+};
+
+/**
  * Creates a YARD formatter.
  * @param _meta - Unused metadata parameter
  * @returns A complete {@link Formatter} implementation for YARD output
@@ -310,28 +351,7 @@ export const pageSection = (category: string, filePath: string): string => {
 };
 
 /**
- * Finds pages YARD would write to the same `file.<basename>.html`.
- * Names are compared case-insensitively.
- * @param paths - Page file paths
- * @returns Map from each shared basename to the paths using it
- */
-export const findNameCollisions = (paths: string[]): Map<string, string[]> => {
-  const byName = new Map<string, string[]>();
-  for (const path of paths) {
-    const name = yardPageName(path).slice("file.".length, -".html".length);
-    const key = name.toLowerCase();
-    byName.set(key, [...(byName.get(key) ?? []), path]);
-  }
-  return new Map(
-    [...byName].filter(([, group]) => {
-      return group.length > 1;
-    }),
-  );
-};
-
-/**
- * Writes `index.md`, the entry page listing every generated page, and warns
- * about pages whose names collide once YARD flattens them.
+ * Writes `index.md`, the entry page listing every generated page.
  * @param event - Hook event with `outputDir`, `pages` and `outputAdapter`
  */
 export const afterRenderFilesHook: RenderFilesHook = async (
@@ -395,17 +415,4 @@ export const afterRenderFilesHook: RenderFilesHook = async (
     lines.join(MARKDOWN_EOL),
     outputAdapter,
   );
-
-  const relPaths = [
-    ...allPages.map(({ filePath }) => {
-      return relative(outputDir, filePath).replaceAll("\\", "/");
-    }),
-    "index.md",
-  ];
-  for (const [name, group] of findNameCollisions(relPaths)) {
-    process.emitWarning(
-      `YARD writes every extra file as file.<basename>.html: "${name}" is used by ${group.join(", ")}; only one page is kept. Rename or exclude one of them, or set printTypeOptions.hierarchy to "flat" so pages are named after their kind (see the yard formatter README).`,
-      { code: "GRAPHQL_MARKDOWN_YARD_NAME_COLLISION" },
-    );
-  }
 };

@@ -18,7 +18,6 @@ await runGraphQLMarkdown({
   rootPath: "./docs",
   baseURL: "graphql",
   homepage: false,
-  printTypeOptions: { hierarchy: "flat" },
   formatter: "@graphql-markdown/formatters/yard",
 });
 ```
@@ -34,14 +33,12 @@ extensions:
     rootPath: ./docs
     baseURL: graphql
     homepage: false
-    printTypeOptions:
-      hierarchy: flat
     formatter: "@graphql-markdown/formatters/yard"
 ```
 
 `homepage: false` because the preset writes its own `graphql/index.md`.
 
-`hierarchy: flat` is recommended: YARD names each page after its file basename only (`file.<basename>.html`), and the flat hierarchy prefixes the kind to every page (`objects-user.md`, `queries-user.md`), so names stay unique.
+The preset always uses the flat hierarchy (`printTypeOptions.hierarchy: flat`). YARD names each page after its file basename only (`file.<basename>.html`), so with folders the query `user` and the type `User` would both become `file.user.html`. The flat hierarchy prefixes the kind to every page (`queries-user.md`, `objects-user.md`), so names stay unique. A warning is logged when another hierarchy is configured.
 
 ## YARD setup
 
@@ -74,11 +71,10 @@ Link to a generated page from a Ruby docstring with:
 - **Safe titles**: titles such as `search` are rendered as `<h1 id="search-page">`, since kramdown would reuse the id of YARD's mobile search box, hidden on wide screens
 - **YARD notes**: badges and admonitions use YARD's own `note` styles (`deprecated`, `todo`) with `markdown="1"` blocks
 - **Index page**: `index.md` lists every generated page by category
-- **Collision warning**: pages that YARD would write to the same `file.<basename>.html` are reported once per name
+- **Flat hierarchy**: set by an `afterConfigBuildHook`, so page names stay unique once YARD flattens them
 
 ## Limitations
 
-- **Page names**: with the `api` or `entity` hierarchies, pages of different kinds can share a name (a query `user` and a type `User`), and YARD keeps only one. The preset warns; use the `flat` hierarchy.
 - **Syntax highlighting**: YARD only highlights Ruby. The demo adds GraphQL and JSON highlighters in [syntax_highlight.rb](https://github.com/graphql-markdown/demo-yard/blob/main/yard/syntax_highlight.rb).
 - **Other Markdown providers** (redcarpet, commonmarker): `~~~` fences work, but `markdown="1"` notices are kramdown-only.
 

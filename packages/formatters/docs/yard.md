@@ -12,9 +12,9 @@ adapts the output to YARD:
 - internal links point to `file.<name>.html`, where YARD writes extra files;
 - code fences use `~~~`, the only fence kramdown's own syntax knows;
 - headings are raised one level so the table of contents has no empty level;
-- recommended with `printTypeOptions: { hierarchy: "flat" }`: YARD names each
-  page after its file basename only, and the flat hierarchy prefixes the kind
-  (`objects-user.md`), so names stay unique;
+- the flat hierarchy is always used: YARD names each page after its file
+  basename only, and the flat hierarchy prefixes the kind (`objects-user.md`),
+  so names stay unique;
 - an `index.md` page listing every generated page is written at the end.
 
 ## Variables
@@ -25,10 +25,9 @@ adapts the output to YARD:
 const afterRenderFilesHook: RenderFilesHook;
 ```
 
-Defined in: yard/index.ts:317
+Defined in: yard/index.ts:357
 
-Writes `index.md`, the entry page listing every generated page, and warns
-about pages whose names collide once YARD flattens them.
+Writes `index.md`, the entry page listing every generated page.
 
 #### Param
 
@@ -89,13 +88,47 @@ names would get a clashing id.
 
 ## Functions
 
+### afterConfigBuildHook()
+
+```ts
+function afterConfigBuildHook(event): Promise<void>;
+```
+
+Defined in: yard/index.ts:273
+
+Switches the run to the flat hierarchy.
+
+YARD writes every extra file at the site root as `file.<basename>.html`, so
+the folders of the `api` and `entity` hierarchies are lost and pages of
+different kinds collide (the query `user` and the type `User` both become
+`file.user.html`). The flat hierarchy prefixes each page with its kind
+(`queries-user.md`, `objects-user.md`) and builds matching links.
+
+A warning is logged when another hierarchy was configured. The resolved
+config cannot tell an explicit `api` from the default, so only a hierarchy
+other than a plain `api` is reported.
+
+#### Parameters
+
+##### event
+
+`unknown`
+
+Config build event, whose `data.config` is the resolved configuration
+
+#### Returns
+
+`Promise`&lt;`void`&gt;
+
+---
+
 ### createMDXFormatter()
 
 ```ts
 function createMDXFormatter(_meta?): Formatter;
 ```
 
-Defined in: yard/index.ts:264
+Defined in: yard/index.ts:305
 
 Creates a YARD formatter.
 
@@ -112,33 +145,6 @@ Unused metadata parameter
 `Formatter`
 
 A complete Formatter implementation for YARD output
-
----
-
-### findNameCollisions()
-
-```ts
-function findNameCollisions(paths): Map<string, string[]>;
-```
-
-Defined in: yard/index.ts:298
-
-Finds pages YARD would write to the same `file.<basename>.html`.
-Names are compared case-insensitively.
-
-#### Parameters
-
-##### paths
-
-`string`[]
-
-Page file paths
-
-#### Returns
-
-`Map`&lt;`string`, `string`[]&gt;
-
-Map from each shared basename to the paths using it
 
 ---
 
@@ -292,6 +298,41 @@ The page title
 `MDXString`
 
 The title heading
+
+---
+
+### pageSection()
+
+```ts
+function pageSection(category, filePath): string;
+```
+
+Defined in: yard/index.ts:342
+
+Returns the index section of a page.
+
+With `hierarchy: "flat"` every page has the category `schema`, and the kind
+is the file name prefix (`queries-search.md`), as the renderer writes it.
+
+#### Parameters
+
+##### category
+
+`string`
+
+Category of the page, as given by the renderer
+
+##### filePath
+
+`string`
+
+Path of the page
+
+#### Returns
+
+`string`
+
+The section title, such as `Queries`
 
 ---
 

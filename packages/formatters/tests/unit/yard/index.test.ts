@@ -1,10 +1,12 @@
 import { join } from "node:path";
 
+import { log } from "@graphql-markdown/logger";
+
 import {
+  afterConfigBuildHook,
   afterRenderFilesHook,
   afterRenderTypeEntitiesHook,
   createMDXFormatter,
-  findNameCollisions,
   formatMDXAdmonition,
   formatMDXBadge,
   formatMDXBullet,
@@ -21,6 +23,13 @@ import {
   YARD_LAYOUT_IDS,
   yardPageName,
 } from "../../../src/yard";
+
+vi.mock("@graphql-markdown/logger", () => {
+  return {
+    log: vi.fn(),
+    LogLevel: { warn: "warn" },
+  };
+});
 
 const createAdapter = (existing: Record<string, string> = {}) => {
   const files: Record<string, string> = { ...existing };
@@ -234,40 +243,11 @@ describe("afterRenderTypeEntitiesHook", () => {
   });
 });
 
-describe("findNameCollisions", () => {
-  test("groups paths sharing a basename, case-insensitively", () => {
-    const result = findNameCollisions([
-      "operations/queries/user.md",
-      "types/objects/User.md",
-      "types/objects/other.md",
-    ]);
-    expect([...result.keys()]).toEqual(["user"]);
-    expect(result.get("user")).toEqual([
-      "operations/queries/user.md",
-      "types/objects/User.md",
-    ]);
-  });
-
-  test("returns an empty map without collisions", () => {
-    expect(findNameCollisions(["a/x.md", "b/y.md"]).size).toBe(0);
-  });
-});
-
 describe("afterRenderFilesHook", () => {
   const outputDir = join("/out", "graphql");
   const page = (category: string, name: string, path: string) => {
     return { category, name, filePath: join(outputDir, path) };
   };
-  let warn: ReturnType<typeof vi.spyOn>;
-
-  beforeEach(() => {
-    warn = vi.spyOn(process, "emitWarning").mockImplementation(() => {});
-  });
-
-  afterEach(() => {
-    warn.mockRestore();
-  });
-
   test("writes index.md with ordered, sorted sections", async () => {
     const { adapter, files } = createAdapter();
     await afterRenderFilesHook({
@@ -313,36 +293,9 @@ describe("afterRenderFilesHook", () => {
         "",
       ].join("\n"),
     );
-    expect(warn).not.toHaveBeenCalled();
   });
 
-  test("warns once per colliding name", async () => {
-    const { adapter } = createAdapter();
-    await afterRenderFilesHook({
-      data: {
-        outputDir,
-        outputAdapter: adapter,
-        pages: [
-          [
-            page("Queries", "user", "operations/queries/user.md"),
-            page("Objects", "User", "types/objects/user.md"),
-            page("Objects", "Folder", "types/objects/folder.md"),
-            page("Queries", "folder", "operations/queries/folder.md"),
-          ],
-        ],
-      },
-    } as never);
-
-    expect(warn).toHaveBeenCalledTimes(2);
-    expect(warn).toHaveBeenCalledWith(
-      expect.stringContaining(
-        '"user" is used by operations/queries/user.md, types/objects/user.md',
-      ),
-      { code: "GRAPHQL_MARKDOWN_YARD_NAME_COLLISION" },
-    );
-  });
-
-  test("flat-style page names produce no warning", async () => {
+  test("groups flat pages by the kind in their name", async () => {
     const { adapter, files } = createAdapter();
     await afterRenderFilesHook({
       data: {
@@ -357,7 +310,6 @@ describe("afterRenderFilesHook", () => {
         ],
       },
     } as never);
-    expect(warn).not.toHaveBeenCalled();
     const index = files[join(outputDir, "index.md")];
     expect(index).toContain(
       "## Queries\n\n- [`folder`](file.queries-folder.html)",
@@ -369,18 +321,6 @@ describe("afterRenderFilesHook", () => {
     expect(index.indexOf("## Queries")).toBeLessThan(
       index.indexOf("## Objects"),
     );
-  });
-
-  test("warns when a page collides with the generated index", async () => {
-    const { adapter } = createAdapter();
-    await afterRenderFilesHook({
-      data: {
-        outputDir,
-        outputAdapter: adapter,
-        pages: [[page("Objects", "Index", "types/objects/index.md")]],
-      },
-    } as never);
-    expect(warn).toHaveBeenCalledTimes(1);
   });
 
   test("ignores non-object pages", async () => {
@@ -426,5 +366,49 @@ describe("pageSection", () => {
 
   test("falls back to the category", () => {
     expect(pageSection("schema", "/out/custom.md")).toBe("schema");
+  });
+});
+
+describe("afterConfigBuildHook", () => {
+  beforeEach(() => {
+    vi.mocked(log).mockClear();
+  });
+
+  test("switches the default hierarchy to flat silently, keeping other print options", async () => {
+    const config = {
+      printTypeOptions: { hierarchy: { api: {} }, codeSection: false },
+    };
+    await afterConfigBuildHook({ data: { config } });
+    expect(config.printTypeOptions).toEqual({
+      hierarchy: { flat: {} },
+      codeSection: false,
+    });
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  test("warns when another hierarchy was configured", async () => {
+    const config = {
+      printTypeOptions: { hierarchy: { entity: { User: ["posts"] } } },
+    };
+    await afterConfigBuildHook({ data: { config } });
+    expect(config.printTypeOptions).toEqual({ hierarchy: { flat: {} } });
+    expect(log).toHaveBeenCalledTimes(1);
+    expect(log).toHaveBeenCalledWith(
+      expect.stringContaining('printTypeOptions.hierarchy "entity" is ignored'),
+      "warn",
+    );
+  });
+
+  test("does not warn when flat is already set", async () => {
+    const config = { printTypeOptions: { hierarchy: { flat: {} } } };
+    await afterConfigBuildHook({ data: { config } });
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  test("sets print options when there are none", async () => {
+    const config: { printTypeOptions?: Record<string, unknown> } = {};
+    await afterConfigBuildHook({ data: { config } });
+    expect(config.printTypeOptions).toEqual({ hierarchy: { flat: {} } });
+    expect(log).not.toHaveBeenCalled();
   });
 });
