@@ -47,7 +47,7 @@ const DEMOS = [
     waitFor: ".markdown-section h1",
   },
   { id: "demo-pelican", page: "graphql/types/objects/project/" },
-  { id: "demo-yard", page: "file.graphql-types-objects-project.html" },
+  { id: "demo-yard", page: "file.objects-project.html" },
   // Served by its own Cloudflare Worker, not under graphql-markdown.dev.
   {
     id: "demo-astro-r2",
