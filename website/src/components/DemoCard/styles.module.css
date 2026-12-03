@@ -27,6 +27,12 @@
   margin-top: 0;
 }
 
+/* The details list stacks by the column's width in rem, so it also stacks
+   when the text is zoomed, not only on narrow screens. */
+.body {
+  container-type: inline-size;
+}
+
 /* The heading with the main framework's logo before it. */
 .title {
   display: flex;
@@ -92,19 +98,16 @@
   background: none;
   font-size: 0.8rem;
   color: inherit !important;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .metaLink {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  max-width: 100%;
   font-weight: 500;
   color: var(--ifm-color-emphasis-900) !important;
   text-decoration: underline !important;
   text-decoration-color: var(--ifm-color-emphasis-300) !important;
   text-underline-offset: 0.2em;
+  overflow-wrap: break-word;
   transition: text-decoration-color var(--ifm-transition-fast) ease;
 }
 
@@ -112,9 +115,16 @@
   text-decoration-color: currentcolor !important;
 }
 
+/* The external-link icon after the text, the framework logo before it. */
 .metaLink svg {
-  flex: none;
+  margin-left: 0.25rem;
+  vertical-align: baseline;
   opacity: 0.55;
+}
+
+.metaLink > span:first-child {
+  margin-right: 0.3rem;
+  vertical-align: -0.15em;
 }
 
 /* Buttons: the site's brand green for the main action (white label, dark label
@@ -212,8 +222,11 @@
   .title > h2 {
     --ifm-h2-font-size: 1.5rem;
   }
+}
 
-  /* Labels above their values, so package names fit on one line. */
+/* Labels above their values when the text column is narrow for its text
+   size (phones, or zoomed text), so the values get the full width. */
+@container (max-width: 24rem) {
   .meta {
     grid-template-columns: minmax(0, 1fr);
     gap: 0.15rem;

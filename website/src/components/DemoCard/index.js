@@ -19,9 +19,17 @@ const MetaLink = ({ href, children }) => (
   </Link>
 );
 
+// Package names break after each "/" rather than inside a segment.
+const breakAfterSlashes = (text) =>
+  text
+    .split("/")
+    .flatMap((part, index, parts) =>
+      index < parts.length - 1 ? [part, "/", <wbr key={index} />] : [part],
+    );
+
 // Package names read as code; anything else (e.g. "Custom formatter") as text.
 const PackageName = ({ name }) =>
-  name.startsWith("@") ? <code>{name}</code> : name;
+  name.startsWith("@") ? <code>{breakAfterSlashes(name)}</code> : name;
 
 /**
  * One demo on the "Try it" page, read from `src/data/demos.json` (shared with
@@ -80,7 +88,7 @@ const DemoCard = ({ id, children }) => {
               {preset.base && (
                 <>
                   {" "}
-                  extending <code>{preset.base}</code>
+                  extending <code>{breakAfterSlashes(preset.base)}</code>
                 </>
               )}
             </span>
