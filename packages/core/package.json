@@ -114,6 +114,7 @@
   },
   "files": [
     "dist",
-    "assets"
+    "assets",
+    "!dist/**/*.map"
   ]
 }
