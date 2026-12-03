@@ -491,6 +491,10 @@ const config = {
                 label: "Vite / Vocs",
               },
               {
+                href: "https://graphql-markdown.dev/demo-yard/",
+                label: "YARD",
+              },
+              {
                 href: "https://graphql-markdown.dev/demo-zola/",
                 label: "Zola",
               },

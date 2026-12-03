@@ -78,6 +78,12 @@
     "source": "https://github.com/graphql-markdown/demo-vite-vocs"
   },
   {
+    "name": "YARD",
+    "description": "GraphQL pages as YARD extra files next to a documented Ruby client.",
+    "live": "https://graphql-markdown.dev/demo-yard/",
+    "source": "https://github.com/graphql-markdown/demo-yard"
+  },
+  {
     "name": "Zola",
     "description": "Zola sections with build-checked internal links.",
     "live": "https://graphql-markdown.dev/demo-zola/",
