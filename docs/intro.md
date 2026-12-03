@@ -20,7 +20,9 @@ import TabItem from "@theme/TabItem";
 GraphQL-Markdown turns a GraphQL schema into API documentation in two ways:
 
 - **A standalone API reference site.** Scaffold a complete site in one command with the [Nuxt theme](/docs/guides/nuxt). It shows one page per type, or the whole API as a [single three-column page](/docs/guides/nuxt#single-page-reference). You can also scaffold a Docusaurus site.
-- **Markdown and MDX for your docs framework.** Add the official Docusaurus integration to an existing site, or use the CLI with formatter presets for Hugo, MkDocs, DocFX, mdBook, and other ecosystems.
+- **Markdown and MDX for your docs framework.** Add the official [Docusaurus integration](/docs/guides/docusaurus) to an existing site, or use the CLI with [formatter presets](/docs/guides/other-frameworks#supported-formatters) for Hugo, MkDocs, DocFX, mdBook, and other ecosystems.
+
+To see the output first, browse the [live demos](/docs/try-it) for each framework.
 
 ## Why GraphQL Markdown?
 
@@ -33,15 +35,20 @@ Managing API documentation can be time-consuming and prone to becoming outdated.
 
 ## Features
 
-- Standalone API reference site with the Nuxt theme, multi-page or single-page
-- Easy set up and customizable output
-- Full cross-linking between types with visual relationship hierarchy
-- MDX output fully customizable using your own components
-- Extensible lifecycle hooks and events system
-- Any schema loader compatible with `@graphql-tools/load` — SDL files, remote endpoints, or code-first TS/JS schemas
-- Group types into categories using directives
-- Namespaced operations (nested query/mutation/subscription objects)
-- GraphQL config support
+- [Standalone API reference site](/docs/guides/nuxt) with the Nuxt theme, multi-page or single-page
+- [Easy set up](/docs/get-started) and customizable output
+- Full [cross-linking between types](/docs/how-it-works#output) with visual relationship hierarchy
+- MDX output fully customizable using your own components, through a [custom formatter](/docs/customize/custom-formatter)
+- Extensible [lifecycle hooks](/docs/customize/hooks) and events system
+- [Decorators](/docs/customize/decorators) that add sections, badges or text to any node of the schema
+- Any [schema loader](/docs/guides/schema-loading) compatible with `@graphql-tools/load` — SDL files, remote endpoints, or code-first TS/JS schemas
+- [Multiple schemas](/docs/guides/additional-schema) in one project
+- [Group types into categories](/docs/guides/group-by-directive) using directives
+- [Namespaced operations](/docs/guides/namespaced-operations) (nested query/mutation/subscription objects)
+- [Custom root types](/docs/guides/custom-root-types) for Query, Mutation and Subscription
+- [Markdown copies](/docs/guides/markdown-copies) of every page, for readers and LLM agents
+- [Output adapters](/docs/customize/output-adapter) to write the docs somewhere other than the filesystem, such as an object store
+- [GraphQL Config](/docs/reference/configuration) support
 
 ## Quick install
 
@@ -64,6 +71,8 @@ To add to an **existing Docusaurus** site instead:
 ```bash
 npm install @graphql-markdown/docusaurus graphql
 ```
+
+See the [Docusaurus guide](/docs/guides/docusaurus) for the plugin options.
 
 </TabItem>
 <TabItem value="formatters" label="Other frameworks">
