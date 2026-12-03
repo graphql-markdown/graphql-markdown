@@ -205,4 +205,5 @@ For frameworks not listed above, write your own formatter module. See [Custom fo
 
 Examples:
 
+- **Docus**: a custom formatter on the GraphQL-Markdown defaults. It writes a `.navigation.yml` beside each generated category so the Docus sidebar sections get a title and an icon, and renders type badges and deprecation notices as Nuxt UI components. See the [Docus demo](https://github.com/graphql-markdown/demo-docus#-project-structure) for `lib/docus-formatter.mjs` and the `app/app.css` styling.
 - **Pelican**: a custom formatter built on the `mkdocs` preset (Pelican also uses Python-Markdown). See the [Pelican demo](https://github.com/graphql-markdown/demo-pelican#using-graphql-markdown-with-pelican) for the formatter, the `pelicanconf.py` settings and a docs theme.
