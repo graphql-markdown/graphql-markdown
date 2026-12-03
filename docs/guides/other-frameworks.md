@@ -19,13 +19,13 @@ GraphQL-Markdown supports multiple documentation frameworks through formatter pr
 
 Use the path that matches your documentation stack:
 
-| If you are using...                        | Recommended path                                                                                                                                                                                                                             |
-| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Docusaurus**                             | Use the `@graphql-markdown/docusaurus` plugin when you want the official Docusaurus integration and default Docusaurus formatter behavior. See [Docusaurus recipes](/docs/guides/docusaurus) for sidebar, styling, and hook recipes.         |
-| **Nuxt**                                   | Use the `@graphql-markdown/nuxt-theme` layer (or scaffold one with `npm create graphql-markdown-docs`) for a full reference site — layout, navigation and search included, not just formatted Markdown. See [Nuxt Theme](/docs/guides/nuxt). |
-| **Hugo, MkDocs, DocFX, mdBook, or HonKit** | Use `@graphql-markdown/cli` with a formatter preset from `@graphql-markdown/formatters`. This is the main path for non-TS/JS documentation ecosystems.                                                                                       |
-| **Starlight, Fumadocs, or Vocs**           | Use `@graphql-markdown/cli` with the matching formatter preset when you already have one of these frameworks in place.                                                                                                                       |
-| **Any unsupported framework**              | Start from the closest preset or create a custom formatter module.                                                                                                                                                                           |
+| If you are using...                                             | Recommended path                                                                                                                                                                                                                             |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Docusaurus**                                                  | Use the `@graphql-markdown/docusaurus` plugin when you want the official Docusaurus integration and default Docusaurus formatter behavior. See [Docusaurus recipes](/docs/guides/docusaurus) for sidebar, styling, and hook recipes.         |
+| **Nuxt**                                                        | Use the `@graphql-markdown/nuxt-theme` layer (or scaffold one with `npm create graphql-markdown-docs`) for a full reference site — layout, navigation and search included, not just formatted Markdown. See [Nuxt Theme](/docs/guides/nuxt). |
+| **Hugo, Zola, MkDocs, DocFX, mdBook, HonKit, Docsify, or YARD** | Use `@graphql-markdown/cli` with a formatter preset from `@graphql-markdown/formatters`. This is the main path for non-TS/JS documentation ecosystems.                                                                                       |
+| **Starlight, Fumadocs, or Vocs**                                | Use `@graphql-markdown/cli` with the matching formatter preset when you already have one of these frameworks in place.                                                                                                                       |
+| **Any unsupported framework**                                   | Start from the closest preset or create a custom formatter module.                                                                                                                                                                           |
 
 The quickest way to wire any supported framework is to run `npm create graphql-markdown-docs@latest` inside your existing site. It detects the framework, asks for your schema and output folder, and writes the configuration for you. See [Add to an existing site](/docs/get-started#with-the-scaffolder-recommended).
 
@@ -114,20 +114,20 @@ bun add @graphql-markdown/formatters
 
 Then select your framework:
 
-| Framework              | Package                                   | Setup                                                                                                                |
-| ---------------------- | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| **Docusaurus**         | `@graphql-markdown/formatters/docusaurus` | [Guide](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/formatters/src/docusaurus/README.md) |
-| **Astro Starlight**    | `@graphql-markdown/formatters/starlight`  | [Guide](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/formatters/src/starlight/README.md)  |
-| **Next.js + Fumadocs** | `@graphql-markdown/formatters/fumadocs`   | [Guide](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/formatters/src/fumadocs/README.md)   |
-| **Vocs**               | `@graphql-markdown/formatters/vocs`       | [Guide](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/formatters/src/vocs/README.md)       |
-| **HonKit**             | `@graphql-markdown/formatters/honkit`     | [Guide](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/formatters/src/honkit/README.md)     |
-| **Docsify**            | `@graphql-markdown/formatters/docsify`    | [Guide](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/formatters/src/docsify/README.md)    |
-| **YARD**               | `@graphql-markdown/formatters/yard`       | [Guide](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/formatters/src/yard/README.md)       |
-| **Hugo**               | `@graphql-markdown/formatters/hugo`       | [Guide](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/formatters/src/hugo/README.md)       |
-| **Zola**               | `@graphql-markdown/formatters/zola`       | [Guide](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/formatters/src/zola/README.md)       |
-| **MkDocs**             | `@graphql-markdown/formatters/mkdocs`     | [Guide](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/formatters/src/mkdocs/README.md)     |
-| **DocFX**              | `@graphql-markdown/formatters/docfx`      | [Guide](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/formatters/src/docfx/README.md)      |
-| **mdBook**             | `@graphql-markdown/formatters/mdbook`     | [Guide](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/formatters/src/mdbook/README.md)     |
+| Framework              | Package                                   | Setup                                                                                                                | Demo                                                            |
+| ---------------------- | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| **Docusaurus**         | `@graphql-markdown/formatters/docusaurus` | [Guide](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/formatters/src/docusaurus/README.md) | [Live demo](https://graphql-markdown.dev/demo-docusaurus/)      |
+| **Astro Starlight**    | `@graphql-markdown/formatters/starlight`  | [Guide](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/formatters/src/starlight/README.md)  | [Live demo](https://graphql-markdown.dev/demo-astro-starlight/) |
+| **Next.js + Fumadocs** | `@graphql-markdown/formatters/fumadocs`   | [Guide](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/formatters/src/fumadocs/README.md)   | [Live demo](https://graphql-markdown.dev/demo-nextjs-fumadocs/) |
+| **Vocs**               | `@graphql-markdown/formatters/vocs`       | [Guide](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/formatters/src/vocs/README.md)       | [Live demo](https://graphql-markdown.dev/demo-vite-vocs/)       |
+| **HonKit**             | `@graphql-markdown/formatters/honkit`     | [Guide](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/formatters/src/honkit/README.md)     | [Live demo](https://graphql-markdown.dev/demo-honkit/)          |
+| **Docsify**            | `@graphql-markdown/formatters/docsify`    | [Guide](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/formatters/src/docsify/README.md)    | [Live demo](https://graphql-markdown.dev/demo-docsify/)         |
+| **YARD**               | `@graphql-markdown/formatters/yard`       | [Guide](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/formatters/src/yard/README.md)       | [Live demo](https://graphql-markdown.dev/demo-yard/)            |
+| **Hugo**               | `@graphql-markdown/formatters/hugo`       | [Guide](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/formatters/src/hugo/README.md)       | [Live demo](https://graphql-markdown.dev/demo-hugo/)            |
+| **Zola**               | `@graphql-markdown/formatters/zola`       | [Guide](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/formatters/src/zola/README.md)       | [Live demo](https://graphql-markdown.dev/demo-zola/)            |
+| **MkDocs**             | `@graphql-markdown/formatters/mkdocs`     | [Guide](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/formatters/src/mkdocs/README.md)     | [Live demo](https://graphql-markdown.dev/demo-mkdocs/)          |
+| **DocFX**              | `@graphql-markdown/formatters/docfx`      | [Guide](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/formatters/src/docfx/README.md)      | [Live demo](https://graphql-markdown.dev/demo-docfx/)           |
+| **mdBook**             | `@graphql-markdown/formatters/mdbook`     | [Guide](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/formatters/src/mdbook/README.md)     | [Live demo](https://graphql-markdown.dev/demo-mdbook/)          |
 
 ### Quick example
 
