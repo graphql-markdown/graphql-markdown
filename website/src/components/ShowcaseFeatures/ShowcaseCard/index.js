@@ -1,29 +1,42 @@
 import Link from "@docusaurus/Link";
-import Card from "@site/src/components/ShowcaseFeatures/Card";
-import CardHeader from "@site/src/components/ShowcaseFeatures/CardHeader";
-import CardImage from "@site/src/components/ShowcaseFeatures/CardImage";
+import useBaseUrl from "@docusaurus/useBaseUrl";
+import IconExternalLink from "@theme/Icon/ExternalLink";
+import styles from "./styles.module.css";
 
+// The site's host, without "www.", shown under its name.
+const hostname = (href) => new URL(href).hostname.replace(/^www\./, "");
+
+/**
+ * One site on the showcase page: its screenshot (static/img/showcase), framed
+ * like the "Try it" demo screenshots, with its name and host underneath. The
+ * whole card links to the site; the screenshot is decorative, as the name
+ * already labels the link.
+ */
 const ShowcaseCard = ({ name, href, image, featured }) => {
-  const cardImageUrl = `/img/showcase/${image}.png`;
-  const cardClass = featured
-    ? "showcase__card showcase__card--featured"
-    : "showcase__card";
+  const src = useBaseUrl(`/img/showcase/${image}.png`);
   return (
-    <Card shadow="tl" className={cardClass}>
-      <Link to={href}>
-        <CardHeader style={{ backgroundColor: "white" }}>
-          <div className="avatar">
-            <div className="avatar__name">{name}</div>
-          </div>
-        </CardHeader>
-        <CardImage
-          cardImageUrl={cardImageUrl}
-          alt={`${name} showcase screenshot`}
-          width={featured ? 360 : 240}
-          height={featured ? 240 : 160}
+    <Link
+      href={href}
+      className={featured ? `${styles.card} ${styles.featured}` : styles.card}
+    >
+      <span className={styles.shot}>
+        <img
+          src={src}
+          alt=""
+          width={1800}
+          height={1250}
+          loading="lazy"
+          decoding="async"
         />
-      </Link>
-    </Card>
+      </span>
+      <span className={styles.caption}>
+        <span className={styles.name}>
+          {name}
+          <IconExternalLink width={11} height={11} />
+        </span>
+        <span className={styles.host}>{hostname(href)}</span>
+      </span>
+    </Link>
   );
 };
 

@@ -126,28 +126,18 @@ div[class^="announcementBar_"] {
 
 .showcase-featured {
   display: grid;
-  grid-template-columns: repeat(3, 22rem);
-  justify-content: center;
-  gap: 1.5rem;
-  margin-bottom: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  gap: 2rem 1.5rem;
+  max-width: 72rem;
+  margin: 1.5rem auto 2.5rem;
 }
 
 .showcase-all {
   display: grid;
-  grid-template-columns: repeat(auto-fill, 15rem);
-  justify-content: center;
-  gap: 1rem;
-}
-
-.showcase__card,
-.showcase__card--featured {
-  width: auto;
-  margin: 0;
-}
-
-.showcase .card-demo,
-.showcase .card {
-  height: 100%;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  gap: 1.75rem 1.25rem;
+  max-width: 72rem;
+  margin: 1.5rem auto 3rem;
 }
 
 .npm-downloads__caption {
@@ -170,83 +160,63 @@ div[class^="announcementBar_"] {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem;
-  border: 2px dashed rgba(54, 196, 111, 0.35);
-  border-radius: var(--ifm-card-border-radius, 8px);
+  gap: 0.35rem;
+  aspect-ratio: 16 / 10;
+  border: 1px dashed var(--ifm-color-emphasis-400);
+  border-radius: var(--ifm-global-radius);
+  color: var(--ifm-color-emphasis-700) !important;
   text-decoration: none !important;
-  color: inherit !important;
-  min-height: 200px;
   transition:
-    border-color 0.2s,
-    background 0.2s;
+    border-color var(--ifm-transition-fast) ease,
+    color var(--ifm-transition-fast) ease;
 }
 
 .showcase__add-card:hover {
-  border-color: #36c46f;
-  background: rgba(54, 196, 111, 0.04);
+  border-color: var(--ifm-color-primary);
+  color: var(--ifm-color-primary) !important;
 }
 
 .showcase__add-icon {
-  font-size: 2.5rem;
+  font-size: 2rem;
   font-weight: 300;
-  color: #36c46f;
   line-height: 1;
+  color: currentcolor;
 }
 
 .showcase__add-text {
   font-size: 0.85rem;
   font-weight: 600;
-  opacity: 0.55;
-}
-
-.showcase .card__image {
-  filter: grayscale(1);
-  transition: filter 0.25s ease;
-}
-
-.showcase .card-demo:hover .card__image {
-  filter: grayscale(0);
 }
 
 .showcase-section-label {
   text-align: center;
-  font-size: 0.72rem;
-  font-weight: 700;
+  font-size: 0.7rem;
+  font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.1em;
-  opacity: 0.45;
-  padding: 0.75rem 0 0.5rem;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
-  margin-bottom: 0;
-}
-
-[data-theme="dark"] .showcase-section-label {
-  border-bottom-color: rgba(255, 255, 255, 0.08);
+  letter-spacing: 0.08em;
+  color: var(--ifm-color-emphasis-700);
+  padding: 0.75rem 0 0;
+  margin: 0;
 }
 
 .showcase-divider {
+  max-width: 72rem;
+  margin: 0 auto 1.5rem;
   border: none;
-  border-top: 1px solid rgba(0, 0, 0, 0.08);
-  margin: 1.5rem 0 0;
-}
-
-[data-theme="dark"] .showcase-divider {
-  border-top-color: rgba(255, 255, 255, 0.08);
-}
-
-@media (max-width: 1400px) {
-  .showcase-featured {
-    grid-template-columns: repeat(2, 22rem);
-  }
+  border-top: 1px solid var(--ifm-color-emphasis-200);
 }
 
 @media (max-width: 996px) {
   .showcase {
     padding: 0 1rem;
   }
+}
 
-  .showcase-featured {
-    grid-template-columns: minmax(0, 22rem);
+/* Phones: two screenshots per row, so the long list stays scannable. */
+@media (max-width: 576px) {
+  .showcase-all {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.25rem 0.75rem;
   }
 }
 

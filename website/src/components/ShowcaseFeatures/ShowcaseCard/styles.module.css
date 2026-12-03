@@ -1,0 +1,81 @@
+/* Framed like the "Try it" screenshots (src/components/DemoCard). The site-wide
+   `main a` rule forces link colour and decoration, hence `!important`. */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  min-width: 0;
+  color: inherit !important;
+  text-decoration: none !important;
+}
+
+.shot {
+  display: block;
+  overflow: hidden;
+  border: 1px solid var(--ifm-color-emphasis-200);
+  border-radius: var(--ifm-global-radius);
+  transition:
+    border-color var(--ifm-transition-fast) ease,
+    box-shadow var(--ifm-transition-fast) ease;
+}
+
+.shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  object-position: top;
+}
+
+.card:hover .shot {
+  border-color: var(--ifm-color-primary);
+  box-shadow: var(--ifm-global-shadow-md);
+}
+
+.card:focus-visible {
+  outline: none;
+}
+
+.card:focus-visible .shot {
+  outline: 2px solid var(--ifm-color-primary);
+  outline-offset: 2px;
+}
+
+.caption {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--ifm-color-emphasis-900);
+  text-underline-offset: 0.2em;
+}
+
+.name svg {
+  flex: none;
+  opacity: 0.55;
+}
+
+.featured .name {
+  font-size: 1.05rem;
+}
+
+.card:hover .name {
+  text-decoration: underline;
+}
+
+.host {
+  overflow: hidden;
+  font-size: 0.8rem;
+  color: var(--ifm-color-emphasis-700);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
