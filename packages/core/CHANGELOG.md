@@ -2,6 +2,14 @@
 
 Versions of `@graphql-markdown/core`. Each version links to the GraphQL-Markdown release that shipped it; see the [full changelog](https://github.com/graphql-markdown/graphql-markdown/blob/main/CHANGELOG.md) for everything else.
 
+## 1.28.2
+
+### Patch Changes
+
+- Updated dependencies [[`407542b`](https://github.com/graphql-markdown/graphql-markdown/commit/407542bb9418cf8fa357b9316d5d0e51ca45a979), [`d23b71b`](https://github.com/graphql-markdown/graphql-markdown/commit/d23b71bad8a9c79de4359512535239dad67d1d29), [`a219cb6`](https://github.com/graphql-markdown/graphql-markdown/commit/a219cb6a2a9d8898b8f74b17ca5d9557ad1c1781)]:
+  - @graphql-markdown/telemetry@0.2.3
+  - @graphql-markdown/printer-legacy@1.21.2
+
 ## 1.28.1
 
 ### Patch Changes

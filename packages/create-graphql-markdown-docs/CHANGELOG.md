@@ -2,6 +2,23 @@
 
 Versions of `create-graphql-markdown-docs`. Each version links to the GraphQL-Markdown release that shipped it; see the [full changelog](https://github.com/graphql-markdown/graphql-markdown/blob/main/CHANGELOG.md) for everything else.
 
+## 1.3.0
+
+### Minor Changes
+
+- [#3766](https://github.com/graphql-markdown/graphql-markdown/pull/3766) [`407542b`](https://github.com/graphql-markdown/graphql-markdown/commit/407542bb9418cf8fa357b9316d5d0e51ca45a979) - Add YARD formatter preset (`@graphql-markdown/formatters/yard`) and accept `yard` as a formatter value in CLI telemetry. The scaffolder can wire YARD projects.
+
+### Patch Changes
+
+- Update the `@graphql-markdown/*` dependency ranges of the project templates and of the markdown scaffold.
+  
+  - templates/docusaurus/package.json: @graphql-markdown/docusaurus: ^1.39.5 -> ^1.39.6
+  - templates/markdown/package.json: @graphql-markdown/cli: ^1.3.1 -> ^1.3.2
+  - templates/nuxt/package.json: @graphql-markdown/nuxt-theme: ^0.3.1 -> ^0.3.2
+  - lib/frameworks/markdown.mjs: FORMATTERS_RANGE: ^1.3.1 -> ^1.4.0
+- Updated dependencies [[`407542b`](https://github.com/graphql-markdown/graphql-markdown/commit/407542bb9418cf8fa357b9316d5d0e51ca45a979)]:
+  - @graphql-markdown/telemetry@0.2.3
+
 ## 1.2.1
 
 ### Patch Changes

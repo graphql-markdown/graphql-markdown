@@ -2,6 +2,12 @@
 
 Versions of `@graphql-markdown/telemetry`. Each version links to the GraphQL-Markdown release that shipped it; see the [full changelog](https://github.com/graphql-markdown/graphql-markdown/blob/main/CHANGELOG.md) for everything else.
 
+## 0.2.3
+
+### Patch Changes
+
+- [#3766](https://github.com/graphql-markdown/graphql-markdown/pull/3766) [`407542b`](https://github.com/graphql-markdown/graphql-markdown/commit/407542bb9418cf8fa357b9316d5d0e51ca45a979) - Add YARD formatter preset (`@graphql-markdown/formatters/yard`) and accept `yard` as a formatter value in CLI telemetry. The scaffolder can wire YARD projects.
+
 ## 0.2.2
 
 ### Patch Changes

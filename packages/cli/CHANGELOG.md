@@ -2,6 +2,14 @@
 
 Versions of `@graphql-markdown/cli`. Each version links to the GraphQL-Markdown release that shipped it; see the [full changelog](https://github.com/graphql-markdown/graphql-markdown/blob/main/CHANGELOG.md) for everything else.
 
+## 1.3.2
+
+### Patch Changes
+
+- Updated dependencies [[`407542b`](https://github.com/graphql-markdown/graphql-markdown/commit/407542bb9418cf8fa357b9316d5d0e51ca45a979)]:
+  - @graphql-markdown/telemetry@0.2.3
+  - @graphql-markdown/core@1.28.2
+
 ## 1.3.1
 
 ### Patch Changes

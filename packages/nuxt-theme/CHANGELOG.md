@@ -2,6 +2,15 @@
 
 Versions of `@graphql-markdown/nuxt-theme`. Each version links to the GraphQL-Markdown release that shipped it; see the [full changelog](https://github.com/graphql-markdown/graphql-markdown/blob/main/CHANGELOG.md) for everything else.
 
+## 0.3.2
+
+### Patch Changes
+
+- [#3728](https://github.com/graphql-markdown/graphql-markdown/pull/3728) [`7584a6b`](https://github.com/graphql-markdown/graphql-markdown/commit/7584a6bd28df1d5d820d4ddefbd3719223752d92) - List types keep their brackets in field and argument headings. Nuxt Content read `[Project!]` as an inline span, so a field typed `[Project!]!` was shown as `Project!!`; it now reads `[Project!]!`.
+- Updated dependencies [[`407542b`](https://github.com/graphql-markdown/graphql-markdown/commit/407542bb9418cf8fa357b9316d5d0e51ca45a979), [`623c79a`](https://github.com/graphql-markdown/graphql-markdown/commit/623c79ad355af706080e48807cfc59d57076433c)]:
+  - @graphql-markdown/formatters@1.4.0
+  - @graphql-markdown/cli@1.3.2
+
 ## 0.3.1
 
 ### Patch Changes
