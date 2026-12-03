@@ -2,6 +2,15 @@
 
 Versions of `@graphql-markdown/nuxt-theme`. Each version links to the GraphQL-Markdown release that shipped it; see the [full changelog](https://github.com/graphql-markdown/graphql-markdown/blob/main/CHANGELOG.md) for everything else.
 
+## 0.3.3
+
+### Patch Changes
+
+- Updated dependencies [[`19b628f`](https://github.com/graphql-markdown/graphql-markdown/commit/19b628fcc7d57b49293c169270eb3d8be2915ed6)]:
+  - @graphql-markdown/cli@1.3.3
+  - @graphql-markdown/formatters@1.4.1
+  - @graphql-markdown/utils@1.14.6
+
 ## 0.3.2
 
 ### Patch Changes
