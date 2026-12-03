@@ -109,7 +109,7 @@
 }
 
 .metaLink:hover {
-  text-decoration-color: currentColor !important;
+  text-decoration-color: currentcolor !important;
 }
 
 .metaLink svg {
@@ -143,13 +143,9 @@
   --ifm-button-border-color: var(--ifm-color-primary-lightest);
 }
 
-:global([data-theme="dark"]) .primary {
-  color: var(--ifm-background-color) !important;
-}
-
-:global([data-theme="dark"]) .primary:hover {
-  --ifm-button-background-color: var(--ifm-color-primary-lighter);
-  --ifm-button-border-color: var(--ifm-color-primary-lighter);
+.primary:focus-visible {
+  outline: 2px solid var(--ifm-color-primary);
+  outline-offset: 2px;
 }
 
 .secondary {
@@ -164,10 +160,18 @@
   --ifm-button-border-color: var(--ifm-color-emphasis-500);
 }
 
-.primary:focus-visible,
 .secondary:focus-visible {
   outline: 2px solid var(--ifm-color-primary);
   outline-offset: 2px;
+}
+
+:global([data-theme="dark"]) .primary {
+  color: var(--ifm-background-color) !important;
+}
+
+:global([data-theme="dark"]) .primary:hover {
+  --ifm-button-background-color: var(--ifm-color-primary-lighter);
+  --ifm-button-border-color: var(--ifm-color-primary-lighter);
 }
 
 .shot {

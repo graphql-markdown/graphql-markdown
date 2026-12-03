@@ -7,7 +7,7 @@
 }
 
 .logo {
-  background-color: currentColor;
+  background-color: currentcolor;
   -webkit-mask: var(--icon) center / contain no-repeat;
   mask: var(--icon) center / contain no-repeat;
 }
@@ -16,7 +16,7 @@
 .initial {
   display: inline-grid;
   place-items: center;
-  border: 1.5px solid currentColor;
+  border: 1.5px solid currentcolor;
   border-radius: 22%;
   font-size: calc(var(--size) * 0.6);
   font-weight: 700;
