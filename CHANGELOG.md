@@ -1,3 +1,21 @@
+<a id="1.45.1"></a>
+# [1.45.1](https://github.com/graphql-markdown/graphql-markdown/releases/tag/1.45.1) - 2026-12-03
+
+1.45.1 makes the published packages smaller. There are no breaking changes and no change in behaviour.
+
+### 📦 Build
+
+- **No declaration maps in the npm packages.** The packages no longer ship the `.d.ts.map` files. They pointed to TypeScript sources that are not published, so editors could not follow them and fell back to the `.d.ts` files anyway. Dropping them makes each package about 10% smaller. JSR packages are unchanged ([#3782](https://github.com/graphql-markdown/graphql-markdown/pull/3782)).
+
+### 📦 Packages
+
+`@graphql-markdown/cli` 1.3.3 · `core` 1.28.3 · `diff` 1.1.28 · `docusaurus` 1.39.7 · `formatters` 1.4.1 · `graphql` 1.4.2 · `helpers` 1.2.9 · `logger` 1.1.8 · `nuxt-theme` 0.3.3 · `printer-legacy` 1.21.3 · `telemetry` 0.2.4 · `types` 1.19.1 · `utils` 1.14.6 · `create-graphql-markdown-docs` 1.3.1
+
+
+
+[Changes][1.45.1]
+
+
 <a id="1.45.0"></a>
 # [1.45.0](https://github.com/graphql-markdown/graphql-markdown/releases/tag/1.45.0) - 2026-12-03
 
@@ -3102,6 +3120,7 @@ Then open the URL [`http://localhost:8080/docs/schema`](http://localhost:8080/do
 [Changes][1.0.0-beta]
 
 
+[1.45.1]: https://github.com/graphql-markdown/graphql-markdown/compare/1.45.0...1.45.1
 [1.45.0]: https://github.com/graphql-markdown/graphql-markdown/compare/1.44.1...1.45.0
 [1.44.1]: https://github.com/graphql-markdown/graphql-markdown/compare/1.44.0...1.44.1
 [1.44.0]: https://github.com/graphql-markdown/graphql-markdown/compare/1.43.1...1.44.0
