@@ -40,6 +40,7 @@ vi.mock("@graphql-markdown/graphql", () => {
   };
 });
 
+import * as Link from "../../src/link";
 import * as Relation from "../../src/relation";
 import { DEFAULT_OPTIONS } from "../../src/const/options";
 
@@ -212,6 +213,46 @@ describe("relation", () => {
 
 "
 `);
+    });
+    test("sorts relations by name regardless of link URL", async () => {
+      expect.hasAssertions();
+
+      const type = new GraphQLScalarType({
+        name: "String",
+        description: "Lorem Ipsum",
+      });
+
+      const linkSpy = vi
+        .spyOn(Link, "getRelationLink")
+        .mockImplementation((_category, t) => {
+          const name = (t as { name: string }).name;
+          return {
+            text: name,
+            url: name === "Folder" ? "/a/Folder" : "/z/folder",
+          };
+        });
+
+      mockGraphQL.isNamedType.mockReturnValue(true);
+      mockGraphQL.isOperation.mockReturnValue(false);
+
+      const relation = await printRelationOf(
+        type,
+        "RelationOf",
+        () => {
+          return {
+            objects: [{ name: "Folder" } as unknown as GraphQLOperationType],
+            queries: [{ name: "folder" } as unknown as GraphQLOperationType],
+          };
+        },
+        { ...DEFAULT_OPTIONS, schema: {} as GraphQLSchema },
+      );
+
+      linkSpy.mockRestore();
+
+      expect(relation.indexOf("`folder`")).toBeGreaterThan(-1);
+      expect(relation.indexOf("`folder`")).toBeLessThan(
+        relation.indexOf("`Folder`"),
+      );
     });
   });
 

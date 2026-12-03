@@ -87,7 +87,7 @@ export const printRelationOf = <T>(
     return "";
   }
 
-  const data: string[] = [];
+  const data: { text: string; line: string }[] = [];
   for (const [relation, types] of Object.entries(relations)) {
     if (types.length === 0) {
       continue;
@@ -102,9 +102,14 @@ export const printRelationOf = <T>(
       options,
     );
     data.push(
-      ...types.map((t: unknown): string => {
+      ...types.map((t: unknown): { text: string; line: string } => {
         const link = getRelationLink(category, t, options);
-        return link ? `[\`${link.text}\`](${link.url})  ${badge}` : "";
+        return link
+          ? {
+              text: link.text,
+              line: `[\`${link.text}\`](${link.url})  ${badge}`,
+            }
+          : { text: "", line: "" };
       }),
     );
   }
@@ -115,7 +120,10 @@ export const printRelationOf = <T>(
 
   const content = data
     .toSorted((a, b) => {
-      return a.localeCompare(b);
+      return a.text.localeCompare(b.text) || a.line.localeCompare(b.line);
+    })
+    .map((entry) => {
+      return entry.line;
     })
     .join(options.formatMDXBullet!()) as MDXString;
 
