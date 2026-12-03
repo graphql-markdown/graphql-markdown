@@ -1,6 +1,6 @@
 ---
 sidebar_position: 20
-description: Browse live demos and try GraphQL-Markdown instantly with our demo repositories for Docusaurus, Astro, Next.js, Nuxt, Docus, Vocs, HonKit, Hugo, MkDocs, mdBook, DocFX, Zola, Docsify and Pelican.
+description: Browse live demos and try GraphQL-Markdown instantly with our demo repositories for Docusaurus, Astro, Next.js, Nuxt, Docus, Vocs, HonKit, Hugo, MkDocs, mdBook, DocFX, Zola, Docsify, YARD and Pelican.
 keywords:
   - GraphQL-Markdown demo
   - live demo
@@ -178,6 +178,18 @@ Fork our [demo repo](https://github.com/graphql-markdown/demo-zola) to try with 
 See the generated docs in the [live demo](https://graphql-markdown.dev/demo-docsify/).
 
 Fork our [demo repo](https://github.com/graphql-markdown/demo-docsify) to try with your own GraphQL schema.
+
+</DemoCard>
+
+<DemoCard name="YARD" screenshot="demo-yard" live="https://graphql-markdown.dev/demo-yard/">
+
+## YARD
+
+See the generated docs in the [live demo](https://graphql-markdown.dev/demo-yard/).
+
+Fork our [demo repo](https://github.com/graphql-markdown/demo-yard) to try with your own GraphQL schema. It publishes the GraphQL pages next to the API docs of a Ruby gem, and links to them from the Ruby docstrings.
+
+Edit the configuration in `scripts/generate-docs.mjs`.
 
 </DemoCard>
 

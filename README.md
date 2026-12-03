@@ -5,7 +5,7 @@
 <h1 align="center">API docs from your GraphQL schema, in the docs site you already use</h1>
 
 <p align="center">
-  GraphQL-Markdown generates <b>Markdown and MDX documentation</b> from <b>GraphQL schemas</b> for Docusaurus, Nuxt, Starlight, Fumadocs, Vocs, Hugo, MkDocs, mdBook, DocFX, Zola, Docsify and more.
+  GraphQL-Markdown generates <b>Markdown and MDX documentation</b> from <b>GraphQL schemas</b> for Docusaurus, Nuxt, Starlight, Fumadocs, Vocs, Hugo, MkDocs, mdBook, DocFX, Zola, Docsify, YARD and more.
 </p>
 
 <p align="center">
@@ -103,6 +103,12 @@ Same generator, your framework. Click any screenshot to explore the live site.
       <br /><b>Pelican</b><br /><sub>custom formatter</sub>
     </td>
     <td align="center" width="33%">
+      <a href="https://graphql-markdown.dev/demo-yard/"><img src=".github/assets/demos/demo-yard.jpg" alt="YARD demo" /></a>
+      <br /><b>YARD</b>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" colspan="3">
       <b>Your stack?</b>
       <br />Use the generic <code>mdx</code> preset, or <a href="https://graphql-markdown.dev/docs/try-it">fork a demo</a> and try it with your own schema.
     </td>
@@ -116,7 +122,7 @@ Used in production by [40+ teams](https://graphql-markdown.dev/showcase) includi
 To set it up by hand instead of using the scaffolder, there are two main setup paths:
 
 - use the official Docusaurus integration for Docusaurus sites
-- use the CLI with formatter presets for other supported ecosystems such as Starlight, Fumadocs, Vocs, Hugo, MkDocs, DocFX, mdBook, HonKit, Zola and Docsify, or the generic `mdx` preset for any MDX-based site
+- use the CLI with formatter presets for other supported ecosystems such as Starlight, Fumadocs, Vocs, Hugo, MkDocs, DocFX, mdBook, HonKit, Zola, Docsify and YARD, or the generic `mdx` preset for any MDX-based site
 
 Choose your preferred package based on your documentation stack:
 
