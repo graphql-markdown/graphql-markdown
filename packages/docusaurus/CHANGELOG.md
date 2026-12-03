@@ -2,6 +2,14 @@
 
 Versions of `@graphql-markdown/docusaurus`. Each version links to the GraphQL-Markdown release that shipped it; see the [full changelog](https://github.com/graphql-markdown/graphql-markdown/blob/main/CHANGELOG.md) for everything else.
 
+## 1.39.6
+
+### Patch Changes
+
+- Updated dependencies [[`407542b`](https://github.com/graphql-markdown/graphql-markdown/commit/407542bb9418cf8fa357b9316d5d0e51ca45a979), [`623c79a`](https://github.com/graphql-markdown/graphql-markdown/commit/623c79ad355af706080e48807cfc59d57076433c)]:
+  - @graphql-markdown/formatters@1.4.0
+  - @graphql-markdown/cli@1.3.2
+
 ## 1.39.5
 
 ### Patch Changes

@@ -2,6 +2,16 @@
 
 Versions of `@graphql-markdown/printer-legacy`. Each version links to the GraphQL-Markdown release that shipped it; see the [full changelog](https://github.com/graphql-markdown/graphql-markdown/blob/main/CHANGELOG.md) for everything else.
 
+## 1.21.2
+
+### Patch Changes
+
+- [#3733](https://github.com/graphql-markdown/graphql-markdown/pull/3733) [`d23b71b`](https://github.com/graphql-markdown/graphql-markdown/commit/d23b71bad8a9c79de4359512535239dad67d1d29) - Each generation run now uses its own options. A second run in the same Node.js process, such as a script that renders two GraphQL Config projects one after the other, no longer reuses the first run's formatter and settings.
+
+- [#3767](https://github.com/graphql-markdown/graphql-markdown/pull/3767) [`a219cb6`](https://github.com/graphql-markdown/graphql-markdown/commit/a219cb6a2a9d8898b8f74b17ca5d9557ad1c1781) - The "Used by" and other relation lists sort entries by name, and only use the page link to break ties, so their order no longer changes with the page URLs (for example with the flat hierarchy).
+- Updated dependencies [[`407542b`](https://github.com/graphql-markdown/graphql-markdown/commit/407542bb9418cf8fa357b9316d5d0e51ca45a979), [`623c79a`](https://github.com/graphql-markdown/graphql-markdown/commit/623c79ad355af706080e48807cfc59d57076433c)]:
+  - @graphql-markdown/formatters@1.4.0
+
 ## 1.21.1
 
 ### Patch Changes
