@@ -40,6 +40,7 @@ vi.mock("@graphql-markdown/graphql", () => {
   };
 });
 
+import * as Link from "../../src/link";
 import * as Relation from "../../src/relation";
 import { DEFAULT_OPTIONS } from "../../src/const/options";
 
@@ -212,6 +213,125 @@ describe("relation", () => {
 
 "
 `);
+    });
+    test("sorts relations by name regardless of link URL", async () => {
+      expect.hasAssertions();
+
+      const type = new GraphQLScalarType({
+        name: "String",
+        description: "Lorem Ipsum",
+      });
+
+      const linkSpy = vi
+        .spyOn(Link, "getRelationLink")
+        .mockImplementation((_category, t) => {
+          const name = (t as { name: string }).name;
+          return {
+            text: name,
+            url: name === "Folder" ? "/a/Folder" : "/z/folder",
+          };
+        });
+
+      mockGraphQL.isNamedType.mockReturnValue(true);
+      mockGraphQL.isOperation.mockReturnValue(false);
+
+      const relation = await printRelationOf(
+        type,
+        "RelationOf",
+        () => {
+          return {
+            objects: [{ name: "Folder" } as unknown as GraphQLOperationType],
+            queries: [{ name: "folder" } as unknown as GraphQLOperationType],
+          };
+        },
+        { ...DEFAULT_OPTIONS, schema: {} as GraphQLSchema },
+      );
+
+      linkSpy.mockRestore();
+
+      expect(relation.indexOf("`folder`")).toBeGreaterThan(-1);
+      expect(relation.indexOf("`folder`")).toBeLessThan(
+        relation.indexOf("`Folder`"),
+      );
+    });
+
+    test("sorts relations with the same name by link URL", async () => {
+      expect.hasAssertions();
+
+      const type = new GraphQLScalarType({
+        name: "String",
+        description: "Lorem Ipsum",
+      });
+
+      const linkSpy = vi
+        .spyOn(Link, "getRelationLink")
+        .mockImplementation((_category, t) => {
+          return { text: "project", url: (t as { url: string }).url };
+        });
+
+      mockGraphQL.isNamedType.mockReturnValue(true);
+      mockGraphQL.isOperation.mockReturnValue(false);
+
+      const relation = await printRelationOf(
+        type,
+        "RelationOf",
+        () => {
+          return {
+            queries: [
+              { url: "/z/project" } as unknown as GraphQLOperationType,
+              { url: "/a/project" } as unknown as GraphQLOperationType,
+            ],
+          };
+        },
+        { ...DEFAULT_OPTIONS, schema: {} as GraphQLSchema },
+      );
+
+      linkSpy.mockRestore();
+
+      expect(relation.indexOf("/a/project")).toBeGreaterThan(-1);
+      expect(relation.indexOf("/a/project")).toBeLessThan(
+        relation.indexOf("/z/project"),
+      );
+    });
+
+    test("prints an empty entry for a relation without link", async () => {
+      expect.hasAssertions();
+
+      const type = new GraphQLScalarType({
+        name: "String",
+        description: "Lorem Ipsum",
+      });
+
+      const linkSpy = vi
+        .spyOn(Link, "getRelationLink")
+        .mockImplementation((_category, t) => {
+          const name = (t as { name: string }).name;
+          return name === "Project"
+            ? { text: name, url: "/project" }
+            : undefined;
+        });
+
+      mockGraphQL.isNamedType.mockReturnValue(true);
+      mockGraphQL.isOperation.mockReturnValue(false);
+
+      const relation = await printRelationOf(
+        type,
+        "RelationOf",
+        () => {
+          return {
+            objects: [
+              { name: "Project" } as unknown as GraphQLOperationType,
+              { name: "Unknown" } as unknown as GraphQLOperationType,
+            ],
+          };
+        },
+        { ...DEFAULT_OPTIONS, schema: {} as GraphQLSchema },
+      );
+
+      linkSpy.mockRestore();
+
+      expect(relation).toContain("[`Project`](/project)");
+      expect(relation).not.toContain("Unknown");
     });
   });
 
