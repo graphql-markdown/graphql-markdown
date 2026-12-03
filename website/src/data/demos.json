@@ -1,91 +1,360 @@
 [
   {
+    "id": "demo-astro-starlight",
     "name": "Astro / Starlight",
+    "mainFramework": "Starlight",
     "description": "Starlight content collections generated from the schema.",
+    "framework": [
+      {
+        "name": "Astro",
+        "url": "https://astro.build",
+        "icon": "astro.svg"
+      },
+      {
+        "name": "Starlight",
+        "url": "https://starlight.astro.build",
+        "icon": "starlight.svg"
+      }
+    ],
+    "preset": {
+      "name": "@graphql-markdown/formatters/starlight",
+      "link": "https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/formatters/src/starlight/README.md"
+    },
+    "config": "graphql.config.mjs",
     "live": "https://graphql-markdown.dev/demo-astro-starlight/",
-    "source": "https://github.com/graphql-markdown/demo-astro-starlight"
+    "source": "https://github.com/graphql-markdown/demo-astro-starlight",
+    "sandbox": "https://codesandbox.io/p/sandbox/github/graphql-markdown/demo-astro-starlight/tree/main?file=/graphql.config.mjs"
   },
   {
+    "id": "demo-astro-r2",
+    "name": "Astro / Starlight on Cloudflare R2",
+    "mainFramework": "Starlight",
+    "description": "Starlight pages that an [output adapter](/docs/customize/output-adapter) writes to a Cloudflare R2 bucket.",
+    "framework": [
+      {
+        "name": "Astro",
+        "url": "https://astro.build",
+        "icon": "astro.svg"
+      },
+      {
+        "name": "Starlight",
+        "url": "https://starlight.astro.build",
+        "icon": "starlight.svg"
+      },
+      {
+        "name": "Cloudflare R2",
+        "url": "https://developers.cloudflare.com/r2/",
+        "icon": "cloudflare.svg"
+      }
+    ],
+    "preset": {
+      "name": "@graphql-markdown/formatters/starlight",
+      "link": "https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/formatters/src/starlight/README.md"
+    },
+    "config": "graphql.config.ts",
+    "live": "https://demo-astro-r2.edno.workers.dev/",
+    "source": "https://github.com/graphql-markdown/demo-astro-r2",
+    "landing": false
+  },
+  {
+    "id": "demo-docfx",
     "name": "DocFX",
+    "mainFramework": "DocFX",
     "description": "DocFX Markdown with a generated table of contents.",
+    "framework": [
+      {
+        "name": "DocFX",
+        "url": "https://dotnet.github.io/docfx/",
+        "icon": "docfx.svg"
+      }
+    ],
+    "preset": {
+      "name": "@graphql-markdown/formatters/docfx",
+      "link": "https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/formatters/src/docfx/README.md"
+    },
+    "config": "scripts/generate-docs.mjs",
     "live": "https://graphql-markdown.dev/demo-docfx/",
     "source": "https://github.com/graphql-markdown/demo-docfx"
   },
   {
+    "id": "demo-docsify",
     "name": "Docsify",
-    "description": "Client-rendered Docsify v5 site with a generated sidebar.",
+    "mainFramework": "Docsify",
+    "description": "Docsify v5 pages, rendered in the browser, with a generated sidebar.",
+    "framework": [
+      {
+        "name": "Docsify",
+        "url": "https://docsify.js.org",
+        "icon": "docsify.svg"
+      }
+    ],
+    "preset": {
+      "name": "@graphql-markdown/formatters/docsify",
+      "link": "https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/formatters/src/docsify/README.md"
+    },
+    "config": "scripts/generate-docs.mjs",
     "live": "https://graphql-markdown.dev/demo-docsify/",
     "source": "https://github.com/graphql-markdown/demo-docsify"
   },
   {
+    "id": "demo-docusaurus",
     "name": "Docusaurus",
-    "description": "MDX pages with the Docusaurus formatter and sidebar categories.",
+    "mainFramework": "Docusaurus",
+    "description": "Docusaurus MDX pages from the plugin, grouped into sidebar categories.",
+    "framework": [
+      {
+        "name": "Docusaurus",
+        "url": "https://docusaurus.io",
+        "icon": "docusaurus.svg"
+      }
+    ],
+    "preset": {
+      "name": "@graphql-markdown/docusaurus",
+      "link": "/docs/guides/docusaurus"
+    },
+    "config": ".graphqlrc",
     "live": "https://graphql-markdown.dev/demo-docusaurus/",
-    "source": "https://github.com/graphql-markdown/demo-docusaurus"
+    "source": "https://github.com/graphql-markdown/demo-docusaurus",
+    "sandbox": "https://codesandbox.io/p/sandbox/github/graphql-markdown/demo-docusaurus/tree/main?file=/.graphqlrc"
   },
   {
+    "id": "demo-honkit",
     "name": "HonKit",
-    "description": "GitBook-style Markdown built with HonKit.",
+    "mainFramework": "HonKit",
+    "description": "HonKit Markdown, for the maintained fork of legacy GitBook.",
+    "framework": [
+      {
+        "name": "HonKit",
+        "url": "https://honkit.netlify.app"
+      }
+    ],
+    "preset": {
+      "name": "@graphql-markdown/formatters/honkit",
+      "link": "https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/formatters/src/honkit/README.md"
+    },
+    "config": "graphql.config.mjs",
     "live": "https://graphql-markdown.dev/demo-honkit/",
     "source": "https://github.com/graphql-markdown/demo-honkit"
   },
   {
+    "id": "demo-hugo",
     "name": "Hugo",
-    "description": "Hugo-ready Markdown with front matter and shortcodes.",
+    "mainFramework": "Hugo",
+    "description": "Hugo Markdown with front matter and shortcodes, on the Hugo Book theme.",
+    "framework": [
+      {
+        "name": "Hugo",
+        "url": "https://gohugo.io",
+        "icon": "hugo.svg"
+      },
+      {
+        "name": "Hugo Book",
+        "url": "https://github.com/alex-shpak/hugo-book",
+        "icon": null
+      }
+    ],
+    "preset": {
+      "name": "@graphql-markdown/formatters/hugo",
+      "link": "https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/formatters/src/hugo/README.md"
+    },
+    "config": ".graphqlrc.yml",
     "live": "https://graphql-markdown.dev/demo-hugo/",
     "source": "https://github.com/graphql-markdown/demo-hugo"
   },
   {
+    "id": "demo-mdbook",
     "name": "mdBook",
-    "description": "Plain Markdown chapters for a Rust mdBook.",
+    "mainFramework": "mdBook",
+    "description": "mdBook Markdown chapters for a Rust book.",
+    "framework": [
+      {
+        "name": "mdBook",
+        "url": "https://rust-lang.github.io/mdBook/",
+        "icon": "mdbook.svg"
+      }
+    ],
+    "preset": {
+      "name": "@graphql-markdown/formatters/mdbook",
+      "link": "https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/formatters/src/mdbook/README.md"
+    },
+    "config": "scripts/generate-docs.mjs",
     "live": "https://graphql-markdown.dev/demo-mdbook/",
     "source": "https://github.com/graphql-markdown/demo-mdbook"
   },
   {
+    "id": "demo-mkdocs",
     "name": "MkDocs",
-    "description": "MkDocs site on the Read the Docs theme, with deprecations as admonitions.",
+    "mainFramework": "MkDocs",
+    "description": "MkDocs Markdown on the Read the Docs theme, with deprecations as admonitions.",
+    "framework": [
+      {
+        "name": "MkDocs",
+        "url": "https://www.mkdocs.org"
+      }
+    ],
+    "preset": {
+      "name": "@graphql-markdown/formatters/mkdocs",
+      "link": "https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/formatters/src/mkdocs/README.md"
+    },
+    "config": "scripts/generate-docs.mjs",
     "live": "https://graphql-markdown.dev/demo-mkdocs/",
     "source": "https://github.com/graphql-markdown/demo-mkdocs"
   },
   {
+    "id": "demo-nextjs-fumadocs",
     "name": "Next.js / Fumadocs",
+    "mainFramework": "Fumadocs",
     "description": "Fumadocs MDX pages for a Next.js app.",
+    "framework": [
+      {
+        "name": "Next.js",
+        "url": "https://nextjs.org",
+        "icon": "nextjs.svg"
+      },
+      {
+        "name": "Fumadocs",
+        "url": "https://fumadocs.dev"
+      }
+    ],
+    "preset": {
+      "name": "@graphql-markdown/formatters/fumadocs",
+      "link": "https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/formatters/src/fumadocs/README.md"
+    },
+    "config": "graphql.config.mjs",
     "live": "https://graphql-markdown.dev/demo-nextjs-fumadocs/",
-    "source": "https://github.com/graphql-markdown/demo-nextjs-fumadocs"
+    "source": "https://github.com/graphql-markdown/demo-nextjs-fumadocs",
+    "sandbox": "https://codesandbox.io/p/sandbox/github/graphql-markdown/demo-nextjs-fumadocs/tree/main?file=/graphql.config.mjs"
   },
   {
+    "id": "demo-nuxt",
     "name": "Nuxt",
-    "description": "The scaffolder's default Nuxt site with the GraphQL-Markdown theme.",
+    "mainFramework": "Nuxt",
+    "description": "Nuxt site from the scaffolder, built on the GraphQL-Markdown theme.",
+    "framework": [
+      {
+        "name": "Nuxt",
+        "url": "https://nuxt.com",
+        "icon": "nuxt.svg"
+      }
+    ],
+    "preset": {
+      "name": "@graphql-markdown/nuxt-theme",
+      "link": "/docs/guides/nuxt"
+    },
+    "config": "generate-docs.ts",
     "live": "https://graphql-markdown.dev/demo-nuxt/",
-    "source": "https://github.com/graphql-markdown/demo-nuxt"
+    "source": "https://github.com/graphql-markdown/demo-nuxt",
+    "sandbox": "https://codesandbox.io/p/sandbox/github/graphql-markdown/demo-nuxt/tree/main?file=/generate-docs.ts"
   },
   {
+    "id": "demo-docus",
     "name": "Nuxt / Docus",
+    "mainFramework": "Docus",
     "description": "Nuxt Content pages rendered by Docus.",
+    "framework": [
+      {
+        "name": "Nuxt",
+        "url": "https://nuxt.com",
+        "icon": "nuxt.svg"
+      },
+      {
+        "name": "Docus",
+        "url": "https://docus.dev",
+        "icon": "docus.svg"
+      }
+    ],
+    "preset": {
+      "name": "Custom formatter",
+      "link": "/docs/customize/custom-formatter"
+    },
+    "config": "graphql.config.mjs",
     "live": "https://graphql-markdown.dev/demo-docus/",
-    "source": "https://github.com/graphql-markdown/demo-docus"
+    "source": "https://github.com/graphql-markdown/demo-docus",
+    "sandbox": "https://codesandbox.io/p/sandbox/github/graphql-markdown/demo-docus/tree/main?file=/graphql.config.mjs"
   },
   {
+    "id": "demo-pelican",
     "name": "Pelican",
-    "description": "Python-Markdown pages from a custom formatter on the mkdocs preset.",
+    "mainFramework": "Pelican",
+    "description": "Python-Markdown pages from a custom formatter, for a framework without a preset.",
+    "framework": [
+      {
+        "name": "Pelican",
+        "url": "https://getpelican.com",
+        "icon": "pelican.svg"
+      }
+    ],
+    "preset": {
+      "name": "Custom formatter",
+      "link": "/docs/customize/custom-formatter#extending-a-preset",
+      "base": "@graphql-markdown/formatters/mkdocs"
+    },
+    "config": "scripts/generate-docs.mjs",
     "live": "https://graphql-markdown.dev/demo-pelican/",
     "source": "https://github.com/graphql-markdown/demo-pelican"
   },
   {
+    "id": "demo-vite-vocs",
     "name": "Vite / Vocs",
+    "mainFramework": "Vocs",
     "description": "Vocs MDX pages built with Vite.",
+    "framework": [
+      {
+        "name": "Vite",
+        "url": "https://vite.dev",
+        "icon": "vite.svg"
+      },
+      {
+        "name": "Vocs",
+        "url": "https://vocs.dev",
+        "icon": "vocs.svg"
+      }
+    ],
+    "preset": {
+      "name": "@graphql-markdown/formatters/vocs",
+      "link": "https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/formatters/src/vocs/README.md"
+    },
+    "config": "graphql.config.mjs",
     "live": "https://graphql-markdown.dev/demo-vite-vocs/",
-    "source": "https://github.com/graphql-markdown/demo-vite-vocs"
+    "source": "https://github.com/graphql-markdown/demo-vite-vocs",
+    "sandbox": "https://codesandbox.io/p/sandbox/github/graphql-markdown/demo-vite-vocs/tree/main?file=/graphql.config.mjs"
   },
   {
+    "id": "demo-yard",
     "name": "YARD",
-    "description": "GraphQL pages as YARD extra files next to a documented Ruby client.",
+    "mainFramework": "YARD",
+    "description": "YARD extra files next to the API docs of a Ruby client, linked from its docstrings.",
+    "framework": [
+      {
+        "name": "YARD",
+        "url": "https://yardoc.org"
+      }
+    ],
+    "preset": {
+      "name": "@graphql-markdown/formatters/yard",
+      "link": "https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/formatters/src/yard/README.md"
+    },
+    "config": "scripts/generate-docs.mjs",
     "live": "https://graphql-markdown.dev/demo-yard/",
     "source": "https://github.com/graphql-markdown/demo-yard"
   },
   {
+    "id": "demo-zola",
     "name": "Zola",
+    "mainFramework": "Zola",
     "description": "Zola sections with build-checked internal links.",
+    "framework": [
+      {
+        "name": "Zola",
+        "url": "https://www.getzola.org",
+        "icon": "zola.svg"
+      }
+    ],
+    "preset": {
+      "name": "@graphql-markdown/formatters/zola",
+      "link": "https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/formatters/src/zola/README.md"
+    },
+    "config": "scripts/generate-docs.mjs",
     "live": "https://graphql-markdown.dev/demo-zola/",
     "source": "https://github.com/graphql-markdown/demo-zola"
   }

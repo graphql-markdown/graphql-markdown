@@ -1,6 +1,7 @@
 /* The section heading is the first element of the text column, so the
    screenshot lines up with its top. The card takes over the heading's top
-   margin, which a grid item would not collapse. */
+   margin, which a grid item would not collapse. Cards after the first are
+   separated by a rule, so the long list scans as distinct entries. */
 .demo {
   display: grid;
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
@@ -10,19 +11,167 @@
   margin-bottom: var(--ifm-leading);
 }
 
+.demo + .demo {
+  padding-top: calc(var(--ifm-h2-vertical-rhythm-top, 2) * var(--ifm-leading));
+  border-top: 1px solid var(--ifm-color-emphasis-200);
+}
+
+/* A rule after the last card (before "Your stack?") matches the dividers. */
+.demo + hr {
+  height: 1px;
+  margin: calc(var(--ifm-h2-vertical-rhythm-top, 2) * var(--ifm-leading)) 0 0;
+  background-color: var(--ifm-color-emphasis-200);
+}
+
 .body > :first-child {
   margin-top: 0;
+}
+
+/* The heading with the main framework's logo before it. */
+.title {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin-bottom: calc(
+    var(--ifm-heading-vertical-rhythm-bottom) * var(--ifm-leading)
+  );
 }
 
 /* Infima sizes only direct `.markdown > h2` children, so the heading nested in
    the card mirrors those rules, including the small-screen size below, to match
    the page's other sections at every width. */
-.body > h2 {
+.title > h2 {
   --ifm-h2-font-size: 2rem;
 
-  margin-bottom: calc(
-    var(--ifm-heading-vertical-rhythm-bottom) * var(--ifm-leading)
-  );
+  margin: 0;
+}
+
+/* Centre the logo on the heading's first line (line height 1.25). */
+.title > span {
+  margin-top: calc(var(--ifm-h2-font-size) * 0.125);
+}
+
+.body > p {
+  color: var(--ifm-color-emphasis-800);
+}
+
+/* Framework, preset and config: a compact label/value list. Its links are
+   neutral so the buttons below stay the only call to action; the site-wide
+   `main a` rule forces the link colour, hence `!important`. Code values drop
+   the inline-code chip, which the site styles light in both themes. */
+.meta {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.4rem 1rem;
+  align-items: baseline;
+  margin: 0 0 1.25rem;
+  font-size: 0.875rem;
+}
+
+.meta dt {
+  margin: 0;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ifm-color-emphasis-700);
+}
+
+.meta dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0;
+  min-width: 0;
+  color: var(--ifm-color-emphasis-800);
+}
+
+.meta code {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 0.8rem;
+  color: inherit !important;
+  white-space: nowrap;
+}
+
+.metaLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  max-width: 100%;
+  font-weight: 500;
+  color: var(--ifm-color-emphasis-900) !important;
+  text-decoration: underline !important;
+  text-decoration-color: var(--ifm-color-emphasis-300) !important;
+  text-underline-offset: 0.2em;
+  transition: text-decoration-color var(--ifm-transition-fast) ease;
+}
+
+.metaLink:hover {
+  text-decoration-color: currentcolor !important;
+}
+
+.metaLink svg {
+  flex: none;
+  opacity: 0.55;
+}
+
+/* Buttons: the site's brand green for the main action (white label, dark label
+   on the light green of the dark theme), neutral outlines for the others. The
+   labels need `!important` to beat the site-wide `main a` link colour. */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.primary,
+.secondary {
+  text-decoration: none !important;
+}
+
+.primary {
+  --ifm-button-background-color: var(--ifm-color-primary);
+  --ifm-button-border-color: var(--ifm-color-primary);
+
+  color: #fff !important;
+}
+
+.primary:hover {
+  --ifm-button-background-color: var(--ifm-color-primary-lightest);
+  --ifm-button-border-color: var(--ifm-color-primary-lightest);
+}
+
+.primary:focus-visible {
+  outline: 2px solid var(--ifm-color-primary);
+  outline-offset: 2px;
+}
+
+.secondary {
+  --ifm-button-background-color: transparent;
+  --ifm-button-border-color: var(--ifm-color-emphasis-300);
+
+  color: var(--ifm-color-emphasis-900) !important;
+}
+
+.secondary:hover {
+  --ifm-button-background-color: var(--ifm-color-emphasis-100);
+  --ifm-button-border-color: var(--ifm-color-emphasis-500);
+}
+
+.secondary:focus-visible {
+  outline: 2px solid var(--ifm-color-primary);
+  outline-offset: 2px;
+}
+
+:global([data-theme="dark"]) .primary {
+  color: var(--ifm-background-color) !important;
+}
+
+:global([data-theme="dark"]) .primary:hover {
+  --ifm-button-background-color: var(--ifm-color-primary-lighter);
+  --ifm-button-border-color: var(--ifm-color-primary-lighter);
 }
 
 .shot {
@@ -35,8 +184,7 @@
     box-shadow var(--ifm-transition-fast) ease;
 }
 
-.shot:hover,
-.shot:focus-visible {
+.shot:hover {
   border-color: var(--ifm-color-primary);
   box-shadow: var(--ifm-global-shadow-md);
 }
@@ -52,6 +200,7 @@
   margin-bottom: 0;
 }
 
+/* One column: the screenshot follows the text, under the buttons. */
 @media screen and (max-width: 768px) {
   .demo {
     grid-template-columns: minmax(0, 1fr);
@@ -60,7 +209,17 @@
 }
 
 @media screen and (max-width: 576px) {
-  .body > h2 {
+  .title > h2 {
     --ifm-h2-font-size: 1.5rem;
+  }
+
+  /* Labels above their values, so package names fit on one line. */
+  .meta {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.15rem;
+  }
+
+  .meta dd + dt {
+    margin-top: 0.5rem;
   }
 }

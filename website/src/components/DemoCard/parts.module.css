@@ -1,0 +1,24 @@
+.icon {
+  display: inline-block;
+  flex: none;
+  width: var(--size);
+  height: var(--size);
+  vertical-align: middle;
+}
+
+.logo {
+  background-color: currentcolor;
+  -webkit-mask: var(--icon) center / contain no-repeat;
+  mask: var(--icon) center / contain no-repeat;
+}
+
+/* No official logo: the initial, in a rounded square of the same size. */
+.initial {
+  display: inline-grid;
+  place-items: center;
+  border: 1.5px solid currentcolor;
+  border-radius: 22%;
+  font-size: calc(var(--size) * 0.6);
+  font-weight: 700;
+  line-height: 1;
+}
