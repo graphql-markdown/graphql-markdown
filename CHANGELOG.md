@@ -1,3 +1,49 @@
+<a id="1.45.0"></a>
+# [1.45.0](https://github.com/graphql-markdown/graphql-markdown/releases/tag/1.45.0) - 2026-12-03
+
+1.45.0 adds a formatter preset for [YARD](https://yardoc.org/), the Ruby documentation tool, and fixes four bugs. There are no breaking changes.
+
+### ✨ New
+
+- **YARD preset.** `@graphql-markdown/formatters/yard` generates pages that YARD renders as extra files with its default kramdown provider. The preset uses the flat hierarchy, because YARD names pages after their file name only. `npm create graphql-markdown-docs` can wire an existing YARD project ([#3766](https://github.com/graphql-markdown/graphql-markdown/pull/3766)). See the [YARD guide](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/formatters/src/yard/README.md).
+
+  ```yaml
+  # .graphqlrc.yml
+  schema: ./schema.graphql
+  extensions:
+    graphql-markdown:
+      rootPath: ./docs
+      baseURL: graphql
+      homepage: false
+      formatter: "@graphql-markdown/formatters/yard"
+  ```
+
+  ```
+  # .yardopts
+  --markup markdown
+  --markup-provider kramdown
+  -
+  docs/graphql/index.md
+  docs/graphql/*.md
+  ```
+
+### 🐛 Fixes
+
+- **Relation lists sort by name.** "Used by" and the other relation lists sort entries by name and only use the page link to break ties, so their order no longer changes with the page URLs, for example with the flat hierarchy ([#3767](https://github.com/graphql-markdown/graphql-markdown/pull/3767)).
+- **Each run uses its own options.** A second generation run in the same Node.js process, such as a script that renders two GraphQL Config projects one after the other, no longer reuses the first run's formatter and settings ([#3733](https://github.com/graphql-markdown/graphql-markdown/pull/3733)).
+- **HonKit callouts keep multi-line text inside.** Every line of the callout text is quoted, so a multi-line deprecation reason no longer renders below the callout ([#3734](https://github.com/graphql-markdown/graphql-markdown/pull/3734)).
+- **Nuxt theme: list types keep their brackets.** Nuxt Content read `[Project!]` as an inline span, so a field typed `[Project!]!` was shown as `Project!!` in headings; it now reads `[Project!]!` ([#3728](https://github.com/graphql-markdown/graphql-markdown/pull/3728)).
+
+
+### 📦 Packages
+
+`@graphql-markdown/cli` 1.3.2 · `core` 1.28.2 · `docusaurus` 1.39.6 · `formatters` 1.4.0 · `nuxt-theme` 0.3.2 · `printer-legacy` 1.21.2 · `telemetry` 0.2.3 · `create-graphql-markdown-docs` 1.3.0
+
+
+
+[Changes][1.45.0]
+
+
 <a id="1.44.1"></a>
 # [1.44.1](https://github.com/graphql-markdown/graphql-markdown/releases/tag/1.44.1) - 2026-11-24
 
@@ -3056,6 +3102,7 @@ Then open the URL [`http://localhost:8080/docs/schema`](http://localhost:8080/do
 [Changes][1.0.0-beta]
 
 
+[1.45.0]: https://github.com/graphql-markdown/graphql-markdown/compare/1.44.1...1.45.0
 [1.44.1]: https://github.com/graphql-markdown/graphql-markdown/compare/1.44.0...1.44.1
 [1.44.0]: https://github.com/graphql-markdown/graphql-markdown/compare/1.43.1...1.44.0
 [1.43.1]: https://github.com/graphql-markdown/graphql-markdown/compare/1.43.0...1.43.1
