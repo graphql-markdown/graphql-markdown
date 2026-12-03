@@ -1,6 +1,6 @@
 {
   "name": "@graphql-markdown/formatters",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "license": "MIT",
   "exports": {
     ".": "./src/index.ts",
@@ -20,10 +20,10 @@
     "./defaults": "./src/defaults.ts"
   },
   "imports": {
-    "@graphql-markdown/helpers": "jsr:@graphql-markdown/helpers@^1.2.8",
-    "@graphql-markdown/logger": "jsr:@graphql-markdown/logger@^1.1.7",
-    "@graphql-markdown/types": "jsr:@graphql-markdown/types@^1.19.0",
-    "@graphql-markdown/utils": "jsr:@graphql-markdown/utils@^1.14.5"
+    "@graphql-markdown/helpers": "jsr:@graphql-markdown/helpers@^1.2.9",
+    "@graphql-markdown/logger": "jsr:@graphql-markdown/logger@^1.1.8",
+    "@graphql-markdown/types": "jsr:@graphql-markdown/types@^1.19.1",
+    "@graphql-markdown/utils": "jsr:@graphql-markdown/utils@^1.14.6"
   },
   "publish": {
     "include": ["src", "README.md", "LICENSE*"],
