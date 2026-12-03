@@ -1,0 +1,79 @@
+/* Container for the query below: the cards stack when the column is narrow
+   for its text size (phones, the docs column on mid-size screens, zoomed
+   text), so each card keeps a readable line length. */
+.cards {
+  container-type: inline-size;
+  margin: 1.5rem 0 1rem;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  padding: 1.25rem 1.25rem 1rem;
+  border: 1px solid var(--ifm-color-emphasis-200);
+  border-radius: var(--ifm-global-radius);
+}
+
+.title {
+  margin: 0 0 0.5rem;
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--ifm-heading-color);
+}
+
+.text {
+  color: var(--ifm-color-emphasis-800);
+}
+
+.text > :last-child {
+  margin-bottom: 0;
+}
+
+/* The button sits at the bottom, so both cards' buttons line up. */
+.action {
+  margin-top: auto;
+  padding-top: 1rem;
+}
+
+/* Brand green with a white label (dark label in the dark theme), as on the
+   Try it cards; the label needs `!important` to beat the site-wide `main a`
+   link colour. */
+.primary {
+  --ifm-button-background-color: var(--ifm-color-primary);
+  --ifm-button-border-color: var(--ifm-color-primary);
+
+  color: #fff !important;
+  text-decoration: none !important;
+}
+
+.primary:hover {
+  --ifm-button-background-color: var(--ifm-color-primary-lightest);
+  --ifm-button-border-color: var(--ifm-color-primary-lightest);
+}
+
+.primary:focus-visible {
+  outline: 2px solid var(--ifm-color-primary);
+  outline-offset: 2px;
+}
+
+:global([data-theme="dark"]) .primary {
+  color: var(--ifm-background-color) !important;
+}
+
+:global([data-theme="dark"]) .primary:hover {
+  --ifm-button-background-color: var(--ifm-color-primary-lighter);
+  --ifm-button-border-color: var(--ifm-color-primary-lighter);
+}
+
+@container (max-width: 38rem) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
