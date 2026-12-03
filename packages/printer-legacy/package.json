@@ -89,6 +89,7 @@
     "definition": "dist/index.d.ts"
   },
   "files": [
-    "dist"
+    "dist",
+    "!dist/**/*.map"
   ]
 }

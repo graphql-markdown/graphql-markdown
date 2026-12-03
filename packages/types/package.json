@@ -38,6 +38,7 @@
     "access": "public"
   },
   "files": [
-    "dist"
+    "dist",
+    "!dist/**/*.map"
   ]
 }

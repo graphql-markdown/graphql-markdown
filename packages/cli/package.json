@@ -85,6 +85,7 @@
     "definition": "dist/cli.d.ts"
   },
   "files": [
-    "dist"
+    "dist",
+    "!dist/**/*.map"
   ]
 }
