@@ -167,6 +167,20 @@ describe("toEnvHeaders", () => {
         "X-Api-Key": "${MY_KEY}",
       },
       envVars: ["GQLMD_HEADER_AUTHORIZATION"],
+      skipped: [],
+    });
+  });
+
+  it("leaves out invalid header names and replaces non-reference values", () => {
+    const result = toEnvHeaders({
+      "X-Ok": "${A}",
+      "bad: name\nx": "v",
+      "X-Sneaky": "${A'}\nmalicious: yes",
+    });
+    expect(result.skipped).toEqual(["bad: name\nx"]);
+    expect(result.headers).toEqual({
+      "X-Ok": "${A}",
+      "X-Sneaky": "${GQLMD_HEADER_X_SNEAKY}",
     });
   });
 

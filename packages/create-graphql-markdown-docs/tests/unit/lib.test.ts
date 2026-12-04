@@ -423,6 +423,20 @@ describe("write* helpers (docusaurus)", () => {
     }).toThrow(/GraphQLFileLoader/);
   });
 
+  it("writeGraphqlrc: quotes header names and values, refuses line breaks", () => {
+    const dir = stage("docusaurus");
+    const url = detectLoader("https://x");
+    const withHeaders = (headers) => {
+      return { ...url, options: { ...url.options, headers } };
+    };
+    writeGraphqlrc(dir, "https://x", withHeaders({ "X-It's": "${A}" }));
+    expect(read(dir, ".graphqlrc")).toContain("'X-It''s': '${A}'");
+    const fresh = stage("docusaurus");
+    expect(() => {
+      return writeGraphqlrc(fresh, "https://x", withHeaders({ A: "x\ny: z" }));
+    }).toThrow(/line break/);
+  });
+
   it("writeGraphqlrc: escapes quotes and keeps $ patterns literal", () => {
     const dir = stage("docusaurus");
     const ref = "https://x/it's$&$'$$";

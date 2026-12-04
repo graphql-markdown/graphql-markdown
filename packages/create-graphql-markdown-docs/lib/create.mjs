@@ -32,7 +32,7 @@ import {
   readSource,
   runCodeWarning,
 } from "./migrate/index.mjs";
-import { toEnvHeaders } from "./migrate/headers.mjs";
+import { skippedHeadersWarning, toEnvHeaders } from "./migrate/headers.mjs";
 import {
   EXAMPLE_SCHEMA_REF,
   detectLoader,
@@ -347,6 +347,8 @@ function applySourceHeaders(ctx) {
     return;
   }
   const converted = toEnvHeaders(source.headers);
+  const warning = skippedHeadersWarning(source.label, converted.skipped);
+  if (warning) prompts.log.warn(warning);
   ctx.loader = {
     ...loader,
     options: { ...loader.options, headers: converted.headers },

@@ -14,7 +14,7 @@ import {
   unlessCancelled,
   validateSchemaSource,
 } from "../helpers.mjs";
-import { toEnvHeaders } from "../migrate/headers.mjs";
+import { skippedHeadersWarning, toEnvHeaders } from "../migrate/headers.mjs";
 import {
   detectSources,
   formatMigration,
@@ -201,6 +201,8 @@ function applySourceHeaders(ctx) {
     return;
   }
   const converted = toEnvHeaders(headers);
+  const warning = skippedHeadersWarning(ctx.source.label, converted.skipped);
+  if (warning) prompts.log.warn(warning);
   ctx.loaderHeaders = converted.headers;
   ctx.envVars = converted.envVars;
 }

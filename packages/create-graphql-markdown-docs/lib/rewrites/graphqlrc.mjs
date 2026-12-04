@@ -8,17 +8,37 @@ import {
 } from "../schema.mjs";
 import { INDENT_STEP, findIndentedLine } from "./lines.mjs";
 
+/**
+ * Single-quoted YAML scalar. Line breaks are refused: a single-quoted scalar
+ * would fold them, and no loader option needs one.
+ */
+function yamlQuote(value) {
+  const text = String(value);
+  if (/[\r\n]/.test(text)) {
+    throw new Error(
+      `Refusing to write a line break into .graphqlrc: ${JSON.stringify(text)}`,
+    );
+  }
+  return `'${text.replaceAll("'", "''")}'`;
+}
+
+/** A mapping key: plain when it is a simple identifier, else quoted. */
+function yamlKey(key) {
+  return /^[A-Za-z_][\w.-]*$/.test(key) ? key : yamlQuote(key);
+}
+
 /** Renders one loader option as lines; a plain object becomes a nested mapping. */
 function renderOption(indent, key, value) {
   if (value !== null && typeof value === "object") {
     return [
-      `\n${indent}${key}:`,
+      `\n${indent}${yamlKey(key)}:`,
       ...Object.entries(value).map(
-        ([name, nested]) => `\n${indent}${INDENT_STEP}${name}: '${nested}'`,
+        ([name, nested]) =>
+          `\n${indent}${INDENT_STEP}${yamlKey(name)}: ${yamlQuote(nested)}`,
       ),
     ];
   }
-  return [`\n${indent}${key}: '${value}'`];
+  return [`\n${indent}${yamlKey(key)}: ${yamlQuote(value)}`];
 }
 
 /**
