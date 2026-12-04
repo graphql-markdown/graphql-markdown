@@ -21,9 +21,15 @@ function hasGraphqlDocsGem(dir) {
       return "";
     }
   };
+  // Line by line on trimmed lines: anchored patterns, no backtracking.
+  const lines = (file) =>
+    read(file)
+      .split("\n")
+      .map((line) => line.trim());
   return (
-    /gem\s+["']graphql-docs["']/.test(read("Gemfile")) ||
-    /^\s*graphql-docs \(/m.test(read("Gemfile.lock"))
+    lines("Gemfile").some((line) =>
+      /^gem[ (]+["']graphql-docs["']/.test(line),
+    ) || lines("Gemfile.lock").some((line) => line.startsWith("graphql-docs ("))
   );
 }
 

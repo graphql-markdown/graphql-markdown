@@ -54,9 +54,10 @@ const fromOptions = (text) => ({
 
 /** Form 2: `Rake::Task["graphql-docs:generate"].invoke("x", "out", ...)`. */
 function fromInvoke(text) {
-  const match = new RegExp(
-    String.raw`Rake::Task\[\s*["']graphql-docs:generate["']\s*\]\.invoke\((.*)\)`,
-  ).exec(text);
+  const match =
+    /Rake::Task\[\s*["']graphql-docs:generate["']\s*\]\.invoke\((.*)\)/.exec(
+      text,
+    );
   const args = match?.[1].match(new RegExp(`${JOINED}|[^,]+`, "g")) ?? [];
   return { schema: rubyPath(args[0]), output: rubyPath(args[1]) };
 }
@@ -149,7 +150,7 @@ const filesIn = (dir, filter) =>
   fs.existsSync(dir)
     ? fs
         .readdirSync(dir)
-        .filter(filter)
+        .filter((name) => filter(name))
         .map((name) => path.join(dir, name))
     : [];
 

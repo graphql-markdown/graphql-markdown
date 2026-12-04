@@ -51,7 +51,8 @@ const serializeArray = (head, pad, path, value, lines) => {
   }
   lines.push(`${head}:`);
   value.forEach((item, index) => {
-    lines.push(`${pad}${INDENT}- ${formatScalar(item, `${path}[${index}]`)}`);
+    const itemPath = `${path}[${index}]`;
+    lines.push(`${pad}${INDENT}- ${formatScalar(item, itemPath)}`);
   });
 };
 

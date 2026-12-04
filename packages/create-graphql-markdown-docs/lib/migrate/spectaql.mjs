@@ -115,7 +115,9 @@ function collectNotes(config, text) {
       "servers have no equivalent: document endpoints on a page",
     ],
     [
-      /^\s*[\w-]*(logo|favicon|themeDir)[\w-]*\s*:/im.test(text),
+      Object.keys(config.spectaql ?? {}).some((key) => {
+        return /logo|favicon|themeDir/i.test(key);
+      }),
       "Branding: use your docs framework's theme settings",
     ],
   ]
@@ -132,9 +134,11 @@ function pickSchema(section, cli, toRef) {
   const choose = (key) =>
     asList(cli[key]).length > 0 ? cli[key] : section[key];
   const schemaFile = asList(choose("schemaFile"));
-  if (schemaFile.length > 0) return schemaFile.map(toRef);
+  if (schemaFile.length > 0) return schemaFile.map((value) => toRef(value));
   const introspectionFile = asList(choose("introspectionFile"));
-  if (introspectionFile.length > 0) return introspectionFile.map(toRef);
+  if (introspectionFile.length > 0) {
+    return introspectionFile.map((value) => toRef(value));
+  }
   return asList(choose("url"));
 }
 
