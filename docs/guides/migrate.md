@@ -25,8 +25,6 @@ Supported tools:
 | [Redocly](https://redocly.com) Realm and Reunite                        | `redocly`      |
 | [graphql-docs](https://github.com/brettchalupa/graphql-docs) (Ruby gem) | `graphql-docs` |
 
-Only tools with a release in the last 12 months are supported.
-
 ## Migrate in 5 steps
 
 These steps add GraphQL-Markdown to your existing project. To create a separate new site instead, see [Create a new site](#create-a-new-site).
