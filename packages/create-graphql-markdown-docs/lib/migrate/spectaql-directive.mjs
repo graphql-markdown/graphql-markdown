@@ -81,7 +81,7 @@ export function scanSpectaqlDirective(projectDir, config, patterns) {
       `\`@${name}\` is used in the schema but not defined (SpectaQL adds it at build time): the schema is loaded with \`assumeValidSDL\`, so the directive is ignored.`,
     );
   }
-  const hidden = countKey(text, "undocumented", String.raw`["']true["']`);
+  const hidden = countKey(text, "undocumented", `["']true["']`);
   if (hidden > 0) {
     result.warnings.push(
       `${hidden} schema item(s) marked \`undocumented\` with @${name} will be published. Mark them with your own directive and list it in \`skipDocDirective\`: ${SETTINGS_URL}#skipdocdirective`,

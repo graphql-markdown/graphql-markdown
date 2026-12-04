@@ -129,29 +129,33 @@ function takeOne(args, i, values) {
   return i + 1;
 }
 
+/** Index of the last word before the next flag, starting after `i`. */
+function variadicEnd(args, i) {
+  let last = i;
+  while (last + 1 < args.length && !args[last + 1].startsWith("-")) last += 1;
+  return last;
+}
+
 /** Takes every following word up to the next flag. */
 function takeAll(args, i, values) {
-  let last = i;
-  while (last + 1 < args.length && !args[last + 1].startsWith("-")) {
-    last += 1;
-    values.push(args[last]);
-  }
+  const last = variadicEnd(args, i);
+  values.push(...args.slice(i + 1, last + 1));
   return last;
 }
 
 /** Shared loop: `--flag <values>` through `take`, and `--flag=v` forms. */
 function collectFlagValues(args, names, take) {
   const values = [];
-  for (let i = 0; i < args.length; i++) {
+  let i = 0;
+  while (i < args.length) {
     const word = args[i];
+    const eq = word.indexOf("=");
     if (names.includes(word)) {
       i = take(args, i, values);
-      continue;
-    }
-    const eq = word.indexOf("=");
-    if (eq > 0 && names.includes(word.slice(0, eq))) {
+    } else if (eq > 0 && names.includes(word.slice(0, eq))) {
       values.push(word.slice(eq + 1));
     }
+    i += 1;
   }
   return values;
 }
@@ -175,15 +179,17 @@ export function variadicValues(args, names) {
  * @returns {string | undefined}
  */
 export function firstPositional(args, valueFlags = [], variadicFlags = []) {
-  for (let i = 0; i < args.length; i++) {
+  let i = 0;
+  while (i < args.length) {
     const word = args[i];
     if (valueFlags.includes(word)) {
-      i++;
+      i += 1;
     } else if (variadicFlags.includes(word)) {
-      while (i + 1 < args.length && !args[i + 1].startsWith("-")) i++;
+      i = variadicEnd(args, i);
     } else if (!word.startsWith("-")) {
       return word;
     }
+    i += 1;
   }
   return undefined;
 }

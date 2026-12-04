@@ -206,16 +206,20 @@ export function stripComments(text) {
 /** A line without its trailing comment. */
 function stripLineComment(line) {
   let quote = null;
-  for (let i = 0; i < line.length; i++) {
+  let i = 0;
+  while (i < line.length) {
     const char = line[i];
+    // An escaped character inside a string is skipped with its backslash.
+    let step = 1;
     if (quote) {
-      if (char === "\\") i++;
+      if (char === "\\") step = 2;
       else if (char === quote) quote = null;
     } else if (char === '"' || char === "'") {
       quote = char;
     } else if (char === "#" && line[i + 1] !== "{") {
       return line.slice(0, i);
     }
+    i += step;
   }
   return line;
 }
