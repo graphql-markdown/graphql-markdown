@@ -190,7 +190,10 @@ describe("scripts helpers", () => {
     ).toEqual(["config/api.yml"]);
     expect(find("npx -y spectaql a.yml")).toEqual(["a.yml"]);
     expect(find("cross-env NODE_ENV=x spectaql a.yml")).toEqual(["a.yml"]);
+    expect(find("env NODE_ENV=x spectaql a.yml")).toEqual(["a.yml"]);
+    expect(find("pnpm spectaql a.yml")).toEqual(["a.yml"]);
     expect(find("pnpm exec spectaql a.yml")).toEqual(["a.yml"]);
+    expect(find("yarn dlx spectaql a.yml")).toEqual(["a.yml"]);
     expect(find("./node_modules/.bin/spectaql a.yml")).toEqual(["a.yml"]);
     expect(find("echo x && spectaql a.yml")).toEqual(["a.yml"]);
     expect(find("rimraf dist/spectaql")).toBeUndefined();

@@ -93,9 +93,10 @@ const isBinary = (word, binary) =>
   word === binary || word.endsWith(`/${binary}`);
 
 const ENV_ASSIGNMENT = /^[A-Za-z_]\w*=/;
-const RUNNERS = new Set(["npx", "pnpx", "bunx", "yarn"]);
+const RUNNERS = new Set(["npx", "pnpx", "bunx", "yarn", "pnpm"]);
 const RUNNER_PAIRS = new Map([
   ["pnpm", ["exec", "dlx"]],
+  ["yarn", ["dlx", "exec"]],
   ["npm", ["exec"]],
   ["bundle", ["exec"]],
 ]);
@@ -110,12 +111,12 @@ function flagCount(segment, start) {
 /** Words taken by a prefix at `i` (env, exec, runner...), or 0 when none. */
 function prefixLength(segment, i) {
   const word = segment[i].replace(/^@/, "");
-  if (word === "" || word === "exec" || word === "cross-env") return 1;
+  if (word === "" || word === "exec" || word === "env" || word === "cross-env") return 1;
   if (ENV_ASSIGNMENT.test(word)) return 1;
-  if (RUNNERS.has(word)) return 1 + flagCount(segment, i + 1);
   if (RUNNER_PAIRS.get(word)?.includes(segment[i + 1])) {
     return 2 + flagCount(segment, i + 2);
   }
+  if (RUNNERS.has(word)) return 1 + flagCount(segment, i + 1);
   return 0;
 }
 
