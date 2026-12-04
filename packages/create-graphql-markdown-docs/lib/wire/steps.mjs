@@ -99,24 +99,33 @@ async function resolveSource(ctx) {
   }
 }
 
+/** Flags that --yes needs because their value cannot be guessed. */
+function missingFlags({ args, source, detected }) {
+  return [
+    !args.schema && !source && "--schema",
+    !args.output && "--output",
+    !args.framework && detected.length !== 1 && "--framework",
+  ].filter(Boolean);
+}
+
+/** Hint about detected frameworks for the missing-flags error. */
+function detectedHint(detected) {
+  if (detected.length > 1) {
+    return ` Detected: ${detected.map(labelOf).join(", ")}.`;
+  }
+  return detected.length === 0
+    ? " Use --framework generic for an unlisted framework."
+    : "";
+}
+
 /** With --yes, everything that cannot be guessed must be passed as a flag. */
 function preflight(ctx) {
-  const { args } = ctx;
-  if (!args.yes) return;
-  const missing = [];
-  if (!args.schema && !ctx.source) missing.push("--schema");
-  if (!args.output) missing.push("--output");
-  if (!args.framework && ctx.detected.length !== 1) {
-    missing.push("--framework");
-  }
+  if (!ctx.args.yes) return;
+  const missing = missingFlags(ctx);
   if (missing.length === 0) return;
-  let message = `Missing required options to add GraphQL-Markdown without prompts: ${missing.join(", ")}.`;
-  if (ctx.detected.length > 1) {
-    message += ` Detected: ${ctx.detected.map(labelOf).join(", ")}.`;
-  } else if (ctx.detected.length === 0) {
-    message += " Use --framework generic for an unlisted framework.";
-  }
-  fail(message);
+  fail(
+    `Missing required options to add GraphQL-Markdown without prompts: ${missing.join(", ")}.${detectedHint(ctx.detected)}`,
+  );
 }
 
 function frameworkOptions(ids) {

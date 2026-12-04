@@ -83,12 +83,33 @@ export function findInvocation(packageJson, binary) {
  * @returns {string[]}
  */
 export function flagValues(args, names) {
+  return collectFlagValues(args, names, takeOne);
+}
+
+/** Takes the word after the flag; returns the index of the last word used. */
+function takeOne(args, i, values) {
+  if (i + 1 >= args.length) return i;
+  values.push(args[i + 1]);
+  return i + 1;
+}
+
+/** Takes every following word up to the next flag. */
+function takeAll(args, i, values) {
+  let last = i;
+  while (last + 1 < args.length && !args[last + 1].startsWith("-")) {
+    last += 1;
+    values.push(args[last]);
+  }
+  return last;
+}
+
+/** Shared loop: `--flag <values>` through `take`, and `--flag=v` forms. */
+function collectFlagValues(args, names, take) {
   const values = [];
   for (let i = 0; i < args.length; i++) {
     const word = args[i];
-    if (names.includes(word) && i + 1 < args.length) {
-      values.push(args[i + 1]);
-      i++;
+    if (names.includes(word)) {
+      i = take(args, i, values);
       continue;
     }
     const eq = word.indexOf("=");
@@ -107,21 +128,7 @@ export function flagValues(args, names) {
  * @returns {string[]}
  */
 export function variadicValues(args, names) {
-  const values = [];
-  for (let i = 0; i < args.length; i++) {
-    const word = args[i];
-    if (names.includes(word)) {
-      while (i + 1 < args.length && !args[i + 1].startsWith("-")) {
-        values.push(args[++i]);
-      }
-      continue;
-    }
-    const eq = word.indexOf("=");
-    if (eq > 0 && names.includes(word.slice(0, eq))) {
-      values.push(word.slice(eq + 1));
-    }
-  }
-  return values;
+  return collectFlagValues(args, names, takeAll);
 }
 
 /**

@@ -481,14 +481,29 @@ async function wantsCustomization(fw) {
   return Boolean(answer);
 }
 
-/** Optional title and color customization. */
-async function promptCustomization(args, fw, sourceTitle) {
-  if (hasNoCustomization(fw)) {
-    if (args.title) {
-      prompts.log.warn(`--title does not apply to ${fw.name} — ignoring it.`);
-    }
-    return { title: "", color: initialColor(args, fw) };
+/** Title prompt; the migrated title is the default when there is one. */
+function askTitle(sourceTitle, fallback) {
+  return askOptional(
+    {
+      message: "Site title:",
+      defaultValue: sourceTitle ?? "My API",
+      ...(sourceTitle && { initialValue: sourceTitle }),
+    },
+    fallback,
+  );
+}
+
+/** Result for a framework without title or color settings. */
+function withoutCustomization(args, fw) {
+  if (args.title) {
+    prompts.log.warn(`--title does not apply to ${fw.name} — ignoring it.`);
   }
+  return { title: "", color: initialColor(args, fw) };
+}
+
+/** Optional title and color customization. */
+export async function promptCustomization(args, fw, sourceTitle) {
+  if (hasNoCustomization(fw)) return withoutCustomization(args, fw);
   // An explicit --title wins; otherwise the migrated title is kept even
   // when customization is skipped.
   let title = args.title ?? sourceTitle ?? "";
@@ -497,16 +512,7 @@ async function promptCustomization(args, fw, sourceTitle) {
     return { title, color };
   }
 
-  if (!args.title) {
-    title = await askOptional(
-      {
-        message: "Site title:",
-        defaultValue: sourceTitle ?? "My API",
-        ...(sourceTitle && { initialValue: sourceTitle }),
-      },
-      title,
-    );
-  }
+  if (!args.title) title = await askTitle(sourceTitle, title);
   if (fw.scaffold.supportsColor && !color) {
     color = await askColor(fw);
   }

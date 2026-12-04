@@ -38,8 +38,8 @@ vi.mock("@clack/prompts", () => {
   return mocks.prompts;
 });
 
-import { main } from "../../lib/create.mjs";
-import { WIRE_FRAMEWORKS } from "../../lib/frameworks/index.mjs";
+import { main, promptCustomization } from "../../lib/create.mjs";
+import { FRAMEWORKS, WIRE_FRAMEWORKS } from "../../lib/frameworks/index.mjs";
 import { toEnvHeaders } from "../../lib/migrate/headers.mjs";
 import {
   detectSources,
@@ -612,6 +612,39 @@ describe("detectSources", () => {
 
   it("finds nothing in an empty project", () => {
     expect(detectSources(dir, null)).toEqual([]);
+  });
+});
+
+describe("promptCustomization with a migrated title", () => {
+  const { docusaurus } = FRAMEWORKS as Record<string, any>;
+
+  it("keeps the migrated title when customization is declined", async () => {
+    mocks.prompts.confirm.mockResolvedValueOnce(false);
+    const { title } = await promptCustomization({}, docusaurus, "Imported");
+    expect(title).toBe("Imported");
+    expect(mocks.prompts.text).not.toHaveBeenCalled();
+  });
+
+  it("offers the migrated title as the prompt default", async () => {
+    mocks.prompts.confirm.mockResolvedValueOnce(true);
+    mocks.prompts.text.mockResolvedValueOnce("");
+    const { title } = await promptCustomization({}, docusaurus, "Imported");
+    expect(title).toBe("Imported");
+    expect(mocks.prompts.text).toHaveBeenCalledWith(
+      expect.objectContaining({
+        defaultValue: "Imported",
+        initialValue: "Imported",
+      }),
+    );
+  });
+
+  it("lets --title win over the migrated title", async () => {
+    const { title } = await promptCustomization(
+      { title: "Mine", yes: true },
+      docusaurus,
+      "Imported",
+    );
+    expect(title).toBe("Mine");
   });
 });
 
