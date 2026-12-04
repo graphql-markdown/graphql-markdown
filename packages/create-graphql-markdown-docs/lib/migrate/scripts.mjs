@@ -205,8 +205,7 @@ function takeOne(args, i, values) {
 /** Index of the last word before the next flag, starting after `i`. */
 function variadicEnd(args, i) {
   let last = i;
-  while (last + 1 < args.length && !args[last + 1].startsWith("-"))
-    last += 1;
+  while (last + 1 < args.length && !args[last + 1].startsWith("-")) last += 1;
   return last;
 }
 
