@@ -13,19 +13,27 @@ const HEADER_NAME = /^[!#$%&'*+\-.^`|~\w]+$/;
  * @returns {{ headers: Record<string, string>, envVars: string[], skipped: string[] }}
  */
 export function toEnvHeaders(headers) {
+  const entries = Object.entries(headers ?? {});
+  const valid = entries.filter(([name]) => HEADER_NAME.test(name));
+  const skipped = entries
+    .filter(([name]) => !HEADER_NAME.test(name))
+    .map(([name]) => name);
+  // Names of preserved references are reserved, so no generated name collides.
+  const used = new Set();
+  for (const [, value] of valid) {
+    if (ENV_REFERENCE.test(String(value))) used.add(String(value).slice(2, -1));
+  }
   const result = {};
   const envVars = [];
-  const skipped = [];
-  for (const [name, value] of Object.entries(headers ?? {})) {
-    if (!HEADER_NAME.test(name)) {
-      skipped.push(name);
-      continue;
-    }
+  for (const [name, value] of valid) {
     if (ENV_REFERENCE.test(String(value))) {
       result[name] = String(value);
       continue;
     }
-    const envVar = `GQLMD_HEADER_${name.toUpperCase().replaceAll(/[^A-Z0-9]/g, "_")}`;
+    const base = `GQLMD_HEADER_${name.toUpperCase().replaceAll(/[^A-Z0-9]/g, "_")}`;
+    let envVar = base;
+    for (let n = 2; used.has(envVar); n++) envVar = `${base}_${n}`;
+    used.add(envVar);
     result[name] = "${" + envVar + "}";
     envVars.push(envVar);
   }

@@ -46,6 +46,7 @@ import {
   parseFromFlag,
   readSource,
 } from "../../lib/migrate/index.mjs";
+import { stripComments } from "../../lib/migrate/graphql-docs.mjs";
 import { findInvocation, tokenize } from "../../lib/migrate/scripts.mjs";
 import { detectLoader } from "../../lib/schema.mjs";
 import { buildGraphqlrc } from "../../lib/wire/plan.mjs";
@@ -120,6 +121,31 @@ describe("scripts helpers", () => {
     ]);
   });
 
+  it("honors backslash escapes and quotes", () => {
+    expect(tokenize(String.raw`a\ b \; "x\"y\\z\$w\n" 'q\r;s'`)).toEqual([
+      "a b",
+      ";",
+      String.raw`x"y\z$w\n`,
+      String.raw`q\r;s`,
+    ]);
+  });
+
+  it("parses JSON headers with escaped quotes", async () => {
+    seed({
+      "package.json": JSON.stringify({
+        scripts: {
+          docs: String.raw`spectaql -H "{\"Authorization\":\"Bearer secret\"}" spectaql.yml`,
+        },
+      }),
+    });
+    seed({
+      "spectaql.yml":
+        "introspection:\n  url: https://api.example.com/graphql\n",
+    });
+    const source = await readSource("spectaql", dir);
+    expect(source.headers).toEqual({ Authorization: "Bearer secret" });
+  });
+
   it("ends a command at a separator glued to a word", () => {
     expect(tokenize("spectaql config.yml; echo done")).toEqual([
       "spectaql",
@@ -182,6 +208,28 @@ describe("toEnvHeaders", () => {
       "X-Ok": "${A}",
       "X-Sneaky": "${GQLMD_HEADER_X_SNEAKY}",
     });
+  });
+
+  it("gives colliding names distinct variables", () => {
+    const result = toEnvHeaders({
+      "X-Api-Key": "a",
+      "X-Api.Key": "b",
+      X_Api_Key: "c",
+    });
+    expect(result.envVars).toEqual([
+      "GQLMD_HEADER_X_API_KEY",
+      "GQLMD_HEADER_X_API_KEY_2",
+      "GQLMD_HEADER_X_API_KEY_3",
+    ]);
+  });
+
+  it("never generates a name used by a preserved reference", () => {
+    const result = toEnvHeaders({
+      "X-Api-Key": "a",
+      Other: "${GQLMD_HEADER_X_API_KEY}",
+    });
+    expect(result.envVars).toEqual(["GQLMD_HEADER_X_API_KEY_2"]);
+    expect(result.headers["X-Api-Key"]).toBe("${GQLMD_HEADER_X_API_KEY_2}");
   });
 
   it("uppercases and replaces non-alphanumerics", () => {
@@ -396,6 +444,36 @@ describe("graphql-docs reader", () => {
     expect(source.schema).toEqual(["./schema.graphql"]);
     expect(source.outputHint).toBe("./docs");
     expect(source.title).toBeUndefined();
+  });
+
+  it("only reads filename inside GraphQLDocs.build", async () => {
+    const source = await read1({
+      Rakefile: `build_report(filename: "report.csv")\nGraphQLDocs.build(filename: "schema.graphql", output_dir: Rails.root.join("docs").to_s)\n`,
+    });
+    expect(source.schema).toEqual(["./schema.graphql"]);
+    expect(source.outputHint).toBe("./docs");
+    const none = await read1({
+      Rakefile: `build_report(filename: "report.csv")\n`,
+    });
+    expect(none.schema).toEqual([]);
+  });
+
+  it("ignores comments", async () => {
+    const source = await read1({
+      Rakefile: `# GraphQLDocs.build(filename: "old.graphql")\n=begin\nGraphQLDocs.build(filename: "block.graphql")\n=end\nGraphQLDocs.build(filename: "new.graphql")\n`,
+    });
+    expect(source.schema).toEqual(["./new.graphql"]);
+  });
+
+  it("ignores trailing comments in .env", async () => {
+    const env = await read1({
+      ".env": "GRAPHQL_SCHEMA_FILE=a.graphql # old b.graphql\n",
+    });
+    expect(env.schema).toEqual(["./a.graphql"]);
+  });
+
+  it("keeps # inside strings", async () => {
+    expect(stripComments('a "#{x}" "a#b" # c')).toBe('a "#{x}" "a#b" ');
   });
 
   it("reads options[:filename] and joins Rails.root.join literals", async () => {
@@ -835,6 +913,58 @@ info:
     ).toContain("Scaffolded");
     expect(String(mocks.prompts.outro.mock.calls.at(-1)?.[0])).toContain(
       "GQLMD_HEADER_AUTHORIZATION",
+    );
+  });
+
+  it("scaffold mode expands a glob that matches one file", async () => {
+    const source = path.join(dir, "source");
+    seed({
+      "source/spectaql.yml":
+        "introspection:\n  schemaFile: ./schema/*.graphql\n",
+      "source/schema/api.graphql": "type Query { a: Int }\n",
+    });
+    vi.spyOn(process, "cwd").mockReturnValue(source);
+    const site = path.join(dir, "site");
+    expect(
+      await main([
+        "--dir",
+        site,
+        "--from",
+        "spectaql",
+        "--framework",
+        "docusaurus",
+        "--yes",
+        "--no-install",
+        "--no-git",
+      ]),
+    ).toBe(0);
+    expect(
+      fs.readFileSync(path.join(site, "schema/schema.graphql"), "utf8"),
+    ).toContain("a: Int");
+  });
+
+  it("scaffold mode refuses a glob that matches several files", async () => {
+    const source = path.join(dir, "source");
+    seed({
+      "source/spectaql.yml":
+        "introspection:\n  schemaFile: ./schema/*.graphql\n",
+      "source/schema/a.graphql": "type Query { a: Int }\n",
+      "source/schema/b.graphql": "type Query { b: Int }\n",
+    });
+    vi.spyOn(process, "cwd").mockReturnValue(source);
+    expect(
+      await main([
+        "--dir",
+        path.join(dir, "site"),
+        "--from",
+        "spectaql",
+        "--yes",
+        "--no-install",
+        "--no-git",
+      ]),
+    ).toBe(1);
+    expect(errors()).toContain(
+      "schema glob ./schema/*.graphql matches 2 files",
     );
   });
 

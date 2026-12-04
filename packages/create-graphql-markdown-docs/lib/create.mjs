@@ -323,6 +323,19 @@ async function readFromSource(ctx) {
   }
 }
 
+/** Resolves a glob source to its one file (scaffold mode copies one file). */
+function expandGlob(label, source) {
+  if (isRemoteSchemaSource(source) || !/[*?[{]/.test(source)) return source;
+  const cwd = process.cwd();
+  const matches = fs.globSync(source, { cwd });
+  if (matches.length !== 1) {
+    fail(
+      `${label} schema glob ${source} matches ${matches.length} files — scaffold mode takes one schema file; pass --schema <file>, or add GraphQL-Markdown to the existing project to keep the glob.`,
+    );
+  }
+  return path.resolve(cwd, matches[0]);
+}
+
 /** The single schema source of the migrated tool (scaffold mode takes one). */
 function singleSourceSchema({ label, schema }) {
   if (schema.length > 1) {
@@ -330,7 +343,7 @@ function singleSourceSchema({ label, schema }) {
       `${label} lists several schema sources — scaffold mode takes one; pass --schema or run in an existing project.`,
     );
   }
-  return schema[0];
+  return expandGlob(label, schema[0]);
 }
 
 /**

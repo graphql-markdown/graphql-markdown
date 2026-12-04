@@ -9,45 +9,77 @@ function pushSeparator(tokens, char, adjacent) {
   }
 }
 
+const DOUBLE_QUOTE_ESCAPES = new Set(['"', "\\", "$", "`"]);
+
+const flush = (state) => {
+  if (state.started) state.tokens.push(state.current);
+  state.current = "";
+  state.started = false;
+};
+
+/** Consumes a character inside quotes; returns the index of the last one used. */
+function stepQuoted(state, chars, i) {
+  const char = chars[i];
+  if (char === state.quote) {
+    state.quote = null;
+  } else if (
+    char === "\\" &&
+    state.quote === '"' &&
+    DOUBLE_QUOTE_ESCAPES.has(chars[i + 1])
+  ) {
+    state.current += chars[i + 1];
+    return i + 1;
+  } else {
+    state.current += char;
+  }
+  return i;
+}
+
+/** Consumes an unquoted character; returns the index of the last one used. */
+function stepBare(state, chars, i) {
+  const char = chars[i];
+  if (char === "\\" && i + 1 < chars.length) {
+    state.current += chars[i + 1];
+    state.started = true;
+    return i + 1;
+  }
+  if (char === '"' || char === "'") {
+    state.quote = char;
+    state.started = true;
+  } else if (/\s/.test(char)) {
+    flush(state);
+  } else if (SEPARATOR_CHARS.has(char)) {
+    flush(state);
+    pushSeparator(state.tokens, char, state.separatorAt === i - 1);
+    state.separatorAt = i;
+  } else {
+    state.current += char;
+    state.started = true;
+  }
+  return i;
+}
+
 /**
- * Splits a shell command into words, honoring single and double quotes.
- * Unquoted `;`, `&`, `|`, `&&` and `||` are returned as their own tokens, even
- * when glued to a word.
+ * Splits a shell command into words, honoring quotes and backslash escapes.
+ * Unquoted, unescaped `;`, `&`, `|`, `&&` and `||` are returned as their own
+ * tokens, even when glued to a word.
  * @param {string} command
  * @returns {string[]}
  */
 export function tokenize(command) {
-  const tokens = [];
-  let current = "";
-  let quote = null;
-  let started = false;
-  let separatorAt = -2;
-  const flush = () => {
-    if (started) tokens.push(current);
-    current = "";
-    started = false;
+  const state = {
+    tokens: [],
+    current: "",
+    quote: null,
+    started: false,
+    separatorAt: -2,
   };
   const chars = [...command];
-  for (const [i, char] of chars.entries()) {
-    if (quote) {
-      if (char === quote) quote = null;
-      else current += char;
-    } else if (char === '"' || char === "'") {
-      quote = char;
-      started = true;
-    } else if (/\s/.test(char)) {
-      flush();
-    } else if (SEPARATOR_CHARS.has(char)) {
-      flush();
-      pushSeparator(tokens, char, separatorAt === i - 1);
-      separatorAt = i;
-    } else {
-      current += char;
-      started = true;
-    }
+  for (let i = 0; i < chars.length; i++) {
+    i = state.quote ? stepQuoted(state, chars, i) : stepBare(state, chars, i);
   }
-  flush();
-  return tokens;
+  flush(state);
+  return state.tokens;
 }
 
 export const SEPARATORS = new Set(["&&", "||", ";", "|", "&"]);

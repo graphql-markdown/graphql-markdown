@@ -49,13 +49,54 @@ const envValue = (text, name) =>
     ),
   );
 
-const optionPattern = (key) =>
-  String.raw`(?:\b${key}:|:${key}\s*=>|\[:${key}\]\s*=)\s*(${JOINED})`;
+/** Index just past the quoted string starting at `start`. */
+function skipString(text, start) {
+  const quote = text[start];
+  let i = start + 1;
+  while (i < text.length && text[i] !== quote) i += text[i] === "\\" ? 2 : 1;
+  return i + 1;
+}
+
+/** Text between the parenthesis at `open` and its match (strings skipped). */
+function balancedArgs(text, open) {
+  let depth = 0;
+  let i = open;
+  while (i < text.length) {
+    const char = text[i];
+    if (char === '"' || char === "'") {
+      i = skipString(text, i);
+      continue;
+    }
+    if (char === "(") depth++;
+    if (char === ")" && --depth === 0) return text.slice(open + 1, i);
+    i++;
+  }
+  return text.slice(open + 1);
+}
+
+/** The argument lists of every `GraphQLDocs.build(...)` call. */
+function buildArguments(text) {
+  const calls = [];
+  for (const match of text.matchAll(/GraphQLDocs\.build\(/g)) {
+    calls.push(balancedArgs(text, match.index + match[0].length - 1));
+  }
+  return calls.join("\n");
+}
+
+const argumentPattern = (key) =>
+  String.raw`(?:\b${key}:|:${key}\s*=>)\s*(${JOINED})`;
+const assignmentPattern = (key) =>
+  String.raw`\b\w*(?:options|opts|config)\[\s*(?::${key}|["']${key}["'])\s*\]\s*=\s*(${JOINED})`;
+
+/** A build option: inside `GraphQLDocs.build(...)` or `options[:key] = ...`. */
+const optionValue = (text, key) =>
+  rubyValue(buildArguments(text), argumentPattern(key)) ??
+  rubyValue(text, assignmentPattern(key));
 
 /** Form 1: `filename: "x"` / `options[:filename] = "x"` (and `output_dir`). */
 const fromOptions = (text) => ({
-  schema: rubyValue(text, optionPattern("filename")),
-  output: rubyValue(text, optionPattern("output_dir")),
+  schema: optionValue(text, "filename"),
+  output: optionValue(text, "output_dir"),
 });
 
 /** Form 2: `Rake::Task["graphql-docs:generate"].invoke("x", "out", ...)`. */
@@ -127,6 +168,40 @@ function fromCli(text) {
 
 /** Schema forms in priority order; the first one that matches wins. */
 const FORMS = [fromOptions, fromInvoke, fromRakeArgs, fromEnv, fromCli];
+
+/**
+ * Removes comments (Ruby, rake, Makefile, shell and .env): a `#` outside
+ * quotes that does not start `#{` interpolation, and `=begin`...`=end` blocks.
+ * @param {string} text
+ * @returns {string}
+ */
+export function stripComments(text) {
+  let inBlock = false;
+  const lines = [];
+  for (const line of text.split(/\r?\n/)) {
+    if (/^=begin\b/.test(line)) inBlock = true;
+    if (!inBlock) lines.push(stripLineComment(line));
+    if (/^=end\b/.test(line)) inBlock = false;
+  }
+  return lines.join("\n");
+}
+
+/** A line without its trailing comment. */
+function stripLineComment(line) {
+  let quote = null;
+  for (let i = 0; i < line.length; i++) {
+    const char = line[i];
+    if (quote) {
+      if (char === "\\") i++;
+      else if (char === quote) quote = null;
+    } else if (char === '"' || char === "'") {
+      quote = char;
+    } else if (char === "#" && line[i + 1] !== "{") {
+      return line.slice(0, i);
+    }
+  }
+  return line;
+}
 
 /** First value of a key over every form, in form order, then file order. */
 function firstOf(key, texts) {
@@ -211,9 +286,9 @@ export async function readGraphqlDocs(projectDir, configPath, packageJson) {
   const scripts = Object.values(packageJson?.scripts ?? {}).filter(
     (command) => typeof command === "string",
   );
-  const texts = [...files.map(readText), ...scripts].filter(
-    (text) => text !== undefined,
-  );
+  const texts = [...files.map(readText), ...scripts]
+    .filter((text) => text !== undefined)
+    .map((text) => stripComments(text));
   const toRef = (value) => toProjectPath(projectDir, projectDir, value);
 
   const schema = firstOf("schema", texts);
