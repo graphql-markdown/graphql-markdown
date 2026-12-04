@@ -462,6 +462,15 @@ describe("graphql-docs reader", () => {
     expect(source.outputHint).toBe("./output");
   });
 
+  it("reads chained CLI commands with environment and bundle prefixes", async () => {
+    const source = await read1({
+      "bin/docs":
+        "echo before && GRAPHQL_ENV=prod bundle exec graphql-docs -o out schema.graphql; echo after\n",
+    });
+    expect(source.schema).toEqual(["./schema.graphql"]);
+    expect(source.outputHint).toBe("./out");
+  });
+
   it("ignores CLI mentions in comments and non-command positions", async () => {
     const source = await read1({
       Rakefile:

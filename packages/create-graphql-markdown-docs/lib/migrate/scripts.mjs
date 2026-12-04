@@ -50,10 +50,10 @@ export function tokenize(command) {
   return tokens;
 }
 
-const SEPARATORS = new Set(["&&", "||", ";", "|", "&"]);
+export const SEPARATORS = new Set(["&&", "||", ";", "|", "&"]);
 
 /** Whether a word is the binary (also as a path, e.g. `./node_modules/.bin/x`). */
-const isBinary = (word, binary) =>
+export const isBinary = (word, binary) =>
   word === binary || word.endsWith(`/${binary}`);
 
 /**

@@ -2,7 +2,13 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { toProjectPath } from "./paths.mjs";
-import { findInvocation, firstPositional, flagValues } from "./scripts.mjs";
+import {
+  firstPositional,
+  flagValues,
+  isBinary,
+  SEPARATORS,
+  tokenize,
+} from "./scripts.mjs";
 
 // The Ruby gem is only ever read as text: nothing from the project is run.
 const LABEL = "graphql-docs";
@@ -87,12 +93,32 @@ const fromEnv = (text) => ({
     ),
 });
 
+/** Prefixes that may appear before a command in a shell segment. */
+const PREFIX = /^(?:@|exec$|bundle$|[A-Za-z_]\w*=)/;
+
+function commandArgs(line) {
+  const words = tokenize(line);
+  let start = 0;
+  for (let i = 0; i <= words.length; i++) {
+    if (i < words.length && !SEPARATORS.has(words[i])) continue;
+    let j = start;
+    while (
+      j < i &&
+      (PREFIX.test(words[j]) || (words[j] === "exec" && words[j - 1] === "bundle"))
+    )
+      j++;
+    if (j < i && isBinary(words[j].replace(/^@/, ""), BINARY))
+      return words.slice(j + 1, i);
+    start = i + 1;
+  }
+  return undefined;
+}
+
 /** Form 5: `graphql-docs x` on a command line. */
 function fromCli(text) {
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.replace(/^\s*#.*$/, "").trim();
-    if (!/^(?:bundle\s+exec\s+|\S*\/)?graphql-docs\s/.test(line)) continue;
-    const args = findInvocation({ scripts: { line } }, BINARY);
+    const args = commandArgs(line);
     const schema = firstPositional(args ?? [], VALUE_FLAGS);
     if (schema) return { schema, output: flagValues(args, OUTPUT_FLAGS)[0] };
   }
