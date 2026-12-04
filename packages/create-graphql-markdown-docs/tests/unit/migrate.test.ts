@@ -270,7 +270,7 @@ spectaql:
   describe("@spectaql directive", () => {
     const sdl = `type Query {
   a: Int @spectaql(options: [{ key: "undocumented", value: "true" }])
-  b: Int @spectaql(options: [{ key: 'undocumented', value: 'true' }, { key: "example", value: "1" }])
+  b: Int @spectaql(options: [{ key: "undocumented", value: "true" }, { key: "example", value: "1" }])
 }
 `;
     const yml = (extra = "") => {
@@ -306,9 +306,7 @@ spectaql:
 
     it("scans nothing when the directive is disabled", async () => {
       seed({
-        "spectaql.yml": yml(
-          "spectaql:\n  spectaqlDirective:\n    enable: false\n",
-        ),
+        "spectaql.yml": yml("  spectaqlDirective:\n    enable: false\n"),
         "api.graphql": sdl,
       });
       const source = await readSource("spectaql", dir);
@@ -319,12 +317,52 @@ spectaql:
     it("honours a custom directive name and expands globs", async () => {
       seed({
         "spectaql.yml":
-          "introspection:\n  schemaFile: sdl/*.graphql\nspectaqlDirective:\n  directiveName: docs\n",
+          "introspection:\n  schemaFile: sdl/*.graphql\n  spectaqlDirective:\n    directiveName: docs\n",
         "sdl/a.graphql": sdl.replaceAll("@spectaql", "@docs"),
       });
       const source = await readSource("spectaql", dir);
       expect(source.loaderOptions).toEqual({ assumeValidSDL: true });
       expect(source.warnings?.[0]).toContain("@docs");
+    });
+
+    it("reads the directive name from introspection.spectaqlDirective", async () => {
+      seed({
+        "spectaql.yml":
+          "introspection:\n  schemaFile: api.graphql\n  spectaqlDirective:\n    directiveName: docs\n",
+        "api.graphql": "type Query {\n  a: Int @docs\n}\n",
+      });
+      const source = await readSource("spectaql", dir);
+      expect(source.loaderOptions).toEqual({ assumeValidSDL: true });
+      expect(source.notes).toContainEqual(
+        expect.stringContaining("@docs` is used in the schema"),
+      );
+    });
+
+    it("counts options in any order, without commas, or as a single object", async () => {
+      seed({
+        "spectaql.yml": yml(),
+        "api.graphql": `type Query {
+  a: Int @spectaql(options: [{ value: "true", key: "undocumented" }])
+  b: Int @spectaql(options: [{ key: "undocumented" value: "TRUE" }])
+  c: Int @spectaql(options: { key: "example", value: "x" })
+}
+`,
+      });
+      const source = await readSource("spectaql", dir);
+      expect(source.warnings?.[0]).toContain("2 schema item(s)");
+      expect(source.notes).toContainEqual(
+        expect.stringContaining("Examples from @spectaql"),
+      );
+    });
+
+    it("skips a file that fails to parse", async () => {
+      seed({
+        "spectaql.yml": "introspection:\n  schemaFile: '*.graphql'\n",
+        "a.graphql": "type Query { a: Int @spectaql(",
+        "b.graphql": sdl,
+      });
+      const source = await readSource("spectaql", dir);
+      expect(source.warnings).toHaveLength(1);
     });
 
     it("does not scan introspection or URL sources", async () => {

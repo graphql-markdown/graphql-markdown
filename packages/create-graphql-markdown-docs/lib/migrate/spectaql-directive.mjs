@@ -1,18 +1,16 @@
 import fs from "node:fs";
 import path from "node:path";
 
+import { Kind, parse, visit } from "graphql";
+
 const SETTINGS_URL = "https://graphql-markdown.dev/docs/reference/settings";
 const EXAMPLES_URL = "https://graphql-markdown.dev/docs/guides/examples";
 const MAX_BYTES = 4 * 1024 * 1024;
 const DEFAULT_NAME = "spectaql";
 
-const escapeRegExp = (text) =>
-  text.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
-
-/** The `spectaqlDirective` section of a config (under `spectaql:` or top-level). */
+/** The `spectaqlDirective` section SpectaQL reads from `introspection`. */
 const directiveSection = (config) => {
-  const section =
-    config.spectaql?.spectaqlDirective ?? config.spectaqlDirective;
+  const section = config.introspection?.spectaqlDirective;
   return section && typeof section === "object" ? section : {};
 };
 
@@ -46,16 +44,63 @@ function readSources(projectDir, patterns) {
       // unreadable file: skipped
     }
   }
-  return texts.join("\n");
+  return texts;
 }
 
-const countKey = (text, keys, value) => {
-  const pattern = new RegExp(
-    String.raw`key\s*:\s*["'](?:${keys})["']\s*,\s*value\s*:\s*${value}`,
-    "g",
-  );
-  return [...text.matchAll(pattern)].length;
-};
+/** The `options` objects of a directive node (a list, or a single object). */
+function optionObjects(node) {
+  const value = node.arguments?.find(
+    (arg) => arg.name.value === "options",
+  )?.value;
+  if (value?.kind === Kind.LIST) return value.values;
+  return value ? [value] : [];
+}
+
+/** The `key`/`value` string fields of an options object. */
+function optionEntry(object) {
+  if (object.kind !== Kind.OBJECT) return undefined;
+  const field = (name) =>
+    object.fields.find((item) => item.name.value === name)?.value;
+  const key = field("key");
+  const value = field("value");
+  if (key?.kind !== Kind.STRING || !value) return undefined;
+  return { key: key.value, value: value.kind === Kind.STRING && value.value };
+}
+
+/** Counts a hidden (`undocumented`) or example option in the usage. */
+function tally(usage, entry) {
+  if (entry?.key === "undocumented" && /^true$/i.test(entry.value)) {
+    usage.hidden += 1;
+  } else if (entry?.key === "example" || entry?.key === "examples") {
+    usage.examples += 1;
+  }
+}
+
+/** Definitions and uses of the directive across the SDL texts. */
+function collectUsage(texts, name) {
+  const usage = { defined: false, used: false, hidden: 0, examples: 0 };
+  for (const text of texts) {
+    let document;
+    try {
+      document = parse(text, { noLocation: true });
+    } catch {
+      continue; // not valid SDL: skipped
+    }
+    visit(document, {
+      DirectiveDefinition(node) {
+        if (node.name.value === name) usage.defined = true;
+      },
+      Directive(node) {
+        if (node.name.value !== name) return;
+        usage.used = true;
+        for (const object of optionObjects(node)) {
+          tally(usage, optionEntry(object));
+        }
+      },
+    });
+  }
+  return usage;
+}
 
 /**
  * Scans the SDL of a SpectaQL project for its injected directive.
@@ -69,25 +114,21 @@ export function scanSpectaqlDirective(projectDir, config, patterns) {
   const section = directiveSection(config);
   if (section.enable === false) return result;
   const name = String(section.directiveName ?? DEFAULT_NAME).replace(/^@/, "");
-  const token = escapeRegExp(name);
-  const text = readSources(projectDir, patterns);
-  const defined = new RegExp(String.raw`\bdirective\s+@${token}\b`);
-  const used = new RegExp(String.raw`@${token}\b`);
-  if (!used.test(text.replaceAll(new RegExp(defined, "g"), ""))) return result;
+  const usage = collectUsage(readSources(projectDir, patterns), name);
+  if (!usage.used) return result;
 
-  if (!defined.test(text)) {
+  if (!usage.defined) {
     result.loaderOptions = { assumeValidSDL: true };
     result.notes.push(
       `\`@${name}\` is used in the schema but not defined (SpectaQL adds it at build time): the schema is loaded with \`assumeValidSDL\`, so the directive is ignored.`,
     );
   }
-  const hidden = countKey(text, "undocumented", `["']true["']`);
-  if (hidden > 0) {
+  if (usage.hidden > 0) {
     result.warnings.push(
-      `${hidden} schema item(s) marked \`undocumented\` with @${name} will be published. Mark them with your own directive and list it in \`skipDocDirective\`: ${SETTINGS_URL}#skipdocdirective`,
+      `${usage.hidden} schema item(s) marked \`undocumented\` with @${name} will be published. Mark them with your own directive and list it in \`skipDocDirective\`: ${SETTINGS_URL}#skipdocdirective`,
     );
   }
-  if (countKey(text, "examples?", String.raw`\S`) > 0) {
+  if (usage.examples > 0) {
     result.notes.push(
       `Examples from @${name} are not shown by default: see ${EXAMPLES_URL}#advanced-options`,
     );
