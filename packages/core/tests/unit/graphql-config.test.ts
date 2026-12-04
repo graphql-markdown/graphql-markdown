@@ -79,7 +79,6 @@ describe("graphql-config", () => {
           },
         ],
       ],
-      [["http://localhost:4000/graphql", "./packages/bar/schema.graphql"]],
     ])("returns config if graphql-config valid - %#", async (schema) => {
       expect.hasAssertions();
 
@@ -113,6 +112,33 @@ describe("graphql-config", () => {
         extensions: [CoreGraphQLConfig.graphQLConfigExtension],
         throwOnMissing: true,
         throwOnEmpty: true,
+      });
+    });
+
+    test.each([
+      [
+        ["./schema/*.graphql", "./extra.graphql"],
+        ["./schema/*.graphql", "./extra.graphql"],
+      ],
+      [["./only.graphql"], "./only.graphql"],
+    ])("handles string array schema - %#", async (schema, expected) => {
+      expect.hasAssertions();
+
+      mockLoadConfig(schema, {
+        "graphql-markdown": { baseURL: "test" },
+      });
+
+      await expect(
+        CoreGraphQLConfig.loadConfiguration("default", undefined, {
+          throwOnMissing: true,
+          throwOnEmpty: true,
+        }),
+      ).resolves.toStrictEqual({
+        baseURL: "test",
+        documents: undefined,
+        exclude: undefined,
+        include: undefined,
+        schema: expected,
       });
     });
 

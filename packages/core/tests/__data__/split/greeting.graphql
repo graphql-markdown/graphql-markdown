@@ -1,0 +1,6 @@
+"""
+A greeting, only defined in this second schema file.
+"""
+type Greeting {
+  text: String
+}

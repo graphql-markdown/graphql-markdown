@@ -142,6 +142,54 @@ describe("renderer", () => {
       expect(vol.toJSON(config.outputDir, undefined, true)).toMatchSnapshot();
     });
 
+    test("documents types from every schema source of a list", async () => {
+      expect.assertions(2);
+
+      const config: GeneratorOptions = {
+        baseURL: "graphql",
+        diffMethod: DiffMethod.NONE,
+        docOptions: {},
+        homepageLocation: "/assets/generated.md",
+        linkRoot: "docs",
+        loaders: {
+          ["GraphQLFileLoader" as ClassName]:
+            "@graphql-tools/graphql-file-loader" as PackageName,
+        },
+        metatags: [],
+        formatter: "mdx-parser-mock" as PackageName,
+        onlyDocDirective: [],
+        outputDir: "/output",
+        prettify: false,
+        printer: "@graphql-markdown/printer-legacy" as PackageName,
+        printTypeOptions: {
+          ...DEFAULT_OPTIONS.printTypeOptions,
+          deprecated: DeprecatedOption.DEFAULT,
+          hierarchy: TypeHierarchy.ENTITY,
+        },
+        // `Greeting` is only defined in the second file.
+        schemaLocation: [
+          join(__dirname, "../__data__/split/query.graphql"),
+          join(__dirname, "../__data__/split/greeting.graphql"),
+        ],
+        skipDocDirective: [],
+        tmpDir: "/temp",
+      };
+
+      await generateDocFromSchema(config);
+
+      const files = Object.keys(vol.toJSON(config.outputDir, undefined, true));
+      expect(
+        files.some((file) => {
+          return /greeting/i.test(file);
+        }),
+      ).toBe(true);
+      expect(
+        files.some((file) => {
+          return /hello/i.test(file);
+        }),
+      ).toBe(true);
+    });
+
     test('outputs "no schema changed" message when called twice', async () => {
       expect.assertions(1);
 

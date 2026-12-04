@@ -14,13 +14,13 @@ import { DataEvent } from "@graphql-markdown/utils";
  * @category Events
  */
 export class SchemaEvent extends DataEvent<{
-  schemaLocation?: string;
+  schemaLocation?: string[] | string;
   schema?: GraphQLSchema | null;
   rootTypes?: SchemaMap;
 }> {
   constructor(
     data: {
-      schemaLocation?: string;
+      schemaLocation?: string[] | string;
       schema?: GraphQLSchema | null;
       rootTypes?: SchemaMap;
     },
