@@ -53,15 +53,17 @@ Try these solutions:
 
 ## Unknown directive "@name"
 
-The schema uses a directive that it does not define, for example:
-
 ```text
 Unknown directive "@spectaql".
 ```
 
-Some tools add their directive definitions when they build, so a schema written for them can use the directive without defining it. SpectaQL does this for `@spectaql`. GraphQL-Markdown loads the schema as it is, so every directive must be defined.
+Your schema uses a directive without defining it. GraphQL-Markdown needs every directive to be defined.
 
-Add the definition to one of your schema files. This is the recommended fix, because [`skipDocDirective`](/docs/reference/settings#skipdocdirective), [`onlyDocDirective`](/docs/reference/settings#onlydocdirective) and [directive examples](/docs/guides/examples) only work with defined directives. For `@spectaql`:
+This often happens with a schema written for another tool. SpectaQL, for example, adds the `@spectaql` definition itself when it builds.
+
+There are two fixes.
+
+**Option 1 (recommended): define the directive.** Add its definition to one of your schema files. For `@spectaql`:
 
 ```graphql
 directive @spectaql(
@@ -74,9 +76,9 @@ input SpectaQLOption {
 }
 ```
 
-The directive definition and the `SpectaQLOption` input then appear in your docs like the rest of the schema.
+With a definition, the directive works with [`skipDocDirective`](/docs/reference/settings#skipdocdirective), [`onlyDocDirective`](/docs/reference/settings#onlydocdirective) and [directive examples](/docs/guides/examples). The directive and `SpectaQLOption` also get their own pages in your docs.
 
-To load the schema without changing it, set the `assumeValidSDL` option on the loader instead. The directive is then ignored:
+**Option 2: skip the check.** Set the `assumeValidSDL` loader option. Your schema stays as it is, and the directive is ignored:
 
 ```yaml title=".graphqlrc"
 schema: "./schema.graphql"
@@ -89,7 +91,7 @@ extensions:
           assumeValidSDL: true
 ```
 
-`assumeValidSDL` skips every SDL validation, so other mistakes in the schema are not reported either. When you migrate with [`--from spectaql`](/docs/guides/migrate#the-spectaql-directive), the scaffolder sets it for you.
+This turns off all schema checks, so other mistakes in your schema are not reported either. The [`--from spectaql`](/docs/guides/migrate#the-spectaql-directive) migration uses this option.
 
 ## Schema loading issues
 
