@@ -119,7 +119,12 @@ function flagCount(segment, start) {
 /** Words taken by a prefix at `i` (env, exec, runner...), or 0 when none. */
 function prefixLength(segment, i) {
   const word = segment[i].replace(/^@/, "");
-  if (word === "" || word === "exec" || word === "env" || word === "cross-env")
+  if (
+    word === "" ||
+    word === "exec" ||
+    word === "env" ||
+    word === "cross-env"
+  )
     return 1;
   if (ENV_ASSIGNMENT.test(word)) return 1;
   if (RUNNER_PAIRS.get(word)?.includes(segment[i + 1])) {
