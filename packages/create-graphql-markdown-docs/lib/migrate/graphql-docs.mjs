@@ -134,23 +134,40 @@ const fromEnv = (text) => ({
     ),
 });
 
-/** Prefixes that may appear before a command in a shell segment. */
-const PREFIX = /^(?:@|exec$|bundle$|[A-Za-z_]\w*=)/;
+/**
+ * Words that may come before the command in a shell segment: an env
+ * assignment, `bundle exec`, `exec`, or a lone `@` (Make's silent prefix is
+ * usually glued to the command and is stripped below instead).
+ */
+const isPrefix = (word, previous) =>
+  /^(?:@|exec|bundle|[A-Za-z_]\w*=.*)$/.test(word) ||
+  (word === "exec" && previous === "bundle");
 
+/** Splits tokens into shell segments at unquoted separators. */
+function segmentsOf(words) {
+  const segments = [[]];
+  for (const word of words) {
+    if (SEPARATORS.has(word)) segments.push([]);
+    else segments.at(-1).push(word);
+  }
+  return segments;
+}
+
+/** Arguments of a graphql-docs call in one segment, or undefined. */
+function segmentArgs(segment) {
+  let i = 0;
+  while (i < segment.length && isPrefix(segment[i], segment[i - 1])) i += 1;
+  const command = segment[i]?.replace(/^@/, "");
+  return command && isBinary(command, BINARY)
+    ? segment.slice(i + 1)
+    : undefined;
+}
+
+/** Arguments of the first graphql-docs call on a command line, or undefined. */
 function commandArgs(line) {
-  const words = tokenize(line);
-  let start = 0;
-  for (let i = 0; i <= words.length; i++) {
-    if (i < words.length && !SEPARATORS.has(words[i])) continue;
-    let j = start;
-    while (
-      j < i &&
-      (PREFIX.test(words[j]) || (words[j] === "exec" && words[j - 1] === "bundle"))
-    )
-      j++;
-    if (j < i && isBinary(words[j].replace(/^@/, ""), BINARY))
-      return words.slice(j + 1, i);
-    start = i + 1;
+  for (const segment of segmentsOf(tokenize(line))) {
+    const args = segmentArgs(segment);
+    if (args) return args;
   }
   return undefined;
 }

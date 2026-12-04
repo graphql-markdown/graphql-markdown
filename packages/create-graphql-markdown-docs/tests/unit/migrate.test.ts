@@ -549,6 +549,13 @@ describe("graphql-docs reader", () => {
     expect(source.outputHint).toBe("./out");
   });
 
+  it("reads a Make recipe with the silent @ prefix", async () => {
+    const source = await read1({
+      Makefile: "docs:\n\t@graphql-docs schema.graphql\n",
+    });
+    expect(source.schema).toEqual(["./schema.graphql"]);
+  });
+
   it("ignores CLI mentions in comments and non-command positions", async () => {
     const source = await read1({
       Rakefile:
