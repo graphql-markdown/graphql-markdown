@@ -44,38 +44,46 @@ const needsInstall = (ctx) => {
   return Boolean(ctx.project.packageJson) && ctx.packages.length > 0;
 };
 
-/** Reads the other docs generator's config named by --from (or the one detected and confirmed). */
-async function resolveSource(ctx) {
-  const { args, projectDir, project } = ctx;
-  let request;
+/** The single detected tool, once the user confirms importing it; else undefined. */
+async function confirmDetectedSource(ctx) {
+  const found = detectSources(ctx.projectDir, ctx.project.packageJson);
+  if (found.length !== 1) return undefined;
+  const [tool] = found;
+  const label = sourceLabel(tool);
+  if (runCodeWarning(tool)) {
+    // Never offer to run a detected config file: it may not be trusted.
+    prompts.log.info(
+      `${label} detected — rerun with --from ${tool} to import its settings.`,
+    );
+    return undefined;
+  }
+  const answer = unlessCancelled(
+    await prompts.confirm({
+      message: `Import the schema settings from ${label}?`,
+      initialValue: true,
+    }),
+  );
+  return answer ? { tool } : undefined;
+}
+
+/** The tool to read: --from, or a detected one the user confirms. */
+async function requestedSource(ctx) {
+  const { args } = ctx;
   if (args.from) {
     try {
-      request = parseFromFlag(args.from);
+      return parseFromFlag(args.from);
     } catch (error) {
       fail(error.message);
     }
-  } else if (!args.yes && !args.schema) {
-    const found = detectSources(projectDir, project.packageJson);
-    if (found.length === 1) {
-      const [tool] = found;
-      const label = sourceLabel(tool);
-      if (runCodeWarning(tool)) {
-        // Never offer to run a detected config file: it may not be trusted.
-        prompts.log.info(
-          `${label} detected — rerun with --from ${tool} to import its settings.`,
-        );
-        return;
-      }
-      request = { tool };
-      const answer = unlessCancelled(
-        await prompts.confirm({
-          message: `Import the schema settings from ${label}?`,
-          initialValue: true,
-        }),
-      );
-      if (!answer) return;
-    }
   }
+  if (args.yes || args.schema) return undefined;
+  return confirmDetectedSource(ctx);
+}
+
+/** Reads the other docs generator's config named by --from (or the one detected and confirmed). */
+async function resolveSource(ctx) {
+  const { args, projectDir } = ctx;
+  const request = await requestedSource(ctx);
   if (!request) return;
   const warning = runCodeWarning(request.tool);
   if (warning) prompts.log.warn(warning);

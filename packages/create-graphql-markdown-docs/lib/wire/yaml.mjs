@@ -44,6 +44,17 @@ const formatScalar = (value, path) => {
   }
 };
 
+const serializeArray = (head, pad, path, value, lines) => {
+  if (value.length === 0) {
+    lines.push(`${head}: []`);
+    return;
+  }
+  lines.push(`${head}:`);
+  value.forEach((item, index) => {
+    lines.push(`${pad}${INDENT}- ${formatScalar(item, `${path}[${index}]`)}`);
+  });
+};
+
 const serializeObject = (object, depth, parentPath, lines) => {
   const pad = INDENT.repeat(depth);
   for (const key of Object.keys(object)) {
@@ -54,16 +65,7 @@ const serializeObject = (object, depth, parentPath, lines) => {
     const path = parentPath ? `${parentPath}.${key}` : key;
     const head = `${pad}${formatKey(key)}`;
     if (Array.isArray(value)) {
-      if (value.length === 0) {
-        lines.push(`${head}: []`);
-      } else {
-        lines.push(`${head}:`);
-        value.forEach((item, index) => {
-          lines.push(
-            `${pad}${INDENT}- ${formatScalar(item, `${path}[${index}]`)}`,
-          );
-        });
-      }
+      serializeArray(head, pad, path, value, lines);
     } else if (isPlainObject(value)) {
       if (Object.keys(value).length === 0) {
         lines.push(`${head}: {}`);
