@@ -111,7 +111,13 @@ function flagCount(segment, start) {
 /** Words taken by a prefix at `i` (env, exec, runner...), or 0 when none. */
 function prefixLength(segment, i) {
   const word = segment[i].replace(/^@/, "");
-  if (word === "" || word === "exec" || word === "env" || word === "cross-env") return 1;
+  if (
+    word === "" ||
+    word === "exec" ||
+    word === "env" ||
+    word === "cross-env"
+  )
+    return 1;
   if (ENV_ASSIGNMENT.test(word)) return 1;
   if (RUNNER_PAIRS.get(word)?.includes(segment[i + 1])) {
     return 2 + flagCount(segment, i + 2);
@@ -195,7 +201,11 @@ function takeOne(args, i, values) {
 /** Index of the last word before the next flag, starting after `i`. */
 function variadicEnd(args, i) {
   let last = i;
-  while (last + 1 < args.length && !args[last + 1].startsWith("-")) last += 1;
+  while (
+    last + 1 < args.length &&
+    !args[last + 1].startsWith("-")
+  )
+    last += 1;
   return last;
 }
 
