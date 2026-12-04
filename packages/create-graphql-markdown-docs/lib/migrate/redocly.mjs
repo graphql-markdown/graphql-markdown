@@ -52,7 +52,7 @@ function walk(dir, depth = 0) {
     return [];
   }
   return entries
-    .sort((a, b) => a.name.localeCompare(b.name))
+    .toSorted((a, b) => a.name.localeCompare(b.name))
     .flatMap((entry) => {
       const file = path.join(dir, entry.name);
       if (entry.isDirectory()) {

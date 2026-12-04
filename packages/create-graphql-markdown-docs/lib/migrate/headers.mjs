@@ -31,13 +31,23 @@ export function toEnvHeaders(headers) {
       continue;
     }
     const base = `GQLMD_HEADER_${name.toUpperCase().replaceAll(/[^A-Z0-9]/g, "_")}`;
-    let envVar = base;
-    for (let n = 2; used.has(envVar); n++) envVar = `${base}_${n}`;
-    used.add(envVar);
+    const envVar = uniqueName(base, used);
     result[name] = "${" + envVar + "}";
     envVars.push(envVar);
   }
   return { headers: result, envVars, skipped };
+}
+
+/** `base`, or `base_2`, `base_3`… when taken; the result is added to `used`. */
+function uniqueName(base, used) {
+  let name = base;
+  let n = 1;
+  while (used.has(name)) {
+    n += 1;
+    name = `${base}_${n}`;
+  }
+  used.add(name);
+  return name;
 }
 
 /** Warning for header names that were left out, or undefined. */

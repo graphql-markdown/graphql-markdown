@@ -75,8 +75,12 @@ export function tokenize(command) {
     separatorAt: -2,
   };
   const chars = [...command];
-  for (let i = 0; i < chars.length; i++) {
-    i = state.quote ? stepQuoted(state, chars, i) : stepBare(state, chars, i);
+  let i = 0;
+  while (i < chars.length) {
+    const last = state.quote
+      ? stepQuoted(state, chars, i)
+      : stepBare(state, chars, i);
+    i = last + 1;
   }
   flush(state);
   return state.tokens;
