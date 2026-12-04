@@ -1,6 +1,8 @@
 const SEPARATOR_CHARS = new Set([";", "&", "|"]);
 
-/** Adds a separator token, merging `&&` / `||` with the adjacent previous one. */
+/**
+ * Adds a separator token, merging `&&` / `||` with the adjacent previous one.
+ */
 function pushSeparator(tokens, char, adjacent) {
   if (char !== ";" && adjacent && tokens.at(-1) === char) {
     tokens[tokens.length - 1] = char + char;
@@ -17,7 +19,9 @@ const flush = (state) => {
   state.started = false;
 };
 
-/** Consumes a character inside quotes; returns the index of the last one used. */
+/**
+ * Consumes a character inside quotes; returns the index of the last one used.
+ */
 function stepQuoted(state, chars, i) {
   const char = chars[i];
   if (char === state.quote) {
@@ -35,7 +39,9 @@ function stepQuoted(state, chars, i) {
   return i;
 }
 
-/** Consumes an unquoted character; returns the index of the last one used. */
+/**
+ * Consumes an unquoted character; returns the index of the last one used.
+ */
 function stepBare(state, chars, i) {
   const char = chars[i];
   if (char === "\\" && i + 1 < chars.length) {
@@ -88,7 +94,9 @@ export function tokenize(command) {
 
 const SEPARATORS = new Set(["&&", "||", ";", "|", "&"]);
 
-/** Whether a word is the binary (also as a path, e.g. `./node_modules/.bin/x`). */
+/**
+ * Whether a word is the binary (also as a path, e.g. `./node_modules/.bin/x`).
+ */
 const isBinary = (word, binary) =>
   word === binary || word.endsWith(`/${binary}`);
 
@@ -177,7 +185,8 @@ export function findInvocation(packageJson, binary) {
 }
 
 /**
- * Values of a flag in an argument list; supports `-f v`, `--flag v` and `--flag=v`.
+ * Values of a flag in an argument list; supports `-f v`, `--flag v` and
+ * `--flag=v`.
  * @param {string[]} args
  * @param {string[]} names Flag spellings, e.g. ["-c", "--config"].
  * @returns {string[]}
@@ -240,7 +249,8 @@ export function variadicValues(args, names) {
  * First argument that is neither a flag nor the value of one of `valueFlags`.
  * @param {string[]} args
  * @param {string[]} [valueFlags] Flags that consume the next word.
- * @param {string[]} [variadicFlags] Flags that consume every following non-flag word.
+ * @param {string[]} [variadicFlags] Flags that consume every following
+ *   non-flag word.
  * @returns {string | undefined}
  */
 export function firstPositional(args, valueFlags = [], variadicFlags = []) {
