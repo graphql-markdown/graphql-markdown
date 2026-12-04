@@ -3,6 +3,7 @@ import path from "node:path";
 
 import { readGraphqlDocs } from "./graphql-docs.mjs";
 import { readMagidoc } from "./magidoc.mjs";
+import { hasGraphql, readRedocly, readYaml } from "./redocly.mjs";
 import { readSpectaql } from "./spectaql.mjs";
 import { findInvocation } from "./scripts.mjs";
 
@@ -56,6 +57,13 @@ const TOOLS = {
     detect: (dir) => hasGraphqlDocsGem(dir),
     read: readGraphqlDocs,
   },
+  redocly: {
+    label: "Redocly",
+    // The package is whichever of @redocly/realm|reunite|revel the project
+    // lists (reported by the reader); without one there is nothing to remove.
+    detect: (dir) => hasGraphql(readYaml(path.join(dir, "redocly.yaml"))),
+    read: readRedocly,
+  },
 };
 
 /** Tool ids accepted by --from. */
@@ -74,9 +82,12 @@ export const runCodeWarning = (tool) =>
     : undefined;
 
 /** Command that removes the old tool once the migration is done. */
-const removeCommandOf = (tool, packageManager) =>
-  TOOLS[tool].removeCommand ??
-  `${packageManager} remove ${TOOLS[tool].package}`;
+const removeCommandOf = (source, packageManager) => {
+  const tool = TOOLS[source.tool];
+  if (tool.removeCommand) return tool.removeCommand;
+  const name = source.package ?? tool.package;
+  return name ? `${packageManager} remove ${name}` : undefined;
+};
 
 /**
  * Parses `--from <tool>[:<config path>]`.
@@ -148,8 +159,9 @@ export function formatMigration(source, envVars, packageManager) {
   if (envVars.length > 0) {
     lines.push(`Set these environment variables: ${envVars.join(", ")}`);
   }
-  lines.push(
-    `Remove ${source.label} when you're done: ${removeCommandOf(source.tool, packageManager)}`,
-  );
+  const remove = removeCommandOf(source, packageManager);
+  if (remove) {
+    lines.push(`Remove ${source.label} when you're done: ${remove}`);
+  }
   return lines.join("\n");
 }

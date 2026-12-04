@@ -497,7 +497,95 @@ GraphQLDocs.build(filename: "s.graphql")\n`,
   });
 });
 
+describe("redocly reader", () => {
+  const read1 = async (
+    files: Record<string, string>,
+    pkg: object | null = null,
+  ) => {
+    seed(files);
+    if (pkg) seed({ "package.json": JSON.stringify(pkg) });
+    return readSource("redocly", dir, undefined, { schemaOverride: true });
+  };
+
+  it("reads the apis roots relative to redocly.yaml", async () => {
+    const source = await read1({
+      "redocly.yaml":
+        "apis:\n  main@v1:\n    root: graphql/schema.graphql\n    graphql:\n      info:\n        title: Per API\ngraphql:\n  info:\n    title: Top\n",
+    });
+    expect(source.schema).toEqual(["./graphql/schema.graphql"]);
+    expect(source.title).toBe("Per API");
+    expect(source.outputHint).toBe("graphql");
+  });
+
+  it("returns several roots and uses the top-level title", async () => {
+    const source = await read1({
+      "redocly.yaml":
+        "apis:\n  a@v1:\n    root: a.graphql\n  b@v1:\n    root: b.gql\n  c@v1:\n    root: openapi.yaml\ngraphql:\n  info:\n    title: Top\n",
+    });
+    expect(source.schema).toEqual(["./a.graphql", "./b.gql"]);
+    expect(source.title).toBe("Top");
+  });
+
+  it("falls back to a bounded walk that skips noise folders", async () => {
+    const source = await read1({
+      "redocly.yaml": "graphql:\n  showBuiltInScalars: true\n",
+      "apis/schema.graphql": "type Query { a: Int }\n",
+      "node_modules/x/s.graphql": "",
+      ".hidden/s.graphql": "",
+      "dist/s.graphql": "",
+      "@l10n/fr/s.graphql": "",
+      "a/b/c/d/e/f/g/deep.graphql": "",
+    });
+    expect(source.schema).toEqual(["./apis/schema.graphql"]);
+    expect(source.outputHint).toBe("apis");
+  });
+
+  it("collects notes", async () => {
+    const source = await read1({
+      "redocly.yaml":
+        "apis:\n  a@v1:\n    root: a.graphql\n    graphql:\n      mockServer:\n        url: http://x\ngraphql:\n  info:\n    description: Hi\n",
+      "sidebars.yaml": "- page: a.graphql\n",
+    });
+    const notes = source.notes.join("\n");
+    expect(source.notes).toHaveLength(4);
+    expect(notes).toContain("Overview page");
+    expect(notes).toContain("Sidebars");
+    expect(notes).toContain("Mock server");
+    expect(notes).toContain("--framework generic");
+  });
+
+  it("explains a missing schema and accepts --schema", async () => {
+    seed({ "redocly.yaml": "graphql:\n  info:\n    title: T\n" });
+    await expect(readSource("redocly", dir)).rejects.toThrow(
+      /No GraphQL schema found for Redocly.*--schema\./,
+    );
+    const source = await readSource("redocly", dir, undefined, {
+      schemaOverride: true,
+    });
+    expect(source.schema).toEqual([]);
+  });
+
+  it("reads an explicit config path", async () => {
+    await expect(
+      readSource("redocly", dir, "docs/redocly.yaml"),
+    ).rejects.toThrow(/Redocly config not found/);
+    seed({ "docs/redocly.yaml": "apis:\n  a@v1:\n    root: s.graphql\n" });
+    const source = await readSource("redocly", dir, "docs/redocly.yaml");
+    expect(source.schema).toEqual(["./docs/s.graphql"]);
+  });
+});
+
 describe("detectSources", () => {
+  it("detects Redocly only with GraphQL config", () => {
+    seed({ "redocly.yaml": "apis:\n  a@v1:\n    root: openapi.yaml\n" });
+    const pkg = { devDependencies: { "@redocly/cli": "1" } };
+    expect(detectSources(dir, pkg)).toEqual([]);
+    seed({ "redocly.yaml": "apis:\n  a@v1:\n    root: s.graphql\n" });
+    expect(detectSources(dir, null)).toEqual(["redocly"]);
+    seed({ "redocly.yaml": "graphql:\n  fieldExpandLevel: 1\n" });
+    expect(detectSources(dir, null)).toEqual(["redocly"]);
+  });
+
   it("finds tools from dependencies, scripts and files", () => {
     seed({ "magidoc.mjs": "export default {};\n" });
     const pkg = {
@@ -748,5 +836,35 @@ describe("graphql-docs in a Ruby-only project", () => {
     const outro = String(mocks.prompts.outro.mock.calls.at(-1)?.[0]);
     expect(outro).toContain("Migrated from graphql-docs");
     expect(outro).toContain("bundle remove graphql-docs");
+  });
+});
+
+describe("redocly end to end", () => {
+  it("wires a Redocly project", async () => {
+    seed({
+      "redocly.yaml": "apis:\n  a@v1:\n    root: apis/schema.graphql\n",
+      "apis/schema.graphql": "type Query { a: Int }\n",
+      "package.json": JSON.stringify({
+        devDependencies: { "@redocly/realm": "1" },
+      }),
+    });
+    expect(
+      await main([
+        "--dir",
+        dir,
+        "--from",
+        "redocly",
+        "--existing",
+        "--framework",
+        "generic",
+        "--output",
+        "docs/api",
+        "--yes",
+      ]),
+    ).toBe(0);
+    expect(read(".graphqlrc")).toContain("schema: './apis/schema.graphql'");
+    const outro = String(mocks.prompts.outro.mock.calls.at(-1)?.[0]);
+    expect(outro).toContain("Migrated from Redocly");
+    expect(outro).toContain("remove @redocly/realm");
   });
 });
