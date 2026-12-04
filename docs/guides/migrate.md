@@ -12,7 +12,7 @@ keywords:
 
 # Migrate from another GraphQL docs generator
 
-The scaffolder can read the configuration of your current GraphQL docs tool and set up GraphQL-Markdown with the same schema, site title and request headers.
+The scaffolder can read the configuration of your current GraphQL docs tool and set up GraphQL-Markdown with the same schema and request headers. For a new site, it also reuses the site title.
 
 It never changes or deletes the files of your current tool. You can compare both outputs before you switch.
 
@@ -29,6 +29,8 @@ Only tools with a release in the last 12 months are supported.
 
 ## Migrate in 5 steps
 
+These steps add GraphQL-Markdown to your existing project. To create a separate new site instead, see [Create a new site](#create-a-new-site).
+
 1. Preview the changes. Nothing is written with `--dry-run`:
 
    ```shell
@@ -39,21 +41,15 @@ Only tools with a release in the last 12 months are supported.
 
 3. Set the environment variables the scaffolder lists, if any. See [Request headers](#request-headers).
 
-4. Generate the docs and compare them with your current ones:
-
-   ```shell
-   npm run gqlmd
-   ```
+4. Generate the docs with the command the scaffolder prints at the end, usually `npm run gqlmd`. Compare them with your current docs.
 
 5. Remove your current tool. The scaffolder prints the command, for example `npm remove spectaql`.
-
-The command above adds GraphQL-Markdown to your existing project. To create a separate new site instead, see [Create a new site](#create-a-new-site).
 
 ## Options
 
 - **Config path**: when the config is not in its usual place, add its path after a colon: `--from magidoc:config/magidoc.mjs`.
 - **Output folder**: always your choice. The prompt suggests the folder your current tool writes to.
-- **Your values win**: `--schema` replaces the imported schema, and `--title` the imported title.
+- **Your values win**: `--schema` replaces the imported schema. For a new site, `--title` replaces the imported title.
 - **Without `--from`**: in an existing project, the scaffolder looks for a supported tool. If it finds one, it asks whether to import its settings. It never does this for Magidoc, and never with `--yes`.
 
 At the end, the scaffolder lists what it could not import, with what to do instead.
@@ -67,6 +63,8 @@ npm create graphql-markdown-docs@latest my-docs -- --from spectaql:./spectaql.ym
 ```
 
 A new site takes **one** schema file. A glob such as `./schema/*.graphql` works when it matches a single file.
+
+`--output` and `--dry-run` are not available for a new site: the site template sets the output folder. To get started with the new site, follow the steps the scaffolder prints at the end.
 
 ### Several schema files
 
@@ -124,7 +122,7 @@ Options in your `spectaql` script, such as `--schema-file` or `-H`, win over the
 | -------------------------------------------------------- | -------------------------------------------------------- |
 | `introspection.schemaFile`, `introspectionFile` or `url` | `schema`                                                 |
 | `introspection.headers` or `-H`                          | Loader headers, as [variables](#request-headers)         |
-| `info.title`                                             | Site title                                               |
+| `info.title`                                             | Site title, for a new site                               |
 | `spectaql.targetDir`                                     | Suggested output folder                                  |
 | `@spectaql` directive                                    | See [The `@spectaql` directive](#the-spectaql-directive) |
 
@@ -175,7 +173,7 @@ info:
   title: Example API
 ```
 
-becomes this `.graphqlrc`:
+becomes this `.graphqlrc`, with the `@graphql-tools/url-loader` package installed:
 
 ```yaml title=".graphqlrc"
 schema: "https://api.example.com/graphql"
@@ -208,7 +206,7 @@ A Magidoc config is JavaScript. To read it, the scaffolder runs `magidoc.mjs` (o
 | `introspection` of type `url`: `url`     | `schema`                                         |
 | `introspection` of type `url`: `headers` | Loader headers, as [variables](#request-headers) |
 | `introspection` of type `sdl`: `paths`   | `schema`                                         |
-| `website.options.appTitle`               | Site title                                       |
+| `website.options.appTitle`               | Site title, for a new site                       |
 | `website.output`                         | Suggested output folder                          |
 
 ### Not imported from Magidoc
@@ -234,10 +232,14 @@ export default {
 };
 ```
 
-becomes this `.graphqlrc`:
+becomes this `.graphqlrc`, with the `@graphql-tools/graphql-file-loader` package installed:
 
 ```yaml title=".graphqlrc"
 schema: "./schema/*.graphql"
+extensions:
+  graphql-markdown:
+    loaders:
+      GraphQLFileLoader: "@graphql-tools/graphql-file-loader"
 ```
 
 ## From Redocly
@@ -250,12 +252,12 @@ The scaffolder reads `redocly.yaml`, or the file you give, as plain YAML. It run
 
 ### Imported from Redocly
 
-| Redocly                                             | GraphQL-Markdown        |
-| --------------------------------------------------- | ----------------------- |
-| `apis.<name>.root`, when it is a `.graphql` file    | `schema`                |
-| Without `apis`: the `.graphql` files in the project | `schema`                |
-| `graphql.info.title`                                | Site title              |
-| Folder of the schema file                           | Suggested output folder |
+| Redocly                                             | GraphQL-Markdown           |
+| --------------------------------------------------- | -------------------------- |
+| `apis.<name>.root`, when it is a `.graphql` file    | `schema`                   |
+| Without `apis`: the `.graphql` files in the project | `schema`                   |
+| `graphql.info.title`                                | Site title, for a new site |
+| Folder of the schema file                           | Suggested output folder    |
 
 ### Not imported from Redocly
 
@@ -282,10 +284,14 @@ graphql:
     title: Example API
 ```
 
-becomes this `.graphqlrc`, next to `redocly.yaml`:
+becomes this `.graphqlrc`, next to `redocly.yaml`, with the `@graphql-tools/graphql-file-loader` package installed:
 
 ```yaml title=".graphqlrc"
 schema: "./graphql/schema.graphql"
+extensions:
+  graphql-markdown:
+    loaders:
+      GraphQLFileLoader: "@graphql-tools/graphql-file-loader"
 ```
 
 ## From graphql-docs
@@ -340,8 +346,12 @@ task :docs do
 end
 ```
 
-becomes this `.graphqlrc`:
+becomes this `.graphqlrc`, with the `@graphql-tools/graphql-file-loader` package installed:
 
 ```yaml title=".graphqlrc"
 schema: "./schema.graphql"
+extensions:
+  graphql-markdown:
+    loaders:
+      GraphQLFileLoader: "@graphql-tools/graphql-file-loader"
 ```
