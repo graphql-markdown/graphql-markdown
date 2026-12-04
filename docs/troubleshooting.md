@@ -51,6 +51,46 @@ Try these solutions:
 
 1. Check file permissions on the temporary directory
 
+## Unknown directive "@name"
+
+The schema uses a directive that it does not define, for example:
+
+```text
+Unknown directive "@spectaql".
+```
+
+Some tools add their directive definitions when they build, so a schema written for them can use the directive without defining it. SpectaQL does this for `@spectaql`. GraphQL-Markdown loads the schema as it is, so every directive must be defined.
+
+Add the definition to one of your schema files. This is the recommended fix, because [`skipDocDirective`](/docs/reference/settings#skipdocdirective), [`onlyDocDirective`](/docs/reference/settings#onlydocdirective) and [directive examples](/docs/guides/examples) only work with defined directives. For `@spectaql`:
+
+```graphql
+directive @spectaql(
+  options: [SpectaQLOption]
+) on SCHEMA | SCALAR | OBJECT | FIELD_DEFINITION | ARGUMENT_DEFINITION | INTERFACE | UNION | ENUM | ENUM_VALUE | INPUT_OBJECT | INPUT_FIELD_DEFINITION
+
+input SpectaQLOption {
+  key: String!
+  value: String!
+}
+```
+
+The directive definition and the `SpectaQLOption` input then appear in your docs like the rest of the schema.
+
+To load the schema without changing it, set the `assumeValidSDL` option on the loader instead. The directive is then ignored:
+
+```yaml title=".graphqlrc"
+schema: "./schema.graphql"
+extensions:
+  graphql-markdown:
+    loaders:
+      GraphQLFileLoader:
+        module: "@graphql-tools/graphql-file-loader"
+        options:
+          assumeValidSDL: true
+```
+
+`assumeValidSDL` skips every SDL validation, so other mistakes in the schema are not reported either. When you migrate with [`--from spectaql`](/docs/guides/migrate#the-spectaql-directive), the scaffolder sets it for you.
+
 ## Schema loading issues
 
 1. Ensure required loaders are installed:
