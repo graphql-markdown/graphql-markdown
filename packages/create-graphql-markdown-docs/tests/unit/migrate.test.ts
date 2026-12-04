@@ -1050,6 +1050,33 @@ info:
     ).toContain("a: Int");
   });
 
+  it("scaffold mode keeps an existing file whose name looks like a glob", async () => {
+    const source = path.join(dir, "source");
+    seed({
+      "source/spectaql.yml":
+        "introspection:\n  schemaFile: ./app/[slug]/schema.graphql\n",
+      "source/app/[slug]/schema.graphql": "type Query { slug: Int }\n",
+    });
+    vi.spyOn(process, "cwd").mockReturnValue(source);
+    const site = path.join(dir, "site");
+    expect(
+      await main([
+        "--dir",
+        site,
+        "--from",
+        "spectaql",
+        "--framework",
+        "docusaurus",
+        "--yes",
+        "--no-install",
+        "--no-git",
+      ]),
+    ).toBe(0);
+    expect(
+      fs.readFileSync(path.join(site, "schema/schema.graphql"), "utf8"),
+    ).toContain("slug: Int");
+  });
+
   it("scaffold mode refuses a glob that matches several files", async () => {
     const source = path.join(dir, "source");
     seed({

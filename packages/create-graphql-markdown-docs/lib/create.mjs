@@ -321,10 +321,15 @@ async function readFromSource(ctx) {
   );
 }
 
-/** Resolves a glob source to its one file (scaffold mode copies one file). */
+/**
+ * Resolves a glob source to its one file (scaffold mode copies one file). An
+ * existing file whose name contains glob characters is used as-is.
+ */
 function expandGlob(label, source) {
   if (isRemoteSchemaSource(source) || !/[*?[{]/.test(source)) return source;
   const cwd = process.cwd();
+  const literal = path.resolve(cwd, source);
+  if (fs.existsSync(literal)) return literal;
   const matches = fs.globSync(source, { cwd });
   if (matches.length !== 1) {
     fail(
