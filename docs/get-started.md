@@ -290,6 +290,7 @@ bun create graphql-markdown-docs --yes --dir ./my-docs --schema ./schema.graphql
 | `--framework <nuxt\|docusaurus>` | Framework preset. Default `nuxt`.                                                                                                                                                                                                                                                         |
 | `[dir]`, `-d, --dir <path>`      | Project directory, as the first argument or via `--dir` (`--dir` wins). Default `my-graphql-docs`. Must be a directory that doesn't exist yet or is empty (an existing empty directory, including `.`, is scaffolded in place); the CLI exits with an error if it is a file or not empty. |
 | `--schema <path-or-url>`         | Schema source, see the table above. A local path must point to an existing file; the CLI exits with an error otherwise.                                                                                                                                                                   |
+| `--from <tool>[:<config>]`       | Import the schema source, site title and request headers from SpectaQL, Magidoc, Redocly or graphql-docs. See [Migrate from another GraphQL docs generator](/docs/guides/migrate).                                                                                                        |
 | `--example`                      | Use the bundled example schema (the default when `--schema` is omitted).                                                                                                                                                                                                                  |
 | `--pm <npm\|pnpm\|yarn\|bun>`    | Package manager to use; otherwise detected from the invoking command, then from lockfiles.                                                                                                                                                                                                |
 | `--title <name>`                 | Site title.                                                                                                                                                                                                                                                                               |
@@ -305,6 +306,8 @@ bun create graphql-markdown-docs --yes --dir ./my-docs --schema ./schema.graphql
 ### With the scaffolder (recommended)
 
 Run the scaffolder inside your existing project. When the folder already holds a project, it adds GraphQL-Markdown to it instead of creating a new site.
+
+Coming from SpectaQL, Magidoc, Redocly or graphql-docs? See [Migrate from another GraphQL docs generator](/docs/guides/migrate).
 
 It detects your framework from `package.json` (or asks you), then asks for your schema (a path, glob or URL) and the output folder for the generated docs. It writes a `.graphqlrc` file and a `gqlmd` script, and prints the one step left for your framework, such as adding a sidebar or navigation entry.
 
