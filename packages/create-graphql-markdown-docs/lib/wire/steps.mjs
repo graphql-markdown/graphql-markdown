@@ -44,11 +44,6 @@ const needsInstall = (ctx) => {
   return Boolean(ctx.project.packageJson) && ctx.packages.length > 0;
 };
 
-/** The --framework value, else the framework implied by the migrated tool (empty counts as absent). */
-function requestedFramework(ctx) {
-  return ctx.args.framework || ctx.source?.framework || undefined;
-}
-
 /** Reads the other docs generator's config named by --from (or the one detected and confirmed). */
 async function resolveSource(ctx) {
   const { args, projectDir, project } = ctx;
@@ -85,7 +80,12 @@ async function resolveSource(ctx) {
   const warning = runCodeWarning(request.tool);
   if (warning) prompts.log.warn(warning);
   try {
-    ctx.source = await readSource(request.tool, projectDir, request.configPath);
+    ctx.source = await readSource(
+      request.tool,
+      projectDir,
+      request.configPath,
+      { schemaOverride: Boolean(args.schema) },
+    );
   } catch (error) {
     fail(error.message);
   }
@@ -98,7 +98,7 @@ function preflight(ctx) {
   const missing = [];
   if (!args.schema && !ctx.source) missing.push("--schema");
   if (!args.output) missing.push("--output");
-  if (!requestedFramework(ctx) && ctx.detected.length !== 1) {
+  if (!args.framework && ctx.detected.length !== 1) {
     missing.push("--framework");
   }
   if (missing.length === 0) return;
@@ -121,7 +121,7 @@ function frameworkOptions(ids) {
 
 async function resolveWireFramework(ctx) {
   const { args, detected } = ctx;
-  const requested = requestedFramework(ctx);
+  const requested = args.framework || undefined;
   if (requested) {
     const aliases = FRAMEWORK_ALIASES.wire;
     if (Object.hasOwn(aliases, requested)) return aliases[requested];
@@ -152,13 +152,25 @@ async function resolveWireFramework(ctx) {
   return unlessCancelled(await select(frameworkOptions(all), "generic"));
 }
 
+/** The loader shared by every schema source of a migrated tool; fails when they differ. */
+function singleLoader({ label, schema }) {
+  const loaders = schema.map((entry) => detectLoader(entry));
+  const kinds = [...new Set(loaders.map((loader) => loader.id))];
+  if (kinds.length > 1) {
+    fail(
+      `${label} lists schema sources of different kinds (${kinds.join(", ")}) — pass --schema with one of them.`,
+    );
+  }
+  return loaders[0];
+}
+
 async function resolveWireSchema(ctx) {
   const { args, projectDir } = ctx;
   let source = args.schema?.trim();
   if (!source && ctx.source) {
     const list = ctx.source.schema;
     ctx.schemaRef = list.length === 1 ? list[0] : list;
-    ctx.loader = detectLoader(list[0]);
+    ctx.loader = singleLoader(ctx.source);
     applySourceHeaders(ctx);
     return;
   }

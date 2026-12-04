@@ -58,6 +58,14 @@ export function writeAppConfig(tempDir, titleOverride, colorOverride) {
   fs.writeFileSync(appConfigPath, appConfig);
 }
 
+/** `${VAR}` becomes `process.env.VAR`; any other value a string literal. */
+function toEnvExpression(value) {
+  const match = /^\$\{(\w+)\}$/.exec(String(value));
+  return match
+    ? `process.env.${match[1]}`
+    : toSingleQuotedLiteral(String(value));
+}
+
 /** Single-quoted JS/TS string literal with backslashes, quotes and newlines escaped. */
 function toSingleQuotedLiteral(value) {
   const escaped = value
@@ -80,11 +88,23 @@ export function writeGenerateDocs(tempDir, schemaRef, loader) {
   const defaultSchema = `${defaultSchemaLine},`;
   const schemaLiteral = toSingleQuotedLiteral(schemaRef);
   const packageLiteral = toSingleQuotedLiteral(loader.package);
-  // Loaders needing an API token get it as a loadSchema option through
-  // the `{ module, options }` form of the loader entry.
-  const loaderEntry = loader.tokenEnvVar
-    ? `{ module: ${packageLiteral}, options: { token: process.env.${loader.tokenEnvVar} } }`
-    : packageLiteral;
+  // A token or migrated request headers become loadSchema options through
+  // the `{ module, options }` form of the loader entry, read from env vars.
+  const optionParts = [];
+  if (loader.tokenEnvVar) {
+    optionParts.push(`token: process.env.${loader.tokenEnvVar}`);
+  }
+  const headers = loader.options?.headers;
+  if (headers) {
+    const entries = Object.entries(headers).map(([name, value]) => {
+      return `${toSingleQuotedLiteral(name)}: ${toEnvExpression(value)}`;
+    });
+    optionParts.push(`headers: { ${entries.join(", ")} }`);
+  }
+  const loaderEntry =
+    optionParts.length > 0
+      ? `{ module: ${packageLiteral}, options: { ${optionParts.join(", ")} } }`
+      : packageLiteral;
   const replacementLines = loader.isDefault
     ? [`schema: ${schemaLiteral},`]
     : [

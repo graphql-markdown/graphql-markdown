@@ -32,6 +32,7 @@ import {
   readSource,
   runCodeWarning,
 } from "./migrate/index.mjs";
+import { toEnvHeaders } from "./migrate/headers.mjs";
 import {
   EXAMPLE_SCHEMA_REF,
   detectLoader,
@@ -306,31 +307,51 @@ async function resolveTarget(ctx) {
 
 /**
  * Reads the --from config (relative to the current folder: a new project has
- * nothing to read yet) into ctx.source and returns its single schema source.
+ * nothing to read yet) into ctx.source.
  */
-async function resolveFromSource(ctx) {
+async function readFromSource(ctx) {
   const { args } = ctx;
   try {
     const { tool, configPath } = parseFromFlag(args.from);
     const warning = runCodeWarning(tool);
     if (warning) prompts.log.warn(warning);
-    ctx.source = await readSource(tool, process.cwd(), configPath);
+    ctx.source = await readSource(tool, process.cwd(), configPath, {
+      schemaOverride: Boolean(args.schema),
+    });
   } catch (error) {
     fail(error.message);
   }
-  const { label, schema, headers } = ctx.source;
-  if (headers) {
-    prompts.log.warn(
-      `${label} request headers were not imported — add them (as environment variables) under the UrlLoader options of the generated config.`,
-    );
-  }
-  if (args.schema) return undefined;
+}
+
+/** The single schema source of the migrated tool (scaffold mode takes one). */
+function singleSourceSchema({ label, schema }) {
   if (schema.length > 1) {
     fail(
       `${label} lists several schema sources — scaffold mode takes one; pass --schema or run in an existing project.`,
     );
   }
   return schema[0];
+}
+
+/**
+ * Puts the migrated request headers (as env references) into the UrlLoader
+ * options of the loader, and records the variables for the closing summary.
+ */
+function applySourceHeaders(ctx) {
+  const { source, loader } = ctx;
+  if (!source?.headers) return;
+  if (loader.id !== "url") {
+    prompts.log.warn(
+      `${source.label} request headers were not imported: the schema is not loaded from a URL.`,
+    );
+    return;
+  }
+  const converted = toEnvHeaders(source.headers);
+  ctx.loader = {
+    ...loader,
+    options: { ...loader.options, headers: converted.headers },
+  };
+  ctx.envVars = converted.envVars;
 }
 
 /** Resolves the custom schema source, or undefined to use the bundled example. */
@@ -459,14 +480,16 @@ async function wantsCustomization(fw) {
 }
 
 /** Optional title and color customization. */
-async function promptCustomization(args, fw) {
+async function promptCustomization(args, fw, sourceTitle) {
   if (hasNoCustomization(fw)) {
     if (args.title) {
       prompts.log.warn(`--title does not apply to ${fw.name} — ignoring it.`);
     }
     return { title: "", color: initialColor(args, fw) };
   }
-  let title = args.title ?? "";
+  // An explicit --title wins; otherwise the migrated title is kept even
+  // when customization is skipped.
+  let title = args.title ?? sourceTitle ?? "";
   let color = initialColor(args, fw);
   if (args.yes || !(await wantsCustomization(fw))) {
     return { title, color };
@@ -474,7 +497,11 @@ async function promptCustomization(args, fw) {
 
   if (!args.title) {
     title = await askOptional(
-      { message: "Site title:", defaultValue: "My API" },
+      {
+        message: "Site title:",
+        defaultValue: sourceTitle ?? "My API",
+        ...(sourceTitle && { initialValue: sourceTitle }),
+      },
       title,
     );
   }
@@ -510,9 +537,11 @@ const SCAFFOLD_STEPS = [
     id: "schema",
     title: "Choose schema",
     async run(ctx) {
-      const fromSchema = ctx.args.from
-        ? await resolveFromSource(ctx)
-        : undefined;
+      if (ctx.args.from) await readFromSource(ctx);
+      const fromSchema =
+        ctx.source && !ctx.args.schema
+          ? singleSourceSchema(ctx.source)
+          : undefined;
       ctx.schemaPath = await resolveSchemaPath(ctx.args, fromSchema);
     },
   },
@@ -521,6 +550,7 @@ const SCAFFOLD_STEPS = [
     title: "Detect schema loader",
     async run(ctx) {
       ctx.loader = await resolveLoader(ctx.schemaPath);
+      applySourceHeaders(ctx);
     },
   },
   {
@@ -534,12 +564,12 @@ const SCAFFOLD_STEPS = [
     id: "customization",
     title: "Customize site",
     async run(ctx) {
-      const { title, color } = await promptCustomization(ctx.args, ctx.fw);
-      ctx.title =
-        title ||
-        (ctx.fw.scaffold.supportsTitle === false
-          ? ""
-          : (ctx.source?.title ?? ""));
+      const { title, color } = await promptCustomization(
+        ctx.args,
+        ctx.fw,
+        ctx.source?.title,
+      );
+      ctx.title = title;
       ctx.color = color;
     },
   },

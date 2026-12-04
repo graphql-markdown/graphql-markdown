@@ -1,7 +1,7 @@
 import path from "node:path";
 
 /** Whether a schema entry is a URL rather than a path. */
-export const isUrl = (value) => /^https?:\/\//i.test(value);
+const isUrl = (value) => /^https?:\/\//i.test(value);
 
 /**
  * Converts a path written relative to `fromDir` into one relative to

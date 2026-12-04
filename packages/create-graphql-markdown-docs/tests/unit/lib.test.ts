@@ -296,6 +296,21 @@ describe("write* helpers (nuxt)", () => {
     }).toThrow(/nothing matched/);
   });
 
+  it("writeGenerateDocs: migrated headers read from env vars", () => {
+    const dir = stage("nuxt");
+    const url = detectLoader("https://x/graphql");
+    writeGenerateDocs(dir, "https://x/graphql", {
+      ...url,
+      options: {
+        ...url.options,
+        headers: { Authorization: "${GQLMD_HEADER_AUTHORIZATION}" },
+      },
+    });
+    expect(read(dir, "generate-docs.ts")).toContain(
+      "options: { headers: { 'Authorization': process.env.GQLMD_HEADER_AUTHORIZATION } }",
+    );
+  });
+
   it("writeGenerateDocs/writeNuxtConfig/writeReadme: escape quotes and $ patterns in schemaRef", () => {
     const ref = "https://x/it's$&$'$$";
     const dir = stage("nuxt");

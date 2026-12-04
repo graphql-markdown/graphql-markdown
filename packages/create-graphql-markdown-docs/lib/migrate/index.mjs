@@ -1,11 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { readDocusaurusGraphqlPlugin } from "./docusaurus-graphql-plugin.mjs";
-import { readGraphdoc } from "./graphdoc.mjs";
-import { hasExogenDependency, readExogen } from "./graphql-markdown-exogen.mjs";
 import { readMagidoc } from "./magidoc.mjs";
-import { readDociql, readSpectaql } from "./spectaql.mjs";
+import { readSpectaql } from "./spectaql.mjs";
 import { findInvocation } from "./scripts.mjs";
 
 const hasDep = (packageJson, name) =>
@@ -16,6 +13,7 @@ const hasDep = (packageJson, name) =>
 const hasScript = (packageJson, binary) =>
   findInvocation(packageJson, binary) !== undefined;
 
+// Only tools with an npm release in the last 12 months are supported.
 /** Supported tools: how to detect them, read them and remove them. */
 const TOOLS = {
   spectaql: {
@@ -23,12 +21,6 @@ const TOOLS = {
     package: "spectaql",
     detect: (dir, pkg) => hasDep(pkg, "spectaql") || hasScript(pkg, "spectaql"),
     read: readSpectaql,
-  },
-  dociql: {
-    label: "DociQL",
-    package: "dociql",
-    detect: (dir, pkg) => hasDep(pkg, "dociql") || hasScript(pkg, "dociql"),
-    read: readDociql,
   },
   magidoc: {
     label: "Magidoc",
@@ -39,27 +31,6 @@ const TOOLS = {
       hasDep(pkg, "@magidoc/cli") ||
       fs.existsSync(path.join(dir, "magidoc.mjs")),
     read: readMagidoc,
-  },
-  graphdoc: {
-    label: "graphdoc",
-    package: "@2fd/graphdoc",
-    detect: (dir, pkg) =>
-      hasDep(pkg, "@2fd/graphdoc") ||
-      Boolean(pkg?.graphdoc) ||
-      hasScript(pkg, "graphdoc"),
-    read: readGraphdoc,
-  },
-  "docusaurus-graphql-plugin": {
-    label: "docusaurus-graphql-plugin",
-    package: "docusaurus-graphql-plugin",
-    detect: (dir, pkg) => hasDep(pkg, "docusaurus-graphql-plugin"),
-    read: readDocusaurusGraphqlPlugin,
-  },
-  "graphql-markdown-exogen": {
-    label: "graphql-markdown (single-file)",
-    package: "graphql-markdown",
-    detect: (dir, pkg) => hasExogenDependency(pkg),
-    read: readExogen,
   },
 };
 
@@ -79,7 +50,7 @@ export const runCodeWarning = (tool) =>
     : undefined;
 
 /** Package to remove once the migration is done. */
-export const packageOf = (tool) => TOOLS[tool].package;
+const packageOf = (tool) => TOOLS[tool].package;
 
 /**
  * Parses `--from <tool>[:<config path>]`.
@@ -114,13 +85,28 @@ export function detectSources(projectDir, packageJson) {
  * @param {string} tool
  * @param {string} projectDir
  * @param {string} [configPath]
+ * @param {{ schemaOverride?: boolean }} [options] With an explicit --schema, a
+ *   config without a schema source is fine.
  */
-export async function readSource(tool, projectDir, configPath) {
+export async function readSource(
+  tool,
+  projectDir,
+  configPath,
+  { schemaOverride = false } = {},
+) {
   const pkgPath = path.join(projectDir, "package.json");
   const packageJson = fs.existsSync(pkgPath)
     ? JSON.parse(fs.readFileSync(pkgPath, "utf8"))
     : null;
-  return TOOLS[tool].read(projectDir, configPath, packageJson);
+  const { schemaHint, ...source } = await TOOLS[tool].read(
+    projectDir,
+    configPath,
+    packageJson,
+  );
+  if (source.schema.length === 0 && !schemaOverride) {
+    throw new Error(schemaHint ?? `${source.label} has no schema source.`);
+  }
+  return source;
 }
 
 /**

@@ -1,5 +1,18 @@
+const SEPARATOR_CHARS = new Set([";", "&", "|"]);
+
+/** Adds a separator token, merging `&&` / `||` with the adjacent previous one. */
+function pushSeparator(tokens, char, adjacent) {
+  if (char !== ";" && adjacent && tokens.at(-1) === char) {
+    tokens[tokens.length - 1] = char + char;
+  } else {
+    tokens.push(char);
+  }
+}
+
 /**
  * Splits a shell command into words, honoring single and double quotes.
+ * Unquoted `;`, `&`, `|`, `&&` and `||` are returned as their own tokens, even
+ * when glued to a word.
  * @param {string} command
  * @returns {string[]}
  */
@@ -8,7 +21,14 @@ export function tokenize(command) {
   let current = "";
   let quote = null;
   let started = false;
-  for (const char of command) {
+  let separatorAt = -2;
+  const flush = () => {
+    if (started) tokens.push(current);
+    current = "";
+    started = false;
+  };
+  const chars = [...command];
+  for (const [i, char] of chars.entries()) {
     if (quote) {
       if (char === quote) quote = null;
       else current += char;
@@ -16,19 +36,21 @@ export function tokenize(command) {
       quote = char;
       started = true;
     } else if (/\s/.test(char)) {
-      if (started) tokens.push(current);
-      current = "";
-      started = false;
+      flush();
+    } else if (SEPARATOR_CHARS.has(char)) {
+      flush();
+      pushSeparator(tokens, char, separatorAt === i - 1);
+      separatorAt = i;
     } else {
       current += char;
       started = true;
     }
   }
-  if (started) tokens.push(current);
+  flush();
   return tokens;
 }
 
-const SEPARATORS = new Set(["&&", "||", ";", "|"]);
+const SEPARATORS = new Set(["&&", "||", ";", "|", "&"]);
 
 /** Whether a word is the binary (also as a path, e.g. `./node_modules/.bin/x`). */
 const isBinary = (word, binary) =>
@@ -78,16 +100,44 @@ export function flagValues(args, names) {
 }
 
 /**
+ * Values of a variadic flag: every following word up to the next flag, plus
+ * `--flag=v` forms.
+ * @param {string[]} args
+ * @param {string[]} names
+ * @returns {string[]}
+ */
+export function variadicValues(args, names) {
+  const values = [];
+  for (let i = 0; i < args.length; i++) {
+    const word = args[i];
+    if (names.includes(word)) {
+      while (i + 1 < args.length && !args[i + 1].startsWith("-")) {
+        values.push(args[++i]);
+      }
+      continue;
+    }
+    const eq = word.indexOf("=");
+    if (eq > 0 && names.includes(word.slice(0, eq))) {
+      values.push(word.slice(eq + 1));
+    }
+  }
+  return values;
+}
+
+/**
  * First argument that is neither a flag nor the value of one of `valueFlags`.
  * @param {string[]} args
  * @param {string[]} [valueFlags] Flags that consume the next word.
+ * @param {string[]} [variadicFlags] Flags that consume every following non-flag word.
  * @returns {string | undefined}
  */
-export function firstPositional(args, valueFlags = []) {
+export function firstPositional(args, valueFlags = [], variadicFlags = []) {
   for (let i = 0; i < args.length; i++) {
     const word = args[i];
     if (valueFlags.includes(word)) {
       i++;
+    } else if (variadicFlags.includes(word)) {
+      while (i + 1 < args.length && !args[i + 1].startsWith("-")) i++;
     } else if (!word.startsWith("-")) {
       return word;
     }

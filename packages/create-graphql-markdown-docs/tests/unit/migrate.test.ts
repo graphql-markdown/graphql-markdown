@@ -105,14 +105,14 @@ describe("parseFromFlag", () => {
   it("throws for an unknown tool", () => {
     expect(() => {
       return parseFromFlag("swagger");
-    }).toThrow(/Invalid --from "swagger" — expected one of: spectaql, dociql/);
+    }).toThrow(/Invalid --from "swagger" — expected one of: spectaql, magidoc/);
   });
 });
 
 describe("scripts helpers", () => {
   it("tokenizes quotes", () => {
-    expect(tokenize(`graphdoc -x "A: b c" -x 'D: e'`)).toEqual([
-      "graphdoc",
+    expect(tokenize(`spectaql -x "A: b c" -x 'D: e'`)).toEqual([
+      "spectaql",
       "-x",
       "A: b c",
       "-x",
@@ -120,10 +120,37 @@ describe("scripts helpers", () => {
     ]);
   });
 
+  it("ends a command at a separator glued to a word", () => {
+    expect(tokenize("spectaql config.yml; echo done")).toEqual([
+      "spectaql",
+      "config.yml",
+      ";",
+      "echo",
+      "done",
+    ]);
+    expect(tokenize("a&&b||c|d&e")).toEqual([
+      "a",
+      "&&",
+      "b",
+      "||",
+      "c",
+      "|",
+      "d",
+      "&",
+      "e",
+    ]);
+    expect(
+      findInvocation(
+        { scripts: { docs: "spectaql config.yml; echo done" } },
+        "spectaql",
+      ),
+    ).toEqual(["config.yml"]);
+  });
+
   it("finds an invocation and stops at a separator", () => {
     const pkg = { scripts: { docs: "echo hi && spectaql -c a.yml && echo" } };
     expect(findInvocation(pkg, "spectaql")).toEqual(["-c", "a.yml"]);
-    expect(findInvocation(pkg, "dociql")).toBeUndefined();
+    expect(findInvocation(pkg, "magidoc")).toBeUndefined();
   });
 });
 
@@ -152,7 +179,7 @@ describe("toEnvHeaders", () => {
 
 describe("spectaql reader", () => {
   const config = `introspection:
-  schemaFile: ../schema/api.graphql
+  schemaFile: schema/api.graphql
   url: https://api.example.com/graphql
   headers:
     Authorization: Bearer secret
@@ -165,16 +192,13 @@ spectaql:
   targetDir: build/docs
 `;
 
-  it("reads schema, headers, title, notes and converts paths", async () => {
+  it("reads schema, headers, title, notes and resolves paths from the project", async () => {
     seed({ "config/spectaql.yml": config });
     const source = await readSource("spectaql", dir, "config/spectaql.yml");
-    expect(source.schema).toEqual([
-      "./schema/api.graphql",
-      "https://api.example.com/graphql",
-    ]);
+    expect(source.schema).toEqual(["./schema/api.graphql"]);
     expect(source.headers).toEqual({ Authorization: "Bearer secret" });
     expect(source.title).toBe("My API");
-    expect(source.outputHint).toBe("./config/build/docs");
+    expect(source.outputHint).toBe("./build/docs");
     expect(source.notes).toEqual([
       "Intro content: move it to a page of your docs site",
       "servers have no equivalent: document endpoints on a page",
@@ -193,6 +217,65 @@ spectaql:
     expect(source.outputHint).toBe("./public");
   });
 
+  it("picks one schema source kind: schemaFile, introspectionFile, then url", async () => {
+    seed({
+      "a.yml":
+        "introspection:\n  introspectionFile: i.json\n  url: https://x.example.com/graphql\n",
+      "b.yml": "introspection:\n  url: https://x.example.com/graphql\n",
+    });
+    expect((await readSource("spectaql", dir, "a.yml")).schema).toEqual([
+      "./i.json",
+    ]);
+    expect((await readSource("spectaql", dir, "b.yml")).schema).toEqual([
+      "https://x.example.com/graphql",
+    ]);
+  });
+
+  it("lets script flags override the YAML and reads the config past value flags", async () => {
+    seed({
+      "package.json": JSON.stringify({
+        scripts: {
+          docs: `spectaql -T custom-theme --schema-file a.graphql b.graphql -H '{"X-Key":"v"}' spectaql.yml; echo done`,
+        },
+      }),
+      "spectaql.yml":
+        "introspection:\n  url: https://x.example.com/graphql\n  headers:\n    Old: o\n",
+    });
+    const source = await readSource("spectaql", dir);
+    expect(source.schema).toEqual(["./a.graphql", "./b.graphql"]);
+    expect(source.headers).toEqual({ "X-Key": "v" });
+  });
+
+  it("ignores invalid JSON headers on the command line", async () => {
+    seed({
+      "package.json": JSON.stringify({
+        scripts: { docs: `spectaql -H '{oops' spectaql.yml` },
+      }),
+      "spectaql.yml":
+        "introspection:\n  url: https://x.example.com/graphql\n  headers:\n    Old: o\n",
+    });
+    expect((await readSource("spectaql", dir)).headers).toEqual({ Old: "o" });
+  });
+
+  it("finds the config after -T", async () => {
+    seed({
+      "package.json": JSON.stringify({
+        scripts: { docs: "spectaql -T custom-theme spectaql.yml" },
+      }),
+      "spectaql.yml": "introspection:\n  schemaFile: s.graphql\n",
+    });
+    expect((await readSource("spectaql", dir)).schema).toEqual(["./s.graphql"]);
+  });
+
+  it("resolves absolute schema paths to project-relative ones", async () => {
+    seed({
+      "spectaql.yml": `introspection:\n  schemaFile: ${path.join(dir, "schema", "s.graphql")}\n`,
+    });
+    expect((await readSource("spectaql", dir)).schema).toEqual([
+      "./schema/s.graphql",
+    ]);
+  });
+
   it("throws when the config is missing", async () => {
     await expect(readSource("spectaql", dir)).rejects.toThrow(
       /SpectaQL config not found/,
@@ -203,21 +286,6 @@ spectaql:
     seed({ "spectaql.yml": "introspection:\n  headers: {}\n" });
     await expect(readSource("spectaql", dir)).rejects.toThrow(
       /no schema source/,
-    );
-  });
-});
-
-describe("dociql reader", () => {
-  it("accepts a plain URL introspection and reports domains", async () => {
-    seed({
-      "dociql.yml":
-        "introspection: https://api.example.com/graphql\ndomains:\n  - name: a\n",
-    });
-    const source = await readSource("dociql", dir);
-    expect(source.label).toBe("DociQL");
-    expect(source.schema).toEqual(["https://api.example.com/graphql"]);
-    expect(source.notes).toContain(
-      "Use cases (domains): move them to pages of your docs site",
     );
   });
 });
@@ -239,9 +307,41 @@ describe("magidoc reader", () => {
     expect(source.notes).toHaveLength(2);
   });
 
-  it("converts sdl paths relative to the config", async () => {
+  it("lets --schema stand in for a schema source the config cannot give", async () => {
     seed({
-      "cfg/magidoc.mjs": `export default { introspection: { type: "sdl", paths: ["../schema/*.graphql"] } };\n`,
+      "magidoc.mjs": `export default { introspection: { type: "raw", content: "x" }, website: { options: { appTitle: "Raw" } } };\n`,
+    });
+    const source = await readSource("magidoc", dir, undefined, {
+      schemaOverride: true,
+    });
+    expect(source.title).toBe("Raw");
+    expect(source.schema).toEqual([]);
+    seed({
+      "package.json": "{}",
+      "README.md": "# Hi\n",
+      "x.graphql": "type Query { a: Int }\n",
+    });
+    expect(
+      await main([
+        "--dir",
+        dir,
+        "--from",
+        "magidoc",
+        "--schema",
+        path.join(dir, "x.graphql"),
+        "--yes",
+        "--output",
+        "docs/api",
+        "--framework",
+        "generic",
+      ]),
+    ).toBe(0);
+    expect(read(".graphqlrc")).toContain("x.graphql");
+  });
+
+  it("converts sdl paths relative to the project, not the config", async () => {
+    seed({
+      "cfg/magidoc.mjs": `export default { introspection: { type: "sdl", paths: ["schema/*.graphql"] } };\n`,
     });
     const source = await readSource("magidoc", dir, "cfg/magidoc.mjs");
     expect(source.schema).toEqual(["./schema/*.graphql"]);
@@ -263,123 +363,13 @@ describe("magidoc reader", () => {
   });
 });
 
-describe("graphdoc reader", () => {
-  it("merges package.json config with script flags", async () => {
-    seed({
-      "package.json": JSON.stringify({
-        graphdoc: {
-          endpoint: "https://a.example.com/graphql",
-          output: "./old",
-        },
-        scripts: {
-          docs: `graphdoc -e https://b.example.com/graphql -o ./docs/schema -x "Authorization: Bearer t"`,
-        },
-      }),
-    });
-    const source = await readSource("graphdoc", dir);
-    expect(source.schema).toEqual(["https://b.example.com/graphql"]);
-    expect(source.headers).toEqual({ Authorization: "Bearer t" });
-    expect(source.outputHint).toBe("./docs/schema");
-  });
-
-  it("falls back to ./schema.json", async () => {
-    seed({ "package.json": "{}", "schema.json": "{}" });
-    expect((await readSource("graphdoc", dir)).schema).toEqual([
-      "./schema.json",
-    ]);
-  });
-
-  it("throws without any schema", async () => {
-    seed({ "package.json": "{}" });
-    await expect(readSource("graphdoc", dir)).rejects.toThrow(
-      /no endpoint or schema file/,
-    );
-  });
-});
-
-describe("docusaurus-graphql-plugin reader", () => {
-  it("reads the plugin options as text", async () => {
-    seed({
-      "docusaurus.config.ts": `export default {
-  plugins: [
-    [
-      "docusaurus-graphql-plugin",
-      {
-        schema: "./schema/api.graphql",
-        routeBasePath: "/docs/graphql/",
-      },
-    ],
-  ],
-};
-`,
-    });
-    const source = await readSource("docusaurus-graphql-plugin", dir);
-    expect(source.schema).toEqual(["./schema/api.graphql"]);
-    expect(source.framework).toBe("docusaurus");
-    expect(source.outputHint).toBe("docs/graphql");
-    expect(source.notes).toHaveLength(1);
-  });
-
-  it("defaults the route and throws without the entry", async () => {
-    seed({
-      "docusaurus.config.js": `module.exports = { plugins: ['docusaurus-graphql-plugin', { schema: 'schema.graphql' }] };\n`,
-    });
-    const source = await readSource("docusaurus-graphql-plugin", dir);
-    expect(source.schema).toEqual(["./schema.graphql"]);
-    expect(source.outputHint).toBe("docs/api");
-
-    fs.rmSync(path.join(dir, "docusaurus.config.js"));
-    seed({ "docusaurus.config.js": "module.exports = {};\n" });
-    await expect(readSource("docusaurus-graphql-plugin", dir)).rejects.toThrow(
-      /no "docusaurus-graphql-plugin" entry/,
-    );
-  });
-
-  it("throws when there is no docusaurus config", async () => {
-    await expect(readSource("docusaurus-graphql-plugin", dir)).rejects.toThrow(
-      /docusaurus.config not found/,
-    );
-  });
-});
-
-describe("graphql-markdown (exogen) reader", () => {
-  it("reads the CLI invocation", async () => {
-    seed({
-      "package.json": JSON.stringify({
-        devDependencies: { "graphql-markdown": "^6.0.0" },
-        scripts: {
-          docs: `graphql-markdown schema.graphql --title "My API" --header Authorization=abc --update-file docs/API.md`,
-        },
-      }),
-    });
-    const source = await readSource("graphql-markdown-exogen", dir);
-    expect(source.schema).toEqual(["./schema.graphql"]);
-    expect(source.title).toBe("My API");
-    expect(source.headers).toEqual({ Authorization: "abc" });
-    expect(source.outputHint).toBe("docs/API.md");
-  });
-
-  it("throws without the dependency", async () => {
-    seed({ "package.json": "{}" });
-    await expect(readSource("graphql-markdown-exogen", dir)).rejects.toThrow(
-      /does not list "graphql-markdown"/,
-    );
-  });
-});
-
 describe("detectSources", () => {
   it("finds tools from dependencies, scripts and files", () => {
     seed({ "magidoc.mjs": "export default {};\n" });
     const pkg = {
-      devDependencies: { spectaql: "1", "docusaurus-graphql-plugin": "1" },
-      scripts: { docs: "graphdoc -e x" },
+      devDependencies: { spectaql: "1" },
     };
-    expect(detectSources(dir, pkg)).toEqual([
-      "spectaql",
-      "magidoc",
-      "graphdoc",
-      "docusaurus-graphql-plugin",
-    ]);
+    expect(detectSources(dir, pkg)).toEqual(["spectaql", "magidoc"]);
   });
 
   it("finds nothing in an empty project", () => {
@@ -502,6 +492,70 @@ info:
     seed({ "README.md": "# Hi\n" });
     expect(await main(["--dir", dir, "--from", "nope", "--yes"])).toBe(1);
     expect(errors()).toContain('Invalid --from "nope"');
+  });
+
+  it("wire mode rejects schema sources of different kinds", async () => {
+    seed({
+      "package.json": "{}",
+      "README.md": "# Hi\n",
+      "spectaql.yml":
+        "introspection:\n  schemaFile:\n    - a.graphql\n    - b.json\n",
+    });
+    expect(
+      await main([
+        "--dir",
+        dir,
+        "--from",
+        "spectaql",
+        "--yes",
+        "--output",
+        "docs/api",
+        "--framework",
+        "generic",
+      ]),
+    ).toBe(1);
+    expect(errors()).toContain(
+      "SpectaQL lists schema sources of different kinds (file, json) — pass --schema with one of them.",
+    );
+  });
+
+  it("scaffold mode takes title and headers from the source", async () => {
+    const source = path.join(dir, "source");
+    seed({
+      "source/package.json": "{}",
+      "source/spectaql.yml": `introspection:
+  url: https://api.example.com/graphql
+  headers:
+    Authorization: Bearer secret
+info:
+  title: Scaffolded
+`,
+    });
+    vi.spyOn(process, "cwd").mockReturnValue(source);
+    const site = path.join(dir, "site");
+    expect(
+      await main([
+        "--dir",
+        site,
+        "--from",
+        "spectaql",
+        "--framework",
+        "docusaurus",
+        "--yes",
+        "--no-install",
+        "--no-git",
+      ]),
+    ).toBe(0);
+    const rc = fs.readFileSync(path.join(site, ".graphqlrc"), "utf8");
+    expect(rc).toContain("headers:");
+    expect(rc).toContain("Authorization: '${GQLMD_HEADER_AUTHORIZATION}'");
+    expect(rc).not.toContain("secret");
+    expect(
+      fs.readFileSync(path.join(site, "docusaurus.config.js"), "utf8"),
+    ).toContain("Scaffolded");
+    expect(String(mocks.prompts.outro.mock.calls.at(-1)?.[0])).toContain(
+      "GQLMD_HEADER_AUTHORIZATION",
+    );
   });
 
   it("scaffold mode refuses several schema sources", async () => {

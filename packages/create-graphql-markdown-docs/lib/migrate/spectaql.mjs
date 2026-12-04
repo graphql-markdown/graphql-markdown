@@ -4,21 +4,16 @@ import path from "node:path";
 import { parse } from "yaml";
 
 import { toProjectPath } from "./paths.mjs";
-import { findInvocation, firstPositional, flagValues } from "./scripts.mjs";
+import {
+  findInvocation,
+  firstPositional,
+  flagValues,
+  variadicValues,
+} from "./scripts.mjs";
 
 const EXAMPLES_NOTE =
   "Examples: see https://graphql-markdown.dev/docs/guides/examples";
 const SETTINGS_URL = "https://graphql-markdown.dev/docs/reference/settings";
-
-/** Flags of the spectaql/dociql CLI that consume the next word. */
-const VALUE_FLAGS = [
-  "-t",
-  "--target-dir",
-  "-f",
-  "--target-file",
-  "-p",
-  "--port",
-];
 
 const asList = (value) => {
   if (value === undefined || value === null) return [];
@@ -27,122 +22,158 @@ const asList = (value) => {
   );
 };
 
-/** Finds the config file: explicit, from a package.json script, or by name. */
-function findConfig({ projectDir, configPath, packageJson, binary, names }) {
-  if (configPath) return path.resolve(projectDir, configPath);
-  const args = findInvocation(packageJson, binary);
-  if (args) {
-    const fromScript =
-      flagValues(args, ["-c", "--config"])[0] ??
-      firstPositional(args, VALUE_FLAGS);
-    if (fromScript) return path.resolve(projectDir, fromScript);
+const stringHeaders = (headers) =>
+  headers && typeof headers === "object" && !Array.isArray(headers)
+    ? Object.fromEntries(
+        Object.entries(headers).map(([k, v]) => [k, String(v)]),
+      )
+    : undefined;
+
+/** Parses the JSON headers of SpectaQL's -H/--headers; undefined when absent or invalid. */
+function jsonHeaders(args) {
+  const value = flagValues(args, ["-H", "--headers"]).at(-1);
+  if (value === undefined) return undefined;
+  try {
+    return stringHeaders(JSON.parse(value));
+  } catch {
+    return undefined;
   }
-  return names
-    .map((name) => path.join(projectDir, name))
-    .find(
-      (file) =>
-        fs.existsSync(file) && /^introspection\s*:/m.test(readText(file)),
-    );
 }
+
+/** CLI flags that override the YAML introspection section. */
+const overrides = (args) => ({
+  schemaFile: variadicValues(args, ["--schema-file"]),
+  introspectionFile: flagValues(args, ["--introspection-file"]),
+  url: flagValues(args, ["--introspection-url"]),
+  headers: jsonHeaders(args),
+});
+
+const BINARY = "spectaql";
+const LABEL = "SpectaQL";
+const NAMES = ["spectaql.yml", "spectaql.yaml", "config.yml"];
+const CONFIG_FLAGS = ["-c", "--config"];
+/** Flags of the spectaql CLI that consume the next word. */
+const VALUE_FLAGS = [
+  "-c",
+  "--config",
+  "-t",
+  "--target-dir",
+  "-f",
+  "--target-file",
+  "-T",
+  "--theme-dir",
+  "--logo-file",
+  "--favicon-file",
+  "--introspection-url",
+  "--introspection-file",
+  "--introspection-metadata-file",
+  "--dynamic-examples-processing-module",
+  "-H",
+  "--headers",
+  "-p",
+  "--port",
+  "-P",
+  "--port-live",
+  "-a",
+  "--app-dir",
+  "-g",
+  "--grunt-config-file",
+];
+const VARIADIC_FLAGS = ["--schema-file"];
 
 const readText = (file) => fs.readFileSync(file, "utf8");
 
+/** Finds the config file: explicit, from a package.json script, or by name. */
+function findConfig(projectDir, configPath, args) {
+  if (configPath) return path.resolve(projectDir, configPath);
+  const fromScript =
+    flagValues(args, CONFIG_FLAGS)[0] ??
+    firstPositional(args, VALUE_FLAGS, VARIADIC_FLAGS);
+  if (fromScript) return path.resolve(projectDir, fromScript);
+  return NAMES.map((name) => path.join(projectDir, name)).find(
+    (file) => fs.existsSync(file) && /^introspection\s*:/m.test(readText(file)),
+  );
+}
+
 /** Notes about settings that have no direct import. */
-function collectNotes(config, text, isDociql) {
-  const notes = [];
-  if (/@spectaql|metadataFile|dynamicExamplesProcessingModule/.test(text)) {
-    notes.push(EXAMPLES_NOTE);
-  }
-  if (/DocumentedDefault|hideUnusedTypes/.test(text)) {
-    notes.push(
+function collectNotes(config, text) {
+  return [
+    [
+      /@spectaql|metadataFile|dynamicExamplesProcessingModule/.test(text),
+      EXAMPLES_NOTE,
+    ],
+    [
+      /DocumentedDefault|hideUnusedTypes/.test(text),
       `Hide undocumented types: use onlyDocDirective / skipDocDirective (${SETTINGS_URL})`,
-    );
-  }
-  if (config.info?.description || /x-introItems/.test(text)) {
-    notes.push("Intro content: move it to a page of your docs site");
-  }
-  if (config.servers) {
-    notes.push("servers have no equivalent: document endpoints on a page");
-  }
-  if (isDociql && config.domains) {
-    notes.push("Use cases (domains): move them to pages of your docs site");
-  }
-  if (/^\s*[\w-]*(logo|favicon|themeDir)[\w-]*\s*:/im.test(text)) {
-    notes.push("Branding: use your docs framework's theme settings");
-  }
-  return notes;
+    ],
+    [
+      Boolean(config.info?.description) || /x-introItems/.test(text),
+      "Intro content: move it to a page of your docs site",
+    ],
+    [
+      Boolean(config.servers),
+      "servers have no equivalent: document endpoints on a page",
+    ],
+    [
+      /^\s*[\w-]*(logo|favicon|themeDir)[\w-]*\s*:/im.test(text),
+      "Branding: use your docs framework's theme settings",
+    ],
+  ]
+    .filter(([applies]) => applies)
+    .map(([, note]) => note);
 }
 
 /**
- * Shared reader for SpectaQL and DociQL (both are YAML configs with an
- * `introspection` section).
+ * The schema source of an introspection section: the tools treat schemaFile,
+ * introspectionFile and url as alternatives, so only the first kind found is
+ * used. Command-line flags override the YAML values.
  */
-async function readYamlConfig(projectDir, configPath, packageJson, variant) {
-  const { tool, label, binary, names } = variant;
-  const file = findConfig({
-    projectDir,
-    configPath,
-    packageJson,
-    binary,
-    names,
-  });
+function pickSchema(section, cli, toRef) {
+  const choose = (key) =>
+    asList(cli[key]).length > 0 ? cli[key] : section[key];
+  const schemaFile = asList(choose("schemaFile"));
+  if (schemaFile.length > 0) return schemaFile.map(toRef);
+  const introspectionFile = asList(choose("introspectionFile"));
+  if (introspectionFile.length > 0) return introspectionFile.map(toRef);
+  return asList(choose("url"));
+}
+
+/**
+ * Reads a SpectaQL YAML config. Relative paths are relative to the folder the
+ * tool runs from (the project), not to the config file.
+ */
+export async function readSpectaql(projectDir, configPath, packageJson) {
+  const args = findInvocation(packageJson, BINARY) ?? [];
+  const file = findConfig(projectDir, configPath, args);
   if (!file || !fs.existsSync(file)) {
     throw new Error(
-      `${label} config not found — pass --from ${tool}:<config path>.`,
+      `${LABEL} config not found — pass --from spectaql:<config path>.`,
     );
   }
   const rel = path.relative(projectDir, file) || file;
   const text = readText(file);
   const config = parse(text) ?? {};
-  const configDir = path.dirname(file);
-  const toRef = (value) => toProjectPath(projectDir, configDir, value);
+  const toRef = (value) => toProjectPath(projectDir, projectDir, value);
 
   const introspection = config.introspection;
-  const isUrlString = typeof introspection === "string";
-  const section = isUrlString ? { url: introspection } : (introspection ?? {});
-
-  const schema = [
-    ...asList(section.schemaFile).map(toRef),
-    ...asList(section.introspectionFile).map(toRef),
-    ...asList(section.url),
-  ];
-  if (schema.length === 0) {
-    throw new Error(
-      `${label} config ${rel} has no schema source (introspection.schemaFile, introspectionFile or url) — pass --schema.`,
-    );
-  }
-
-  const headers =
-    section.headers && typeof section.headers === "object"
-      ? Object.fromEntries(
-          Object.entries(section.headers).map(([k, v]) => [k, String(v)]),
-        )
-      : undefined;
-  const targetDir = config.spectaql?.targetDir ?? "public";
+  const section =
+    typeof introspection === "string"
+      ? { url: introspection }
+      : (introspection ?? {});
+  const cli = overrides(args);
+  const schema = pickSchema(section, cli, toRef);
+  const headers = cli.headers ?? stringHeaders(section.headers);
 
   return {
-    tool,
-    label,
+    tool: "spectaql",
+    label: LABEL,
     schema,
+    ...(schema.length === 0 && {
+      schemaHint: `${LABEL} config ${rel} has no schema source (introspection.schemaFile, introspectionFile or url) — pass --schema.`,
+    }),
     ...(headers && Object.keys(headers).length > 0 && { headers }),
     ...(typeof config.info?.title === "string" && { title: config.info.title }),
-    outputHint: toRef(targetDir),
-    notes: collectNotes(config, text, tool === "dociql"),
+    outputHint: toRef(config.spectaql?.targetDir ?? "public"),
+    notes: collectNotes(config, text),
   };
 }
-
-export const readSpectaql = (projectDir, configPath, packageJson) =>
-  readYamlConfig(projectDir, configPath, packageJson, {
-    tool: "spectaql",
-    label: "SpectaQL",
-    binary: "spectaql",
-    names: ["spectaql.yml", "spectaql.yaml", "config.yml"],
-  });
-
-export const readDociql = (projectDir, configPath, packageJson) =>
-  readYamlConfig(projectDir, configPath, packageJson, {
-    tool: "dociql",
-    label: "DociQL",
-    binary: "dociql",
-    names: ["dociql.yml", "dociql.yaml", "config.yml"],
-  });

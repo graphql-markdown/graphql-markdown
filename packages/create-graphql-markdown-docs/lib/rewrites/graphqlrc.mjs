@@ -8,6 +8,19 @@ import {
 } from "../schema.mjs";
 import { INDENT_STEP, findIndentedLine } from "./lines.mjs";
 
+/** Renders one loader option as lines; a plain object becomes a nested mapping. */
+function renderOption(indent, key, value) {
+  if (value !== null && typeof value === "object") {
+    return [
+      `\n${indent}${key}:`,
+      ...Object.entries(value).map(
+        ([name, nested]) => `\n${indent}${INDENT_STEP}${name}: '${nested}'`,
+      ),
+    ];
+  }
+  return [`\n${indent}${key}: '${value}'`];
+}
+
 /**
  * Rewrite a graphql-config template's .graphqlrc `schema` line and loader entry.
  * The template must contain a `schema: './schema/example.graphql'` line and the
@@ -47,8 +60,8 @@ export function writeGraphqlrc(tempDir, schemaRef, loader) {
 
     const { line, indent } = found;
     const child = indent + INDENT_STEP;
-    const optionLines = Object.entries(options).map(
-      ([key, value]) => `\n${child}${INDENT_STEP}${key}: '${value}'`,
+    const optionLines = Object.entries(options).flatMap(([key, value]) =>
+      renderOption(`${child}${INDENT_STEP}`, key, value),
     );
     const loaderEntry =
       optionLines.length === 0
