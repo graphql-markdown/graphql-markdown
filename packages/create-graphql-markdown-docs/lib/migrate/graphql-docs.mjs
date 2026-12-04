@@ -3,10 +3,9 @@ import path from "node:path";
 
 import { toProjectPath } from "./paths.mjs";
 import {
+  commandArgs,
   firstPositional,
   flagValues,
-  isBinary,
-  SEPARATORS,
   tokenize,
 } from "./scripts.mjs";
 
@@ -134,49 +133,11 @@ const fromEnv = (text) => ({
     ),
 });
 
-/**
- * Words that may come before the command in a shell segment: an env
- * assignment, `bundle exec`, `exec`, or a lone `@` (Make's silent prefix is
- * usually glued to the command and is stripped below instead).
- */
-const isPrefix = (word, previous) =>
-  /^(?:@|exec|bundle|[A-Za-z_]\w*=.*)$/.test(word) ||
-  (word === "exec" && previous === "bundle");
-
-/** Splits tokens into shell segments at unquoted separators. */
-function segmentsOf(words) {
-  const segments = [[]];
-  for (const word of words) {
-    if (SEPARATORS.has(word)) segments.push([]);
-    else segments.at(-1).push(word);
-  }
-  return segments;
-}
-
-/** Arguments of a graphql-docs call in one segment, or undefined. */
-function segmentArgs(segment) {
-  let i = 0;
-  while (i < segment.length && isPrefix(segment[i], segment[i - 1])) i += 1;
-  const command = segment[i]?.replace(/^@/, "");
-  return command && isBinary(command, BINARY)
-    ? segment.slice(i + 1)
-    : undefined;
-}
-
-/** Arguments of the first graphql-docs call on a command line, or undefined. */
-function commandArgs(line) {
-  for (const segment of segmentsOf(tokenize(line))) {
-    const args = segmentArgs(segment);
-    if (args) return args;
-  }
-  return undefined;
-}
-
 /** Form 5: `graphql-docs x` on a command line. */
 function fromCli(text) {
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.replace(/^\s*#.*$/, "").trim();
-    const args = commandArgs(line);
+    const args = commandArgs(tokenize(line), BINARY);
     const schema = firstPositional(args ?? [], VALUE_FLAGS);
     if (schema) return { schema, output: flagValues(args, OUTPUT_FLAGS)[0] };
   }

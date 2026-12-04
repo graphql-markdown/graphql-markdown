@@ -86,11 +86,77 @@ export function tokenize(command) {
   return state.tokens;
 }
 
-export const SEPARATORS = new Set(["&&", "||", ";", "|", "&"]);
+const SEPARATORS = new Set(["&&", "||", ";", "|", "&"]);
 
 /** Whether a word is the binary (also as a path, e.g. `./node_modules/.bin/x`). */
-export const isBinary = (word, binary) =>
+const isBinary = (word, binary) =>
   word === binary || word.endsWith(`/${binary}`);
+
+const ENV_ASSIGNMENT = /^[A-Za-z_]\w*=/;
+const RUNNERS = new Set(["npx", "pnpx", "bunx", "yarn"]);
+const RUNNER_PAIRS = new Map([
+  ["pnpm", ["exec", "dlx"]],
+  ["npm", ["exec"]],
+  ["bundle", ["exec"]],
+]);
+
+/** Number of consecutive flags (`-y`, `--`...) starting at `start`. */
+function flagCount(segment, start) {
+  let count = 0;
+  while (segment[start + count]?.startsWith("-")) count += 1;
+  return count;
+}
+
+/** Words taken by a prefix at `i` (env, exec, runner...), or 0 when none. */
+function prefixLength(segment, i) {
+  const word = segment[i].replace(/^@/, "");
+  if (word === "" || word === "exec" || word === "cross-env") return 1;
+  if (ENV_ASSIGNMENT.test(word)) return 1;
+  if (RUNNERS.has(word)) return 1 + flagCount(segment, i + 1);
+  if (RUNNER_PAIRS.get(word)?.includes(segment[i + 1])) {
+    return 2 + flagCount(segment, i + 2);
+  }
+  return 0;
+}
+
+/** Splits tokens into shell segments at unquoted separators. */
+function segmentsOf(words) {
+  const segments = [[]];
+  for (const word of words) {
+    if (SEPARATORS.has(word)) segments.push([]);
+    else segments.at(-1).push(word);
+  }
+  return segments;
+}
+
+/** Arguments of a `binary` call in one segment, or undefined. */
+function segmentArgs(segment, binary) {
+  let i = 0;
+  while (i < segment.length) {
+    const step = prefixLength(segment, i);
+    if (step === 0) break;
+    i += step;
+  }
+  const command = segment[i]?.replace(/^@/, "");
+  return command && isBinary(command, binary)
+    ? segment.slice(i + 1)
+    : undefined;
+}
+
+/**
+ * Arguments of the first segment whose command (after env assignments,
+ * `exec`, `cross-env`, package runners and Make's `@`) is `binary`.
+ * @param {string[]} words Tokens from `tokenize`.
+ * @param {string} binary
+ * @returns {string[] | undefined}
+ */
+export function commandArgs(words, binary) {
+  for (const segment of segmentsOf(words)) {
+    const args = segmentArgs(segment, binary);
+    if (args) return args;
+  }
+  return undefined;
+}
 
 /**
  * Finds the first package.json script invoking `binary` and returns the
@@ -102,12 +168,8 @@ export const isBinary = (word, binary) =>
 export function findInvocation(packageJson, binary) {
   for (const command of Object.values(packageJson?.scripts ?? {})) {
     if (typeof command !== "string") continue;
-    const words = tokenize(command);
-    const index = words.findIndex((word) => isBinary(word, binary));
-    if (index === -1) continue;
-    const rest = words.slice(index + 1);
-    const end = rest.findIndex((word) => SEPARATORS.has(word));
-    return end === -1 ? rest : rest.slice(0, end);
+    const args = commandArgs(tokenize(command), binary);
+    if (args) return args;
   }
   return undefined;
 }

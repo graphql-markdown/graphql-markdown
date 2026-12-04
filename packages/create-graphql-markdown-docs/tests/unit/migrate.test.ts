@@ -173,6 +173,29 @@ describe("scripts helpers", () => {
     ).toEqual(["config.yml"]);
   });
 
+  it("finds the command position, not any matching path word", () => {
+    const find = (command: string) => {
+      return findInvocation({ scripts: { clean: command } }, "spectaql");
+    };
+    expect(
+      findInvocation(
+        {
+          scripts: {
+            clean: "rimraf public/spectaql",
+            docs: "spectaql config/api.yml",
+          },
+        },
+        "spectaql",
+      ),
+    ).toEqual(["config/api.yml"]);
+    expect(find("npx -y spectaql a.yml")).toEqual(["a.yml"]);
+    expect(find("cross-env NODE_ENV=x spectaql a.yml")).toEqual(["a.yml"]);
+    expect(find("pnpm exec spectaql a.yml")).toEqual(["a.yml"]);
+    expect(find("./node_modules/.bin/spectaql a.yml")).toEqual(["a.yml"]);
+    expect(find("echo x && spectaql a.yml")).toEqual(["a.yml"]);
+    expect(find("rimraf dist/spectaql")).toBeUndefined();
+  });
+
   it("finds an invocation and stops at a separator", () => {
     const pkg = { scripts: { docs: "echo hi && spectaql -c a.yml && echo" } };
     expect(findInvocation(pkg, "spectaql")).toEqual(["-c", "a.yml"]);
