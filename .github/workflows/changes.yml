@@ -73,7 +73,7 @@ jobs:
       # No `bun ci` here on purpose: the script only reads package.json files,
       # so the gate stays a few seconds rather than a full toolchain install.
       - name: Setup NodeJS LTS
-        uses: actions/setup-node@v7.1.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: "lts/*"
 
