@@ -377,6 +377,126 @@ describe("magidoc reader", () => {
   });
 });
 
+describe("graphql-docs reader", () => {
+  const read1 = async (
+    files: Record<string, string>,
+    pkg: object | null = null,
+  ) => {
+    seed(files);
+    if (pkg) seed({ "package.json": JSON.stringify(pkg) });
+    return readSource("graphql-docs", dir, undefined, {
+      schemaOverride: true,
+    });
+  };
+
+  it("reads filename and output_dir options", async () => {
+    const source = await read1({
+      Rakefile: `GraphQLDocs.build(filename: 'schema.graphql', output_dir: "./docs")\n`,
+    });
+    expect(source.schema).toEqual(["./schema.graphql"]);
+    expect(source.outputHint).toBe("./docs");
+    expect(source.title).toBeUndefined();
+  });
+
+  it("reads options[:filename] and joins Rails.root.join literals", async () => {
+    const source = await read1({
+      "lib/tasks/docs.rake": `options[:filename] = Rails.root.join("app/graphql", "schema.graphql").to_s\n`,
+    });
+    expect(source.schema).toEqual(["./app/graphql/schema.graphql"]);
+  });
+
+  it("ignores interpolated paths", async () => {
+    const source = await read1({
+      Rakefile:
+        'GraphQLDocs.build(filename: "#{File.dirname(__FILE__)}/s.graphql")\n',
+    });
+    expect(source.schema).toEqual([]);
+  });
+
+  it("reads Rake::Task invoke arguments", async () => {
+    const source = await read1({
+      Rakefile: `Rake::Task["graphql-docs:generate"].invoke("app/graphql/schema.graphql","public/api-docs","/api-docs","true")\n`,
+    });
+    expect(source.schema).toEqual(["./app/graphql/schema.graphql"]);
+    expect(source.outputHint).toBe("./public/api-docs");
+  });
+
+  it("reads rake task arguments from a Makefile", async () => {
+    const source = await read1({
+      Makefile:
+        "docs:\n\trake graphql-docs:generate[schema.graphql,./docs,/api,true]\n",
+    });
+    expect(source.schema).toEqual(["./schema.graphql"]);
+    expect(source.outputHint).toBe("./docs");
+  });
+
+  it("reads GRAPHQL_SCHEMA_FILE from .env and Ruby", async () => {
+    const env = await read1({
+      ".env":
+        'GRAPHQL_SCHEMA_FILE="api/schema.graphql"\nGRAPHQL_OUTPUT_DIR=site\n',
+    });
+    expect(env.schema).toEqual(["./api/schema.graphql"]);
+    expect(env.outputHint).toBe("./site");
+    fs.rmSync(path.join(dir, ".env"));
+    const ruby = await read1({
+      Rakefile:
+        'ENV["GRAPHQL_SCHEMA_FILE"] = Rails.root.join("app/graphql/schema.graphql").to_s\n',
+    });
+    expect(ruby.schema).toEqual(["./app/graphql/schema.graphql"]);
+  });
+
+  it("reads the CLI from a package.json script", async () => {
+    const source = await read1(
+      {},
+      { scripts: { docs: "graphql-docs -o out -b /x schema.graphql" } },
+    );
+    expect(source.schema).toEqual(["./schema.graphql"]);
+    expect(source.outputHint).toBe("./out");
+  });
+
+  it("reads the CLI from bin scripts", async () => {
+    const source = await read1({
+      "bin/docs": "#!/bin/sh\ngraphql-docs api.graphql\n",
+    });
+    expect(source.schema).toEqual(["./api.graphql"]);
+    expect(source.outputHint).toBe("./output");
+  });
+
+  it("prefers the options form over later forms", async () => {
+    const source = await read1({
+      Rakefile: 'GraphQLDocs.build(filename: "a.graphql")\n',
+      ".env": "GRAPHQL_SCHEMA_FILE=b.graphql\n",
+    });
+    expect(source.schema).toEqual(["./a.graphql"]);
+  });
+
+  it("hints to dump a Ruby schema class", async () => {
+    seed({ Rakefile: "GraphQLDocs.build(schema: MySchema)\n" });
+    await expect(readSource("graphql-docs", dir)).rejects.toThrow(
+      /Ruby schema class MySchema — dump it to SDL first \(graphql-ruby: rake graphql:schema:idl, or MySchema.to_definition\) and pass --schema <file>\./,
+    );
+  });
+
+  it("hints when nothing is found", async () => {
+    await expect(readSource("graphql-docs", dir)).rejects.toThrow(
+      /graphql-docs schema not found — pass --from graphql-docs:<file that calls it> or --schema\./,
+    );
+  });
+
+  it("reads an explicit file and collects notes", async () => {
+    await read1({
+      "config/docs.rb": `GraphQLDocs::App.new(schema: S, landing_pages: {}, templates: {}, base_url: "/x")
+GraphQLDocs.build(filename: "s.graphql")\n`,
+    });
+    const explicit = await readSource("graphql-docs", dir, "config/docs.rb");
+    expect(explicit.schema).toEqual(["./s.graphql"]);
+    expect(explicit.notes).toHaveLength(4);
+    await expect(readSource("graphql-docs", dir, "missing.rb")).rejects.toThrow(
+      /file not found/,
+    );
+  });
+});
+
 describe("detectSources", () => {
   it("finds tools from dependencies, scripts and files", () => {
     seed({ "magidoc.mjs": "export default {};\n" });
@@ -384,6 +504,14 @@ describe("detectSources", () => {
       devDependencies: { spectaql: "1" },
     };
     expect(detectSources(dir, pkg)).toEqual(["spectaql", "magidoc"]);
+  });
+
+  it("finds graphql-docs from a Gemfile or Gemfile.lock", () => {
+    seed({ Gemfile: "source 'https://rubygems.org'\ngem 'graphql-docs'\n" });
+    expect(detectSources(dir, null)).toEqual(["graphql-docs"]);
+    fs.rmSync(path.join(dir, "Gemfile"));
+    seed({ "Gemfile.lock": "GEM\n  specs:\n    graphql-docs (6.0.0)\n" });
+    expect(detectSources(dir, null)).toEqual(["graphql-docs"]);
   });
 
   it("finds nothing in an empty project", () => {
@@ -591,5 +719,34 @@ info:
       ]),
     ).toBe(1);
     expect(errors()).toContain("lists several schema sources");
+  });
+});
+
+describe("graphql-docs in a Ruby-only project", () => {
+  it("wires without a package.json and removes the gem with bundler", async () => {
+    seed({
+      Gemfile: 'gem "graphql-docs"\n',
+      Rakefile: 'GraphQLDocs.build(filename: "schema.graphql")\n',
+      "schema.graphql": "type Query { a: Int }\n",
+    });
+    expect(
+      await main([
+        "--dir",
+        dir,
+        "--from",
+        "graphql-docs",
+        "--existing",
+        "--framework",
+        "generic",
+        "--output",
+        "docs/api",
+        "--yes",
+      ]),
+    ).toBe(0);
+    expect(read(".graphqlrc")).toContain("schema: './schema.graphql'");
+    expect(fs.existsSync(path.join(dir, "package.json"))).toBe(false);
+    const outro = String(mocks.prompts.outro.mock.calls.at(-1)?.[0]);
+    expect(outro).toContain("Migrated from graphql-docs");
+    expect(outro).toContain("bundle remove graphql-docs");
   });
 });

@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
+import { readGraphqlDocs } from "./graphql-docs.mjs";
 import { readMagidoc } from "./magidoc.mjs";
 import { readSpectaql } from "./spectaql.mjs";
 import { findInvocation } from "./scripts.mjs";
@@ -9,6 +10,21 @@ const hasDep = (packageJson, name) =>
   Boolean(
     packageJson?.dependencies?.[name] ?? packageJson?.devDependencies?.[name],
   );
+
+/** Whether a Ruby project lists the graphql-docs gem. */
+function hasGraphqlDocsGem(dir) {
+  const read = (name) => {
+    try {
+      return fs.readFileSync(path.join(dir, name), "utf8");
+    } catch {
+      return "";
+    }
+  };
+  return (
+    /gem\s+["']graphql-docs["']/.test(read("Gemfile")) ||
+    /^\s*graphql-docs \(/m.test(read("Gemfile.lock"))
+  );
+}
 
 const hasScript = (packageJson, binary) =>
   findInvocation(packageJson, binary) !== undefined;
@@ -32,6 +48,14 @@ const TOOLS = {
       fs.existsSync(path.join(dir, "magidoc.mjs")),
     read: readMagidoc,
   },
+  "graphql-docs": {
+    label: "graphql-docs",
+    package: "graphql-docs",
+    // A Ruby gem: removed with bundler, not a JavaScript package manager.
+    removeCommand: "bundle remove graphql-docs",
+    detect: (dir) => hasGraphqlDocsGem(dir),
+    read: readGraphqlDocs,
+  },
 };
 
 /** Tool ids accepted by --from. */
@@ -49,8 +73,10 @@ export const runCodeWarning = (tool) =>
     ? `Reading the ${TOOLS[tool].label} config runs it as code — only continue if you trust this project.`
     : undefined;
 
-/** Package to remove once the migration is done. */
-const packageOf = (tool) => TOOLS[tool].package;
+/** Command that removes the old tool once the migration is done. */
+const removeCommandOf = (tool, packageManager) =>
+  TOOLS[tool].removeCommand ??
+  `${packageManager} remove ${TOOLS[tool].package}`;
 
 /**
  * Parses `--from <tool>[:<config path>]`.
@@ -123,7 +149,7 @@ export function formatMigration(source, envVars, packageManager) {
     lines.push(`Set these environment variables: ${envVars.join(", ")}`);
   }
   lines.push(
-    `Remove ${source.label} when you're done: ${packageManager} remove ${packageOf(source.tool)}`,
+    `Remove ${source.label} when you're done: ${removeCommandOf(source.tool, packageManager)}`,
   );
   return lines.join("\n");
 }

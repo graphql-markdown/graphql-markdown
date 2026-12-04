@@ -1,0 +1,205 @@
+import fs from "node:fs";
+import path from "node:path";
+
+import { toProjectPath } from "./paths.mjs";
+import { findInvocation, firstPositional, flagValues } from "./scripts.mjs";
+
+// The Ruby gem is only ever read as text: nothing from the project is run.
+const LABEL = "graphql-docs";
+const BINARY = "graphql-docs";
+const MAX_BYTES = 256 * 1024;
+const DEFAULT_OUTPUT = "./output";
+const VALUE_FLAGS = ["-o", "--output-dir", "-b", "--base-url"];
+const OUTPUT_FLAGS = ["-o", "--output-dir"];
+
+// A Ruby string literal without interpolation, and the join helpers that take
+// literals. Interpolated strings (`#{...}`) deliberately do not match.
+const LITERAL = String.raw`(?:"(?:[^"\\#]|#(?!\{))*"|'[^']*')`;
+const JOINED = String.raw`(?:(?:Rails\.root\.join|File\.join)\(\s*${LITERAL}(?:\s*,\s*${LITERAL})*\s*\)(?:\.to_s)?|${LITERAL})`;
+const LITERAL_G = new RegExp(LITERAL, "g");
+
+/** The path a Ruby literal or join expression spells, or undefined. */
+function rubyPath(expression) {
+  const parts = expression
+    ?.match(LITERAL_G)
+    ?.map((literal) => literal.slice(1, -1));
+  return parts?.length ? parts.join("/") : undefined;
+}
+
+/** First capture group of a pattern, parsed as a Ruby path. */
+const rubyValue = (text, pattern) =>
+  rubyPath(new RegExp(pattern).exec(text)?.[1]);
+
+/** A shell/env value (optionally quoted); undefined when it is computed. */
+const plainValue = (match) => {
+  const value = match?.[1] ?? match?.[2] ?? match?.[3];
+  return value && !/[$`]/.test(value) ? value : undefined;
+};
+
+const envValue = (text, name) =>
+  plainValue(
+    new RegExp(String.raw`\b${name}=(?:"([^"]*)"|'([^']*)'|([^\s"']+))`).exec(
+      text,
+    ),
+  );
+
+const optionPattern = (key) =>
+  String.raw`(?:\b${key}:|:${key}\s*=>|\[:${key}\]\s*=)\s*(${JOINED})`;
+
+/** Form 1: `filename: "x"` / `options[:filename] = "x"` (and `output_dir`). */
+const fromOptions = (text) => ({
+  schema: rubyValue(text, optionPattern("filename")),
+  output: rubyValue(text, optionPattern("output_dir")),
+});
+
+/** Form 2: `Rake::Task["graphql-docs:generate"].invoke("x", "out", ...)`. */
+function fromInvoke(text) {
+  const match = new RegExp(
+    String.raw`Rake::Task\[\s*["']graphql-docs:generate["']\s*\]\.invoke\((.*)\)`,
+  ).exec(text);
+  const args = match?.[1].match(new RegExp(`${JOINED}|[^,]+`, "g")) ?? [];
+  return { schema: rubyPath(args[0]), output: rubyPath(args[1]) };
+}
+
+/** Form 3: `graphql-docs:generate[x,./docs,...]`. */
+function fromRakeArgs(text) {
+  const args = /graphql-docs:generate\[([^\]]*)\]/
+    .exec(text)?.[1]
+    .split(",")
+    .map((arg) => arg.trim().replace(/^(["'])(.*)\1$/, "$2"));
+  return { schema: args?.[0] || undefined, output: args?.[1] || undefined };
+}
+
+/** Form 4: `GRAPHQL_SCHEMA_FILE=x` and `ENV["GRAPHQL_SCHEMA_FILE"] = "x"`. */
+const fromEnv = (text) => ({
+  schema:
+    envValue(text, "GRAPHQL_SCHEMA_FILE") ??
+    rubyValue(
+      text,
+      String.raw`ENV\[["']GRAPHQL_SCHEMA_FILE["']\]\s*=\s*(${JOINED})`,
+    ),
+  output:
+    envValue(text, "GRAPHQL_OUTPUT_DIR") ??
+    rubyValue(
+      text,
+      String.raw`ENV\[["']GRAPHQL_OUTPUT_DIR["']\]\s*=\s*(${JOINED})`,
+    ),
+});
+
+/** Form 5: `graphql-docs x` on any line of the text. */
+function fromCli(text) {
+  for (const line of text.split(/\r?\n/)) {
+    const args = findInvocation({ scripts: { line } }, BINARY);
+    const schema = firstPositional(args ?? [], VALUE_FLAGS);
+    if (schema) return { schema, output: flagValues(args, OUTPUT_FLAGS)[0] };
+  }
+  return {};
+}
+
+/** Schema forms in priority order; the first one that matches wins. */
+const FORMS = [fromOptions, fromInvoke, fromRakeArgs, fromEnv, fromCli];
+
+/** First value of a key over every form, in form order, then file order. */
+function firstOf(key, texts) {
+  for (const form of FORMS) {
+    for (const text of texts) {
+      const value = form(text)[key];
+      if (value) return value;
+    }
+  }
+  return undefined;
+}
+
+const RUBY_CLASS =
+  /GraphQLDocs(?:\.build|::App\.new)\([^)]*\bschema:\s*([A-Z][\w:]*)/;
+
+/** Notes about settings that have no direct import. */
+const NOTES = [
+  [/landing_pages/, "Landing pages: move them to pages of your docs site"],
+  [
+    /\b(?:templates|renderer|classes):/,
+    "Templates and renderer: use your docs framework's theme and layouts",
+  ],
+  [
+    /GraphQLDocs::App/,
+    "The Rack app (GraphQLDocs::App) serves docs at runtime: GraphQL-Markdown builds a static site instead",
+  ],
+  [
+    /base_url|GRAPHQL_BASE_URL/,
+    "Base URL: pass --site-base when wiring the project",
+  ],
+];
+
+const collectNotes = (text) =>
+  NOTES.filter(([pattern]) => pattern.test(text)).map(([, note]) => note);
+
+/** Text of a file, or undefined when missing, too large or binary. */
+function readText(file) {
+  try {
+    const stat = fs.statSync(file);
+    if (!stat.isFile() || stat.size > MAX_BYTES) return undefined;
+    const text = fs.readFileSync(file, "utf8");
+    return text.includes("\0") ? undefined : text;
+  } catch {
+    return undefined;
+  }
+}
+
+const filesIn = (dir, filter) =>
+  fs.existsSync(dir)
+    ? fs
+        .readdirSync(dir)
+        .filter(filter)
+        .map((name) => path.join(dir, name))
+    : [];
+
+/** Files that may call graphql-docs, or just the explicit one. */
+function candidateFiles(projectDir, configPath) {
+  if (configPath) return [path.resolve(projectDir, configPath)];
+  return [
+    path.join(projectDir, "Rakefile"),
+    ...filesIn(path.join(projectDir, "lib", "tasks"), (n) =>
+      n.endsWith(".rake"),
+    ),
+    path.join(projectDir, ".env"),
+    path.join(projectDir, "Makefile"),
+    ...filesIn(path.join(projectDir, "bin"), () => true),
+  ];
+}
+
+/**
+ * Reads the graphql-docs Ruby gem usage as text (Rakefile, rake tasks, .env,
+ * Makefile, bin scripts and package.json scripts). Relative paths are relative
+ * to the project, where rake and the CLI run.
+ */
+export async function readGraphqlDocs(projectDir, configPath, packageJson) {
+  const files = candidateFiles(projectDir, configPath);
+  if (configPath && !fs.existsSync(files[0])) {
+    throw new Error(
+      `${LABEL} file not found (${configPath}) — pass --from graphql-docs:<file that calls it>.`,
+    );
+  }
+  const scripts = Object.values(packageJson?.scripts ?? {}).filter(
+    (command) => typeof command === "string",
+  );
+  const texts = [...files.map(readText), ...scripts].filter(
+    (text) => text !== undefined,
+  );
+  const toRef = (value) => toProjectPath(projectDir, projectDir, value);
+
+  const schema = firstOf("schema", texts);
+  const output = firstOf("output", texts);
+  const className = RUBY_CLASS.exec(texts.join("\n"))?.[1];
+  const hint = className
+    ? `${LABEL} builds from the Ruby schema class ${className} — dump it to SDL first (graphql-ruby: rake graphql:schema:idl, or ${className}.to_definition) and pass --schema <file>.`
+    : `${LABEL} schema not found — pass --from graphql-docs:<file that calls it> or --schema.`;
+
+  return {
+    tool: "graphql-docs",
+    label: LABEL,
+    schema: schema ? [toRef(schema)] : [],
+    ...(!schema && { schemaHint: hint }),
+    outputHint: toRef(output ?? DEFAULT_OUTPUT),
+    notes: collectNotes(texts.join("\n")),
+  };
+}
