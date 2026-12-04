@@ -75,6 +75,17 @@ With `--yes`, `--schema` and `--output` are required, and so is `--framework` wh
 | Generic MDX     | Any folder you choose  | Framework-neutral `.mdx` pages (plain HTML, no components); links relative to pages. |
 | Generic         | Any folder you choose  | Any Markdown/MDX site — you set the link root.                                       |
 
+## Migrate from another docs generator
+
+`--from <tool>[:<config>]` reads the configuration of another GraphQL docs generator and prefills the schema source, the site title and the request headers:
+
+```shell
+npm create graphql-markdown-docs@latest -- --from spectaql --output docs/api
+npm create graphql-markdown-docs@latest -- --from magidoc:config/magidoc.mjs
+```
+
+Supported tools: `spectaql`, `dociql`, `magidoc`, `graphdoc`, `docusaurus-graphql-plugin` and `graphql-markdown-exogen` (the original `graphql-markdown` single-file CLI). In an existing project the CLI also offers to import the settings when it finds one of these tools. Header values are never copied: they become `${GQLMD_HEADER_<NAME>}` references to environment variables you set. When it finishes, the CLI lists the settings with no equivalent and the command to remove the old tool. In scaffold mode the config is read from the current folder and the tool must have a single schema source.
+
 ## Schema sources
 
 Point `--schema` (or the equivalent prompt) at any of the following — the CLI detects which [graphql-tools loader](https://github.com/ardatan/graphql-tools/tree/master/packages/loaders) it needs and adds that dependency to the scaffolded project automatically:
@@ -110,6 +121,7 @@ npm create graphql-markdown-docs@latest -- --yes --dir ./my-docs --schema ./sche
 | `--new` \| `--existing`      | Force scaffold or wire mode (default: picked from the folder).                                                                                                                                                                                                                                                                            |
 | `--framework <name>`         | Scaffold: `nuxt` \| `docusaurus` \| `markdown` \| `mdx` (default `nuxt`; `generic` is accepted as `markdown`). Wire: `docusaurus` \| `starlight` \| `fumadocs` \| `vocs` \| `honkit` \| `hugo` \| `docsify` \| `mkdocs` \| `docfx` \| `mdbook` \| `yard` \| `zola` \| `nuxt` \| `mdx` \| `generic` (`markdown` is accepted as `generic`). |
 | `--schema <source>`          | Schema source: `<path\|url\|git:\|github:>`. See the table above.                                                                                                                                                                                                                                                                         |
+| `--from <tool>[:<config>]`   | Import schema settings (schema source, title, request headers) from another docs generator: `spectaql` \| `dociql` \| `magidoc` \| `graphdoc` \| `docusaurus-graphql-plugin` \| `graphql-markdown-exogen`. Optionally followed by the config path. Works in both modes.                                                                   |
 | `--pm <name>`                | Package manager: `npm` \| `pnpm` \| `yarn` \| `bun`. Otherwise detected from the invoking command, then from lockfiles.                                                                                                                                                                                                                   |
 | `--install` / `--no-install` | Install dependencies (or skip it). Wire mode installs nothing unless `--install` is passed.                                                                                                                                                                                                                                               |
 | `-y, --yes`                  | Accept defaults and skip all prompts.                                                                                                                                                                                                                                                                                                     |

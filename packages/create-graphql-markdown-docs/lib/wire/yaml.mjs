@@ -53,7 +53,18 @@ const serializeObject = (object, depth, parentPath, lines) => {
     }
     const path = parentPath ? `${parentPath}.${key}` : key;
     const head = `${pad}${formatKey(key)}`;
-    if (isPlainObject(value)) {
+    if (Array.isArray(value)) {
+      if (value.length === 0) {
+        lines.push(`${head}: []`);
+      } else {
+        lines.push(`${head}:`);
+        value.forEach((item, index) => {
+          lines.push(
+            `${pad}${INDENT}- ${formatScalar(item, `${path}[${index}]`)}`,
+          );
+        });
+      }
+    } else if (isPlainObject(value)) {
       if (Object.keys(value).length === 0) {
         lines.push(`${head}: {}`);
       } else {
@@ -70,9 +81,9 @@ const serializeObject = (object, depth, parentPath, lines) => {
  * Minimal YAML serializer for `.graphqlrc` files.
  *
  * Exists so that `npm create` does not need a YAML dependency: the generated
- * config only uses plain objects, strings, booleans, finite numbers and null.
- * Strings are always single-quoted, `undefined` values are omitted, and arrays
- * or other unsupported types throw a TypeError naming the offending key path.
+ * config only uses plain objects, arrays of scalars, strings, booleans, finite numbers and null.
+ * Strings are always single-quoted, `undefined` values are omitted, and other
+ * unsupported types (including arrays of objects) throw a TypeError naming the offending key path.
  *
  * @param {Record<string, unknown>} value Plain object to serialize.
  * @returns {string} YAML text with 2-space indentation and a single trailing newline.

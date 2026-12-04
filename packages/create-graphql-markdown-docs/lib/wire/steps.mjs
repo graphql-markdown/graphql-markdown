@@ -14,6 +14,14 @@ import {
   unlessCancelled,
   validateSchemaSource,
 } from "../helpers.mjs";
+import { toEnvHeaders } from "../migrate/headers.mjs";
+import {
+  detectSources,
+  formatMigration,
+  parseFromFlag,
+  readSource,
+  sourceLabel,
+} from "../migrate/index.mjs";
 import { reportTelemetry } from "../telemetry.mjs";
 import { detectLoader } from "../schema.mjs";
 import { addDevCommand, addDevDependencies } from "../tasks.mjs";
@@ -35,9 +43,41 @@ const needsInstall = (ctx) => {
   return Boolean(ctx.project.packageJson) && ctx.packages.length > 0;
 };
 
-/** Frameworks found in package.json plus the --framework value (empty counts as absent). */
-function requestedFramework(args) {
-  return args.framework || undefined;
+/** The --framework value, else the framework implied by the migrated tool (empty counts as absent). */
+function requestedFramework(ctx) {
+  return ctx.args.framework || ctx.source?.framework || undefined;
+}
+
+/** Reads the other docs generator's config named by --from (or the one detected and confirmed). */
+async function resolveSource(ctx) {
+  const { args, projectDir, project } = ctx;
+  let request;
+  if (args.from) {
+    try {
+      request = parseFromFlag(args.from);
+    } catch (error) {
+      fail(error.message);
+    }
+  } else if (!args.yes && !args.schema) {
+    const found = detectSources(projectDir, project.packageJson);
+    if (found.length === 1) {
+      request = { tool: found[0] };
+      const label = sourceLabel(request.tool);
+      const answer = unlessCancelled(
+        await prompts.confirm({
+          message: `Import the schema settings from ${label}?`,
+          initialValue: true,
+        }),
+      );
+      if (!answer) return;
+    }
+  }
+  if (!request) return;
+  try {
+    ctx.source = await readSource(request.tool, projectDir, request.configPath);
+  } catch (error) {
+    fail(error.message);
+  }
 }
 
 /** With --yes, everything that cannot be guessed must be passed as a flag. */
@@ -45,9 +85,9 @@ function preflight(ctx) {
   const { args } = ctx;
   if (!args.yes) return;
   const missing = [];
-  if (!args.schema) missing.push("--schema");
+  if (!args.schema && !ctx.source) missing.push("--schema");
   if (!args.output) missing.push("--output");
-  if (!requestedFramework(args) && ctx.detected.length !== 1) {
+  if (!requestedFramework(ctx) && ctx.detected.length !== 1) {
     missing.push("--framework");
   }
   if (missing.length === 0) return;
@@ -70,7 +110,7 @@ function frameworkOptions(ids) {
 
 async function resolveWireFramework(ctx) {
   const { args, detected } = ctx;
-  const requested = requestedFramework(args);
+  const requested = requestedFramework(ctx);
   if (requested) {
     const aliases = FRAMEWORK_ALIASES.wire;
     if (Object.hasOwn(aliases, requested)) return aliases[requested];
@@ -104,6 +144,13 @@ async function resolveWireFramework(ctx) {
 async function resolveWireSchema(ctx) {
   const { args, projectDir } = ctx;
   let source = args.schema?.trim();
+  if (!source && ctx.source) {
+    const list = ctx.source.schema;
+    ctx.schemaRef = list.length === 1 ? list[0] : list;
+    ctx.loader = detectLoader(list[0]);
+    applySourceHeaders(ctx);
+    return;
+  }
   if (source) {
     const problem = validateSchemaSource(source);
     if (problem) fail(problem);
@@ -117,13 +164,33 @@ async function resolveWireSchema(ctx) {
   }
   ctx.schemaRef = toSchemaRef(source, projectDir);
   ctx.loader = detectLoader(source);
+  applySourceHeaders(ctx);
+}
+
+/** Moves the migrated request headers into the URL loader options, as env references. */
+function applySourceHeaders(ctx) {
+  const headers = ctx.source?.headers;
+  if (!headers) return;
+  if (ctx.loader.id !== "url") {
+    prompts.log.warn(
+      `${ctx.source.label} request headers were not imported: the schema is not loaded from a URL.`,
+    );
+    return;
+  }
+  const converted = toEnvHeaders(headers);
+  ctx.loaderHeaders = converted.headers;
+  ctx.envVars = converted.envVars;
 }
 
 async function resolveWireOutput(ctx) {
   const { args, projectDir, descriptor } = ctx;
   let output = args.output;
   if (output === undefined) {
-    const hint = descriptor.outputHint ? ` (${descriptor.outputHint})` : "";
+    const used = ctx.source?.outputHint
+      ? `${ctx.source.label} used ${ctx.source.outputHint}`
+      : "";
+    const detail = [descriptor.outputHint, used].filter(Boolean).join(" — ");
+    const hint = detail ? ` (${detail})` : "";
     output = unlessCancelled(
       await prompts.text({
         message: `Output folder for the generated docs${hint}`,
@@ -221,6 +288,7 @@ async function writePlan(ctx) {
       linkRoot: ctx.linkRoot,
       siteBase: ctx.siteBase,
       formatter: args.formatter,
+      headers: ctx.loaderHeaders,
     },
     project,
     { scriptName: ctx.scriptName },
@@ -246,10 +314,11 @@ export const WIRE_STEPS = [
   {
     id: "inspect",
     title: "Inspect project",
-    run(ctx) {
+    async run(ctx) {
       ctx.project = inspectProject(ctx.projectDir);
       ctx.detected = detectFrameworks(ctx.project.packageJson);
       ctx.scriptName = ctx.args.script || DEFAULT_SCRIPT_NAME;
+      await resolveSource(ctx);
       preflight(ctx);
     },
   },
@@ -310,9 +379,17 @@ function addDevOptions(ctx) {
   return { workspaceRoot };
 }
 
+/** The "Migrated from" block for the outro, or an empty string. */
+export function migrationNote(ctx) {
+  if (!ctx.source) return "";
+  return `\n${formatMigration(ctx.source, ctx.envVars ?? [], ctx.packageManager ?? "npm")}\n`;
+}
+
 /** Prints the closing summary for wire mode; `outcomes` are the step results. */
 export function printWireOutro(ctx, outcomes = []) {
   if (ctx.args["dry-run"]) {
+    const note = migrationNote(ctx).trim();
+    if (note) prompts.log.info(note);
     if (needsInstall(ctx)) {
       const command = addDevCommand(
         ctx.packageManager,
@@ -353,7 +430,7 @@ export function printWireOutro(ctx, outcomes = []) {
   prompts.outro(`
 ${failureNote(outcomes)}Next steps:
 ${list}
-${tokenHint}
+${tokenHint}${migrationNote(ctx)}
 Documentation: ${DOCS_URL}
     `);
 }

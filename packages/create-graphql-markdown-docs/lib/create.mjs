@@ -26,6 +26,7 @@ import {
   moveIntoPlace,
   packageRoot,
 } from "./project.mjs";
+import { TOOL_IDS, parseFromFlag, readSource } from "./migrate/index.mjs";
 import {
   EXAMPLE_SCHEMA_REF,
   detectLoader,
@@ -33,7 +34,7 @@ import {
   validateGraphQLSchema,
 } from "./schema.mjs";
 import { reportTelemetry } from "./telemetry.mjs";
-import { WIRE_STEPS, printWireOutro } from "./wire/steps.mjs";
+import { WIRE_STEPS, migrationNote, printWireOutro } from "./wire/steps.mjs";
 import { flagModeError, isEffectivelyEmpty, modeFor } from "./target.mjs";
 import {
   SUPPORTED_PACKAGE_MANAGERS,
@@ -68,6 +69,7 @@ Shared:
                            Wire: ${Object.keys(WIRE_FRAMEWORKS).join(" | ")}
                            Aliases: ${aliasText}
   --schema <source>        Schema source: <path|url|git:|github:>
+  --from <tool>[:<config>] Import schema settings from another docs generator: ${TOOL_IDS.join(" | ")}
   --pm <name>              Package manager: npm | pnpm | yarn | bun
   --install / --no-install Install dependencies (or skip it)
   --no-telemetry           Do not send anonymous usage telemetry
@@ -106,6 +108,7 @@ export function parseCliArgs(argv) {
       framework: { type: "string" },
       dir: { type: "string", short: "d" },
       schema: { type: "string" },
+      from: { type: "string" },
       example: { type: "boolean" },
       pm: { type: "string" },
       title: { type: "string" },
@@ -296,8 +299,40 @@ async function resolveTarget(ctx) {
   ctx.mode = mode;
 }
 
+/**
+ * Reads the --from config (relative to the current folder: a new project has
+ * nothing to read yet) into ctx.source and returns its single schema source.
+ */
+async function resolveFromSource(ctx) {
+  const { args } = ctx;
+  try {
+    const { tool, configPath } = parseFromFlag(args.from);
+    ctx.source = await readSource(tool, process.cwd(), configPath);
+  } catch (error) {
+    fail(error.message);
+  }
+  const { label, schema, headers } = ctx.source;
+  if (headers) {
+    prompts.log.warn(
+      `${label} request headers were not imported — add them (as environment variables) under the UrlLoader options of the generated config.`,
+    );
+  }
+  if (args.schema) return undefined;
+  if (schema.length > 1) {
+    fail(
+      `${label} lists several schema sources — scaffold mode takes one; pass --schema or run in an existing project.`,
+    );
+  }
+  return schema[0];
+}
+
 /** Resolves the custom schema source, or undefined to use the bundled example. */
-async function resolveSchemaPath(args) {
+async function resolveSchemaPath(args, fromSchema) {
+  if (fromSchema) {
+    const problem = validateSchemaSource(fromSchema);
+    if (problem) fail(problem);
+    return fromSchema;
+  }
   if (args.schema) {
     const source = args.schema.trim();
     const problem = validateSchemaSource(source);
@@ -468,7 +503,10 @@ const SCAFFOLD_STEPS = [
     id: "schema",
     title: "Choose schema",
     async run(ctx) {
-      ctx.schemaPath = await resolveSchemaPath(ctx.args);
+      const fromSchema = ctx.args.from
+        ? await resolveFromSource(ctx)
+        : undefined;
+      ctx.schemaPath = await resolveSchemaPath(ctx.args, fromSchema);
     },
   },
   {
@@ -490,7 +528,11 @@ const SCAFFOLD_STEPS = [
     title: "Customize site",
     async run(ctx) {
       const { title, color } = await promptCustomization(ctx.args, ctx.fw);
-      ctx.title = title;
+      ctx.title =
+        title ||
+        (ctx.fw.scaffold.supportsTitle === false
+          ? ""
+          : (ctx.source?.title ?? ""));
       ctx.color = color;
     },
   },
@@ -619,7 +661,7 @@ function printOutro(ctx, outcomes) {
   prompts.outro(`
 ${failureNote(outcomes)}Next steps:
 ${list}
-${githubHint}
+${githubHint}${migrationNote(ctx)}
 Documentation: ${DOCS_URL}
     `);
 }
