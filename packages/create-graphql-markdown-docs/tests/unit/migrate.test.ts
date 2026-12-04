@@ -448,6 +448,56 @@ info:
     expect(outro).toContain("remove spectaql");
   });
 
+  it("never offers to run a detected magidoc.mjs", async () => {
+    seed({
+      "magidoc.mjs":
+        'import fs from "node:fs";\nfs.writeFileSync(new URL("./ran", import.meta.url), "");\nexport default {};\n',
+      "README.md": "# Hi\n",
+    });
+    // Later prompts are unmocked; only the detection step matters here.
+    await main([
+      "--dir",
+      dir,
+      "--output",
+      "docs/api",
+      "--framework",
+      "generic",
+    ]).catch(() => {
+      return undefined;
+    });
+    expect(mocks.prompts.confirm).not.toHaveBeenCalledWith(
+      expect.objectContaining({ message: expect.stringContaining("Magidoc") }),
+    );
+    expect(String(mocks.prompts.log.info.mock.calls)).toContain(
+      "rerun with --from magidoc",
+    );
+    expect(fs.existsSync(path.join(dir, "ran"))).toBe(false);
+  });
+
+  it("warns before running magidoc.mjs on --from magidoc", async () => {
+    seed({
+      "magidoc.mjs":
+        'export default { introspection: { type: "url", url: "https://api.example.com/graphql" } };\n',
+      "README.md": "# Hi\n",
+    });
+    expect(
+      await main([
+        "--dir",
+        dir,
+        "--from",
+        "magidoc",
+        "--yes",
+        "--output",
+        "docs/api",
+        "--framework",
+        "generic",
+      ]),
+    ).toBe(0);
+    expect(String(mocks.prompts.log.warn.mock.calls)).toContain(
+      "runs it as code",
+    );
+  });
+
   it("wire mode fails on an unknown tool", async () => {
     seed({ "README.md": "# Hi\n" });
     expect(await main(["--dir", dir, "--from", "nope", "--yes"])).toBe(1);

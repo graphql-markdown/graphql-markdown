@@ -20,6 +20,7 @@ import {
   formatMigration,
   parseFromFlag,
   readSource,
+  runCodeWarning,
   sourceLabel,
 } from "../migrate/index.mjs";
 import { reportTelemetry } from "../telemetry.mjs";
@@ -61,8 +62,16 @@ async function resolveSource(ctx) {
   } else if (!args.yes && !args.schema) {
     const found = detectSources(projectDir, project.packageJson);
     if (found.length === 1) {
-      request = { tool: found[0] };
-      const label = sourceLabel(request.tool);
+      const [tool] = found;
+      const label = sourceLabel(tool);
+      if (runCodeWarning(tool)) {
+        // Never offer to run a detected config file: it may not be trusted.
+        prompts.log.info(
+          `${label} detected — rerun with --from ${tool} to import its settings.`,
+        );
+        return;
+      }
+      request = { tool };
       const answer = unlessCancelled(
         await prompts.confirm({
           message: `Import the schema settings from ${label}?`,
@@ -73,6 +82,8 @@ async function resolveSource(ctx) {
     }
   }
   if (!request) return;
+  const warning = runCodeWarning(request.tool);
+  if (warning) prompts.log.warn(warning);
   try {
     ctx.source = await readSource(request.tool, projectDir, request.configPath);
   } catch (error) {

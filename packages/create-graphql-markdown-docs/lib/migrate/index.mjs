@@ -33,6 +33,8 @@ const TOOLS = {
   magidoc: {
     label: "Magidoc",
     package: "@magidoc/cli",
+    // magidoc.mjs is code: it is only imported on an explicit --from magidoc.
+    runsCode: true,
     detect: (dir, pkg) =>
       hasDep(pkg, "@magidoc/cli") ||
       fs.existsSync(path.join(dir, "magidoc.mjs")),
@@ -66,6 +68,15 @@ export const TOOL_IDS = Object.keys(TOOLS);
 
 /** Display name of a tool. */
 export const sourceLabel = (tool) => TOOLS[tool].label;
+
+/**
+ * Warning shown before reading a tool whose config is code that gets run, or
+ * undefined. Such tools are never offered from detection, only via --from.
+ */
+export const runCodeWarning = (tool) =>
+  TOOLS[tool].runsCode
+    ? `Reading the ${TOOLS[tool].label} config runs it as code — only continue if you trust this project.`
+    : undefined;
 
 /** Package to remove once the migration is done. */
 export const packageOf = (tool) => TOOLS[tool].package;
