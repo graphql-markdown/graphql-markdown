@@ -87,9 +87,11 @@ const fromEnv = (text) => ({
     ),
 });
 
-/** Form 5: `graphql-docs x` on any line of the text. */
+/** Form 5: `graphql-docs x` on a command line. */
 function fromCli(text) {
-  for (const line of text.split(/\r?\n/)) {
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.replace(/^\s*#.*$/, "").trim();
+    if (!/^(?:bundle\s+exec\s+|\S*\/)?graphql-docs\s/.test(line)) continue;
     const args = findInvocation({ scripts: { line } }, BINARY);
     const schema = firstPositional(args ?? [], VALUE_FLAGS);
     if (schema) return { schema, output: flagValues(args, OUTPUT_FLAGS)[0] };

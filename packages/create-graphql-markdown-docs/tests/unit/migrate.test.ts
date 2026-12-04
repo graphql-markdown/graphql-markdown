@@ -462,6 +462,14 @@ describe("graphql-docs reader", () => {
     expect(source.outputHint).toBe("./output");
   });
 
+  it("ignores CLI mentions in comments and non-command positions", async () => {
+    const source = await read1({
+      Rakefile:
+        "# graphql-docs comment.graphql\necho graphql-docs echoed.graphql\n",
+    });
+    expect(source.schema).toEqual([]);
+  });
+
   it("prefers the options form over later forms", async () => {
     const source = await read1({
       Rakefile: 'GraphQLDocs.build(filename: "a.graphql")\n',
