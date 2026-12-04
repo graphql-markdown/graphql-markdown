@@ -198,8 +198,16 @@ export const loadConfiguration = async (
       .extension(EXTENSION_NAME);
 
     if (Array.isArray(projectConfig.schema)) {
-      const schema = projectConfig.schema[0];
-      if (isSchemaString(schema)) {
+      const entries = projectConfig.schema as unknown[];
+      const schema = entries[0];
+      if (
+        entries.length > 1 &&
+        entries.every((entry) => {
+          return isSchemaString(entry);
+        })
+      ) {
+        projectConfig.schema = entries as string[];
+      } else if (isSchemaString(schema)) {
         projectConfig.schema = schema;
       } else if (isSchemaObject(schema)) {
         projectConfig.schema = Object.keys(schema)[0];

@@ -227,6 +227,15 @@ export const getFormatterFromMDXModule = (
   return hasFormatter ? ownFunctions : undefined;
 };
 
+/** Schema location once the configuration is loaded: one source or a list. */
+type SchemaLocation = string[] | string;
+
+const formatSchemaLocation = (schemaLocation: SchemaLocation): string => {
+  return Array.isArray(schemaLocation)
+    ? schemaLocation.join(", ")
+    : toString(schemaLocation);
+};
+
 /**
  * Loads a GraphQL schema from the specified location using configured document loaders.
  *
@@ -240,7 +249,7 @@ export const getFormatterFromMDXModule = (
  * @internal
  */
 export const loadGraphqlSchema = async (
-  schemaLocation: string,
+  schemaLocation: SchemaLocation,
   loadersList: Maybe<LoaderOption>,
 ): Promise<Maybe<GraphQLSchema>> => {
   const loaders = await getDocumentLoaders(loadersList);
@@ -273,7 +282,7 @@ export const loadGraphqlSchema = async (
 // Used only by unit tests for direct whitebox coverage; not part of the production public API.
 export const checkSchemaDifferences = async (
   schema: GraphQLSchema,
-  schemaLocation: string,
+  schemaLocation: SchemaLocation,
   diffMethod: Maybe<TypeDiffMethod>,
   tmpDir: string,
 ): Promise<boolean> => {
@@ -282,7 +291,9 @@ export const checkSchemaDifferences = async (
   if (diffMethod !== DiffMethod.NONE) {
     changed = await hasChanges(schema, tmpDir, diffMethod as DiffMethodName);
     if (!changed) {
-      log(`No changes detected in schema "${toString(schemaLocation)}".`);
+      log(
+        `No changes detected in schema "${formatSchemaLocation(schemaLocation)}".`,
+      );
     }
   }
 
@@ -382,25 +393,26 @@ const runGeneration = async (
     tmpDir,
   } = options;
 
+  // The configuration loader keeps a string or a list of strings.
+  const location = schemaLocation as SchemaLocation;
+
   await events.emitAsync(
     SchemaEvents.BEFORE_LOAD,
     new SchemaEvent({
-      schemaLocation: schemaLocation as string,
+      schemaLocation: location,
     }),
   );
-  const schema = await loadGraphqlSchema(schemaLocation as string, loadersList);
+  const schema = await loadGraphqlSchema(location, loadersList);
   await events.emitAsync(
     SchemaEvents.AFTER_LOAD,
     new SchemaEvent({
-      schemaLocation: schemaLocation as string,
+      schemaLocation: location,
       schema,
     }),
   );
   if (!schema) {
     log(
-      `Failed to load GraphQL schema from location "${toString(
-        schemaLocation,
-      )}".`,
+      `Failed to load GraphQL schema from location "${formatSchemaLocation(location)}".`,
       "error",
     );
     outcome.noSchema = true;
@@ -416,7 +428,7 @@ const runGeneration = async (
   );
   const schemaHasChanges = await checkSchemaDifferences(
     schema,
-    schemaLocation as string,
+    location,
     diffMethod,
     tmpDir,
   );

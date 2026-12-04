@@ -46,7 +46,7 @@ export interface LoadSchemaConfig extends LoadSchemaOptions {
  *
  */
 export const loadSchema = async (
-  schemaLocation: string,
+  schemaLocation: string[] | string,
   options: LoadSchemaConfig,
 ): Promise<GraphQLSchema> => {
   let rootTypes: Partial<Record<OperationTypeNode, string>> | undefined;
