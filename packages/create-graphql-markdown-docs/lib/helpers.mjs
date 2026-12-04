@@ -8,6 +8,7 @@ import {
 
 import { isRemoteSchemaSource } from "./schema.mjs";
 import { SUPPORTED_PACKAGE_MANAGERS } from "./tasks.mjs";
+import { readSource, runCodeWarning } from "./migrate/index.mjs";
 
 export const DOCS_URL = "https://graphql-markdown.dev";
 
@@ -42,6 +43,25 @@ export function failureNote(outcomes) {
 export function fail(message) {
   prompts.log.error(message);
   throw new CliExit(1);
+}
+
+/**
+ * Reads another docs generator's config with readSource, warns before running
+ * code and about what the migration changes, and exits on a read error.
+ */
+export async function readSourceOrFail(tool, projectDir, configPath, args) {
+  const warning = runCodeWarning(tool);
+  if (warning) prompts.log.warn(warning);
+  let source;
+  try {
+    source = await readSource(tool, projectDir, configPath, {
+      schemaOverride: Boolean(args.schema),
+    });
+  } catch (error) {
+    fail(error.message);
+  }
+  for (const text of source.warnings ?? []) prompts.log.warn(text);
+  return source;
 }
 
 /** Prompt validator for a schema source (path, URL or git ref). */

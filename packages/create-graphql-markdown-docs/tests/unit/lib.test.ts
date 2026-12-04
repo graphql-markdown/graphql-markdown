@@ -296,6 +296,19 @@ describe("write* helpers (nuxt)", () => {
     }).toThrow(/nothing matched/);
   });
 
+  it("writeGenerateDocs: default loader with assumeValidSDL uses the long form", () => {
+    const dir = stage("nuxt");
+    const file = detectLoader("a.graphql");
+    writeGenerateDocs(dir, "./api.graphql", {
+      ...file,
+      options: { assumeValidSDL: true },
+    });
+    const out = read(dir, "generate-docs.ts");
+    expect(out).toContain(
+      "{ module: '@graphql-tools/graphql-file-loader', options: { 'assumeValidSDL': true } }",
+    );
+  });
+
   it("writeGenerateDocs: migrated headers read from env vars", () => {
     const dir = stage("nuxt");
     const url = detectLoader("https://x/graphql");
@@ -421,6 +434,17 @@ describe("write* helpers (docusaurus)", () => {
     expect(() => {
       return writeGraphqlrc(dir, "./s.json", detectLoader("s.json"));
     }).toThrow(/GraphQLFileLoader/);
+  });
+
+  it("writeGraphqlrc: default loader with assumeValidSDL uses the long form", () => {
+    const dir = stage("docusaurus");
+    writeGraphqlrc(dir, "./api.graphql", {
+      ...detectLoader("a.graphql"),
+      options: { assumeValidSDL: true },
+    });
+    const out = read(dir, ".graphqlrc");
+    expect(out).toContain("module: '@graphql-tools/graphql-file-loader'");
+    expect(out).toContain("assumeValidSDL: true");
   });
 
   it("writeGraphqlrc: quotes header names and values, refuses line breaks", () => {

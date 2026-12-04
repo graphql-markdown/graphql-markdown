@@ -267,6 +267,77 @@ spectaql:
     ]);
   });
 
+  describe("@spectaql directive", () => {
+    const sdl = `type Query {
+  a: Int @spectaql(options: [{ key: "undocumented", value: "true" }])
+  b: Int @spectaql(options: [{ key: 'undocumented', value: 'true' }, { key: "example", value: "1" }])
+}
+`;
+    const yml = (extra = "") => {
+      return `introspection:\n  schemaFile: api.graphql\n${extra}`;
+    };
+
+    it("loads an undefined directive with assumeValidSDL and warns", async () => {
+      seed({ "spectaql.yml": yml(), "api.graphql": sdl });
+      const source = await readSource("spectaql", dir);
+      expect(source.loaderOptions).toEqual({ assumeValidSDL: true });
+      expect(source.notes).toContainEqual(
+        expect.stringContaining(
+          "@spectaql` is used in the schema but not defined",
+        ),
+      );
+      expect(source.notes).toContainEqual(
+        expect.stringContaining("Examples from @spectaql"),
+      );
+      expect(source.warnings).toHaveLength(1);
+      expect(source.warnings?.[0]).toContain("2 schema item(s)");
+      expect(source.warnings?.[0]).toContain("skipDocDirective");
+    });
+
+    it("keeps default loading when the directive is defined", async () => {
+      seed({
+        "spectaql.yml": yml(),
+        "api.graphql": `directive @spectaql(options: [O]) on FIELD_DEFINITION\ninput O { key: String! }\n${sdl}`,
+      });
+      const source = await readSource("spectaql", dir);
+      expect(source.loaderOptions).toBeUndefined();
+      expect(source.warnings).toHaveLength(1);
+    });
+
+    it("scans nothing when the directive is disabled", async () => {
+      seed({
+        "spectaql.yml": yml(
+          "spectaql:\n  spectaqlDirective:\n    enable: false\n",
+        ),
+        "api.graphql": sdl,
+      });
+      const source = await readSource("spectaql", dir);
+      expect(source.loaderOptions).toBeUndefined();
+      expect(source.warnings).toBeUndefined();
+    });
+
+    it("honours a custom directive name and expands globs", async () => {
+      seed({
+        "spectaql.yml":
+          "introspection:\n  schemaFile: sdl/*.graphql\nspectaqlDirective:\n  directiveName: docs\n",
+        "sdl/a.graphql": sdl.replaceAll("@spectaql", "@docs"),
+      });
+      const source = await readSource("spectaql", dir);
+      expect(source.loaderOptions).toEqual({ assumeValidSDL: true });
+      expect(source.warnings?.[0]).toContain("@docs");
+    });
+
+    it("does not scan introspection or URL sources", async () => {
+      seed({
+        "spectaql.yml": "introspection:\n  url: https://x/graphql\n",
+        "api.graphql": sdl,
+      });
+      const source = await readSource("spectaql", dir);
+      expect(source.loaderOptions).toBeUndefined();
+      expect(source.warnings).toBeUndefined();
+    });
+  });
+
   it("finds the config from a package.json script", async () => {
     seed({
       "package.json": JSON.stringify({
@@ -801,6 +872,35 @@ info:
     expect(outro).toContain("Migrated from SpectaQL");
     expect(outro).toContain("GQLMD_HEADER_AUTHORIZATION");
     expect(outro).toContain("remove spectaql");
+  });
+
+  it("wire mode loads an undefined @spectaql directive with assumeValidSDL", async () => {
+    seed({
+      "spectaql.yml": "introspection:\n  schemaFile: api.graphql\n",
+      "api.graphql":
+        'type Query { a: Int @spectaql(options: [{ key: "undocumented", value: "true" }]) }\n',
+      "README.md": "# Hi\n",
+    });
+    expect(
+      await main([
+        "--dir",
+        dir,
+        "--from",
+        "spectaql",
+        "--yes",
+        "--output",
+        "docs/api",
+        "--framework",
+        "generic",
+      ]),
+    ).toBe(0);
+    const rc = read(".graphqlrc");
+    expect(rc).toContain("GraphQLFileLoader:");
+    expect(rc).toContain("module: '@graphql-tools/graphql-file-loader'");
+    expect(rc).toContain("assumeValidSDL: true");
+    expect(String(mocks.prompts.log.warn.mock.calls.flat())).toContain(
+      "1 schema item(s)",
+    );
   });
 
   it("never offers to run a detected magidoc.mjs", async () => {

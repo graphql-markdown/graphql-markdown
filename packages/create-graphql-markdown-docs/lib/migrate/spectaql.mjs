@@ -4,6 +4,7 @@ import path from "node:path";
 import { parse } from "yaml";
 
 import { toProjectPath } from "./paths.mjs";
+import { scanSpectaqlDirective } from "./spectaql-directive.mjs";
 import {
   findInvocation,
   firstPositional,
@@ -167,6 +168,12 @@ export async function readSpectaql(projectDir, configPath, packageJson) {
   const cli = overrides(args);
   const schema = pickSchema(section, cli, toRef);
   const headers = cli.headers ?? stringHeaders(section.headers);
+  const sdl = [cli.schemaFile, section.schemaFile]
+    .map(asList)
+    .find((list) => list.length > 0);
+  const scan = sdl
+    ? scanSpectaqlDirective(projectDir, config, sdl)
+    : { notes: [], warnings: [] };
 
   return {
     tool: "spectaql",
@@ -178,6 +185,8 @@ export async function readSpectaql(projectDir, configPath, packageJson) {
     ...(headers && Object.keys(headers).length > 0 && { headers }),
     ...(typeof config.info?.title === "string" && { title: config.info.title }),
     outputHint: toRef(config.spectaql?.targetDir ?? "public"),
-    notes: collectNotes(config, text),
+    ...(scan.loaderOptions && { loaderOptions: scan.loaderOptions }),
+    ...(scan.warnings.length > 0 && { warnings: scan.warnings }),
+    notes: [...collectNotes(config, text), ...scan.notes],
   };
 }

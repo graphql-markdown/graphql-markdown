@@ -101,16 +101,22 @@ export function writeGenerateDocs(tempDir, schemaRef, loader) {
     });
     optionParts.push(`headers: { ${entries.join(", ")} }`);
   }
+  for (const [name, value] of Object.entries(loader.options ?? {})) {
+    if (typeof value === "boolean" || typeof value === "number") {
+      optionParts.push(`${toSingleQuotedLiteral(name)}: ${value}`);
+    }
+  }
   const loaderEntry =
     optionParts.length > 0
       ? `{ module: ${packageLiteral}, options: { ${optionParts.join(", ")} } }`
       : packageLiteral;
-  const replacementLines = loader.isDefault
-    ? [`schema: ${schemaLiteral},`]
-    : [
-        `schema: ${schemaLiteral},`,
-        `loaders: { ${loader.className}: ${loaderEntry} },`,
-      ];
+  const replacementLines =
+    loader.isDefault && optionParts.length === 0
+      ? [`schema: ${schemaLiteral},`]
+      : [
+          `schema: ${schemaLiteral},`,
+          `loaders: { ${loader.className}: ${loaderEntry} },`,
+        ];
 
   // Only require a match when a change is expected (the default needs none).
   const found = findIndentedLine(originalContent, defaultSchema);

@@ -27,6 +27,12 @@ function yamlKey(key) {
   return /^[A-Za-z_][\w.-]*$/.test(key) ? key : yamlQuote(key);
 }
 
+/** A scalar: booleans and numbers stay plain, anything else is quoted. */
+const yamlScalar = (value) =>
+  typeof value === "boolean" || typeof value === "number"
+    ? String(value)
+    : yamlQuote(value);
+
 /** Renders one loader option as lines; a plain object becomes a nested mapping. */
 function renderOption(indent, key, value) {
   if (value !== null && typeof value === "object") {
@@ -34,11 +40,11 @@ function renderOption(indent, key, value) {
       `\n${indent}${yamlKey(key)}:`,
       ...Object.entries(value).map(
         ([name, nested]) =>
-          `\n${indent}${INDENT_STEP}${yamlKey(name)}: ${yamlQuote(nested)}`,
+          `\n${indent}${INDENT_STEP}${yamlKey(name)}: ${yamlScalar(nested)}`,
       ),
     ];
   }
-  return [`\n${indent}${yamlKey(key)}: ${yamlQuote(value)}`];
+  return [`\n${indent}${yamlKey(key)}: ${yamlScalar(value)}`];
 }
 
 /**
@@ -64,7 +70,7 @@ export function writeGraphqlrc(tempDir, schemaRef, loader) {
     );
   }
 
-  if (!loader.isDefault) {
+  if (!loader.isDefault || loader.options) {
     // Loader options are rendered as-is; a token env var becomes a `${VAR}`
     // reference (graphql-config interpolates `${VAR}` in .graphqlrc).
     const options = {

@@ -10,6 +10,7 @@ import {
   DOCS_URL,
   fail,
   failureNote,
+  readSourceOrFail,
   resolvePackageManager,
   unlessCancelled,
   validateSchemaSource,
@@ -19,7 +20,6 @@ import {
   detectSources,
   formatMigration,
   parseFromFlag,
-  readSource,
   runCodeWarning,
   sourceLabel,
 } from "../migrate/index.mjs";
@@ -85,18 +85,12 @@ async function resolveSource(ctx) {
   const { args, projectDir } = ctx;
   const request = await requestedSource(ctx);
   if (!request) return;
-  const warning = runCodeWarning(request.tool);
-  if (warning) prompts.log.warn(warning);
-  try {
-    ctx.source = await readSource(
-      request.tool,
-      projectDir,
-      request.configPath,
-      { schemaOverride: Boolean(args.schema) },
-    );
-  } catch (error) {
-    fail(error.message);
-  }
+  ctx.source = await readSourceOrFail(
+    request.tool,
+    projectDir,
+    request.configPath,
+    args,
+  );
 }
 
 /** Flags that --yes needs because their value cannot be guessed. */
@@ -188,6 +182,13 @@ async function resolveWireSchema(ctx) {
     const list = ctx.source.schema;
     ctx.schemaRef = list.length === 1 ? list[0] : list;
     ctx.loader = singleLoader(ctx.source);
+    const { loaderOptions } = ctx.source;
+    if (loaderOptions) {
+      ctx.loader = {
+        ...ctx.loader,
+        options: { ...ctx.loader.options, ...loaderOptions },
+      };
+    }
     applySourceHeaders(ctx);
     return;
   }

@@ -16,6 +16,7 @@ import {
   DOCS_URL,
   fail,
   failureNote,
+  readSourceOrFail,
   resolvePackageManager,
   unlessCancelled,
   validateSchemaSource,
@@ -26,12 +27,7 @@ import {
   moveIntoPlace,
   packageRoot,
 } from "./project.mjs";
-import {
-  TOOL_IDS,
-  parseFromFlag,
-  readSource,
-  runCodeWarning,
-} from "./migrate/index.mjs";
+import { TOOL_IDS, parseFromFlag } from "./migrate/index.mjs";
 import { skippedHeadersWarning, toEnvHeaders } from "./migrate/headers.mjs";
 import {
   EXAMPLE_SCHEMA_REF,
@@ -311,16 +307,18 @@ async function resolveTarget(ctx) {
  */
 async function readFromSource(ctx) {
   const { args } = ctx;
+  let request;
   try {
-    const { tool, configPath } = parseFromFlag(args.from);
-    const warning = runCodeWarning(tool);
-    if (warning) prompts.log.warn(warning);
-    ctx.source = await readSource(tool, process.cwd(), configPath, {
-      schemaOverride: Boolean(args.schema),
-    });
+    request = parseFromFlag(args.from);
   } catch (error) {
     fail(error.message);
   }
+  ctx.source = await readSourceOrFail(
+    request.tool,
+    process.cwd(),
+    request.configPath,
+    args,
+  );
 }
 
 /** Resolves a glob source to its one file (scaffold mode copies one file). */
@@ -344,6 +342,16 @@ function singleSourceSchema({ label, schema }) {
     );
   }
   return expandGlob(label, schema[0]);
+}
+
+/** Adds the loader options the migrated schema needs (an explicit --schema replaces the schema, so they no longer apply). */
+function applySourceLoaderOptions(ctx) {
+  const { source, loader, args } = ctx;
+  if (!source?.loaderOptions || args.schema) return;
+  ctx.loader = {
+    ...loader,
+    options: { ...loader.options, ...source.loaderOptions },
+  };
 }
 
 /**
@@ -571,6 +579,7 @@ const SCAFFOLD_STEPS = [
     title: "Detect schema loader",
     async run(ctx) {
       ctx.loader = await resolveLoader(ctx.schemaPath);
+      applySourceLoaderOptions(ctx);
       applySourceHeaders(ctx);
     },
   },
