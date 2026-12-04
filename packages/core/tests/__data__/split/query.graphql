@@ -1,0 +1,6 @@
+"""
+Entry point; Greeting is defined in another file.
+"""
+type Query {
+  hello: Greeting
+}
