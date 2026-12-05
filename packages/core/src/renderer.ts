@@ -524,6 +524,16 @@ export class Renderer {
       `${fileName}${this.mdxExtension}`,
     );
 
+    const eventData = this.getTypeEntitiesEventData(
+      name,
+      filePath,
+      type,
+      entity,
+    );
+    if (await this.isPagePrevented(name, eventData)) {
+      return undefined;
+    }
+
     let content: Maybe<MDXString>;
     try {
       const printOptions = {
@@ -600,19 +610,9 @@ export class Renderer {
 
     const category = isFlat ? "schema" : startCase(extractedCategory);
 
-    const events = getEvents();
-    const event = new RenderTypeEntitiesEvent({
-      baseURL: this.baseURL,
-      ...(this.linkRoot !== undefined && { linkRoot: this.linkRoot }),
-      name,
-      filePath,
-      outputDir: this.outputDir,
-      outputAdapter: this.outputAdapter,
-      knownDocPaths: this.knownDocPaths,
-    });
-    const { errors } = await events.emitAsync(
+    const { errors } = await getEvents().emitAsync(
       RenderTypeEntitiesEvents.AFTER_RENDER,
-      event,
+      new RenderTypeEntitiesEvent(eventData),
     );
     logHandlerErrors(RenderTypeEntitiesEvents.AFTER_RENDER, errors);
 
@@ -811,6 +811,49 @@ export class Renderer {
       operationNamespaceParts,
       rootTypeName,
     );
+  }
+
+  /**
+   * Builds the data shared by the before/after render events of a page.
+   */
+  private getTypeEntitiesEventData(
+    name: string,
+    filePath: string,
+    type: unknown,
+    entity?: SchemaEntity,
+  ): ConstructorParameters<typeof RenderTypeEntitiesEvent>[0] {
+    return {
+      baseURL: this.baseURL,
+      ...(this.linkRoot !== undefined && { linkRoot: this.linkRoot }),
+      name,
+      filePath,
+      outputDir: this.outputDir,
+      outputAdapter: this.outputAdapter,
+      knownDocPaths: this.knownDocPaths,
+      type,
+      ...(entity && { entity }),
+    };
+  }
+
+  /**
+   * Emits the before-render event and tells whether a handler skipped the page.
+   */
+  private async isPagePrevented(
+    name: string,
+    eventData: ConstructorParameters<typeof RenderTypeEntitiesEvent>[0],
+  ): Promise<boolean> {
+    const { errors, defaultPrevented } = await getEvents().emitAsync(
+      RenderTypeEntitiesEvents.BEFORE_RENDER,
+      new RenderTypeEntitiesEvent(eventData, { cancellable: true }),
+    );
+    logHandlerErrors(RenderTypeEntitiesEvents.BEFORE_RENDER, errors);
+    if (defaultPrevented) {
+      log(
+        `Skipping "${name}" - ${RenderTypeEntitiesEvents.BEFORE_RENDER} handler prevented the page`,
+        LogLevel.info,
+      );
+    }
+    return defaultPrevented;
   }
 
   /**

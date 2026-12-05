@@ -4,7 +4,7 @@
  * @packageDocumentation
  */
 
-import type { OutputAdapter } from "@graphql-markdown/types";
+import type { OutputAdapter, SchemaEntity } from "@graphql-markdown/types";
 import type { CancellableEventOptions } from "@graphql-markdown/utils";
 import { DataEvent } from "@graphql-markdown/utils";
 
@@ -24,6 +24,10 @@ export class RenderTypeEntitiesEvent extends DataEvent<{
   outputAdapter?: OutputAdapter;
   /** Root-level generated doc paths, known before concurrent pages are written. */
   knownDocPaths?: ReadonlySet<string>;
+  /** The GraphQL type or operation rendered on this page. */
+  type?: unknown;
+  /** The schema entity kind being rendered, e.g. `queries`. */
+  entity?: SchemaEntity;
 }> {
   constructor(
     data: {
@@ -34,6 +38,8 @@ export class RenderTypeEntitiesEvent extends DataEvent<{
       outputDir: string;
       outputAdapter?: OutputAdapter;
       knownDocPaths?: ReadonlySet<string>;
+      type?: unknown;
+      entity?: SchemaEntity;
     },
     options?: CancellableEventOptions,
   ) {

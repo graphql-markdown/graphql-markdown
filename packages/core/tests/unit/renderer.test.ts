@@ -85,7 +85,10 @@ import {
 } from "../../src/config";
 import { DEFAULT_HOMEPAGE_TEMPLATE } from "../../src/const/homepage";
 import { resetEvents, getEvents } from "../../src/event-emitter";
-import { GenerateIndexMetafileEvents } from "../../src/events";
+import {
+  GenerateIndexMetafileEvents,
+  RenderTypeEntitiesEvents,
+} from "../../src/events";
 import { replaceProperty } from "../__utils__/replace-property";
 
 const DEFAULT_RENDERER_OPTIONS: RendererDocOptions = {
@@ -230,6 +233,94 @@ describe("renderer", () => {
           `${output}/foo-bar.mdx`,
           "Lorem ipsum",
         );
+      });
+
+      describe("beforeRenderTypeEntities event", () => {
+        test("is emitted once before printType with page data", async () => {
+          expect.assertions(6);
+
+          const calls: string[] = [];
+          vi.spyOn(Printer, "printType").mockImplementation(async () => {
+            calls.push("printType");
+            return "Lorem ipsum" as MDXString;
+          });
+          const received: any[] = [];
+          getEvents().on(
+            RenderTypeEntitiesEvents.BEFORE_RENDER,
+            (event: any) => {
+              calls.push("before");
+              received.push(event.data);
+            },
+          );
+
+          const type = { name: "FooBar" };
+          await rendererInstance.renderTypeEntities(
+            "/output/foobar",
+            "FooBar",
+            type,
+            undefined,
+            "objects" as SchemaEntity,
+          );
+
+          expect(calls).toStrictEqual(["before", "printType"]);
+          expect(received).toHaveLength(1);
+          expect(received[0].name).toBe("FooBar");
+          expect(received[0].filePath).toBe("/output/foobar/foo-bar.mdx");
+          expect(received[0].type).toBe(type);
+          expect(received[0].entity).toBe("objects");
+        });
+
+        test("skips the page when a handler prevents default", async () => {
+          expect.assertions(4);
+
+          const printSpy = vi
+            .spyOn(Printer, "printType")
+            .mockResolvedValue("Lorem ipsum" as MDXString);
+          const writeSpy = vi.mocked(Utils.fsOutputAdapter.writeFile);
+          const afterSpy = vi.fn();
+          getEvents().on(
+            RenderTypeEntitiesEvents.BEFORE_RENDER,
+            (event: any) => {
+              event.preventDefault();
+            },
+          );
+          getEvents().on(RenderTypeEntitiesEvents.AFTER_RENDER, afterSpy);
+
+          const meta = await rendererInstance.renderTypeEntities(
+            "/output/foobar",
+            "FooBar",
+            "FooBar",
+          );
+
+          expect(meta).toBeUndefined();
+          expect(printSpy).not.toHaveBeenCalled();
+          expect(writeSpy).not.toHaveBeenCalled();
+          expect(afterSpy).not.toHaveBeenCalled();
+        });
+
+        test("renders normally when no handler prevents default", async () => {
+          expect.assertions(2);
+
+          vi.spyOn(Printer, "printType").mockResolvedValue(
+            "Lorem ipsum" as MDXString,
+          );
+          const afterSpy = vi.fn();
+          getEvents().on(RenderTypeEntitiesEvents.BEFORE_RENDER, () => {});
+          getEvents().on(RenderTypeEntitiesEvents.AFTER_RENDER, afterSpy);
+
+          const meta = await rendererInstance.renderTypeEntities(
+            "/output/foobar",
+            "FooBar",
+            "FooBar",
+          );
+
+          expect(meta).toEqual({
+            category: "Foobar",
+            filePath: "/output/foobar/foo-bar.mdx",
+            name: "FooBar",
+          });
+          expect(afterSpy).toHaveBeenCalledTimes(1);
+        });
       });
 
       test("do nothing if type is not defined", async () => {
