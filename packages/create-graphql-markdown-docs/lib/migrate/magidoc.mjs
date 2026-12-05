@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { configNotFound, toProjectPath } from "./paths.mjs";
+import { configNotFound, refResolver } from "./paths.mjs";
 
 const LABEL = "Magidoc";
 
@@ -68,7 +68,7 @@ export async function readMagidoc(projectDir, configPath) {
   }
   const loaded = await import(pathToFileURL(file).href);
   const config = loaded.default ?? {};
-  const toRef = (value) => toProjectPath(projectDir, projectDir, value);
+  const toRef = refResolver(projectDir);
 
   const introspection = config.introspection ?? {};
   const { schema, headers } = readIntrospection(introspection, toRef);

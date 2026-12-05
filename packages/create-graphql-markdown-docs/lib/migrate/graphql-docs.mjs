@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { toProjectPath } from "./paths.mjs";
+import { refResolver } from "./paths.mjs";
 import {
   commandArgs,
   firstPositional,
@@ -271,7 +271,7 @@ export async function readGraphqlDocs(projectDir, configPath, packageJson) {
   const texts = [...files.map(readText), ...scripts]
     .filter((text) => text !== undefined)
     .map((text) => stripComments(text));
-  const toRef = (value) => toProjectPath(projectDir, projectDir, value);
+  const toRef = refResolver(projectDir);
 
   const schema = firstOf("schema", texts);
   const output = firstOf("output", texts);

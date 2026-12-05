@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { parse } from "yaml";
 
-import { configNotFound, toProjectPath } from "./paths.mjs";
+import { configNotFound, refResolver } from "./paths.mjs";
 import { scanSpectaqlDirective } from "./spectaql-directive.mjs";
 import {
   findInvocation,
@@ -165,7 +165,7 @@ export async function readSpectaql(projectDir, configPath, packageJson) {
   const rel = path.relative(projectDir, file) || file;
   const text = readText(file);
   const config = parse(text) ?? {};
-  const toRef = (value) => toProjectPath(projectDir, projectDir, value);
+  const toRef = refResolver(projectDir);
 
   const introspection = config.introspection;
   const section =

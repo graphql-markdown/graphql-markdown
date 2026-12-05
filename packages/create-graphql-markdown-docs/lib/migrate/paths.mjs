@@ -1,25 +1,16 @@
-import path from "node:path";
-
-/** Whether a schema entry is a URL rather than a path. */
-const isUrl = (value) => /^https?:\/\//i.test(value);
+import { toSchemaRef } from "../target.mjs";
 
 /**
- * Converts a path written relative to `fromDir` into one relative to
- * `projectDir` (posix, `./` prefix). URLs and absolute-looking refs are kept.
+ * Resolver for schema refs written relative to `fromDir`: they come out
+ * relative to `projectDir` (posix, `./` prefix); remote refs are kept.
  * @param {string} projectDir
- * @param {string} fromDir
- * @param {string} value
- * @returns {string}
+ * @param {string} [fromDir]
+ * @returns {(value: string) => string}
  */
-export function toProjectPath(projectDir, fromDir, value) {
-  if (isUrl(value) || /^(git|github):/i.test(value)) return value;
-  const relative = path
-    .relative(projectDir, path.resolve(fromDir, value))
-    .split(path.sep)
-    .join("/");
-  if (relative === "") return ".";
-  return relative.startsWith("../") ? relative : `./${relative}`;
-}
+export const refResolver =
+  (projectDir, fromDir = projectDir) =>
+  (value) =>
+    toSchemaRef(value, projectDir, fromDir);
 
 /**
  * Error for a missing config file; names the path tried when one was given.
