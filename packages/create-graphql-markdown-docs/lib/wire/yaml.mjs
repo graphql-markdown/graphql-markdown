@@ -83,8 +83,8 @@ const serializeObject = (object, depth, parentPath, lines) => {
 /**
  * Minimal YAML serializer for `.graphqlrc` files.
  *
- * Exists so that `npm create` does not need a YAML dependency: the generated
- * config only uses plain objects, arrays of scalars, strings, booleans, finite numbers and null.
+ * Writes the small, fixed-shape `.graphqlrc` with predictable quoting: the
+ * generated config only uses plain objects, arrays of scalars, strings, booleans, finite numbers and null.
  * Strings are always single-quoted, `undefined` values are omitted, and other
  * unsupported types (including arrays of objects) throw a TypeError naming the offending key path.
  *

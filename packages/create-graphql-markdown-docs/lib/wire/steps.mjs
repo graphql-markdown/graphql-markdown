@@ -10,12 +10,11 @@ import {
   DOCS_URL,
   fail,
   failureNote,
-  readSourceOrFail,
   resolvePackageManager,
   unlessCancelled,
   validateSchemaSource,
 } from "../helpers.mjs";
-import { migratedLoaderSettings } from "../migrate/apply.mjs";
+import { migratedLoaderSettings, readSourceOrFail } from "../migrate/apply.mjs";
 import {
   detectSources,
   formatMigration,

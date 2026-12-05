@@ -16,7 +16,6 @@ import {
   DOCS_URL,
   fail,
   failureNote,
-  readSourceOrFail,
   resolvePackageManager,
   unlessCancelled,
   validateSchemaSource,
@@ -28,7 +27,7 @@ import {
   packageRoot,
 } from "./project.mjs";
 import { TOOL_IDS, parseFromFlag } from "./migrate/index.mjs";
-import { migratedLoaderSettings } from "./migrate/apply.mjs";
+import { migratedLoaderSettings, readSourceOrFail } from "./migrate/apply.mjs";
 import {
   EXAMPLE_SCHEMA_REF,
   detectLoader,

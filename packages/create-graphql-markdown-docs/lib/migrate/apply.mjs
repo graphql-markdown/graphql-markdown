@@ -1,4 +1,10 @@
+import path from "node:path";
+
+import * as prompts from "@clack/prompts";
+
+import { fail } from "../helpers.mjs";
 import { skippedHeadersWarning, toEnvHeaders } from "./headers.mjs";
+import { readSource, runCodeWarning } from "./index.mjs";
 
 /** What was left out because --schema replaces the migrated schema source. */
 function replacedWarning(source) {
@@ -46,4 +52,29 @@ export function migratedLoaderSettings(
   const skipped = skippedHeadersWarning(source.label, converted.skipped);
   if (skipped) result.warnings.push(skipped);
   return { ...result, headers: converted.headers, envVars: converted.envVars };
+}
+
+/**
+ * Reads another docs generator's config with readSource, warns before running
+ * code and about what the migration changes, and exits on a read error.
+ */
+export async function readSourceOrFail(tool, projectDir, configPath, args) {
+  const warning = runCodeWarning(tool);
+  if (warning) prompts.log.warn(warning);
+  let source;
+  try {
+    // The config path is relative to the current folder, like --schema.
+    source = await readSource(
+      tool,
+      projectDir,
+      configPath && path.resolve(process.cwd(), configPath),
+      {
+        schemaOverride: Boolean(args.schema),
+      },
+    );
+  } catch (error) {
+    fail(error.message);
+  }
+  for (const text of source.warnings ?? []) prompts.log.warn(text);
+  return source;
 }
