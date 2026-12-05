@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
+import { isTypeObject } from "@graphql-markdown/utils";
 import { Kind, parse, visit } from "graphql";
 
 import { DOCS_URL } from "../helpers.mjs";
@@ -15,7 +16,7 @@ const DEFAULT_NAME = "spectaql";
 /** The `spectaqlDirective` section SpectaQL reads from `introspection`. */
 const directiveSection = (config) => {
   const section = config.introspection?.spectaqlDirective;
-  return section && typeof section === "object" ? section : {};
+  return isTypeObject(section) ? section : {};
 };
 
 /** Expands the schema file entries (paths or globs) into existing files. */

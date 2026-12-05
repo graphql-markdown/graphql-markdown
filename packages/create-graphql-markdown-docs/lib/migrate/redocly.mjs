@@ -6,6 +6,7 @@ import {
   isTypeSystemExtensionNode,
   parse as parseGraphql,
 } from "graphql";
+import { isTypeObject } from "@graphql-markdown/utils";
 import { parse } from "yaml";
 
 import {
@@ -23,25 +24,22 @@ const SKIPPED = new Set(["node_modules", "dist", "build", ".cache", "@l10n"]);
 const MAX_DEPTH = 6;
 const MAX_BYTES = 4 * 1024 * 1024;
 
-const isObject = (value) =>
-  value !== null && typeof value === "object" && !Array.isArray(value);
-
 /** Whether a directory is skipped by the fallback walk. */
 const isSkipped = (name) => SKIPPED.has(name) || name.startsWith(".");
 
 /** The `apis` entries that point to a GraphQL SDL root. */
 function graphqlApis(config) {
-  if (!isObject(config?.apis)) return [];
+  if (!isTypeObject(config?.apis)) return [];
   return Object.values(config.apis).filter(
     (api) =>
-      isObject(api) && typeof api.root === "string" && SDL.test(api.root),
+      isTypeObject(api) && typeof api.root === "string" && SDL.test(api.root),
   );
 }
 
 /** The `graphql` option objects: those of the `apis` first, then the top-level one. */
 const graphqlOptions = (config) =>
   [...graphqlApis(config).map((api) => api.graphql), config.graphql].filter(
-    isObject,
+    isTypeObject,
   );
 
 /** Whether a parsed redocly.yaml describes GraphQL docs. */
@@ -54,7 +52,7 @@ export function readYaml(file) {
   if (text === undefined) return undefined;
   try {
     const config = parse(text);
-    return isObject(config) ? config : {};
+    return isTypeObject(config) ? config : {};
   } catch {
     return undefined;
   }
@@ -99,7 +97,7 @@ function definesSchema(file) {
 function collectNotes(options, folder) {
   const has = (...keys) =>
     options.some((o) => keys.some((key) => o[key] !== undefined));
-  const info = options.map((o) => o.info).find(isObject);
+  const info = options.map((o) => o.info).find(isTypeObject);
   return [
     ...notesFor([
       [
