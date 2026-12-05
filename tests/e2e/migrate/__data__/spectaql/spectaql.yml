@@ -1,0 +1,8 @@
+spectaql:
+  targetDir: ./public
+
+introspection:
+  schemaFile: ./schema.graphql
+
+info:
+  title: Spectaql Smoke API

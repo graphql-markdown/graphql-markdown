@@ -1,0 +1,10 @@
+{
+  "name": "spectaql-smoke",
+  "private": true,
+  "scripts": {
+    "docs": "spectaql spectaql.yml"
+  },
+  "devDependencies": {
+    "spectaql": "^3.0.0"
+  }
+}

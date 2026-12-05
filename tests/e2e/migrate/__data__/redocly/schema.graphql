@@ -1,0 +1,9 @@
+type Query {
+  thing(id: ID!): Thing
+  things: [Thing!]!
+}
+
+type Thing {
+  id: ID!
+  name: String!
+}
