@@ -53,7 +53,7 @@ For CI or scripting, pass the required options and skip the prompts:
 npm create graphql-markdown-docs@latest . -- --yes --schema ./schema.graphql --output src/content/docs/api --install
 ```
 
-With `--yes`, `--schema` and `--output` are required, and so is `--framework` when the framework cannot be detected from `package.json`.
+With `--yes`, `--schema` (unless `--from` provides it) and `--output` are required, and so is `--framework` when the framework cannot be detected from `package.json`.
 
 ### Supported frameworks (existing sites)
 
@@ -77,14 +77,24 @@ With `--yes`, `--schema` and `--output` are required, and so is `--framework` wh
 
 ## Migrate from another docs generator
 
-`--from <tool>[:<config>]` (the config path is relative to the current folder) reads the configuration of another GraphQL docs generator and prefills the schema source, the site title and the request headers:
+`--from <tool>[:<config>]` (the config path is relative to the current folder) reads the configuration of another GraphQL docs generator and prefills the schema source, the request headers and, in scaffold mode, the site title:
 
 ```shell
 npm create graphql-markdown-docs@latest -- --from spectaql --output docs/api
 npm create graphql-markdown-docs@latest -- --from magidoc:config/magidoc.mjs
 ```
 
-Supported tools: `spectaql`, `magidoc`, `redocly` (Redocly Realm / Reunite `redocly.yaml`, read as YAML only) and `graphql-docs` (the Ruby gem, read as text only and never run; its Gemfile is detected, and the closing summary says `bundle remove graphql-docs`). In an existing project the CLI offers to import the settings when it detects a single one of these tools (with several, it lists them and you pick one with `--from`); Magidoc is never offered, it is only imported with an explicit `--from magidoc`, because its config is code that gets run. Header values are never copied: in both modes they become `${GQLMD_HEADER_<NAME>}` references to environment variables you set, written under the UrlLoader options of `.graphqlrc` (when the schema is loaded from a URL). When it finishes, the CLI lists the environment variables, the settings with no equivalent and the command to remove the old tool. In scaffold mode the config is read from the current folder and the tool must have a single schema source. For SpectaQL SDL schemas that use the injected `@spectaql` directive without defining it, the schema is loaded with `assumeValidSDL`, and the CLI warns about items marked `undocumented`.
+Supported tools: `spectaql`, `magidoc`, `redocly` (Redocly Realm / Reunite `redocly.yaml`, read as YAML only) and `graphql-docs` (the Ruby gem, read as text only and never run; its Gemfile is detected, and the closing summary says `bundle remove graphql-docs`).
+
+- **Detection**: in an existing project, the CLI offers to import the settings when it detects a single one of these tools. With several, it lists them and you pick one with `--from`. Nothing is offered with `--yes` or `--schema`.
+- **Magidoc**: it is never offered, only imported with an explicit `--from magidoc`, because its config is code that gets run. The CLI asks before running it (with `--yes`, it only warns). Its `introspection` types `url`, `sdl` and `file` are imported; others need `--schema`.
+- **Redocly**: the schema comes from the `apis` roots that are `.graphql` files. Without them, the CLI scans the project's `.graphql` files and skips those that only hold operations.
+- **Your values win**: an explicit `--schema` replaces the imported schema source, and the imported headers and loader options are dropped with a warning. In scaffold mode, `--title` replaces the imported title.
+- **Headers**: values are never copied. In both modes they become `${GQLMD_HEADER_<NAME>}` references to environment variables you set, as UrlLoader options when the schema is loaded from a URL: in `.graphqlrc`, or in `generate-docs.ts` for a Nuxt scaffold.
+- **Schema files**: in scaffold mode the config is read from the current folder and the tool must have a single schema source. In an existing project, several sources are kept as a list and must be of the same kind. The CLI warns about a local schema file that does not exist.
+- **SpectaQL**: for SDL schemas that use the injected `@spectaql` directive without defining it, the schema is loaded with `assumeValidSDL`, and the CLI warns about items marked `undocumented`. The `spectaqlDirective` settings are honored: `enable: false` skips this, and `directiveName` is the name looked for.
+
+When it finishes, the CLI lists the environment variables, the settings with no equivalent and the command to remove the old tool (none for Redocly).
 
 ## Schema sources
 
