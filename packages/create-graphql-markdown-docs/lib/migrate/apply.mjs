@@ -13,7 +13,7 @@ function replacedWarning(source) {
     source.loaderOptions && "loader options",
   ].filter(Boolean);
   return parts.length > 0
-    ? `${source.label} ${parts.join(" and ")} ${parts.length > 1 ? "were" : "was"} not imported: --schema replaces its schema source.`
+    ? `${source.label} ${parts.join(" and ")} were not imported: --schema replaces its schema source.`
     : undefined;
 }
 
