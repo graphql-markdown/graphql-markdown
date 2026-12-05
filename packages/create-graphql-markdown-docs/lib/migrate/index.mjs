@@ -126,8 +126,6 @@ export function formatMigration(source, envVars, packageManager) {
   }
   lines.push(
     `Remove ${source.label} when you're done: ${removeCommandOf(source, packageManager)}`,
-  );
-  lines.push(
     `Migration guide: ${DOCS_URL}/docs/guides/migrate#from-${source.tool}`,
   );
   return lines.join("\n");

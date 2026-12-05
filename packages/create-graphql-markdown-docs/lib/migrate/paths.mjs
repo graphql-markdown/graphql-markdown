@@ -52,3 +52,7 @@ export function configNotFound(label, file, configPath, usage) {
   const tried = configPath ? `: ${file}` : "";
   return new Error(`${label} config not found${tried} — pass ${usage}.`);
 }
+
+/** Whether a value is a plain object (not null, not an array). */
+export const isPlainObject = (value) =>
+  typeof value === "object" && value !== null && !Array.isArray(value);

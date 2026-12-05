@@ -1,4 +1,4 @@
-import { isTypeObject } from "@graphql-markdown/utils";
+import { isPlainObject } from "./paths.mjs";
 
 /** A whole-value `${VAR}` reference; anything else in a value is replaced. */
 const ENV_REFERENCE = /^\$\{(\w+)\}$/;
@@ -16,7 +16,7 @@ export const envReferenceName = (value) => ENV_REFERENCE.exec(value)?.[1];
  * @returns {Record<string, string> | undefined}
  */
 export function stringHeaders(headers) {
-  if (!isTypeObject(headers)) {
+  if (!isPlainObject(headers)) {
     return undefined;
   }
   const entries = Object.entries(headers).map(([k, v]) => [k, String(v)]);

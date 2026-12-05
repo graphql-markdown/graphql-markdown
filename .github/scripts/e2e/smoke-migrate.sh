@@ -33,13 +33,12 @@ DOCS_DIR="$WORK_DIR/docs"
 if [ -n "${CREATE_PACKAGE:-}" ]; then
   create=(npm exec --yes --package "$CREATE_PACKAGE" --)
 else
-  # The scaffolder's workspace dependencies (telemetry, utils, and the types
-  # they require) come from this build too: unreleased versions aren't on npm yet.
+  # The scaffolder's workspace dependencies (telemetry and the types
+  # it requires) come from this build too: unreleased versions aren't on npm yet.
   create=(npm exec --yes
     --package "$PKG_DIR/graphql-markdown-create-graphql-markdown-docs.tgz"
     --package "$PKG_DIR/graphql-markdown-telemetry.tgz"
     --package "$PKG_DIR/graphql-markdown-types.tgz"
-    --package "$PKG_DIR/graphql-markdown-utils.tgz"
     --)
 fi
 

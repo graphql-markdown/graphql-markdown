@@ -1,12 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { isTypeObject } from "@graphql-markdown/utils";
 import { Kind, parse, visit } from "graphql";
 
 import { DOCS_URL } from "../helpers.mjs";
 import { isGlob } from "../schema.mjs";
-import { readTextFile } from "./paths.mjs";
+import { isPlainObject, readTextFile } from "./paths.mjs";
 
 export const SETTINGS_URL = `${DOCS_URL}/docs/reference/settings`;
 export const EXAMPLES_URL = `${DOCS_URL}/docs/guides/examples`;
@@ -18,7 +17,7 @@ const DEFAULT_NAME = "spectaql";
 /** The `spectaqlDirective` section SpectaQL reads from `introspection`. */
 const directiveSection = (config) => {
   const section = config.introspection?.spectaqlDirective;
-  return isTypeObject(section) ? section : {};
+  return isPlainObject(section) ? section : {};
 };
 
 /** Expands the schema file entries (paths or globs) into existing files. */
@@ -127,7 +126,7 @@ export function scanSpectaqlDirective(projectDir, config, patterns) {
   if (!usage.defined) {
     result.loaderOptions = { assumeValidSDL: true };
     result.notes.push(
-      `\`@${name}\` is used in the schema but not defined (SpectaQL adds it at build time): the schema is loaded with \`assumeValidSDL\`, so the directive is ignored.`,
+      `\`@${name}\` is used in the schema but not defined (SpectaQL adds it at build time): the schema is loaded with \`assumeValidSDL\`, so the directive is ignored. This turns off schema validation; to keep it on, define the directive with the hook recipe's sidecar file and remove \`assumeValidSDL\`: ${RECIPE_URL}`,
     );
   }
   if (usage.hidden > 0) {
