@@ -6,31 +6,32 @@ import { toProjectPath } from "./paths.mjs";
 
 const LABEL = "Magidoc";
 
+/** Header values as strings; undefined when there is no headers object. */
+const stringHeaders = (headers) =>
+  headers && typeof headers === "object"
+    ? Object.fromEntries(
+        Object.entries(headers).map(([name, value]) => [name, String(value)]),
+      )
+    : undefined;
+
+const isText = (value) => typeof value === "string" && value !== "";
+
+/** Readers per introspection type; each returns undefined when its fields are missing. */
+const INTROSPECTION_READERS = {
+  url: ({ url, headers }) =>
+    url ? { schema: [url], headers: stringHeaders(headers) } : undefined,
+  sdl: ({ paths }, toRef) =>
+    Array.isArray(paths) ? { schema: paths.map(toRef) } : undefined,
+  file: ({ location }, toRef) =>
+    isText(location) ? { schema: [toRef(location)] } : undefined,
+};
+
 /** The schema source and request headers of a Magidoc introspection section. */
 function readIntrospection(introspection, toRef) {
-  if (introspection.type === "url" && introspection.url) {
-    const headers =
-      introspection.headers && typeof introspection.headers === "object"
-        ? Object.fromEntries(
-            Object.entries(introspection.headers).map(([k, v]) => [
-              k,
-              String(v),
-            ]),
-          )
-        : undefined;
-    return { schema: [introspection.url], headers };
-  }
-  if (introspection.type === "sdl" && Array.isArray(introspection.paths)) {
-    return { schema: introspection.paths.map(toRef) };
-  }
-  if (
-    introspection.type === "file" &&
-    typeof introspection.location === "string" &&
-    introspection.location
-  ) {
-    return { schema: [toRef(introspection.location)] };
-  }
-  return { schema: [] };
+  const read = Object.hasOwn(INTROSPECTION_READERS, introspection.type)
+    ? INTROSPECTION_READERS[introspection.type]
+    : undefined;
+  return read?.(introspection, toRef) ?? { schema: [] };
 }
 
 /** Notes about website settings that have no direct import. */

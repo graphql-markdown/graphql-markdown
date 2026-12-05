@@ -96,6 +96,16 @@ function findConfig(projectDir, configPath, args) {
   );
 }
 
+/** The config file to read; throws when it is missing. */
+function requireConfig(projectDir, configPath, args) {
+  const file = findConfig(projectDir, configPath, args);
+  if (file && fs.existsSync(file)) return file;
+  const tried = configPath ? `: ${path.resolve(projectDir, configPath)}` : "";
+  throw new Error(
+    `${LABEL} config not found${tried} — pass --from spectaql:<config path>.`,
+  );
+}
+
 /** Notes about settings that have no direct import. */
 function collectNotes(config, text) {
   return [
@@ -149,12 +159,7 @@ function pickSchema(section, cli, toRef) {
  */
 export async function readSpectaql(projectDir, configPath, packageJson) {
   const args = findInvocation(packageJson, BINARY) ?? [];
-  const file = findConfig(projectDir, configPath, args);
-  if (!file || !fs.existsSync(file)) {
-    throw new Error(
-      `${LABEL} config not found${configPath ? `: ${path.resolve(projectDir, configPath)}` : ""} — pass --from spectaql:<config path>.`,
-    );
-  }
+  const file = requireConfig(projectDir, configPath, args);
   const rel = path.relative(projectDir, file) || file;
   const text = readText(file);
   const config = parse(text) ?? {};
