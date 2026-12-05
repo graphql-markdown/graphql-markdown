@@ -1,0 +1,24 @@
+type Query {
+  hello: String @spectaql(options: [{ key: "example", value: "Hello world" }])
+  secretQuery: String
+    @spectaql(options: [{ key: "undocumented", value: "true" }])
+  user(id: ID!): User
+}
+
+type User {
+  id: ID!
+  name: String
+    @spectaql(options: [{ key: "examples", value: "[\"Ada\", \"Grace\"]" }])
+  legacyId: String @spectaql(options: [{ key: "undocumented", value: "true" }])
+  status: Status
+  internal: Internal
+}
+
+type Internal @spectaql(options: [{ key: "undocumented", value: "true" }]) {
+  code: String
+}
+
+enum Status {
+  ACTIVE
+  RETIRED @spectaql(options: [{ key: "undocumented", value: "true" }])
+}

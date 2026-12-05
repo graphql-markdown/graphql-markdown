@@ -25,6 +25,7 @@
     },
     "packages/core": {
       "entry": ["vitest.config.mjs"],
+      "ignore": ["tests/__data__/**"],
       "ignoreDependencies": ["graphql-config"]
     },
     "packages/utils": {
