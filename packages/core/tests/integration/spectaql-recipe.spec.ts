@@ -173,4 +173,17 @@ describe("@spectaql hook recipe", () => {
     });
     expect(empty).toStrictEqual([]);
   });
+
+  test("is shown verbatim in the hooks documentation", async () => {
+    expect.assertions(2);
+
+    const docs = await readFile(
+      join(__dirname, "../../../../docs/customize/hooks.md"),
+      "utf8",
+    );
+    for (const file of ["spectaql.mjs", "spectaql.graphql"]) {
+      const source = await readFile(join(DATA, file), "utf8");
+      expect(docs).toContain(source.trim());
+    }
+  });
 });

@@ -308,6 +308,174 @@ How it works:
 
 :::
 
+## Migrate SpectaQL's `@spectaql` directive
+
+SpectaQL lets you write `@spectaql(options: [...])` in your SDL without defining it. This recipe makes GraphQL-Markdown follow it, and leaves your schema files as they are.
+
+- `undocumented` hides a type, field, argument, enum value, query or mutation. It disappears from its page, from lists and from links (a link becomes `#`).
+- `example` and `examples` fill the example section. `examples` uses its first entry.
+
+Add a second schema file, which defines the directive and a marker directive. List it after your own files:
+
+```graphql title="spectaql.graphql"
+"""
+Definitions SpectaQL adds at build time. Listed in `schema` after your own files.
+"""
+directive @spectaql(
+  options: [SpectaQLOption]
+) on SCHEMA | SCALAR | OBJECT | FIELD_DEFINITION | ARGUMENT_DEFINITION | INTERFACE | UNION | ENUM | ENUM_VALUE | INPUT_OBJECT | INPUT_FIELD_DEFINITION
+
+input SpectaQLOption @gqlmdHidden {
+  key: String!
+  value: String!
+}
+
+"Marker added by `spectaql.mjs` to items tagged as undocumented."
+directive @gqlmdHidden on SCHEMA | SCALAR | OBJECT | FIELD_DEFINITION | ARGUMENT_DEFINITION | INTERFACE | UNION | ENUM | ENUM_VALUE | INPUT_OBJECT | INPUT_FIELD_DEFINITION
+```
+
+Then add a formatter module. It wraps the formatter of your framework, as in the recipes above:
+
+```js title="spectaql.mjs"
+// Replace with the preset of your framework, e.g. "@graphql-markdown/formatters/starlight"
+import * as preset from "@graphql-markdown/formatters/docusaurus";
+
+const MARKER = "gqlmdHidden";
+
+/**
+ * Reads the `{ key, value }` entries of a `@spectaql(options: [...])` directive node.
+ */
+const readOptions = (directive) => {
+  const list = directive.arguments?.find((arg) => arg.name.value === "options");
+  const values =
+    list?.value.kind === "ListValue" ? list.value.values : [list?.value];
+  return values
+    .filter((option) => option?.kind === "ObjectValue")
+    .map((option) =>
+      Object.fromEntries(
+        option.fields.map((f) => [f.name.value, f.value.value]),
+      ),
+    );
+};
+
+/**
+ * Tags a node with `@gqlmdHidden` when SpectaQL marks it as undocumented.
+ */
+const tagUndocumented = (node) => {
+  const directives = node?.astNode?.directives;
+  const spectaql = directives?.find((d) => d.name.value === "spectaql");
+  const hidden = spectaql
+    ? readOptions(spectaql).some(
+        (o) => o.key === "undocumented" && o.value === "true",
+      )
+    : false;
+  if (!hidden) {
+    return;
+  }
+  node.astNode.directives = [
+    ...directives,
+    { kind: "Directive", name: { kind: "Name", value: MARKER }, arguments: [] },
+  ];
+};
+
+/**
+ * Turns `example` (JSON or text) and `examples` (JSON array, first entry) into a value.
+ */
+const parser = (options) => {
+  const option = options?.find((o) => ["example", "examples"].includes(o.key));
+  if (!option) {
+    return undefined;
+  }
+  let value;
+  try {
+    value = JSON.parse(option.value);
+  } catch {
+    return option.value;
+  }
+  return option.key === "examples" && Array.isArray(value) ? value[0] : value;
+};
+
+/**
+ * Hides the marker, and reads examples from the `@spectaql` directive.
+ */
+const afterConfigBuildHook = (event) => {
+  const config = event.data.config;
+  config.skipDocDirective = [...(config.skipDocDirective ?? []), MARKER];
+  config.printTypeOptions = {
+    ...config.printTypeOptions,
+    exampleSection: { directive: "spectaql", field: "options", parser },
+  };
+};
+
+/**
+ * Walks every documented item of the loaded schema and tags the undocumented ones.
+ */
+const afterLoadSchemaHook = (event) => {
+  const types = Object.values(event.data.schema.getTypeMap());
+  for (const type of types.filter((t) => !t.name.startsWith("__"))) {
+    tagUndocumented(type);
+    const fields = "getFields" in type ? Object.values(type.getFields()) : [];
+    for (const field of fields) {
+      tagUndocumented(field);
+      field.args?.forEach(tagUndocumented);
+    }
+    if ("getValues" in type) {
+      type.getValues().forEach(tagUndocumented);
+    }
+  }
+};
+
+/**
+ * Skips the pages of the two helper directives.
+ */
+const beforeRenderTypeEntitiesHook = (event) => {
+  if (["spectaql", MARKER].includes(event.data.name)) {
+    event.preventDefault();
+  }
+};
+
+// Drop the preset factory, otherwise it takes precedence over the overrides
+const { createMDXFormatter, default: _default, ...formatter } = preset;
+
+export default {
+  ...formatter,
+  afterConfigBuildHook,
+  afterLoadSchemaHook,
+  beforeRenderTypeEntitiesHook,
+};
+```
+
+Declare both in your configuration:
+
+```yaml title=".graphqlrc"
+schema:
+  - ./schema.graphql
+  - ./spectaql.graphql
+extensions:
+  graphql-markdown:
+    formatter: ./spectaql.mjs
+```
+
+How it works:
+
+- `afterConfigBuildHook` adds the marker to `skipDocDirective`, and sets `printTypeOptions.exampleSection` with a parser function. A `.graphqlrc` can't hold a function, so the hook sets it.
+- `afterLoadSchemaHook` walks the schema and adds the marker to every item with `undocumented: "true"`. It changes the loaded schema in place, because a hook can't replace it. Core skips items with the marker as for any `skipDocDirective` directive.
+- `beforeRenderTypeEntitiesHook` skips the pages of `@spectaql` and `@gqlmdHidden`. `SpectaQLOption` is hidden by the marker.
+- The directive definitions in `spectaql.graphql` keep the schema valid, so you don't need `assumeValidSDL`. If your schema already defines `@spectaql`, remove that line from the sidecar file.
+- If you changed `directiveName` or `optionsTypeName` in SpectaQL's `spectaqlDirective` settings, use the same names in the sidecar file, in the hook (`"spectaql"`), and in `exampleSection.directive`.
+
+What it does not cover:
+
+- `documented`, used with the `*DocumentedDefault: false` settings of SpectaQL. The same walk could add a second marker (for example `@gqlmdShown`) to items with `documented: "true"`, and you would list it in `onlyDocDirective`.
+- `introspection.metadataFile`. The same walk could read that JSON file and tag the items it lists.
+- Examples generated by SpectaQL at build time (dynamic examples).
+
+:::info
+
+With the Nuxt theme, import `@graphql-markdown/nuxt-theme/formatter` instead of the preset, and pass the module path with the `formatter` option of `createGenerateDocs` in `generate-docs.ts`.
+
+:::
+
 ## Reorder or hide sections before page composition
 
 Use `beforeComposePageTypeHook` to customize the final section order for each type page. This is the recommended approach for section visibility and ordering.
