@@ -6,45 +6,21 @@ import {
   EXAMPLE_SCHEMA_REF,
   defaultSchemaLine,
 } from "../schema.mjs";
+import { formatKey, formatScalar } from "../wire/yaml.mjs";
 import { INDENT_STEP, findIndentedLine } from "./lines.mjs";
-
-/**
- * Single-quoted YAML scalar. Line breaks are refused: a single-quoted scalar
- * would fold them, and no loader option needs one.
- */
-function yamlQuote(value) {
-  const text = String(value);
-  if (/[\r\n]/.test(text)) {
-    throw new Error(
-      `Refusing to write a line break into .graphqlrc: ${JSON.stringify(text)}`,
-    );
-  }
-  return `'${text.replaceAll("'", "''")}'`;
-}
-
-/** A mapping key: plain when it is a simple identifier, else quoted. */
-function yamlKey(key) {
-  return /^[A-Za-z_][\w.-]*$/.test(key) ? key : yamlQuote(key);
-}
-
-/** A scalar: booleans and numbers stay plain, anything else is quoted. */
-const yamlScalar = (value) =>
-  typeof value === "boolean" || typeof value === "number"
-    ? String(value)
-    : yamlQuote(value);
 
 /** Renders one loader option as lines; a plain object becomes a nested mapping. */
 function renderOption(indent, key, value) {
   if (value !== null && typeof value === "object") {
     return [
-      `\n${indent}${yamlKey(key)}:`,
+      `\n${indent}${formatKey(key)}:`,
       ...Object.entries(value).map(
         ([name, nested]) =>
-          `\n${indent}${INDENT_STEP}${yamlKey(name)}: ${yamlScalar(nested)}`,
+          `\n${indent}${INDENT_STEP}${formatKey(name)}: ${formatScalar(nested, `${key}.${name}`)}`,
       ),
     ];
   }
-  return [`\n${indent}${yamlKey(key)}: ${yamlScalar(value)}`];
+  return [`\n${indent}${formatKey(key)}: ${formatScalar(value, key)}`];
 }
 
 /**
