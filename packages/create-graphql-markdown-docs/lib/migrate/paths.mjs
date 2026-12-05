@@ -13,6 +13,14 @@ export const refResolver =
     toSchemaRef(value, projectDir, fromDir);
 
 /**
+ * The notes of the `[applies, note]` rows that apply.
+ * @param {Array<[boolean, string]>} rows
+ * @returns {string[]}
+ */
+export const notesFor = (rows) =>
+  rows.filter(([applies]) => applies).map(([, note]) => note);
+
+/**
  * Error for a missing config file; names the path tried when one was given.
  * @param {string} label Tool name.
  * @param {string} file Resolved path that was tried.

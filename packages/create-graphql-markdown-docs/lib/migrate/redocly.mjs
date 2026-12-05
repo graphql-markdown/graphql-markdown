@@ -8,7 +8,7 @@ import {
 } from "graphql";
 import { parse } from "yaml";
 
-import { configNotFound, refResolver } from "./paths.mjs";
+import { configNotFound, notesFor, refResolver } from "./paths.mjs";
 
 // The config is only ever parsed as YAML: nothing from the project is run.
 const LABEL = "Redocly";
@@ -32,6 +32,12 @@ function graphqlApis(config) {
       isObject(api) && typeof api.root === "string" && SDL.test(api.root),
   );
 }
+
+/** The `graphql` option objects: those of the `apis` first, then the top-level one. */
+const graphqlOptions = (config) =>
+  [...graphqlApis(config).map((api) => api.graphql), config.graphql].filter(
+    isObject,
+  );
 
 /** Whether a parsed redocly.yaml describes GraphQL docs. */
 export const hasGraphql = (config) =>
@@ -84,34 +90,27 @@ function definesSchema(file) {
 }
 
 /** Notes about settings that have no direct import. */
-function collectNotes(config, folder) {
-  const options = [
-    config.graphql,
-    ...graphqlApis(config).map((a) => a.graphql),
-  ].filter(isObject);
+function collectNotes(options, folder) {
   const has = (...keys) =>
     options.some((o) => keys.some((key) => o[key] !== undefined));
   const info = options.map((o) => o.info).find(isObject);
   return [
-    [
-      Boolean(info?.description || info?.contact || info?.license),
-      "Overview page (info): move it to a page of your docs site",
-    ],
-    [
-      fs.existsSync(path.join(folder, "sidebars.yaml")),
-      "Sidebars: rebuild them with your docs framework's sidebar settings",
-    ],
-    [
-      has("mockServer", "servers", "hideReplay", "corsProxyUrl"),
-      "Mock server and Replay have no equivalent: document endpoints on a page",
-    ],
-    [
-      true,
-      "Redocly also renders Markdown: you can keep Redocly and generate the GraphQL pages into its content folder with --framework generic",
-    ],
-  ]
-    .filter(([applies]) => applies)
-    .map(([, note]) => note);
+    ...notesFor([
+      [
+        Boolean(info?.description || info?.contact || info?.license),
+        "Overview page (info): move it to a page of your docs site",
+      ],
+      [
+        fs.existsSync(path.join(folder, "sidebars.yaml")),
+        "Sidebars: rebuild them with your docs framework's sidebar settings",
+      ],
+      [
+        has("mockServer", "servers", "hideReplay", "corsProxyUrl"),
+        "Mock server and Replay have no equivalent: document endpoints on a page",
+      ],
+    ]),
+    "Redocly also renders Markdown: you can keep Redocly and generate the GraphQL pages into its content folder with --framework generic",
+  ];
 }
 
 /**
@@ -141,13 +140,10 @@ export async function readRedocly(projectDir, configPath) {
       .map((found) => path.relative(folder, found))
   ).map(toRef);
 
-  const title =
-    apis
-      .map((api) => api.graphql?.info?.title)
-      .find((t) => typeof t === "string") ??
-    (typeof config.graphql?.info?.title === "string"
-      ? config.graphql.info.title
-      : undefined);
+  const options = graphqlOptions(config);
+  const title = options
+    .map((o) => o.info?.title)
+    .find((t) => typeof t === "string");
   const route = schema[0] && path.posix.dirname(schema[0].replace(/^\.\//, ""));
 
   return {
@@ -155,6 +151,6 @@ export async function readRedocly(projectDir, configPath) {
     schemaHint: `No GraphQL schema found for ${LABEL} (no .graphql apis root or .graphql file) — pass --schema.`,
     ...(title && { title }),
     ...(route && route !== "." && { outputHint: route }),
-    notes: collectNotes(config, folder),
+    notes: collectNotes(options, folder),
   };
 }

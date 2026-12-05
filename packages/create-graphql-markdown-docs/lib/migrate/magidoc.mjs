@@ -3,7 +3,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { stringHeaders } from "./headers.mjs";
-import { configNotFound, refResolver } from "./paths.mjs";
+import { configNotFound, notesFor, refResolver } from "./paths.mjs";
 
 const LABEL = "Magidoc";
 
@@ -31,7 +31,7 @@ function readIntrospection(introspection, toRef) {
 
 /** Notes about website settings that have no direct import. */
 function collectNotes(website) {
-  return [
+  return notesFor([
     [
       Boolean(website.options?.pages),
       "Custom pages: move them to pages of your docs site",
@@ -40,9 +40,7 @@ function collectNotes(website) {
       Boolean(website.template),
       "Branding: use your docs framework's theme settings",
     ],
-  ]
-    .filter(([applies]) => applies)
-    .map(([, note]) => note);
+  ]);
 }
 
 /**

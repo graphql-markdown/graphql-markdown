@@ -4,7 +4,7 @@ import path from "node:path";
 import { parse } from "yaml";
 
 import { stringHeaders } from "./headers.mjs";
-import { configNotFound, refResolver } from "./paths.mjs";
+import { configNotFound, notesFor, refResolver } from "./paths.mjs";
 import { scanSpectaqlDirective } from "./spectaql-directive.mjs";
 import {
   findInvocation,
@@ -104,7 +104,7 @@ function requireConfig(projectDir, configPath, args) {
 
 /** Notes about settings that have no direct import. */
 function collectNotes(config, text) {
-  return [
+  return notesFor([
     [
       /@spectaql|metadataFile|dynamicExamplesProcessingModule/.test(text),
       EXAMPLES_NOTE,
@@ -127,9 +127,7 @@ function collectNotes(config, text) {
       }),
       "Branding: use your docs framework's theme settings",
     ],
-  ]
-    .filter(([applies]) => applies)
-    .map(([, note]) => note);
+  ]);
 }
 
 /**
