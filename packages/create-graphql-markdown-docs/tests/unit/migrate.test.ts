@@ -40,6 +40,7 @@ vi.mock("@clack/prompts", () => {
 
 import { main, promptCustomization } from "../../lib/create.mjs";
 import { FRAMEWORKS, WIRE_FRAMEWORKS } from "../../lib/frameworks/index.mjs";
+import { migratedLoaderSettings } from "../../lib/migrate/apply.mjs";
 import { toEnvHeaders } from "../../lib/migrate/headers.mjs";
 import {
   detectSources,
@@ -203,6 +204,50 @@ describe("scripts helpers", () => {
     const pkg = { scripts: { docs: "echo hi && spectaql -c a.yml && echo" } };
     expect(findInvocation(pkg, "spectaql")).toEqual(["-c", "a.yml"]);
     expect(findInvocation(pkg, "magidoc")).toBeUndefined();
+  });
+});
+
+describe("migratedLoaderSettings", () => {
+  const source = {
+    label: "SpectaQL",
+    headers: { Authorization: "Bearer secret" },
+    loaderOptions: { assumeValidSDL: true },
+  };
+
+  it("imports nothing without a source", () => {
+    expect(migratedLoaderSettings(undefined, { id: "url" })).toEqual({
+      envVars: [],
+      warnings: [],
+    });
+  });
+
+  it("imports nothing when --schema replaces the source", () => {
+    const result = migratedLoaderSettings(
+      source,
+      { id: "url" },
+      { schemaOverride: true },
+    );
+    expect(result.options).toBeUndefined();
+    expect(result.headers).toBeUndefined();
+    expect(result.warnings).toEqual([
+      "SpectaQL request headers and loader options were not imported: --schema replaces its schema source.",
+    ]);
+  });
+
+  it("warns that headers need a URL loader", () => {
+    const result = migratedLoaderSettings(source, { id: "graphql-file" });
+    expect(result.options).toEqual({ assumeValidSDL: true });
+    expect(result.headers).toBeUndefined();
+    expect(result.warnings[0]).toContain("the schema is not loaded from a URL");
+  });
+
+  it("converts headers to env references for a URL loader", () => {
+    const result = migratedLoaderSettings(source, { id: "url" });
+    expect(result.headers).toEqual({
+      Authorization: "${GQLMD_HEADER_AUTHORIZATION}",
+    });
+    expect(result.envVars).toEqual(["GQLMD_HEADER_AUTHORIZATION"]);
+    expect(result.warnings).toEqual([]);
   });
 });
 
@@ -945,6 +990,72 @@ info:
     expect(outro).toContain("Migrated from SpectaQL");
     expect(outro).toContain("GQLMD_HEADER_AUTHORIZATION");
     expect(outro).toContain("remove spectaql");
+  });
+
+  it("wire mode drops imported headers when --schema replaces the source", async () => {
+    seed({
+      "spectaql.yml": `introspection:
+  url: https://api.example.com/graphql
+  headers:
+    Authorization: Bearer secret
+`,
+      "README.md": "# Hi\n",
+    });
+    expect(
+      await main([
+        "--dir",
+        dir,
+        "--from",
+        "spectaql",
+        "--schema",
+        "https://b.example/graphql",
+        "--yes",
+        "--output",
+        "docs/api",
+        "--framework",
+        "generic",
+      ]),
+    ).toBe(0);
+    const rc = read(".graphqlrc");
+    expect(rc).toContain("https://b.example/graphql");
+    expect(rc).not.toContain("headers:");
+    expect(rc).not.toContain("GQLMD_HEADER");
+    expect(String(mocks.prompts.log.warn.mock.calls.flat())).toContain(
+      "--schema replaces its schema source",
+    );
+  });
+
+  it("scaffold mode drops imported headers when --schema replaces the source", async () => {
+    const source = path.join(dir, "source");
+    seed({
+      "source/package.json": "{}",
+      "source/spectaql.yml": `introspection:
+  url: https://api.example.com/graphql
+  headers:
+    Authorization: Bearer secret
+`,
+    });
+    vi.spyOn(process, "cwd").mockReturnValue(source);
+    const site = path.join(dir, "site");
+    expect(
+      await main([
+        "--dir",
+        site,
+        "--from",
+        "spectaql",
+        "--schema",
+        "https://b.example/graphql",
+        "--framework",
+        "docusaurus",
+        "--yes",
+        "--no-install",
+        "--no-git",
+      ]),
+    ).toBe(0);
+    const rc = fs.readFileSync(path.join(site, ".graphqlrc"), "utf8");
+    expect(rc).toContain("https://b.example/graphql");
+    expect(rc).not.toContain("headers:");
+    expect(rc).not.toContain("GQLMD_HEADER");
   });
 
   it("wire mode loads an undefined @spectaql directive with assumeValidSDL", async () => {

@@ -28,7 +28,7 @@ import {
   packageRoot,
 } from "./project.mjs";
 import { TOOL_IDS, parseFromFlag } from "./migrate/index.mjs";
-import { skippedHeadersWarning, toEnvHeaders } from "./migrate/headers.mjs";
+import { migratedLoaderSettings } from "./migrate/apply.mjs";
 import {
   EXAMPLE_SCHEMA_REF,
   detectLoader,
@@ -349,37 +349,22 @@ function singleSourceSchema({ label, schema }) {
   return expandGlob(label, schema[0]);
 }
 
-/** Adds the loader options the migrated schema needs (an explicit --schema replaces the schema, so they no longer apply). */
-function applySourceLoaderOptions(ctx) {
+/** Merges the migrated loader options and headers into ctx.loader (an explicit --schema replaces the source, so nothing is imported). */
+function applySourceSettings(ctx) {
   const { source, loader, args } = ctx;
-  if (!source?.loaderOptions || args.schema) return;
-  ctx.loader = {
-    ...loader,
-    options: { ...loader.options, ...source.loaderOptions },
-  };
-}
-
-/**
- * Puts the migrated request headers (as env references) into the UrlLoader
- * options of the loader, and records the variables for the closing summary.
- */
-function applySourceHeaders(ctx) {
-  const { source, loader } = ctx;
-  if (!source?.headers) return;
-  if (loader.id !== "url") {
-    prompts.log.warn(
-      `${source.label} request headers were not imported: the schema is not loaded from a URL.`,
-    );
-    return;
+  const { options, headers, envVars, warnings } = migratedLoaderSettings(
+    source,
+    loader,
+    { schemaOverride: Boolean(args.schema) },
+  );
+  for (const warning of warnings) prompts.log.warn(warning);
+  if (options || headers) {
+    ctx.loader = {
+      ...loader,
+      options: { ...loader.options, ...options, ...(headers && { headers }) },
+    };
   }
-  const converted = toEnvHeaders(source.headers);
-  const warning = skippedHeadersWarning(source.label, converted.skipped);
-  if (warning) prompts.log.warn(warning);
-  ctx.loader = {
-    ...loader,
-    options: { ...loader.options, headers: converted.headers },
-  };
-  ctx.envVars = converted.envVars;
+  if (envVars.length > 0) ctx.envVars = envVars;
 }
 
 /** Resolves the custom schema source, or undefined to use the bundled example. */
@@ -584,8 +569,7 @@ const SCAFFOLD_STEPS = [
     title: "Detect schema loader",
     async run(ctx) {
       ctx.loader = await resolveLoader(ctx.schemaPath);
-      applySourceLoaderOptions(ctx);
-      applySourceHeaders(ctx);
+      applySourceSettings(ctx);
     },
   },
   {
