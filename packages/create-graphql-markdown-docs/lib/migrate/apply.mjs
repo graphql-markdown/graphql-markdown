@@ -2,7 +2,7 @@ import path from "node:path";
 
 import * as prompts from "@clack/prompts";
 
-import { fail } from "../helpers.mjs";
+import { CliExit, fail } from "../helpers.mjs";
 import { skippedHeadersWarning, toEnvHeaders } from "./headers.mjs";
 import { readSource, runCodeWarning } from "./index.mjs";
 
@@ -54,13 +54,30 @@ export function migratedLoaderSettings(
   return { ...result, headers: converted.headers, envVars: converted.envVars };
 }
 
+/** Warns before running a config that is code; asks first unless --yes. */
+async function confirmRunsCode(tool, args) {
+  const warning = runCodeWarning(tool);
+  if (!warning) return;
+  if (args.yes) {
+    prompts.log.warn(warning);
+    return;
+  }
+  const answer = await prompts.confirm({
+    message: `${warning} Continue?`,
+    initialValue: false,
+  });
+  if (answer !== true) {
+    prompts.cancel("Setup cancelled.");
+    throw new CliExit(1);
+  }
+}
+
 /**
  * Reads another docs generator's config with readSource, warns before running
  * code and about what the migration changes, and exits on a read error.
  */
 export async function readSourceOrFail(tool, projectDir, configPath, args) {
-  const warning = runCodeWarning(tool);
-  if (warning) prompts.log.warn(warning);
+  await confirmRunsCode(tool, args);
   let source;
   try {
     // The config path is relative to the current folder, like --schema.

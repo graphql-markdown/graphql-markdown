@@ -1229,6 +1229,40 @@ info:
     expect(String(mocks.prompts.log.warn.mock.calls)).toContain(
       "runs it as code",
     );
+    expect(mocks.prompts.confirm).not.toHaveBeenCalled();
+  });
+
+  it("asks before running magidoc.mjs and stops when declined", async () => {
+    seed({
+      "magidoc.mjs":
+        'import fs from "node:fs";\nfs.writeFileSync(new URL("./ran", import.meta.url), "");\nexport default {};\n',
+      "README.md": "# Hi\n",
+    });
+    // The first confirm continues in the existing project; the second is ours.
+    mocks.prompts.confirm.mockResolvedValueOnce(true).mockResolvedValue(false);
+    expect(
+      await main([
+        "--dir",
+        dir,
+        "--existing",
+        "--from",
+        "magidoc",
+        "--output",
+        "docs/api",
+        "--framework",
+        "generic",
+        "--schema",
+        "https://api.example.com/graphql",
+      ]),
+    ).toBe(1);
+    expect(mocks.prompts.confirm).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: expect.stringContaining("runs it as code"),
+        initialValue: false,
+      }),
+    );
+    expect(fs.existsSync(path.join(dir, "ran"))).toBe(false);
+    expect(fs.existsSync(path.join(dir, ".graphqlrc"))).toBe(false);
   });
 
   it("wire mode fails on an unknown tool", async () => {
