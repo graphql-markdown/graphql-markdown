@@ -419,4 +419,25 @@ describe("relation", () => {
 `);
     });
   });
+
+  describe("printRelationOf() schema map cache", () => {
+    test("computes the schema map once per schema", () => {
+      expect.hasAssertions();
+
+      const type = new GraphQLScalarType({ name: "String" });
+      const options = { ...DEFAULT_OPTIONS, schema: {} as GraphQLSchema };
+      const getRelation = vi.fn().mockReturnValue(undefined);
+
+      mockGraphQL.isNamedType.mockReturnValue(true);
+      mockGraphQL.isOperation.mockReturnValue(false);
+      mockGraphQL.getSchemaMap.mockClear();
+      mockGraphQL.getSchemaMap.mockReturnValue({} as never);
+
+      printRelationOf(type, "Returned By", getRelation, options);
+      printRelationOf(type, "Member Of", getRelation, options);
+
+      expect(mockGraphQL.getSchemaMap).toHaveBeenCalledTimes(1);
+      expect(getRelation).toHaveBeenCalledTimes(2);
+    });
+  });
 });

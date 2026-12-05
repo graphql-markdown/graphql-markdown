@@ -5,11 +5,13 @@
  */
 
 import type {
+  GraphQLSchema,
   IGetRelation,
   MDXString,
   Maybe,
   PrintTypeOptions,
   RelationOf,
+  SchemaMap,
   RootTypeName,
   TypeLocale,
 } from "@graphql-markdown/types";
@@ -37,6 +39,24 @@ import { SectionLevels } from "./const/options.ts";
  * const locale = getRootTypeLocaleFromString('Query');
  * ```
  */
+const schemaMapCache = new WeakMap<GraphQLSchema, SchemaMap>();
+
+/**
+ * Returns the schema map of a schema, computing it only once per schema instance.
+ *
+ * @param schema - the GraphQL schema.
+ *
+ * @returns the cached schema map.
+ */
+const getCachedSchemaMap = (schema: GraphQLSchema): SchemaMap => {
+  let schemaMap = schemaMapCache.get(schema);
+  if (!schemaMap) {
+    schemaMap = getSchemaMap(schema);
+    schemaMapCache.set(schema, schemaMap);
+  }
+  return schemaMap;
+};
+
 // Used only by unit tests for direct whitebox coverage; not part of the production public API.
 export const getRootTypeLocaleFromString = (
   text: string,
@@ -79,7 +99,7 @@ export const printRelationOf = <T>(
     return "";
   }
 
-  const schemaMap = getSchemaMap(options.schema);
+  const schemaMap = getCachedSchemaMap(options.schema);
 
   const relations = getRelation(type, schemaMap) as Maybe<IGetRelation<T>>;
 
