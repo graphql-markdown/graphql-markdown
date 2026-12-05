@@ -96,7 +96,7 @@ function requireConfig(projectDir, configPath, args) {
   if (file && fs.existsSync(file)) return file;
   throw configNotFound(
     LABEL,
-    configPath && path.resolve(projectDir, configPath),
+    file,
     configPath,
     "--from spectaql:<config path>",
   );
@@ -133,23 +133,6 @@ function collectNotes(config, text) {
 }
 
 /**
- * The schema source of an introspection section: the tools treat schemaFile,
- * introspectionFile and url as alternatives, so only the first kind found is
- * used. Command-line flags override the YAML values.
- */
-function pickSchema(section, cli, toRef) {
-  const choose = (key) =>
-    asList(cli[key]).length > 0 ? cli[key] : section[key];
-  const schemaFile = asList(choose("schemaFile"));
-  if (schemaFile.length > 0) return schemaFile.map((value) => toRef(value));
-  const introspectionFile = asList(choose("introspectionFile"));
-  if (introspectionFile.length > 0) {
-    return introspectionFile.map((value) => toRef(value));
-  }
-  return asList(choose("url"));
-}
-
-/**
  * Reads a SpectaQL YAML config. Relative paths are relative to the folder the
  * tool runs from (the project), not to the config file.
  */
@@ -167,14 +150,20 @@ export async function readSpectaql(projectDir, configPath, packageJson) {
       ? { url: introspection }
       : (introspection ?? {});
   const cli = overrides(args);
-  const schema = pickSchema(section, cli, toRef);
+  // schemaFile, introspectionFile and url are alternatives: the first kind
+  // found is used, and command-line flags override the YAML values.
+  const pick = (key) => {
+    const fromCli = asList(cli[key]);
+    return fromCli.length > 0 ? fromCli : asList(section[key]);
+  };
+  const sdl = pick("schemaFile");
+  const files = sdl.length > 0 ? sdl : pick("introspectionFile");
+  const schema = files.length > 0 ? files.map(toRef) : pick("url");
   const headers = cli.headers ?? stringHeaders(section.headers);
-  const sdl = [cli.schemaFile, section.schemaFile]
-    .map(asList)
-    .find((list) => list.length > 0);
-  const scan = sdl
-    ? scanSpectaqlDirective(projectDir, config, sdl)
-    : { notes: [], warnings: [] };
+  const scan =
+    sdl.length > 0
+      ? scanSpectaqlDirective(projectDir, config, sdl)
+      : { notes: [], warnings: [] };
 
   return {
     schema,
