@@ -96,10 +96,16 @@ async function resolveSource(ctx) {
   );
 }
 
-/** Flags that --yes needs because their value cannot be guessed. */
-function missingFlags({ args, source, detected }) {
+/**
+ * Flags that --yes needs because their value cannot be guessed.
+ * `source` false checks the flags that do not depend on the imported source
+ * (--output, --framework); true checks --schema, which the source can supply.
+ */
+function missingFlags({ args, source, detected }, { sourceChecks }) {
+  if (sourceChecks) {
+    return [!hasSchemaOverride(args) && !source && "--schema"].filter(Boolean);
+  }
   return [
-    !hasSchemaOverride(args) && !source && "--schema",
     !args.output && "--output",
     !args.framework && detected.length !== 1 && "--framework",
   ].filter(Boolean);
@@ -115,10 +121,14 @@ function detectedHint(detected) {
     : "";
 }
 
-/** With --yes, everything that cannot be guessed must be passed as a flag. */
-function preflight(ctx) {
+/**
+ * With --yes, everything that cannot be guessed must be passed as a flag.
+ * Runs in two phases: before the source is read (`sourceChecks` false) so a
+ * config file is never executed when a flag is missing, then after (true).
+ */
+function preflight(ctx, { sourceChecks = false } = {}) {
   if (!ctx.args.yes) return;
-  const missing = missingFlags(ctx);
+  const missing = missingFlags(ctx, { sourceChecks });
   if (missing.length === 0) return;
   fail(
     `Missing required options to add GraphQL-Markdown without prompts: ${missing.join(", ")}.${detectedHint(ctx.detected)}`,
@@ -352,8 +362,9 @@ export const WIRE_STEPS = [
       ctx.project = inspectProject(ctx.projectDir);
       ctx.detected = detectFrameworks(ctx.project.packageJson);
       ctx.scriptName = ctx.args.script || DEFAULT_SCRIPT_NAME;
-      await resolveSource(ctx);
       preflight(ctx);
+      await resolveSource(ctx);
+      preflight(ctx, { sourceChecks: true });
     },
   },
   {

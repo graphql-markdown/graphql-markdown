@@ -1039,9 +1039,43 @@ info:
     expect(fs.existsSync(path.join(dir, ".graphqlrc"))).toBe(false);
   });
 
+  it("checks --output before running magidoc.mjs with --yes", async () => {
+    seed({
+      "package.json": "{}",
+      "README.md": "# Hi\n",
+      "magidoc.mjs":
+        'import fs from "node:fs";\nfs.writeFileSync(new URL("./ran.txt", import.meta.url), "x");\nexport default { introspection: { type: "sdl", paths: ["s.graphql"] } };\n',
+    });
+    expect(
+      await main([
+        "--dir",
+        dir,
+        "--from",
+        "magidoc",
+        "--yes",
+        "--framework",
+        "generic",
+      ]),
+    ).toBe(1);
+    expect(errors()).toContain("--output");
+    expect(fs.existsSync(path.join(dir, "ran.txt"))).toBe(false);
+  });
+
   it("wire mode fails on an unknown tool", async () => {
     seed({ "README.md": "# Hi\n" });
-    expect(await main(["--dir", dir, "--from", "nope", "--yes"])).toBe(1);
+    expect(
+      await main([
+        "--dir",
+        dir,
+        "--from",
+        "nope",
+        "--yes",
+        "--output",
+        "docs/api",
+        "--framework",
+        "generic",
+      ]),
+    ).toBe(1);
     expect(errors()).toContain('Invalid --from "nope"');
   });
 
