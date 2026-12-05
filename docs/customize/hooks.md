@@ -30,7 +30,7 @@ GraphQL-Markdown provides lifecycle hooks for customizing the documentation gene
 | `afterRenderRootTypesHook`        | Called after rendering root types                                                                                                                                                                        |
 | `beforeRenderHomepageHook`        | Called before rendering the homepage                                                                                                                                                                     |
 | `afterRenderHomepageHook`         | Called after rendering the homepage                                                                                                                                                                      |
-| `beforeRenderTypeEntitiesHook`    | Called before rendering type entities                                                                                                                                                                    |
+| `beforeRenderTypeEntitiesHook`    | Called before rendering each type or operation page — receives the type in `event.data.type`; call `event.preventDefault()` to skip the page                                                             |
 | `afterRenderTypeEntitiesHook`     | Called after rendering type entities                                                                                                                                                                     |
 | `beforeGenerateIndexMetafileHook` | Called before generating index metafiles                                                                                                                                                                 |
 | `afterGenerateIndexMetafileHook`  | Called after generating index metafiles                                                                                                                                                                  |
@@ -333,3 +333,23 @@ const beforeComposePageTypeHook = async (event) => {
 
 export { beforeComposePageTypeHook };
 ```
+
+## Skip pages with a hook
+
+Use `beforeRenderTypeEntitiesHook` to skip a page. The hook receives the type in `event.data.type`, and `event.preventDefault()` skips the page.
+
+The hook runs before the page's folder and category files are created, so a category whose pages are all skipped is not created.
+
+```js title="custom-mdx.mjs"
+const beforeRenderTypeEntitiesHook = async (event) => {
+  const { type } = event.data;
+  const isInternal = type?.astNode?.directives?.some(
+    (directive) => directive.name.value === "internal",
+  );
+  if (isInternal) event.preventDefault();
+};
+
+export { beforeRenderTypeEntitiesHook };
+```
+
+Links to a skipped page from other pages are not removed. To hide a type everywhere, use [`skipDocDirective`](/docs/reference/settings#skipdocdirective). Use this hook when the rule depends on more than a directive name, for example on a directive argument.
