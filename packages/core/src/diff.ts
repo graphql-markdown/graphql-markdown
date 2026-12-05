@@ -6,6 +6,7 @@
 import type {
   DiffMethodName,
   FunctionCheckSchemaChanges,
+  FunctionUpdateSchemaReference,
   GraphQLSchema,
   Maybe,
 } from "@graphql-markdown/types";
@@ -99,5 +100,53 @@ export const hasChanges = async (
       LogLevel.warn,
     );
     return true;
+  }
+};
+
+/**
+ * Refreshes the stored schema reference after a successful generation, so that
+ * later runs compare against the latest schema instead of the first one.
+ *
+ * Does nothing when the diff method or module is invalid, or when the diff
+ * module does not export `updateSchemaReference` (older versions).
+ *
+ * @param schema - The GraphQL schema that was just documented.
+ * @param tmpDir - The temporary directory where the schema reference is stored.
+ * @param diffMethod - The name of the diff method to use. Must be a string.
+ * @param diffModule - The module to import. Defaults to `@graphql-markdown/diff`.
+ * @returns A promise that resolves once the reference is refreshed or skipped.
+ *
+ * @see {@link FunctionUpdateSchemaReference} for the signature of the function imported from the diff module
+ * @category Schema
+ */
+export const updateSchemaReference = async (
+  schema: GraphQLSchema,
+  tmpDir: string,
+  diffMethod: Maybe<DiffMethodName>,
+  diffModule: Maybe<string> = "@graphql-markdown/diff",
+): Promise<void> => {
+  if (typeof diffMethod !== "string" || typeof diffModule !== "string") {
+    return;
+  }
+
+  try {
+    const specifier = runtimeModuleSpecifier(
+      diffModule,
+      diffModule === "@graphql-markdown/diff"
+        ? OPTIONAL_DEPENDENCY_RANGES[diffModule]
+        : undefined,
+    );
+    const mod: { updateSchemaReference?: FunctionUpdateSchemaReference } =
+      await import(specifier);
+    if (typeof mod.updateSchemaReference !== "function") {
+      return;
+    }
+    await mod.updateSchemaReference(schema, tmpDir, diffMethod);
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
+    log(
+      `Cannot update the schema reference in "${tmpDir}": ${message}`,
+      LogLevel.warn,
+    );
   }
 };

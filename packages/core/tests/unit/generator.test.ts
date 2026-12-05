@@ -786,6 +786,70 @@ describe("generator", () => {
       );
     });
 
+    describe("schema reference refresh", () => {
+      const setup = () => {
+        mockSchemaLoad({ getDirective } as unknown as GraphQLSchema);
+        vi.spyOn(GraphQL, "getSchemaMap").mockReturnValueOnce({} as SchemaMap);
+        vi.spyOn(CorePrinter, "getPrinter").mockResolvedValueOnce(
+          {} as unknown as typeof IPrinter,
+        );
+        vi.spyOn(CoreRenderer, "getRenderer").mockResolvedValueOnce(
+          mockRenderer,
+        );
+      };
+
+      test("updates the reference after a successful SCHEMA-DIFF run", async () => {
+        expect.assertions(1);
+
+        setup();
+        vi.mocked(CoreDiff.hasChanges).mockResolvedValueOnce(true);
+
+        await generateDocFromSchema({
+          ...options,
+          diffMethod: "SCHEMA-DIFF" as DiffMethod,
+        });
+
+        expect(CoreDiff.updateSchemaReference).toHaveBeenCalledWith(
+          expect.anything(),
+          "temp dir",
+          "SCHEMA-DIFF",
+        );
+      });
+
+      test.each(["NONE", "FORCE"])(
+        "does not update the reference with %s",
+        async (method) => {
+          expect.assertions(1);
+
+          setup();
+
+          await generateDocFromSchema({
+            ...options,
+            diffMethod: method as DiffMethod,
+          });
+
+          expect(CoreDiff.updateSchemaReference).not.toHaveBeenCalled();
+        },
+      );
+
+      test("does not update the reference when post-processing failed", async () => {
+        expect.assertions(1);
+
+        setup();
+        vi.mocked(CoreDiff.hasChanges).mockResolvedValueOnce(true);
+        getEvents().on(RenderFilesEvents.AFTER_RENDER, () => {
+          throw new Error("SUMMARY.md write failed");
+        });
+
+        await generateDocFromSchema({
+          ...options,
+          diffMethod: "SCHEMA-DIFF" as DiffMethod,
+        });
+
+        expect(CoreDiff.updateSchemaReference).not.toHaveBeenCalled();
+      });
+    });
+
     test("calls loadMDXModule with formatter option", async () => {
       expect.assertions(1);
 

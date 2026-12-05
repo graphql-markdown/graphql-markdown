@@ -2,7 +2,7 @@ import { GraphQLSchema } from "graphql/type";
 
 import type { DiffMethodName } from "@graphql-markdown/types";
 
-import { hasChanges } from "../../src/diff";
+import { hasChanges, updateSchemaReference } from "../../src/diff";
 
 vi.mock("@graphql-markdown/diff", async () => {
   return import("../__mocks__/@graphql-markdown/diff");
@@ -127,6 +127,105 @@ describe("diff", () => {
 
       expect(result).toBeFalsy();
       expect(logSpy).not.toHaveBeenCalled();
+    });
+
+    describe("updateSchemaReference()", () => {
+      beforeEach(() => {
+        vi.spyOn(globalThis.console, "warn").mockImplementation(() => {});
+      });
+
+      afterEach(() => {
+        vi.restoreAllMocks();
+        vi.resetAllMocks();
+      });
+
+      test("calls the diff module updateSchemaReference", async () => {
+        expect.assertions(1);
+
+        const schema = new GraphQLSchema({});
+        const spy = vi
+          .spyOn(diff, "updateSchemaReference")
+          .mockResolvedValueOnce(undefined);
+
+        await updateSchemaReference(
+          schema,
+          "/tmp",
+          "SCHEMA-DIFF" as DiffMethodName,
+        );
+
+        expect(spy).toHaveBeenCalledWith(schema, "/tmp", "SCHEMA-DIFF");
+      });
+
+      test.each([[undefined], [null]])(
+        "does nothing if diffMethod is %s",
+        async (value: unknown) => {
+          expect.assertions(1);
+
+          const spy = vi.spyOn(diff, "updateSchemaReference");
+
+          await updateSchemaReference(
+            new GraphQLSchema({}),
+            "/tmp",
+            value as DiffMethodName,
+          );
+
+          expect(spy).not.toHaveBeenCalled();
+        },
+      );
+
+      test("does nothing if diffModule is not a string", async () => {
+        expect.assertions(1);
+
+        const spy = vi.spyOn(diff, "updateSchemaReference");
+
+        await updateSchemaReference(
+          new GraphQLSchema({}),
+          "/tmp",
+          "SCHEMA-DIFF" as DiffMethodName,
+          null,
+        );
+
+        expect(spy).not.toHaveBeenCalled();
+      });
+
+      test("returns silently if the module has no updateSchemaReference export", async () => {
+        expect.assertions(1);
+
+        const logSpy = vi.spyOn(console, "warn");
+        vi.doMock("legacy-diff-module", () => {
+          return {
+            updateSchemaReference: undefined,
+          };
+        });
+
+        await updateSchemaReference(
+          new GraphQLSchema({}),
+          "/tmp",
+          "SCHEMA-DIFF" as DiffMethodName,
+          "legacy-diff-module",
+        );
+
+        expect(logSpy).not.toHaveBeenCalled();
+      });
+
+      test("logs a warning if the update throws", async () => {
+        expect.assertions(1);
+
+        const logSpy = vi.spyOn(console, "warn");
+        vi.spyOn(diff, "updateSchemaReference").mockRejectedValueOnce(
+          new Error("disk full"),
+        );
+
+        await updateSchemaReference(
+          new GraphQLSchema({}),
+          "/tmp",
+          "SCHEMA-DIFF" as DiffMethodName,
+        );
+
+        expect(logSpy).toHaveBeenCalledWith(
+          'Cannot update the schema reference in "/tmp": disk full',
+        );
+      });
     });
   });
 });
