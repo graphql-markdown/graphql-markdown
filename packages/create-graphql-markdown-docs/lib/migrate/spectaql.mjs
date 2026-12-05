@@ -10,7 +10,11 @@ import {
   readTextFile,
   refResolver,
 } from "./paths.mjs";
-import { scanSpectaqlDirective } from "./spectaql-directive.mjs";
+import {
+  EXAMPLES_URL,
+  SETTINGS_URL,
+  scanSpectaqlDirective,
+} from "./spectaql-directive.mjs";
 import {
   findInvocation,
   firstPositional,
@@ -18,9 +22,7 @@ import {
   variadicValues,
 } from "./scripts.mjs";
 
-const EXAMPLES_NOTE =
-  "Examples: see https://graphql-markdown.dev/docs/guides/examples";
-const SETTINGS_URL = "https://graphql-markdown.dev/docs/reference/settings";
+const EXAMPLES_NOTE = `Examples: see ${EXAMPLES_URL}`;
 
 const asList = (value) => {
   if (value === undefined || value === null) return [];

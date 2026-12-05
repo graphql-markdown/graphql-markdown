@@ -1,5 +1,12 @@
 /** A whole-value `${VAR}` reference; anything else in a value is replaced. */
-const ENV_REFERENCE = /^\$\{\w+\}$/;
+const ENV_REFERENCE = /^\$\{(\w+)\}$/;
+
+/**
+ * The variable name of a whole-value `${VAR}` reference, or undefined.
+ * @param {string} value
+ * @returns {string | undefined}
+ */
+export const envReferenceName = (value) => ENV_REFERENCE.exec(value)?.[1];
 
 /**
  * Header values as strings; undefined unless there is a non-empty plain object.
@@ -26,23 +33,24 @@ const HEADER_NAME = /^[!#$%&'*+\-.^`|~\w]+$/;
  * @returns {{ headers: Record<string, string>, envVars: string[], skipped: string[] }}
  */
 export function toEnvHeaders(headers) {
-  const entries = Object.entries(headers ?? {});
-  const valid = entries.filter(([name]) => HEADER_NAME.test(name));
-  const skipped = entries
-    .filter(([name]) => !HEADER_NAME.test(name))
-    .map(([name]) => name);
+  const result = {};
+  const skipped = [];
+  const pending = [];
   // Names of preserved references are reserved, so no generated name collides.
   const used = new Set();
-  for (const [, value] of valid) {
-    if (ENV_REFERENCE.test(String(value))) used.add(String(value).slice(2, -1));
-  }
-  const result = {};
-  const envVars = [];
-  for (const [name, value] of valid) {
-    if (ENV_REFERENCE.test(String(value))) {
-      result[name] = String(value);
+  for (const [name, value] of Object.entries(headers ?? {})) {
+    if (!HEADER_NAME.test(name)) {
+      skipped.push(name);
       continue;
     }
+    const reference = envReferenceName(value);
+    if (reference === undefined) pending.push(name);
+    else used.add(reference);
+    // Pending names get their variable below; this keeps the entry order.
+    result[name] = value;
+  }
+  const envVars = [];
+  for (const name of pending) {
     const base = `GQLMD_HEADER_${name.toUpperCase().replaceAll(/[^A-Z0-9]/g, "_")}`;
     const envVar = uniqueName(base, used);
     result[name] = "${" + envVar + "}";

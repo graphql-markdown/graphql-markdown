@@ -6,6 +6,7 @@ import {
   defaultSchemaLine,
   isRemoteSchemaSource,
 } from "../schema.mjs";
+import { envReferenceName } from "../migrate/headers.mjs";
 import { findIndentedLine } from "../rewrites/lines.mjs";
 
 /**
@@ -60,10 +61,8 @@ export function writeAppConfig(tempDir, titleOverride, colorOverride) {
 
 /** `${VAR}` becomes `process.env.VAR`; any other value a string literal. */
 function toEnvExpression(value) {
-  const match = /^\$\{(\w+)\}$/.exec(String(value));
-  return match
-    ? `process.env.${match[1]}`
-    : toSingleQuotedLiteral(String(value));
+  const name = envReferenceName(String(value));
+  return name ? `process.env.${name}` : toSingleQuotedLiteral(String(value));
 }
 
 /** Single-quoted JS/TS string literal with backslashes, quotes and newlines escaped. */

@@ -3,11 +3,12 @@ import path from "node:path";
 
 import { Kind, parse, visit } from "graphql";
 
+import { DOCS_URL } from "../helpers.mjs";
 import { isGlob } from "../schema.mjs";
 import { readTextFile } from "./paths.mjs";
 
-const SETTINGS_URL = "https://graphql-markdown.dev/docs/reference/settings";
-const EXAMPLES_URL = "https://graphql-markdown.dev/docs/guides/examples";
+export const SETTINGS_URL = `${DOCS_URL}/docs/reference/settings`;
+export const EXAMPLES_URL = `${DOCS_URL}/docs/guides/examples`;
 const MAX_BYTES = 4 * 1024 * 1024;
 const DEFAULT_NAME = "spectaql";
 
