@@ -20,3 +20,16 @@ export function toProjectPath(projectDir, fromDir, value) {
   if (relative === "") return ".";
   return relative.startsWith("../") ? relative : `./${relative}`;
 }
+
+/**
+ * Error for a missing config file; names the path tried when one was given.
+ * @param {string} label Tool name.
+ * @param {string} file Resolved path that was tried.
+ * @param {string | undefined} configPath The path given with --from, if any.
+ * @param {string} usage How to pass the path, e.g. `--from magidoc:<config path>`.
+ * @returns {Error}
+ */
+export function configNotFound(label, file, configPath, usage) {
+  const tried = configPath ? `: ${file}` : "";
+  return new Error(`${label} config not found${tried} — pass ${usage}.`);
+}

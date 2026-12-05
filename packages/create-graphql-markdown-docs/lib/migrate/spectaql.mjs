@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { parse } from "yaml";
 
-import { toProjectPath } from "./paths.mjs";
+import { configNotFound, toProjectPath } from "./paths.mjs";
 import { scanSpectaqlDirective } from "./spectaql-directive.mjs";
 import {
   findInvocation,
@@ -100,9 +100,11 @@ function findConfig(projectDir, configPath, args) {
 function requireConfig(projectDir, configPath, args) {
   const file = findConfig(projectDir, configPath, args);
   if (file && fs.existsSync(file)) return file;
-  const tried = configPath ? `: ${path.resolve(projectDir, configPath)}` : "";
-  throw new Error(
-    `${LABEL} config not found${tried} — pass --from spectaql:<config path>.`,
+  throw configNotFound(
+    LABEL,
+    configPath && path.resolve(projectDir, configPath),
+    configPath,
+    "--from spectaql:<config path>",
   );
 }
 

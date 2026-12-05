@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { toProjectPath } from "./paths.mjs";
+import { configNotFound, toProjectPath } from "./paths.mjs";
 
 const LABEL = "Magidoc";
 
@@ -21,7 +21,9 @@ const INTROSPECTION_READERS = {
   url: ({ url, headers }) =>
     url ? { schema: [url], headers: stringHeaders(headers) } : undefined,
   sdl: ({ paths }, toRef) =>
-    Array.isArray(paths) ? { schema: paths.map(toRef) } : undefined,
+    Array.isArray(paths)
+      ? { schema: paths.map((value) => toRef(value)) }
+      : undefined,
   file: ({ location }, toRef) =>
     isText(location) ? { schema: [toRef(location)] } : undefined,
 };
@@ -57,8 +59,11 @@ function collectNotes(website) {
 export async function readMagidoc(projectDir, configPath) {
   const file = path.resolve(projectDir, configPath ?? "magidoc.mjs");
   if (!fs.existsSync(file)) {
-    throw new Error(
-      `${LABEL} config not found${configPath ? `: ${file}` : ""} — pass --from magidoc:<config path>.`,
+    throw configNotFound(
+      LABEL,
+      file,
+      configPath,
+      "--from magidoc:<config path>",
     );
   }
   const loaded = await import(pathToFileURL(file).href);

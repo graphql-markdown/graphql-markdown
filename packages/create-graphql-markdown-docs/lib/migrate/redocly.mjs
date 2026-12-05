@@ -8,7 +8,7 @@ import {
 } from "graphql";
 import { parse } from "yaml";
 
-import { toProjectPath } from "./paths.mjs";
+import { configNotFound, toProjectPath } from "./paths.mjs";
 
 // The config is only ever parsed as YAML: nothing from the project is run.
 const LABEL = "Redocly";
@@ -122,8 +122,11 @@ export async function readRedocly(projectDir, configPath) {
   const file = path.resolve(projectDir, configPath ?? CONFIG_NAME);
   const config = fs.existsSync(file) ? readYaml(file) : undefined;
   if (!config) {
-    throw new Error(
-      `${LABEL} config not found${configPath ? `: ${file}` : ""} — pass --from redocly:<redocly.yaml path>.`,
+    throw configNotFound(
+      LABEL,
+      file,
+      configPath,
+      "--from redocly:<redocly.yaml path>",
     );
   }
   const folder = path.dirname(file);
