@@ -1,6 +1,9 @@
+# A Realm project that documents a REST API; the GraphQL schema is not an
+# `apis` root, so the importer scans the project for SDL files and must skip
+# the operation document under queries/.
 apis:
   main:
-    root: ./schema.graphql
-    graphql:
-      info:
-        title: Redocly Smoke API
+    root: ./openapi.yaml
+graphql:
+  info:
+    title: Redocly Smoke API
