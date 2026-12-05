@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
+import { DOCS_URL } from "../helpers.mjs";
 import { readGraphqlDocs } from "./graphql-docs.mjs";
 import { readMagidoc } from "./magidoc.mjs";
 import { hasGraphql, readRedocly, readYaml } from "./redocly.mjs";
@@ -168,5 +169,8 @@ export function formatMigration(source, envVars, packageManager) {
   if (remove) {
     lines.push(`Remove ${source.label} when you're done: ${remove}`);
   }
+  lines.push(
+    `Migration guide: ${DOCS_URL}/docs/guides/migrate#from-${source.tool}`,
+  );
   return lines.join("\n");
 }

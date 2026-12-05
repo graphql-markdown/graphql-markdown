@@ -92,9 +92,9 @@ Supported tools: `spectaql`, `magidoc`, `redocly` (Redocly Realm / Reunite `redo
 - **Your values win**: an explicit `--schema` replaces the imported schema source, and the imported headers and loader options are dropped with a warning. In scaffold mode, `--title` replaces the imported title.
 - **Headers**: values are never copied. In both modes they become `${GQLMD_HEADER_<NAME>}` references to environment variables you set, as UrlLoader options when the schema is loaded from a URL: in `.graphqlrc`, or in `generate-docs.ts` for a Nuxt scaffold.
 - **Schema files**: in scaffold mode the config is read from the current folder and the tool must have a single schema source. In an existing project, several sources are kept as a list and must be of the same kind. The CLI warns about a local schema file that does not exist.
-- **SpectaQL**: for SDL schemas that use the injected `@spectaql` directive without defining it, the schema is loaded with `assumeValidSDL`, and the CLI warns about items marked `undocumented`. The `spectaqlDirective` settings are honored: `enable: false` skips this, and `directiveName` is the name looked for.
+- **SpectaQL**: for SDL schemas that use the injected `@spectaql` directive without defining it, the schema is loaded with `assumeValidSDL`, and the CLI warns about items marked `undocumented` and points to the [`@spectaql` hook recipe](https://graphql-markdown.dev/docs/customize/hooks#migrate-spectaqls-spectaql-directive), which hides them and shows the directive's examples. The `spectaqlDirective` settings are honored: `enable: false` skips this, and `directiveName` is the name looked for.
 
-When it finishes, the CLI lists the environment variables, the settings with no equivalent and the command to remove the old tool (none for Redocly).
+When it finishes, the CLI lists the environment variables, the settings with no equivalent, the command to remove the old tool (none for Redocly) and a link to that tool's section of the [migration guide](https://graphql-markdown.dev/docs/guides/migrate).
 
 ## Schema sources
 

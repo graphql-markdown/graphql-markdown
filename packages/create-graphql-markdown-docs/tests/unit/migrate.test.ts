@@ -363,8 +363,12 @@ spectaql:
         expect.stringContaining("Examples from @spectaql"),
       );
       expect(source.warnings).toHaveLength(1);
+      // Both point to the hook recipe that handles them
+      const recipe =
+        "/docs/customize/hooks#migrate-spectaqls-spectaql-directive";
+      expect(source.warnings[0]).toContain(recipe);
+      expect(source.notes.join("\n")).toContain(recipe);
       expect(source.warnings?.[0]).toContain("2 schema item(s)");
-      expect(source.warnings?.[0]).toContain("skipDocDirective");
     });
 
     it("keeps default loading when the directive is defined", async () => {
@@ -1016,6 +1020,9 @@ info:
     expect(rc).not.toContain("secret");
     const outro = String(mocks.prompts.outro.mock.calls.at(-1)?.[0]);
     expect(outro).toContain("Migrated from SpectaQL");
+    expect(outro).toContain(
+      "Migration guide: https://graphql-markdown.dev/docs/guides/migrate#from-spectaql",
+    );
     expect(outro).toContain("GQLMD_HEADER_AUTHORIZATION");
     expect(outro).toContain("remove spectaql");
   });
@@ -1514,6 +1521,7 @@ describe("graphql-docs in a Ruby-only project", () => {
     expect(fs.existsSync(path.join(dir, "package.json"))).toBe(false);
     const outro = String(mocks.prompts.outro.mock.calls.at(-1)?.[0]);
     expect(outro).toContain("Migrated from graphql-docs");
+    expect(outro).toContain("/docs/guides/migrate#from-graphql-docs");
     expect(outro).toContain("bundle remove graphql-docs");
   });
 });

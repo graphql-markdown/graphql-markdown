@@ -10,6 +10,8 @@ import { readTextFile } from "./paths.mjs";
 
 export const SETTINGS_URL = `${DOCS_URL}/docs/reference/settings`;
 export const EXAMPLES_URL = `${DOCS_URL}/docs/guides/examples`;
+/** The hook recipe that hides `undocumented` items and shows the directive's examples. */
+const RECIPE_URL = `${DOCS_URL}/docs/customize/hooks#migrate-spectaqls-spectaql-directive`;
 const MAX_BYTES = 4 * 1024 * 1024;
 const DEFAULT_NAME = "spectaql";
 
@@ -130,12 +132,12 @@ export function scanSpectaqlDirective(projectDir, config, patterns) {
   }
   if (usage.hidden > 0) {
     result.warnings.push(
-      `${usage.hidden} schema item(s) marked \`undocumented\` with @${name} will be published. Mark them with your own directive and list it in \`skipDocDirective\`: ${SETTINGS_URL}#skipdocdirective`,
+      `${usage.hidden} schema item(s) marked \`undocumented\` with @${name} will be published. To hide them, use the @${name} hook recipe: ${RECIPE_URL}`,
     );
   }
   if (usage.examples > 0) {
     result.notes.push(
-      `Examples from @${name} are not shown by default: see ${EXAMPLES_URL}#advanced-options`,
+      `Examples from @${name} are not shown by default. To show them, use the @${name} hook recipe: ${RECIPE_URL}`,
     );
   }
   return result;
