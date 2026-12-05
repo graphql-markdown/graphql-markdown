@@ -251,6 +251,7 @@ export class Renderer {
   private readonly rootLevelPositionManager: CategoryPositionManager;
   private readonly categoryPositionManager: CategoryPositionManager;
   private readonly knownDocPaths = new Set<string>();
+  private readonly indexMetafileDirs = new Set<string>();
 
   /**
    * Creates a new Renderer instance.
@@ -298,6 +299,7 @@ export class Renderer {
 
   /**
    * Generates an index metafile for a category directory if MDX support is available.
+   * The metafile is generated once per directory per run; later calls for the same directory are no-ops.
    *
    * @param dirPath - The directory path where the index should be created
    * @param category - The category name
@@ -317,6 +319,12 @@ export class Renderer {
     category: string,
     options?: CategoryMetafileOptions,
   ): Promise<void> {
+    // registered synchronously so concurrent callers are deduplicated
+    if (this.indexMetafileDirs.has(dirPath)) {
+      return;
+    }
+    this.indexMetafileDirs.add(dirPath);
+
     const defaultOptions: CategoryMetafileOptions = {
       collapsible: true,
       collapsed: true,

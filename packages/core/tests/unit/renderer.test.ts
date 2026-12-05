@@ -2008,7 +2008,7 @@ describe("renderer", () => {
       });
 
       test("maintains consistent positions across multiple calls", async () => {
-        expect.assertions(4);
+        expect.assertions(3);
 
         const mockGenerateIndexMetafile = vi.fn();
         mockGenerateIndexMetafileHook(mockGenerateIndexMetafile);
@@ -2033,11 +2033,11 @@ describe("renderer", () => {
         await renderer.generateIndexMetafile("/output/alpha", "alpha");
         await renderer.generateIndexMetafile("/output/beta", "beta");
 
-        // Second call to same categories
+        // Second call to same categories is deduplicated (once per directory)
         await renderer.generateIndexMetafile("/output/alpha", "alpha");
         await renderer.generateIndexMetafile("/output/beta", "beta");
 
-        // All calls should get the same positions
+        expect(mockGenerateIndexMetafile).toHaveBeenCalledTimes(2);
         expect(mockGenerateIndexMetafile).toHaveBeenNthCalledWith(
           1,
           "/output/alpha",
@@ -2050,18 +2050,34 @@ describe("renderer", () => {
           "beta",
           expect.objectContaining({ sidebarPosition: 2 }),
         );
-        expect(mockGenerateIndexMetafile).toHaveBeenNthCalledWith(
-          3,
-          "/output/alpha",
-          "alpha",
-          expect.objectContaining({ sidebarPosition: 1 }),
-        );
-        expect(mockGenerateIndexMetafile).toHaveBeenNthCalledWith(
-          4,
-          "/output/beta",
-          "beta",
-          expect.objectContaining({ sidebarPosition: 2 }),
-        );
+      });
+
+      test("generates the index metafile once per directory", async () => {
+        expect.assertions(3);
+
+        const mockFn = vi.fn();
+        mockGenerateIndexMetafileHook(mockFn);
+        const renderer = await getRenderer({
+          printer: Printer as unknown as typeof IPrinter,
+          outputDir: "/output",
+          baseURL: baseURL,
+          group: undefined,
+          prettify: false,
+          docOptions: DEFAULT_RENDERER_OPTIONS,
+          mdxExtension: "mdx",
+        });
+
+        await Promise.all([
+          renderer.generateIndexMetafile("/output/same", "same"),
+          renderer.generateIndexMetafile("/output/same", "same"),
+        ]);
+        expect(mockFn).toHaveBeenCalledTimes(1);
+
+        await renderer.generateIndexMetafile("/output/same", "same");
+        expect(mockFn).toHaveBeenCalledTimes(1);
+
+        await renderer.generateIndexMetafile("/output/other", "other");
+        expect(mockFn).toHaveBeenCalledTimes(2);
       });
 
       test("prefixes folder names with order numbers when categorySort is set", async () => {
