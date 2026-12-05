@@ -46,6 +46,12 @@ const needsInstall = (ctx) => {
 /** The single detected tool, once the user confirms importing it; else undefined. */
 async function confirmDetectedSource(ctx) {
   const found = detectSources(ctx.projectDir, ctx.project.packageJson);
+  if (found.length > 1) {
+    prompts.log.info(
+      `Detected ${found.map(sourceLabel).join(", ")} — rerun with --from <tool> to import settings.`,
+    );
+    return undefined;
+  }
   if (found.length !== 1) return undefined;
   const [tool] = found;
   const label = sourceLabel(tool);

@@ -1181,6 +1181,31 @@ info:
     );
   });
 
+  it("names every detected tool and imports none when several are found", async () => {
+    seed({
+      "package.json": JSON.stringify({ devDependencies: { spectaql: "1" } }),
+      "redocly.yaml": "graphql:\n  fieldExpandLevel: 1\n",
+      "README.md": "# Hi\n",
+    });
+    // Later prompts are unmocked; only the detection step matters here.
+    await main([
+      "--dir",
+      dir,
+      "--output",
+      "docs/api",
+      "--framework",
+      "generic",
+    ]).catch(() => {
+      return undefined;
+    });
+    expect(String(mocks.prompts.log.info.mock.calls)).toContain(
+      "Detected SpectaQL, Redocly — rerun with --from <tool> to import settings.",
+    );
+    expect(mocks.prompts.confirm).not.toHaveBeenCalledWith(
+      expect.objectContaining({ message: expect.stringContaining("Import") }),
+    );
+  });
+
   it("never offers to run a detected magidoc.mjs", async () => {
     seed({
       "magidoc.mjs":
