@@ -13,7 +13,6 @@ import { toProjectPath } from "./paths.mjs";
 // The config is only ever parsed as YAML: nothing from the project is run.
 const LABEL = "Redocly";
 const CONFIG_NAME = "redocly.yaml";
-const PACKAGES = ["@redocly/realm", "@redocly/reunite", "@redocly/revel"];
 const SDL = /\.(?:graphql|gql)$/i;
 const SKIPPED = new Set(["node_modules", "dist", "build", ".cache", "@l10n"]);
 const MAX_DEPTH = 6;
@@ -119,7 +118,7 @@ function collectNotes(config, folder) {
  * Reads a Redocly (Realm / Reunite) redocly.yaml. Paths are relative to the
  * folder of the config file.
  */
-export async function readRedocly(projectDir, configPath, packageJson) {
+export async function readRedocly(projectDir, configPath) {
   const file = path.resolve(projectDir, configPath ?? CONFIG_NAME);
   const config = fs.existsSync(file) ? readYaml(file) : undefined;
   if (!config) {
@@ -147,10 +146,6 @@ export async function readRedocly(projectDir, configPath, packageJson) {
       ? config.graphql.info.title
       : undefined);
   const route = schema[0] && path.posix.dirname(schema[0].replace(/^\.\//, ""));
-  const pkg = PACKAGES.find(
-    (name) =>
-      packageJson?.dependencies?.[name] ?? packageJson?.devDependencies?.[name],
-  );
 
   return {
     tool: "redocly",
@@ -159,7 +154,6 @@ export async function readRedocly(projectDir, configPath, packageJson) {
     ...(schema.length === 0 && {
       schemaHint: `No GraphQL schema found for ${LABEL} (no .graphql apis root or .graphql file) — pass --schema.`,
     }),
-    ...(pkg && { package: pkg }),
     ...(title && { title }),
     ...(route && route !== "." && { outputHint: route }),
     notes: collectNotes(config, folder),

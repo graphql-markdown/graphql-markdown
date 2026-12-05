@@ -65,8 +65,8 @@ const TOOLS = {
   },
   redocly: {
     label: "Redocly",
-    // The package is whichever of @redocly/realm|reunite|revel the project
-    // lists (reported by the reader); without one there is nothing to remove.
+    // No package or removeCommand: Redocly usually hosts other docs too, so
+    // no removal is suggested.
     detect: (dir) => hasGraphql(readYaml(path.join(dir, "redocly.yaml"))),
     read: readRedocly,
   },
@@ -91,7 +91,7 @@ export const runCodeWarning = (tool) =>
 const removeCommandOf = (source, packageManager) => {
   const tool = TOOLS[source.tool];
   if (tool.removeCommand) return tool.removeCommand;
-  const name = source.package ?? tool.package;
+  const name = tool.package;
   return name ? `${packageManager} remove ${name}` : undefined;
 };
 

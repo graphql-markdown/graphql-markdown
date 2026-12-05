@@ -1252,6 +1252,7 @@ describe("redocly end to end", () => {
     expect(read(".graphqlrc")).toContain("schema: './apis/schema.graphql'");
     const outro = String(mocks.prompts.outro.mock.calls.at(-1)?.[0]);
     expect(outro).toContain("Migrated from Redocly");
-    expect(outro).toContain("remove @redocly/realm");
+    expect(outro).not.toContain("Remove Redocly");
+    expect(outro).not.toContain("@redocly/realm");
   });
 });
