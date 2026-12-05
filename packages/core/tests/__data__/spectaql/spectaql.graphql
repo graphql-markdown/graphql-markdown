@@ -1,0 +1,14 @@
+"""
+Definitions SpectaQL adds at build time. Listed in `schema` after your own files.
+"""
+directive @spectaql(
+  options: [SpectaQLOption]
+) on SCHEMA | SCALAR | OBJECT | FIELD_DEFINITION | ARGUMENT_DEFINITION | INTERFACE | UNION | ENUM | ENUM_VALUE | INPUT_OBJECT | INPUT_FIELD_DEFINITION
+
+input SpectaQLOption @gqlmdHidden {
+  key: String!
+  value: String!
+}
+
+"Marker added by `spectaql.mjs` to items tagged as undocumented."
+directive @gqlmdHidden on SCHEMA | SCALAR | OBJECT | FIELD_DEFINITION | ARGUMENT_DEFINITION | INTERFACE | UNION | ENUM | ENUM_VALUE | INPUT_OBJECT | INPUT_FIELD_DEFINITION
