@@ -6,7 +6,7 @@ import {
   defaultSchemaLine,
   isRemoteSchemaSource,
 } from "../schema.mjs";
-import { envReferenceName } from "../migrate/headers.mjs";
+import { envReferenceName } from "../migrate/env-reference.mjs";
 import { findIndentedLine } from "../rewrites/lines.mjs";
 
 /**
