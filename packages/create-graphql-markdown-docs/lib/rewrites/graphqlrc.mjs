@@ -14,10 +14,10 @@ function renderOption(indent, key, value) {
   if (value !== null && typeof value === "object") {
     return [
       `\n${indent}${formatKey(key)}:`,
-      ...Object.entries(value).map(
-        ([name, nested]) =>
-          `\n${indent}${INDENT_STEP}${formatKey(name)}: ${formatScalar(nested, `${key}.${name}`)}`,
-      ),
+      ...Object.entries(value).map(([name, nested]) => {
+        const path = `${key}.${name}`;
+        return `\n${indent}${INDENT_STEP}${formatKey(name)}: ${formatScalar(nested, path)}`;
+      }),
     ];
   }
   return [`\n${indent}${formatKey(key)}: ${formatScalar(value, key)}`];
