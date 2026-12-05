@@ -53,6 +53,8 @@ export interface TelemetryPayload {
   unknownKeys?: number;
   /** Create target preset (create events). */
   target?: string;
+  /** Docs generator migrated from via `--from` (create events). */
+  from?: string;
   /** Create mode (create events). */
   mode?: "scaffold" | "wire";
   /** Pages generated (generate events). */

@@ -77,6 +77,7 @@ One event is sent for each distinct configuration, at most once per process. The
 | `loader`                    | Kind of schema pointer: `url`, `git`, `github`, `file-sdl`, `file-json`, `code-file` (`.ts`, `.tsx`, `.js`, `.vue`, `.svelte`, `.astro`…), `glob`, `inline-sdl` or `unknown`. Several pointers of one kind give that single kind; mixed kinds give a list of distinct kinds. |
 | `config`, `cli`             | The settings used, from the config sources and from CLI flags, with custom values masked.                                                                                                                                                                                    |
 | `target`, `mode`            | `create_scaffold` and `create_wire` events only: the framework preset and the scaffolder mode.                                                                                                                                                                               |
+| `from`                      | `create_scaffold` and `create_wire` events only: the tool given to `--from` (`spectaql` or `magidoc`). Not sent without `--from`.                                                                                                                                            |
 
 ### Generate event
 

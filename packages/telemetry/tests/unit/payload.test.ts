@@ -170,6 +170,11 @@ describe("buildPayload", () => {
     }
   });
 
+  test("from is copied into the payload only when given", () => {
+    expect(buildPayload({ ...base, from: "spectaql" }).from).toBe("spectaql");
+    expect(buildPayload({ ...base })).not.toHaveProperty("from");
+  });
+
   test("firstRun only when no state existed", () => {
     expect(buildPayload({ ...base }).firstRun).toBe(false);
     expect(buildPayload({ ...base, noStateBefore: false }).firstRun).toBe(

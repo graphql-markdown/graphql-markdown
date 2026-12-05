@@ -24,6 +24,8 @@ export interface PayloadInput {
   cli?: CliOptions;
   /** Create events only. */
   target?: string;
+  /** Create events only: the docs generator migrated from (--from). */
+  from?: string;
   mode?: "scaffold" | "wire";
   /** Generate events only. */
   pages?: number;
@@ -154,6 +156,9 @@ export const buildPayload = (input: PayloadInput): TelemetryPayload => {
   }
   if (input.target !== undefined) {
     payload.target = input.target;
+  }
+  if (input.from !== undefined) {
+    payload.from = input.from;
   }
   if (input.mode !== undefined) {
     payload.mode = input.mode;
