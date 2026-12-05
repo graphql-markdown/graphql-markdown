@@ -26,8 +26,12 @@ import {
   moveIntoPlace,
   packageRoot,
 } from "./project.mjs";
-import { TOOL_IDS, parseFromFlag } from "./migrate/index.mjs";
-import { applySourceSettings, readSourceOrFail } from "./migrate/apply.mjs";
+import { TOOL_IDS } from "./migrate/index.mjs";
+import {
+  applySourceSettings,
+  parseFromFlagOrFail,
+  readSourceOrFail,
+} from "./migrate/apply.mjs";
 import {
   EXAMPLE_SCHEMA_REF,
   detectLoader,
@@ -306,12 +310,7 @@ async function resolveTarget(ctx) {
  */
 async function readFromSource(ctx) {
   const { args } = ctx;
-  let request;
-  try {
-    request = parseFromFlag(args.from);
-  } catch (error) {
-    fail(error.message);
-  }
+  const request = parseFromFlagOrFail(args.from);
   ctx.source = await readSourceOrFail(
     request.tool,
     process.cwd(),

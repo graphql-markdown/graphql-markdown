@@ -4,7 +4,7 @@ import * as prompts from "@clack/prompts";
 
 import { CliExit, fail } from "../helpers.mjs";
 import { skippedHeadersWarning, toEnvHeaders } from "./headers.mjs";
-import { readSource, runCodeWarning } from "./index.mjs";
+import { parseFromFlag, readSource, runCodeWarning } from "./index.mjs";
 
 /** What was left out because --schema replaces the migrated schema source. */
 function replacedWarning(source) {
@@ -94,6 +94,15 @@ async function confirmRunsCode(tool, args) {
   if (answer !== true) {
     prompts.cancel("Setup cancelled.");
     throw new CliExit(1);
+  }
+}
+
+/** Parses the --from value into { tool, configPath }, exiting on a bad value. */
+export function parseFromFlagOrFail(value) {
+  try {
+    return parseFromFlag(value);
+  } catch (error) {
+    fail(error.message);
   }
 }
 

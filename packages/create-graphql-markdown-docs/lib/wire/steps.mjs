@@ -14,11 +14,14 @@ import {
   unlessCancelled,
   validateSchemaSource,
 } from "../helpers.mjs";
-import { applySourceSettings, readSourceOrFail } from "../migrate/apply.mjs";
+import {
+  applySourceSettings,
+  parseFromFlagOrFail,
+  readSourceOrFail,
+} from "../migrate/apply.mjs";
 import {
   detectSources,
   formatMigration,
-  parseFromFlag,
   runCodeWarning,
   sourceLabel,
 } from "../migrate/index.mjs";
@@ -74,13 +77,7 @@ async function confirmDetectedSource(ctx) {
 /** The tool to read: --from, or a detected one the user confirms. */
 async function requestedSource(ctx) {
   const { args } = ctx;
-  if (args.from) {
-    try {
-      return parseFromFlag(args.from);
-    } catch (error) {
-      fail(error.message);
-    }
-  }
+  if (args.from) return parseFromFlagOrFail(args.from);
   if (args.yes || args.schema) return undefined;
   return confirmDetectedSource(ctx);
 }
