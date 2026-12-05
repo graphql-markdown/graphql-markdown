@@ -52,7 +52,7 @@ To see the output first, browse the [live demos](/docs/try-it) for each framewor
 - [Categories](/docs/guides/group-by-directive): group types and operations with directives.
 - [Namespaced operations](/docs/guides/namespaced-operations): nested query, mutation, and subscription objects.
 - [Custom root types](/docs/guides/custom-root-types): your own names for Query, Mutation, and Subscription.
-- [Migration](/docs/guides/migrate): import the schema settings of SpectaQL, Magidoc, Redocly or graphql-docs in one command.
+- [Migration](/docs/guides/migrate): import the schema settings of SpectaQL or Magidoc in one command.
 
 ### Customize
 
