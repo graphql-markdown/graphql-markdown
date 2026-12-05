@@ -461,7 +461,7 @@ How it works:
 - `afterConfigBuildHook` adds the marker to `skipDocDirective`, and sets `printTypeOptions.exampleSection` with a parser function. A `.graphqlrc` can't hold a function, so the hook sets it.
 - `afterLoadSchemaHook` walks the schema and adds the marker to every item with `undocumented: "true"`. It changes the loaded schema in place, because a hook can't replace it. Core skips items with the marker as for any `skipDocDirective` directive.
 - `beforeRenderTypeEntitiesHook` skips the pages of `@spectaql` and `@gqlmdHidden`. `SpectaQLOption` is hidden by the marker.
-- The directive definitions in `spectaql.graphql` keep the schema valid, so you don't need `assumeValidSDL`. If your schema already defines `@spectaql`, remove that line from the sidecar file.
+- The directive definitions in `spectaql.graphql` keep the schema valid, so you don't need `assumeValidSDL`. If `--from spectaql` set it in your `.graphqlrc`, you can remove it. If your schema already defines `@spectaql`, remove that line from the sidecar file.
 - If you changed `directiveName` or `optionsTypeName` in SpectaQL's `spectaqlDirective` settings, use the same names in the sidecar file, in the hook (`"spectaql"`), and in `exampleSection.directive`.
 
 What it does not cover:
