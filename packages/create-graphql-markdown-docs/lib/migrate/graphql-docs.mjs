@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { refResolver } from "./paths.mjs";
+import { configNotFound, refResolver } from "./paths.mjs";
 import {
   commandArgs,
   firstPositional,
@@ -117,27 +117,21 @@ function fromRakeArgs(text) {
   return { schema: args?.[0] || undefined, output: args?.[1] || undefined };
 }
 
+/** A shell/env assignment, or the same variable set in Ruby via `ENV[...]`. */
+const envOrRuby = (text, name) =>
+  envValue(text, name) ??
+  rubyValue(text, String.raw`ENV\[["']${name}["']\]\s*=\s*(${JOINED})`);
+
 /** Form 4: `GRAPHQL_SCHEMA_FILE=x` and `ENV["GRAPHQL_SCHEMA_FILE"] = "x"`. */
 const fromEnv = (text) => ({
-  schema:
-    envValue(text, "GRAPHQL_SCHEMA_FILE") ??
-    rubyValue(
-      text,
-      String.raw`ENV\[["']GRAPHQL_SCHEMA_FILE["']\]\s*=\s*(${JOINED})`,
-    ),
-  output:
-    envValue(text, "GRAPHQL_OUTPUT_DIR") ??
-    rubyValue(
-      text,
-      String.raw`ENV\[["']GRAPHQL_OUTPUT_DIR["']\]\s*=\s*(${JOINED})`,
-    ),
+  schema: envOrRuby(text, "GRAPHQL_SCHEMA_FILE"),
+  output: envOrRuby(text, "GRAPHQL_OUTPUT_DIR"),
 });
 
 /** Form 5: `graphql-docs x` on a command line. */
 function fromCli(text) {
   for (const raw of text.split(/\r?\n/)) {
-    const line = raw.replace(/^\s*#.*$/, "").trim();
-    const args = commandArgs(tokenize(line), BINARY);
+    const args = commandArgs(tokenize(raw.trim()), BINARY);
     const schema = firstPositional(args ?? [], VALUE_FLAGS);
     if (schema) return { schema, output: flagValues(args, OUTPUT_FLAGS)[0] };
   }
@@ -166,34 +160,20 @@ export function stripComments(text) {
 
 /** A line without its trailing comment. */
 function stripLineComment(line) {
-  let quote = null;
   let i = 0;
   while (i < line.length) {
     const char = line[i];
-    // An escaped character inside a string is skipped with its backslash.
-    let step = 1;
-    if (quote) {
-      if (char === "\\") step = 2;
-      else if (char === quote) quote = null;
-    } else if (char === '"' || char === "'") {
-      quote = char;
-    } else if (char === "#" && line[i + 1] !== "{") {
-      return line.slice(0, i);
-    }
-    i += step;
+    if (char === '"' || char === "'") i = skipString(line, i);
+    else if (char === "#" && line[i + 1] !== "{") return line.slice(0, i);
+    else i += 1;
   }
   return line;
 }
 
-/** First value of a key over every form, in form order, then file order. */
-function firstOf(key, texts) {
-  for (const form of FORMS) {
-    for (const text of texts) {
-      const value = form(text)[key];
-      if (value) return value;
-    }
-  }
-  return undefined;
+/** The first value of each key over every form, in form order, then file order. */
+function firstOf(keys, texts) {
+  const found = FORMS.flatMap((form) => texts.map((text) => form(text)));
+  return keys.map((key) => found.find((result) => result[key])?.[key]);
 }
 
 const RUBY_CLASS =
@@ -261,8 +241,11 @@ function candidateFiles(projectDir, configPath) {
 export async function readGraphqlDocs(projectDir, configPath, packageJson) {
   const files = candidateFiles(projectDir, configPath);
   if (configPath && !fs.existsSync(files[0])) {
-    throw new Error(
-      `${LABEL} file not found: ${files[0]} — pass --from graphql-docs:<file that calls it>.`,
+    throw configNotFound(
+      LABEL,
+      files[0],
+      configPath,
+      "--from graphql-docs:<file that calls it>",
     );
   }
   const scripts = Object.values(packageJson?.scripts ?? {}).filter(
@@ -273,8 +256,7 @@ export async function readGraphqlDocs(projectDir, configPath, packageJson) {
     .map((text) => stripComments(text));
   const toRef = refResolver(projectDir);
 
-  const schema = firstOf("schema", texts);
-  const output = firstOf("output", texts);
+  const [schema, output] = firstOf(["schema", "output"], texts);
   const className = RUBY_CLASS.exec(texts.join("\n"))?.[1];
   const hint = className
     ? `${LABEL} builds from the Ruby schema class ${className} — dump it to SDL first (graphql-ruby: rake graphql:schema:idl, or ${className}.to_definition) and pass --schema <file>.`

@@ -795,7 +795,7 @@ GraphQLDocs.build(filename: "s.graphql")\n`,
     expect(explicit.schema).toEqual(["./s.graphql"]);
     expect(explicit.notes).toHaveLength(4);
     await expect(readSource("graphql-docs", dir, "missing.rb")).rejects.toThrow(
-      /file not found/,
+      /config not found/,
     );
   });
 });
@@ -1109,7 +1109,7 @@ info:
     ).rejects.toThrow(/config not found: .*nope\/redocly\.yaml/);
     await expect(
       readSource("graphql-docs", dir, "nope/Rakefile"),
-    ).rejects.toThrow(/file not found: .*nope\/Rakefile/);
+    ).rejects.toThrow(/config not found: .*nope\/Rakefile/);
   });
 
   it("wire mode drops imported headers when --schema replaces the source", async () => {
