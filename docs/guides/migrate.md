@@ -158,6 +158,8 @@ GraphQL-Markdown then ignores the directive. Check two things:
 
 The scaffolder follows the `spectaqlDirective` settings of your config: it skips this check when `enable` is `false`, and looks for your `directiveName` instead of `spectaql`.
 
+To hide `undocumented` items and show `example` values without editing your schema, use the [`@spectaql` hook recipe](/docs/customize/hooks#migrate-spectaqls-spectaql-directive).
+
 ### Convert a SpectaQL config by hand
 
 This SpectaQL config:
