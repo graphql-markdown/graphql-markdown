@@ -120,7 +120,6 @@ export function validateOutput(projectDir, output) {
  * @param {string | null} [inputs.linkRoot] `null` omits linkRoot from the config.
  * @param {string} [inputs.siteBase]
  * @param {string} [inputs.formatter]
- * @param {Record<string, string>} [inputs.headers] Request headers for the loader (values should be `${VAR}` references).
  * @returns {object}
  */
 export function buildGraphqlrc({
@@ -131,7 +130,6 @@ export function buildGraphqlrc({
   linkRoot,
   siteBase,
   formatter,
-  headers,
 }) {
   const { rootPath, baseURL } = splitOutput(descriptor, output);
   const resolvedLinkRoot =
@@ -142,14 +140,13 @@ export function buildGraphqlrc({
 
   const { options, tokenEnvVar } = loader;
   const loaders =
-    !options && !tokenEnvVar && !headers
+    !options && !tokenEnvVar
       ? { [loader.className]: loader.package }
       : {
           [loader.className]: {
             module: loader.package,
             options: {
               ...options,
-              ...(headers && { headers }),
               ...(tokenEnvVar && { token: "${" + tokenEnvVar + "}" }),
             },
           },

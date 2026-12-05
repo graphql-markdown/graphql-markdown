@@ -14,7 +14,7 @@ import {
   unlessCancelled,
   validateSchemaSource,
 } from "../helpers.mjs";
-import { migratedLoaderSettings, readSourceOrFail } from "../migrate/apply.mjs";
+import { applySourceSettings, readSourceOrFail } from "../migrate/apply.mjs";
 import {
   detectSources,
   formatMigration,
@@ -219,24 +219,6 @@ async function resolveWireSchema(ctx) {
   applySourceSettings(ctx);
 }
 
-/** Merges the migrated loader options and headers into ctx.loader (an explicit --schema replaces the source, so nothing is imported). */
-function applySourceSettings(ctx) {
-  const { options, headers, envVars, warnings } = migratedLoaderSettings(
-    ctx.source,
-    ctx.loader,
-    { schemaOverride: Boolean(ctx.args.schema?.trim()) },
-  );
-  for (const warning of warnings) prompts.log.warn(warning);
-  if (options) {
-    ctx.loader = {
-      ...ctx.loader,
-      options: { ...ctx.loader.options, ...options },
-    };
-  }
-  if (headers) ctx.loaderHeaders = headers;
-  if (envVars.length > 0) ctx.envVars = envVars;
-}
-
 async function resolveWireOutput(ctx) {
   const { args, projectDir, descriptor } = ctx;
   let output = args.output;
@@ -343,7 +325,6 @@ async function writePlan(ctx) {
       linkRoot: ctx.linkRoot,
       siteBase: ctx.siteBase,
       formatter: args.formatter,
-      headers: ctx.loaderHeaders,
     },
     project,
     { scriptName: ctx.scriptName },

@@ -27,7 +27,7 @@ import {
   packageRoot,
 } from "./project.mjs";
 import { TOOL_IDS, parseFromFlag } from "./migrate/index.mjs";
-import { migratedLoaderSettings, readSourceOrFail } from "./migrate/apply.mjs";
+import { applySourceSettings, readSourceOrFail } from "./migrate/apply.mjs";
 import {
   EXAMPLE_SCHEMA_REF,
   detectLoader,
@@ -346,24 +346,6 @@ function singleSourceSchema({ label, schema }) {
     );
   }
   return expandGlob(label, schema[0]);
-}
-
-/** Merges the migrated loader options and headers into ctx.loader (an explicit --schema replaces the source, so nothing is imported). */
-function applySourceSettings(ctx) {
-  const { source, loader, args } = ctx;
-  const { options, headers, envVars, warnings } = migratedLoaderSettings(
-    source,
-    loader,
-    { schemaOverride: Boolean(args.schema) },
-  );
-  for (const warning of warnings) prompts.log.warn(warning);
-  if (options || headers) {
-    ctx.loader = {
-      ...loader,
-      options: { ...loader.options, ...options, ...(headers && { headers }) },
-    };
-  }
-  if (envVars.length > 0) ctx.envVars = envVars;
 }
 
 /** Resolves the custom schema source, or undefined to use the bundled example. */

@@ -960,9 +960,14 @@ describe("buildGraphqlrc with migrated settings", () => {
     const cfg = buildGraphqlrc({
       descriptor: fw.generic,
       schema: [url, "./other.graphql"],
-      loader: detectLoader(url),
+      loader: {
+        ...detectLoader(url),
+        options: {
+          ...detectLoader(url).options,
+          headers: { Authorization: "${GQLMD_HEADER_AUTHORIZATION}" },
+        },
+      },
       output: "docs/api",
-      headers: { Authorization: "${GQLMD_HEADER_AUTHORIZATION}" },
     });
     expect(cfg.schema).toEqual([url, "./other.graphql"]);
     expect(cfg.extensions["graphql-markdown"].loaders.UrlLoader).toEqual({

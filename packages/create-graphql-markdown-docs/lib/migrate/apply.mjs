@@ -54,6 +54,31 @@ export function migratedLoaderSettings(
   return { ...result, headers: converted.headers, envVars: converted.envVars };
 }
 
+/**
+ * Merges the migrated loader options and headers into ctx.loader, records the
+ * env vars the headers need and logs the warnings. An explicit --schema
+ * replaces the source, so nothing is imported then.
+ */
+export function applySourceSettings(ctx) {
+  const { options, headers, envVars, warnings } = migratedLoaderSettings(
+    ctx.source,
+    ctx.loader,
+    { schemaOverride: Boolean(ctx.args.schema?.trim()) },
+  );
+  for (const warning of warnings) prompts.log.warn(warning);
+  if (options || headers) {
+    ctx.loader = {
+      ...ctx.loader,
+      options: {
+        ...ctx.loader.options,
+        ...options,
+        ...(headers && { headers }),
+      },
+    };
+  }
+  if (envVars.length > 0) ctx.envVars = envVars;
+}
+
 /** Warns before running a config that is code; asks first unless --yes. */
 async function confirmRunsCode(tool, args) {
   const warning = runCodeWarning(tool);
