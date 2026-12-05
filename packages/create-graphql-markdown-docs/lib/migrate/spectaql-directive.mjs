@@ -4,6 +4,7 @@ import path from "node:path";
 import { Kind, parse, visit } from "graphql";
 
 import { isGlob } from "../schema.mjs";
+import { readTextFile } from "./paths.mjs";
 
 const SETTINGS_URL = "https://graphql-markdown.dev/docs/reference/settings";
 const EXAMPLES_URL = "https://graphql-markdown.dev/docs/guides/examples";
@@ -37,14 +38,11 @@ function readSources(projectDir, patterns) {
   let total = 0;
   const texts = [];
   for (const file of expandFiles(projectDir, patterns)) {
-    try {
-      const text = fs.readFileSync(file, "utf8");
-      total += text.length;
-      if (total > MAX_BYTES) break;
-      texts.push(text);
-    } catch {
-      // unreadable file: skipped
-    }
+    const text = readTextFile(file, MAX_BYTES);
+    if (text === undefined) continue; // unreadable or too large: skipped
+    total += text.length;
+    if (total > MAX_BYTES) break;
+    texts.push(text);
   }
   return texts;
 }

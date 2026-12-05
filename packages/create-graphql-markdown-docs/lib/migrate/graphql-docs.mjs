@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { configNotFound, refResolver } from "./paths.mjs";
+import { configNotFound, readTextFile, refResolver } from "./paths.mjs";
 import {
   commandArgs,
   firstPositional,
@@ -199,18 +199,6 @@ const NOTES = [
 const collectNotes = (text) =>
   NOTES.filter(([pattern]) => pattern.test(text)).map(([, note]) => note);
 
-/** Text of a file, or undefined when missing, too large or binary. */
-function readText(file) {
-  try {
-    const stat = fs.statSync(file);
-    if (!stat.isFile() || stat.size > MAX_BYTES) return undefined;
-    const text = fs.readFileSync(file, "utf8");
-    return text.includes("\0") ? undefined : text;
-  } catch {
-    return undefined;
-  }
-}
-
 const filesIn = (dir, filter) =>
   fs.existsSync(dir)
     ? fs
@@ -251,7 +239,10 @@ export async function readGraphqlDocs(projectDir, configPath, packageJson) {
   const scripts = Object.values(packageJson?.scripts ?? {}).filter(
     (command) => typeof command === "string",
   );
-  const texts = [...files.map(readText), ...scripts]
+  const texts = [
+    ...files.map((file) => readTextFile(file, MAX_BYTES)),
+    ...scripts,
+  ]
     .filter((text) => text !== undefined)
     .map((text) => stripComments(text));
   const toRef = refResolver(projectDir);

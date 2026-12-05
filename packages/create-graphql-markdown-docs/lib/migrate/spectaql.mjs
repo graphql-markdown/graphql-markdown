@@ -4,7 +4,12 @@ import path from "node:path";
 import { parse } from "yaml";
 
 import { stringHeaders } from "./headers.mjs";
-import { configNotFound, notesFor, refResolver } from "./paths.mjs";
+import {
+  configNotFound,
+  notesFor,
+  readTextFile,
+  refResolver,
+} from "./paths.mjs";
 import { scanSpectaqlDirective } from "./spectaql-directive.mjs";
 import {
   findInvocation,
@@ -76,7 +81,7 @@ const VALUE_FLAGS = [
 ];
 const VARIADIC_FLAGS = ["--schema-file"];
 
-const readText = (file) => fs.readFileSync(file, "utf8");
+const MAX_BYTES = 4 * 1024 * 1024;
 
 /** Finds the config file: explicit, from a package.json script, or by name. */
 function findConfig(projectDir, configPath, args) {
@@ -85,15 +90,19 @@ function findConfig(projectDir, configPath, args) {
     flagValues(args, CONFIG_FLAGS)[0] ??
     firstPositional(args, VALUE_FLAGS, VARIADIC_FLAGS);
   if (fromScript) return path.resolve(projectDir, fromScript);
-  return NAMES.map((name) => path.join(projectDir, name)).find(
-    (file) => fs.existsSync(file) && /^introspection\s*:/m.test(readText(file)),
+  return NAMES.map((name) => path.join(projectDir, name)).find((file) =>
+    /^introspection\s*:/m.test(readTextFile(file, MAX_BYTES) ?? ""),
   );
 }
 
-/** The config file to read; throws when it is missing. */
-function requireConfig(projectDir, configPath, args) {
+/** The config file and its text; throws when it is missing or unreadable. */
+function readConfig(projectDir, configPath, args) {
   const file = findConfig(projectDir, configPath, args);
-  if (file && fs.existsSync(file)) return file;
+  const text = file === undefined ? undefined : readTextFile(file, MAX_BYTES);
+  if (text !== undefined) return { file, text };
+  if (file && fs.existsSync(file)) {
+    throw new Error(`${LABEL} config is not a text file under 4 MB: ${file}`);
+  }
   throw configNotFound(
     LABEL,
     file,
@@ -136,9 +145,8 @@ function collectNotes(config, text) {
  */
 export async function readSpectaql(projectDir, configPath, packageJson) {
   const args = findInvocation(packageJson, BINARY) ?? [];
-  const file = requireConfig(projectDir, configPath, args);
+  const { file, text } = readConfig(projectDir, configPath, args);
   const rel = path.relative(projectDir, file) || file;
-  const text = readText(file);
   const config = parse(text) ?? {};
   const toRef = refResolver(projectDir);
 

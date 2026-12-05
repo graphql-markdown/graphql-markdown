@@ -4,8 +4,11 @@ import path from "node:path";
 import { readGraphqlDocs } from "./graphql-docs.mjs";
 import { readMagidoc } from "./magidoc.mjs";
 import { hasGraphql, readRedocly, readYaml } from "./redocly.mjs";
+import { readTextFile } from "./paths.mjs";
 import { readSpectaql } from "./spectaql.mjs";
 import { findInvocation } from "./scripts.mjs";
+
+const MAX_MANIFEST_BYTES = 1024 * 1024;
 
 const hasDep = (packageJson, name) =>
   Boolean(
@@ -14,13 +17,8 @@ const hasDep = (packageJson, name) =>
 
 /** Whether a Ruby project lists the graphql-docs gem. */
 function hasGraphqlDocsGem(dir) {
-  const read = (name) => {
-    try {
-      return fs.readFileSync(path.join(dir, name), "utf8");
-    } catch {
-      return "";
-    }
-  };
+  const read = (name) =>
+    readTextFile(path.join(dir, name), MAX_MANIFEST_BYTES) ?? "";
   // Line by line on trimmed lines: anchored patterns, no backtracking.
   const lines = (file) =>
     read(file)

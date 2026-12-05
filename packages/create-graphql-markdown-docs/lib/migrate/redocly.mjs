@@ -8,7 +8,12 @@ import {
 } from "graphql";
 import { parse } from "yaml";
 
-import { configNotFound, notesFor, refResolver } from "./paths.mjs";
+import {
+  configNotFound,
+  notesFor,
+  readTextFile,
+  refResolver,
+} from "./paths.mjs";
 
 // The config is only ever parsed as YAML: nothing from the project is run.
 const LABEL = "Redocly";
@@ -16,7 +21,7 @@ const CONFIG_NAME = "redocly.yaml";
 const SDL = /\.(?:graphql|gql)$/i;
 const SKIPPED = new Set(["node_modules", "dist", "build", ".cache", "@l10n"]);
 const MAX_DEPTH = 6;
-const MAX_SCHEMA_BYTES = 4 * 1024 * 1024;
+const MAX_BYTES = 4 * 1024 * 1024;
 
 const isObject = (value) =>
   value !== null && typeof value === "object" && !Array.isArray(value);
@@ -45,8 +50,10 @@ export const hasGraphql = (config) =>
 
 /** Parses a YAML file, or undefined when missing or invalid. */
 export function readYaml(file) {
+  const text = readTextFile(file, MAX_BYTES);
+  if (text === undefined) return undefined;
   try {
-    const config = parse(fs.readFileSync(file, "utf8"));
+    const config = parse(text);
     return isObject(config) ? config : {};
   } catch {
     return undefined;
@@ -75,11 +82,10 @@ function walk(dir, depth = 0) {
 
 /** Whether a file defines schema (types or extensions), not only operations. */
 function definesSchema(file) {
+  const text = readTextFile(file, MAX_BYTES);
+  if (text === undefined) return false;
   try {
-    if (fs.statSync(file).size > MAX_SCHEMA_BYTES) return false;
-    const { definitions } = parseGraphql(fs.readFileSync(file, "utf8"), {
-      noLocation: true,
-    });
+    const { definitions } = parseGraphql(text, { noLocation: true });
     return definitions.some(
       (def) =>
         isTypeSystemDefinitionNode(def) || isTypeSystemExtensionNode(def),

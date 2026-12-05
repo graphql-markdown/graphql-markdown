@@ -1,3 +1,5 @@
+import fs from "node:fs";
+
 import { toSchemaRef } from "../target.mjs";
 
 /**
@@ -11,6 +13,24 @@ export const refResolver =
   (projectDir, fromDir = projectDir) =>
   (value) =>
     toSchemaRef(value, projectDir, fromDir);
+
+/**
+ * Text of a file, or undefined when it is missing, not a file, larger than
+ * `maxBytes`, unreadable or binary.
+ * @param {string} file
+ * @param {number} maxBytes
+ * @returns {string | undefined}
+ */
+export function readTextFile(file, maxBytes) {
+  try {
+    const stat = fs.statSync(file);
+    if (!stat.isFile() || stat.size > maxBytes) return undefined;
+    const text = fs.readFileSync(file, "utf8");
+    return text.includes("\0") ? undefined : text;
+  } catch {
+    return undefined;
+  }
+}
 
 /**
  * The notes of the `[applies, note]` rows that apply.
