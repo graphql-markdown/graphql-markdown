@@ -6,6 +6,9 @@ import { CliExit, fail } from "../helpers.mjs";
 import { skippedHeadersWarning, toEnvHeaders } from "./headers.mjs";
 import { parseFromFlag, readSource, runCodeWarning } from "./index.mjs";
 
+/** Whether an explicit --schema replaces the migrated schema source. */
+export const hasSchemaOverride = (args) => Boolean(args.schema?.trim());
+
 /** What was left out because --schema replaces the migrated schema source. */
 function replacedWarning(source) {
   const parts = [
@@ -63,7 +66,7 @@ export function applySourceSettings(ctx) {
   const { options, headers, envVars, warnings } = migratedLoaderSettings(
     ctx.source,
     ctx.loader,
-    { schemaOverride: Boolean(ctx.args.schema?.trim()) },
+    { schemaOverride: hasSchemaOverride(ctx.args) },
   );
   for (const warning of warnings) prompts.log.warn(warning);
   if (options || headers) {
@@ -120,7 +123,7 @@ export async function readSourceOrFail(tool, projectDir, configPath, args) {
       projectDir,
       configPath && path.resolve(process.cwd(), configPath),
       {
-        schemaOverride: Boolean(args.schema),
+        schemaOverride: hasSchemaOverride(args),
       },
     );
   } catch (error) {

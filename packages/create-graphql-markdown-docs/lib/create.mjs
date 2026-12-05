@@ -29,6 +29,7 @@ import {
 import { TOOL_IDS } from "./migrate/index.mjs";
 import {
   applySourceSettings,
+  hasSchemaOverride,
   parseFromFlagOrFail,
   readSourceOrFail,
 } from "./migrate/apply.mjs";
@@ -349,13 +350,8 @@ function singleSourceSchema({ label, schema }) {
 
 /** Resolves the custom schema source, or undefined to use the bundled example. */
 async function resolveSchemaPath(args, fromSchema) {
-  if (fromSchema) {
-    const problem = validateSchemaSource(fromSchema);
-    if (problem) fail(problem);
-    return fromSchema;
-  }
-  if (args.schema) {
-    const source = args.schema.trim();
+  const source = fromSchema ?? args.schema?.trim();
+  if (source) {
     const problem = validateSchemaSource(source);
     if (problem) fail(problem);
     return source;
@@ -540,7 +536,7 @@ const SCAFFOLD_STEPS = [
     async run(ctx) {
       if (ctx.args.from) await readFromSource(ctx);
       const fromSchema =
-        ctx.source && !ctx.args.schema
+        ctx.source && !hasSchemaOverride(ctx.args)
           ? singleSourceSchema(ctx.source)
           : undefined;
       ctx.schemaPath = await resolveSchemaPath(ctx.args, fromSchema);
@@ -553,7 +549,7 @@ const SCAFFOLD_STEPS = [
       ctx.loader = await resolveLoader(ctx.schemaPath, {
         assumeValidSDL:
           Boolean(ctx.source?.loaderOptions?.assumeValidSDL) &&
-          !ctx.args.schema,
+          !hasSchemaOverride(ctx.args),
       });
       applySourceSettings(ctx);
     },

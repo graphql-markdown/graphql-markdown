@@ -16,6 +16,7 @@ import {
 } from "../helpers.mjs";
 import {
   applySourceSettings,
+  hasSchemaOverride,
   parseFromFlagOrFail,
   readSourceOrFail,
 } from "../migrate/apply.mjs";
@@ -78,7 +79,7 @@ async function confirmDetectedSource(ctx) {
 async function requestedSource(ctx) {
   const { args } = ctx;
   if (args.from) return parseFromFlagOrFail(args.from);
-  if (args.yes || args.schema) return undefined;
+  if (args.yes || hasSchemaOverride(args)) return undefined;
   return confirmDetectedSource(ctx);
 }
 
@@ -98,7 +99,7 @@ async function resolveSource(ctx) {
 /** Flags that --yes needs because their value cannot be guessed. */
 function missingFlags({ args, source, detected }) {
   return [
-    !args.schema && !source && "--schema",
+    !hasSchemaOverride(args) && !source && "--schema",
     !args.output && "--output",
     !args.framework && detected.length !== 1 && "--framework",
   ].filter(Boolean);
