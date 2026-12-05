@@ -115,7 +115,10 @@ export function scanSpectaqlDirective(projectDir, config, patterns) {
   const result = { notes: [], warnings: [] };
   const section = directiveSection(config);
   if (section.enable === false) return result;
-  const name = String(section.directiveName ?? DEFAULT_NAME).replace(/^@/, "");
+  const configured = section.directiveName;
+  const name = (
+    typeof configured === "string" ? configured : DEFAULT_NAME
+  ).replace(/^@/, "");
   const usage = collectUsage(readSources(projectDir, patterns), name);
   if (!usage.used) return result;
 
