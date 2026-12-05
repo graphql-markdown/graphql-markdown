@@ -1020,6 +1020,30 @@ info:
     );
   });
 
+  it("wire mode warns when an imported schema file does not exist", async () => {
+    seed({
+      "spectaql.yml": "introspection:\n  schemaFile: ./missing.graphql\n",
+      "README.md": "# Hi\n",
+    });
+    expect(
+      await main([
+        "--dir",
+        dir,
+        "--from",
+        "spectaql",
+        "--yes",
+        "--output",
+        "docs/api",
+        "--framework",
+        "generic",
+      ]),
+    ).toBe(0);
+    expect(String(mocks.prompts.log.warn.mock.calls.flat())).toContain(
+      "SpectaQL schema file not found: ./missing.graphql",
+    );
+    expect(read(".graphqlrc")).toContain("missing.graphql");
+  });
+
   it("wire mode reads the --from config path from the current folder", async () => {
     seed({
       "proj/spectaql.yml":
