@@ -777,6 +777,15 @@ describe("redocly reader", () => {
     expect(source.outputHint).toBe("apis");
   });
 
+  it("keeps schema files and skips operation documents in the walk", async () => {
+    const source = await read1({
+      "redocly.yaml": "graphql:\n  info:\n    title: Shop\n",
+      "schema/api.graphql": "type Query { a: Int }\n",
+      "src/queries/getA.graphql": "query GetA { a }\n",
+    });
+    expect(source.schema).toEqual(["./schema/api.graphql"]);
+  });
+
   it("collects notes", async () => {
     const source = await read1({
       "redocly.yaml":
