@@ -1,12 +1,10 @@
 ---
 sidebar_position: 95
-description: Migrate from SpectaQL, Magidoc, Redocly or graphql-docs to GraphQL-Markdown with one command that reads your current configuration.
+description: Migrate from SpectaQL or Magidoc to GraphQL-Markdown with one command that reads your current configuration.
 keywords:
   - migrate from SpectaQL
   - SpectaQL alternative
   - Magidoc alternative
-  - Redocly GraphQL docs
-  - graphql-docs
   - GraphQL documentation generator
 ---
 
@@ -18,12 +16,12 @@ It never changes or deletes the files of your current tool. You can compare both
 
 Supported tools:
 
-| Tool                                                                    | `--from` value |
-| ----------------------------------------------------------------------- | -------------- |
-| [SpectaQL](https://github.com/anvilco/spectaql)                         | `spectaql`     |
-| [Magidoc](https://magidoc.js.org)                                       | `magidoc`      |
-| [Redocly](https://redocly.com) Realm and Reunite                        | `redocly`      |
-| [graphql-docs](https://github.com/brettchalupa/graphql-docs) (Ruby gem) | `graphql-docs` |
+| Tool                                            | `--from` value |
+| ----------------------------------------------- | -------------- |
+| [SpectaQL](https://github.com/anvilco/spectaql) | `spectaql`     |
+| [Magidoc](https://magidoc.js.org)               | `magidoc`      |
+
+Using another tool, such as Redocly or graphql-docs? Pass your SDL file with `--schema` and the scaffolder sets up GraphQL-Markdown with it.
 
 ## Migrate in 5 steps
 
@@ -41,7 +39,7 @@ These steps add GraphQL-Markdown to your existing project. To create a separate 
 
 4. Generate the docs with the command the scaffolder prints at the end, usually `npm run gqlmd`. Compare them with your current docs.
 
-5. Remove your current tool. The scaffolder prints the command, for example `npm remove spectaql`. It prints none for Redocly, which often hosts your other docs too.
+5. Remove your current tool. The scaffolder prints the command, for example `npm remove spectaql`.
 
 ## Options
 
@@ -237,122 +235,6 @@ becomes this `.graphqlrc`, with the `@graphql-tools/graphql-file-loader` package
 
 ```yaml title=".graphqlrc"
 schema: "./schema/*.graphql"
-extensions:
-  graphql-markdown:
-    loaders:
-      GraphQLFileLoader: "@graphql-tools/graphql-file-loader"
-```
-
-## From Redocly
-
-```shell
-npm create graphql-markdown-docs@latest -- --from redocly --output docs/api
-```
-
-The scaffolder reads `redocly.yaml`, or the file you give, as plain YAML. It runs nothing. Paths are relative to the folder of `redocly.yaml`.
-
-### Imported from Redocly
-
-| Redocly                                                               | GraphQL-Markdown           |
-| --------------------------------------------------------------------- | -------------------------- |
-| `apis.<name>.root`, when it is a `.graphql` file                      | `schema`                   |
-| Without `apis`: the `.graphql` files in the project that define types | `schema`                   |
-| `graphql.info.title`                                                  | Site title, for a new site |
-| Folder of the schema file                                             | Suggested output folder    |
-
-Without `apis`, files that only hold queries, mutations or fragments are skipped.
-
-### Not imported from Redocly
-
-- **Overview** (`graphql.info` description, contact, license): write a page in your docs site.
-- **Sidebars** (`sidebars.yaml`): use your docs framework's sidebar settings.
-- **Mock server, `servers` and Replay**: list your endpoints on a page.
-
-:::tip
-
-Redocly renders Markdown too. To keep your Redocly site, add GraphQL-Markdown with `--framework generic` and write the GraphQL pages into a folder of your Redocly content. That is why the scaffolder does not suggest removing Redocly.
-
-:::
-
-### Convert a Redocly config by hand
-
-This `redocly.yaml`:
-
-```yaml title="redocly.yaml"
-apis:
-  example:
-    root: ./graphql/schema.graphql
-graphql:
-  info:
-    title: Example API
-```
-
-becomes this `.graphqlrc`, next to `redocly.yaml`, with the `@graphql-tools/graphql-file-loader` package installed:
-
-```yaml title=".graphqlrc"
-schema: "./graphql/schema.graphql"
-extensions:
-  graphql-markdown:
-    loaders:
-      GraphQLFileLoader: "@graphql-tools/graphql-file-loader"
-```
-
-## From graphql-docs
-
-```shell
-npm create graphql-markdown-docs@latest -- --from graphql-docs --output docs/api
-```
-
-The scaffolder reads your project files as text, to see how they call the [graphql-docs](https://github.com/brettchalupa/graphql-docs) gem. It runs no Ruby.
-
-It looks in the `Rakefile`, `lib/tasks/*.rake`, `.env`, the `Makefile`, `bin/` and your `package.json` scripts, or only in the file you give. It finds the schema file in any of these:
-
-```ruby
-GraphQLDocs.build(filename: "schema.graphql")
-options[:filename] = "schema.graphql"
-Rake::Task["graphql-docs:generate"].invoke("schema.graphql")
-```
-
-```shell
-GRAPHQL_SCHEMA_FILE=schema.graphql
-graphql-docs schema.graphql
-```
-
-Comments are skipped. Paths are relative to the project folder.
-
-### Imported from graphql-docs
-
-| graphql-docs                              | GraphQL-Markdown        |
-| ----------------------------------------- | ----------------------- |
-| `filename`, or the schema argument        | `schema`                |
-| `output_dir` or `-o` (default `./output`) | Suggested output folder |
-
-### Not imported from graphql-docs
-
-- **A Ruby schema class** (`schema: MySchema`): export it to a `.graphql` file first, for example with graphql-ruby's `rake graphql:schema:idl` or `MySchema.to_definition`. Then pass the file with `--schema`.
-- **Landing pages** (`landing_pages`): write them as pages in your docs site.
-- **Templates** (`templates`, `renderer`, `classes`): use your docs framework's theme and layouts.
-- **`base_url`**: pass `--site-base`.
-- **The Rack app** (`GraphQLDocs::App`): not needed, GraphQL-Markdown builds static pages.
-
-To remove the gem, the scaffolder prints `bundle remove graphql-docs`.
-
-### Convert a graphql-docs task by hand
-
-This Rake task:
-
-```ruby title="Rakefile"
-require "graphql-docs"
-
-task :docs do
-  GraphQLDocs.build(filename: "schema.graphql", output_dir: "./output")
-end
-```
-
-becomes this `.graphqlrc`, with the `@graphql-tools/graphql-file-loader` package installed:
-
-```yaml title=".graphqlrc"
-schema: "./schema.graphql"
 extensions:
   graphql-markdown:
     loaders:
