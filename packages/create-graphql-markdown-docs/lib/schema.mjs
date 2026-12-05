@@ -93,10 +93,13 @@ export function isRemoteSchemaSource(source) {
 /**
  * Validate a GraphQL schema file by attempting to parse it with buildSchema.
  */
-export async function validateGraphQLSchema(schemaPath) {
+export async function validateGraphQLSchema(
+  schemaPath,
+  { assumeValidSDL = false } = {},
+) {
   try {
     const schemaText = await fs.promises.readFile(schemaPath, "utf-8");
-    buildSchema(schemaText);
+    buildSchema(schemaText, { assumeValidSDL });
     return true;
   } catch {
     return false;

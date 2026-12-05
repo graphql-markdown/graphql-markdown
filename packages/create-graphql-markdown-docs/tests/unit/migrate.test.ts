@@ -992,6 +992,34 @@ info:
     expect(outro).toContain("remove spectaql");
   });
 
+  it("scaffold mode accepts the undefined @spectaql directive", async () => {
+    const source = path.join(dir, "source");
+    seed({
+      "source/package.json": "{}",
+      "source/spectaql.yml":
+        "introspection:\n  schemaFile: ./schema*.graphql\n",
+      "source/schema.graphql":
+        'type Query { a: Int @spectaql(options: [{ key: "undocumented", value: "true" }]) }\n',
+    });
+    vi.spyOn(process, "cwd").mockReturnValue(source);
+    const code = await main([
+      "--dir",
+      path.join(dir, "site"),
+      "--from",
+      "spectaql",
+      "--framework",
+      "markdown",
+      "--yes",
+      "--no-install",
+      "--no-git",
+      "--no-telemetry",
+    ]);
+    expect([code, errors()]).toEqual([0, ""]);
+    expect(String(mocks.prompts.log.warn.mock.calls.flat())).not.toContain(
+      "did not parse",
+    );
+  });
+
   it("wire mode reads the --from config path from the current folder", async () => {
     seed({
       "proj/spectaql.yml":

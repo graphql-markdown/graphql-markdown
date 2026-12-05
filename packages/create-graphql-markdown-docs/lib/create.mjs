@@ -410,7 +410,7 @@ async function resolveSchemaPath(args, fromSchema) {
 }
 
 /** Validates a local schema and detects the loader it needs. */
-async function resolveLoader(schemaPath) {
+async function resolveLoader(schemaPath, { assumeValidSDL = false } = {}) {
   // Every schema source needs the matching graphql-tools loader — detect it
   // from the source and report the choice.
   const loader = detectLoader(schemaPath ?? EXAMPLE_SCHEMA_REF);
@@ -419,7 +419,9 @@ async function resolveLoader(schemaPath) {
   // code files need their own loader, and remote sources aren't fetched just
   // to lint them (`nuxi generate` surfaces a real error if one is invalid).
   if (schemaPath && loader.isDefault && !isRemoteSchemaSource(schemaPath)) {
-    const isValid = await validateGraphQLSchema(schemaPath);
+    const isValid = await validateGraphQLSchema(schemaPath, {
+      assumeValidSDL,
+    });
     if (!isValid) {
       prompts.log.warn(
         `${schemaPath} did not parse as a valid GraphQL schema — continuing anyway, but double-check it.`,
@@ -568,7 +570,11 @@ const SCAFFOLD_STEPS = [
     id: "loader",
     title: "Detect schema loader",
     async run(ctx) {
-      ctx.loader = await resolveLoader(ctx.schemaPath);
+      ctx.loader = await resolveLoader(ctx.schemaPath, {
+        assumeValidSDL:
+          Boolean(ctx.source?.loaderOptions?.assumeValidSDL) &&
+          !ctx.args.schema,
+      });
       applySourceSettings(ctx);
     },
   },
