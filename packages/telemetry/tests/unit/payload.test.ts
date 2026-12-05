@@ -172,6 +172,9 @@ describe("buildPayload", () => {
 
   test("from is copied into the payload only when given", () => {
     expect(buildPayload({ ...base, from: "spectaql" }).from).toBe("spectaql");
+    expect(buildPayload({ ...base, from: "my-secret-tool" }).from).toBe(
+      "other",
+    );
     expect(buildPayload({ ...base })).not.toHaveProperty("from");
   });
 

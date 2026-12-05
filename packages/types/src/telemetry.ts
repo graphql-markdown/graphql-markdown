@@ -54,7 +54,7 @@ export interface TelemetryPayload {
   /** Create target preset (create events). */
   target?: string;
   /** Docs generator migrated from via `--from` (create events). */
-  from?: string;
+  from?: "magidoc" | "other" | "spectaql";
   /** Create mode (create events). */
   mode?: "scaffold" | "wire";
   /** Pages generated (generate events). */
