@@ -549,6 +549,27 @@ describe("magidoc reader", () => {
     expect(source.notes).toHaveLength(2);
   });
 
+  it("reads an introspection file", async () => {
+    seed({
+      "magidoc.mjs": `export default { introspection: { type: "file", location: "./schema.json" } };\n`,
+    });
+    const source = await readSource("magidoc", dir);
+    expect(source.schema).toEqual(["./schema.json"]);
+  });
+
+  it("explains an introspection file without a location", async () => {
+    seed({
+      "magidoc.mjs": `export default { introspection: { type: "file" } };\n`,
+    });
+    await expect(readSource("magidoc", dir)).rejects.toThrow(
+      /Magidoc introspection type "file" has no schema source.*--schema/,
+    );
+    const source = await readSource("magidoc", dir, undefined, {
+      schemaOverride: true,
+    });
+    expect(source.schema).toEqual([]);
+  });
+
   it("lets --schema stand in for a schema source the config cannot give", async () => {
     seed({
       "magidoc.mjs": `export default { introspection: { type: "raw", content: "x" }, website: { options: { appTitle: "Raw" } } };\n`,

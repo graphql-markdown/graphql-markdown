@@ -23,6 +23,13 @@ function readIntrospection(introspection, toRef) {
   if (introspection.type === "sdl" && Array.isArray(introspection.paths)) {
     return { schema: introspection.paths.map(toRef) };
   }
+  if (
+    introspection.type === "file" &&
+    typeof introspection.location === "string" &&
+    introspection.location
+  ) {
+    return { schema: [toRef(introspection.location)] };
+  }
   return { schema: [] };
 }
 
