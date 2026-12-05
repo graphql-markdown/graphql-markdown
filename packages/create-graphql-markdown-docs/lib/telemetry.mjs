@@ -34,6 +34,7 @@ export async function reportTelemetry(ctx) {
       pkg: PKG_NAME,
       pkgVersion: version,
       target: ctx.framework,
+      from: ctx.source?.tool,
       mode: ctx.mode,
       config: configFor(ctx),
       option: ctx.args["no-telemetry"] ? false : undefined,

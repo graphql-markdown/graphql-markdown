@@ -43,6 +43,7 @@ vi.mock("@graphql-markdown/telemetry", () => {
 });
 
 import { main } from "../../lib/create.mjs";
+import { reportTelemetry } from "../../lib/telemetry.mjs";
 
 const { isEnabled } = (await vi.importActual(
   "@graphql-markdown/telemetry",
@@ -213,6 +214,14 @@ describe("create telemetry", () => {
     const dir = path.join(work, "dnt");
     expect(await main(["--dir", dir, "--yes", "--example", ...quiet])).toBe(0);
     expect(sent).not.toHaveBeenCalled();
+  });
+
+  it("reports the source tool as from, or undefined without one", async () => {
+    const base = { mode: "scaffold", framework: "generic", args: {} };
+    await reportTelemetry({ ...base, source: { tool: "spectaql" } });
+    expect(mocks.track.mock.calls[0][0]).toMatchObject({ from: "spectaql" });
+    await reportTelemetry(base);
+    expect(mocks.track.mock.calls[1][0].from).toBeUndefined();
   });
 
   it("a rejecting track does not stop the run", async () => {
