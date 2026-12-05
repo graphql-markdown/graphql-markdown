@@ -18,7 +18,8 @@ export class RenderTypeEntitiesEvent extends DataEvent<{
   /** Root for documentation links, as used when printing them. */
   linkRoot?: string;
   name: string;
-  filePath: string;
+  /** Path of the written page; set in the after event only. */
+  filePath?: string;
   outputDir: string;
   /** Destination the page was written to; use it to read the page back. */
   outputAdapter?: OutputAdapter;
@@ -34,7 +35,8 @@ export class RenderTypeEntitiesEvent extends DataEvent<{
       baseURL: string;
       linkRoot?: string;
       name: string;
-      filePath: string;
+      /** Path of the written page; set in the after event only. */
+      filePath?: string;
       outputDir: string;
       outputAdapter?: OutputAdapter;
       knownDocPaths?: ReadonlySet<string>;

@@ -338,6 +338,8 @@ export { beforeComposePageTypeHook };
 
 Use `beforeRenderTypeEntitiesHook` to skip a page. The hook receives the type in `event.data.type`, and `event.preventDefault()` skips the page.
 
+The hook runs before the page's folder and category files are created, so a category whose pages are all skipped is not created.
+
 ```js title="custom-mdx.mjs"
 const beforeRenderTypeEntitiesHook = async (event) => {
   const { type } = event.data;

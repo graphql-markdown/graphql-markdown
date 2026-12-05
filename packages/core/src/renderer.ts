@@ -524,16 +524,6 @@ export class Renderer {
       `${fileName}${this.mdxExtension}`,
     );
 
-    const eventData = this.getTypeEntitiesEventData(
-      name,
-      filePath,
-      type,
-      entity,
-    );
-    if (await this.isPagePrevented(name, eventData)) {
-      return undefined;
-    }
-
     let content: Maybe<MDXString>;
     try {
       const printOptions = {
@@ -612,7 +602,9 @@ export class Renderer {
 
     const { errors } = await getEvents().emitAsync(
       RenderTypeEntitiesEvents.AFTER_RENDER,
-      new RenderTypeEntitiesEvent(eventData),
+      new RenderTypeEntitiesEvent(
+        this.getTypeEntitiesEventData(name, type, entity, filePath),
+      ),
     );
     logHandlerErrors(RenderTypeEntitiesEvents.AFTER_RENDER, errors);
 
@@ -761,6 +753,27 @@ export class Renderer {
   }
 
   /**
+   * Splits a namespaced operation name (`admin.users`) into its page name and
+   * namespace parts. The namespace stays in the page name under flat hierarchy.
+   */
+  private splitOperationName(
+    name: string,
+    isFlat: boolean,
+    isOperationRootType: boolean,
+  ): { entityName: string; operationNamespaceParts?: string[] } {
+    const namespaceParts = isOperationRootType
+      ? name.split(".").filter(Boolean)
+      : [];
+    if (!name.includes(".") || namespaceParts.length < 2) {
+      return { entityName: name };
+    }
+    return {
+      entityName: isFlat ? name : (namespaceParts.at(-1) ?? name),
+      operationNamespaceParts: namespaceParts.slice(0, -1),
+    };
+  }
+
+  /**
    * Handles rendering of a single root type entry.
    * Extracted from `renderRootTypes` for clarity.
    */
@@ -772,19 +785,24 @@ export class Renderer {
     rootTypeName: SchemaEntity,
   ): Promise<Maybe<Category>> {
     let dirPath = this.outputDir;
-    let entityName = name;
-    let operationNamespaceParts: string[] | undefined;
+    const { entityName, operationNamespaceParts } = this.splitOperationName(
+      name,
+      isFlat,
+      isOperationRootType,
+    );
 
-    const SEPARATOR = ".";
-
-    if (isOperationRootType && name.includes(SEPARATOR)) {
-      const namespaceParts = name.split(SEPARATOR).filter(Boolean);
-      if (namespaceParts.length > 1) {
-        operationNamespaceParts = namespaceParts.slice(0, -1);
-        if (!isFlat) {
-          entityName = namespaceParts.at(-1) ?? entityName;
-        }
-      }
+    // Before any folder or metafile is written, so a skipped page leaves nothing behind.
+    if (
+      await this.isPagePrevented(
+        entityName,
+        this.getTypeEntitiesEventData(
+          entityName,
+          (type as Record<string, unknown>)[name],
+          rootTypeName,
+        ),
+      )
+    ) {
+      return undefined;
     }
 
     if (!isFlat) {
@@ -815,18 +833,19 @@ export class Renderer {
 
   /**
    * Builds the data shared by the before/after render events of a page.
+   * The `filePath` is only known, and set, for the after event.
    */
   private getTypeEntitiesEventData(
     name: string,
-    filePath: string,
     type: unknown,
     entity?: SchemaEntity,
+    filePath?: string,
   ): ConstructorParameters<typeof RenderTypeEntitiesEvent>[0] {
     return {
       baseURL: this.baseURL,
       ...(this.linkRoot !== undefined && { linkRoot: this.linkRoot }),
       name,
-      filePath,
+      ...(filePath !== undefined && { filePath }),
       outputDir: this.outputDir,
       outputAdapter: this.outputAdapter,
       knownDocPaths: this.knownDocPaths,

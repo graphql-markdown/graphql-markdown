@@ -235,94 +235,6 @@ describe("renderer", () => {
         );
       });
 
-      describe("beforeRenderTypeEntities event", () => {
-        test("is emitted once before printType with page data", async () => {
-          expect.assertions(6);
-
-          const calls: string[] = [];
-          vi.spyOn(Printer, "printType").mockImplementation(async () => {
-            calls.push("printType");
-            return "Lorem ipsum" as MDXString;
-          });
-          const received: any[] = [];
-          getEvents().on(
-            RenderTypeEntitiesEvents.BEFORE_RENDER,
-            (event: any) => {
-              calls.push("before");
-              received.push(event.data);
-            },
-          );
-
-          const type = { name: "FooBar" };
-          await rendererInstance.renderTypeEntities(
-            "/output/foobar",
-            "FooBar",
-            type,
-            undefined,
-            "objects" as SchemaEntity,
-          );
-
-          expect(calls).toStrictEqual(["before", "printType"]);
-          expect(received).toHaveLength(1);
-          expect(received[0].name).toBe("FooBar");
-          expect(received[0].filePath).toBe("/output/foobar/foo-bar.mdx");
-          expect(received[0].type).toBe(type);
-          expect(received[0].entity).toBe("objects");
-        });
-
-        test("skips the page when a handler prevents default", async () => {
-          expect.assertions(4);
-
-          const printSpy = vi
-            .spyOn(Printer, "printType")
-            .mockResolvedValue("Lorem ipsum" as MDXString);
-          const writeSpy = vi.mocked(Utils.fsOutputAdapter.writeFile);
-          const afterSpy = vi.fn();
-          getEvents().on(
-            RenderTypeEntitiesEvents.BEFORE_RENDER,
-            (event: any) => {
-              event.preventDefault();
-            },
-          );
-          getEvents().on(RenderTypeEntitiesEvents.AFTER_RENDER, afterSpy);
-
-          const meta = await rendererInstance.renderTypeEntities(
-            "/output/foobar",
-            "FooBar",
-            "FooBar",
-          );
-
-          expect(meta).toBeUndefined();
-          expect(printSpy).not.toHaveBeenCalled();
-          expect(writeSpy).not.toHaveBeenCalled();
-          expect(afterSpy).not.toHaveBeenCalled();
-        });
-
-        test("renders normally when no handler prevents default", async () => {
-          expect.assertions(2);
-
-          vi.spyOn(Printer, "printType").mockResolvedValue(
-            "Lorem ipsum" as MDXString,
-          );
-          const afterSpy = vi.fn();
-          getEvents().on(RenderTypeEntitiesEvents.BEFORE_RENDER, () => {});
-          getEvents().on(RenderTypeEntitiesEvents.AFTER_RENDER, afterSpy);
-
-          const meta = await rendererInstance.renderTypeEntities(
-            "/output/foobar",
-            "FooBar",
-            "FooBar",
-          );
-
-          expect(meta).toEqual({
-            category: "Foobar",
-            filePath: "/output/foobar/foo-bar.mdx",
-            name: "FooBar",
-          });
-          expect(afterSpy).toHaveBeenCalledTimes(1);
-        });
-      });
-
       test("do nothing if type is not defined", async () => {
         expect.assertions(1);
 
@@ -843,6 +755,121 @@ describe("renderer", () => {
     });
 
     describe("renderRootTypes()", () => {
+      describe("beforeRenderTypeEntities event", () => {
+        const scalar = (name: string) => {
+          return new GraphQLScalarType({
+            name,
+            astNode: {
+              kind: Kind.SCALAR_TYPE_DEFINITION,
+              name: { kind: Kind.NAME, value: name },
+            },
+          });
+        };
+
+        test("is emitted once before printType with page data", async () => {
+          expect.assertions(6);
+
+          const calls: string[] = [];
+          vi.spyOn(Printer, "printType").mockImplementation(async () => {
+            calls.push("printType");
+            return "Lorem ipsum" as MDXString;
+          });
+          const received: any[] = [];
+          getEvents().on(
+            RenderTypeEntitiesEvents.BEFORE_RENDER,
+            (event: any) => {
+              calls.push("before");
+              received.push(event.data);
+            },
+          );
+
+          const type = scalar("foo");
+          await rendererInstance.renderRootTypes("objects", { foo: type });
+
+          expect(calls).toStrictEqual(["before", "printType"]);
+          expect(received).toHaveLength(1);
+          expect(received[0].name).toBe("foo");
+          expect(received[0]).not.toHaveProperty("filePath");
+          expect(received[0].type).toBe(type);
+          expect(received[0].entity).toBe("objects");
+        });
+
+        test("skips the page and its metafiles when a handler prevents default", async () => {
+          expect.assertions(6);
+
+          const printSpy = vi
+            .spyOn(Printer, "printType")
+            .mockResolvedValue("Lorem ipsum" as MDXString);
+          const writeSpy = vi.mocked(Utils.fsOutputAdapter.writeFile);
+          const categorySpy = vi.spyOn(
+            rendererInstance,
+            "generateCategoryMetafileType",
+          );
+          const indexSpy = vi.spyOn(rendererInstance, "generateIndexMetafile");
+          const afterSpy = vi.fn();
+          getEvents().on(
+            RenderTypeEntitiesEvents.BEFORE_RENDER,
+            (event: any) => {
+              event.preventDefault();
+            },
+          );
+          getEvents().on(RenderTypeEntitiesEvents.AFTER_RENDER, afterSpy);
+
+          const meta = await rendererInstance.renderRootTypes("objects", {
+            foo: scalar("foo"),
+          });
+
+          expect(meta).toStrictEqual([undefined]);
+          expect(printSpy).not.toHaveBeenCalled();
+          expect(categorySpy).not.toHaveBeenCalled();
+          expect(indexSpy).not.toHaveBeenCalled();
+          expect(writeSpy).not.toHaveBeenCalled();
+          expect(afterSpy).not.toHaveBeenCalled();
+        });
+
+        test("writes no namespace index metafile for a skipped namespaced operation", async () => {
+          expect.assertions(2);
+
+          vi.spyOn(Printer, "printType").mockResolvedValue(
+            "Lorem ipsum" as MDXString,
+          );
+          const indexSpy = vi.spyOn(rendererInstance, "generateIndexMetafile");
+          getEvents().on(
+            RenderTypeEntitiesEvents.BEFORE_RENDER,
+            (event: any) => {
+              event.preventDefault();
+            },
+          );
+
+          await rendererInstance.renderRootTypes("queries", {
+            "admin.users": { type: new GraphQLScalarType({ name: "String" }) },
+          });
+
+          expect(indexSpy).not.toHaveBeenCalled();
+          expect(
+            vi.mocked(Utils.fsOutputAdapter.writeFile),
+          ).not.toHaveBeenCalled();
+        });
+
+        test("renders normally when no handler prevents default", async () => {
+          expect.assertions(2);
+
+          vi.spyOn(Printer, "printType").mockResolvedValue(
+            "Lorem ipsum" as MDXString,
+          );
+          const afterSpy = vi.fn();
+          getEvents().on(RenderTypeEntitiesEvents.BEFORE_RENDER, () => {});
+          getEvents().on(RenderTypeEntitiesEvents.AFTER_RENDER, afterSpy);
+
+          const meta = await rendererInstance.renderRootTypes("objects", {
+            foo: scalar("foo"),
+          });
+
+          expect(meta).toBeDefined();
+          expect(afterSpy).toHaveBeenCalledTimes(1);
+        });
+      });
+
       test.each(["queries", "objects"] as const)(
         "passes the %s entity kind to the printer",
         async (rootTypeName) => {
