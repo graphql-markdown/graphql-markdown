@@ -90,6 +90,9 @@ export function isRemoteSchemaSource(source) {
   return /^(https?|git|github):/i.test(source);
 }
 
+/** Whether a schema source is a glob pattern rather than one file. */
+export const isGlob = (source) => /[*?[{]/.test(source);
+
 /**
  * Validate a GraphQL schema file by attempting to parse it with buildSchema.
  */

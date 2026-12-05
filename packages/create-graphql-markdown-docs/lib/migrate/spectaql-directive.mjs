@@ -3,6 +3,8 @@ import path from "node:path";
 
 import { Kind, parse, visit } from "graphql";
 
+import { isGlob } from "../schema.mjs";
+
 const SETTINGS_URL = "https://graphql-markdown.dev/docs/reference/settings";
 const EXAMPLES_URL = "https://graphql-markdown.dev/docs/guides/examples";
 const MAX_BYTES = 4 * 1024 * 1024;
@@ -19,7 +21,7 @@ function expandFiles(projectDir, patterns) {
   const files = new Set();
   for (const pattern of patterns) {
     try {
-      const matches = /[*?[{]/.test(pattern)
+      const matches = isGlob(pattern)
         ? fs.globSync(pattern, { cwd: projectDir })
         : [pattern];
       for (const match of matches) files.add(path.resolve(projectDir, match));

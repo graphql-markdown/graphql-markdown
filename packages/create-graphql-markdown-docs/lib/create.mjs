@@ -36,6 +36,7 @@ import {
 import {
   EXAMPLE_SCHEMA_REF,
   detectLoader,
+  isGlob,
   isRemoteSchemaSource,
   validateGraphQLSchema,
 } from "./schema.mjs";
@@ -325,7 +326,7 @@ async function readFromSource(ctx) {
  * existing file whose name contains glob characters is used as-is.
  */
 function expandGlob(label, source) {
-  if (isRemoteSchemaSource(source) || !/[*?[{]/.test(source)) return source;
+  if (isRemoteSchemaSource(source) || !isGlob(source)) return source;
   const cwd = process.cwd();
   const literal = path.resolve(cwd, source);
   if (fs.existsSync(literal)) return literal;

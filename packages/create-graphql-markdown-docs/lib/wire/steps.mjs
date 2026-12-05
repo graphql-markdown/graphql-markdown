@@ -27,7 +27,7 @@ import {
   sourceLabel,
 } from "../migrate/index.mjs";
 import { reportTelemetry } from "../telemetry.mjs";
-import { detectLoader, isRemoteSchemaSource } from "../schema.mjs";
+import { detectLoader, isGlob, isRemoteSchemaSource } from "../schema.mjs";
 import { addDevCommand, addDevDependencies } from "../tasks.mjs";
 import { detectFrameworks, toSchemaRef } from "../target.mjs";
 import { requiredPackages } from "./deps.mjs";
@@ -181,7 +181,7 @@ function singleLoader({ label, schema }) {
 /** Warns about imported local schema files that do not exist (globs are not checked). */
 function warnMissingSchemaFiles({ source, projectDir }) {
   for (const entry of source.schema) {
-    if (isRemoteSchemaSource(entry) || /[*?[{]/.test(entry)) continue;
+    if (isRemoteSchemaSource(entry) || isGlob(entry)) continue;
     if (!fs.existsSync(path.resolve(projectDir, entry))) {
       prompts.log.warn(
         `${source.label} schema file not found: ${entry} — check it before generating the docs.`,
