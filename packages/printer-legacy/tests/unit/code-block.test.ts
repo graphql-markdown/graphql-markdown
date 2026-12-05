@@ -26,6 +26,17 @@ describe("printCodeBlock()", () => {
     );
   });
 
+  test("fences very large code without overflowing the stack", () => {
+    expect.hasAssertions();
+
+    const block = () => {
+      return printCodeBlock("`a".repeat(200000));
+    };
+
+    expect(block).not.toThrow();
+    expect(block().startsWith("\n```graphql")).toBe(true);
+  });
+
   test("supports a custom language", () => {
     expect.hasAssertions();
 
