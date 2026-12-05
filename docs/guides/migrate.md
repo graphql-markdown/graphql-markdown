@@ -41,16 +41,16 @@ These steps add GraphQL-Markdown to your existing project. To create a separate 
 
 4. Generate the docs with the command the scaffolder prints at the end, usually `npm run gqlmd`. Compare them with your current docs.
 
-5. Remove your current tool. The scaffolder prints the command, for example `npm remove spectaql`.
+5. Remove your current tool. The scaffolder prints the command, for example `npm remove spectaql`. It prints none for Redocly, which often hosts your other docs too.
 
 ## Options
 
-- **Config path**: when the config is not in its usual place, add its path after a colon: `--from magidoc:config/magidoc.mjs`.
+- **Config path**: when the config is not in its usual place, add its path after a colon: `--from magidoc:config/magidoc.mjs`. The path is relative to the folder you run the command from, as for `--schema`.
 - **Output folder**: always your choice. The prompt suggests the folder your current tool writes to.
-- **Your values win**: `--schema` replaces the imported schema. For a new site, `--title` replaces the imported title.
-- **Without `--from`**: in an existing project, the scaffolder looks for a supported tool. If it finds one, it asks whether to import its settings. It never does this for Magidoc, and never with `--yes`.
+- **Your values win**: `--schema` replaces the imported schema, and the scaffolder then drops the imported [request headers](#request-headers) and loader options, with a warning. For a new site, `--title` replaces the imported title.
+- **Without `--from`**: in an existing project, the scaffolder looks for a supported tool. If it finds one, it asks whether to import its settings. It never does this for Magidoc, and never with `--yes`. If it finds several, it names them: rerun with the `--from` you want.
 
-At the end, the scaffolder lists what it could not import, with what to do instead.
+The scaffolder warns when an imported schema file does not exist. At the end, it lists what it could not import, with what to do instead.
 
 ### Create a new site
 
@@ -138,7 +138,7 @@ SpectaQL uses only one of `schemaFile`, `introspectionFile` and `url`. The scaff
 
 SpectaQL lets you use `@spectaql(options: [...])` in a `.graphql` schema without defining it, because SpectaQL adds the definition itself. GraphQL-Markdown does not, so the schema fails to load with `Unknown directive "@spectaql"`.
 
-When the scaffolder finds this case, it sets the `assumeValidSDL` loader option, which accepts the unknown directive:
+When the scaffolder finds this case, it sets the `assumeValidSDL` loader option, which accepts the unknown directive. If you pass `--schema`, the imported loader options are dropped, so add this option yourself:
 
 ```yaml title=".graphqlrc"
 schema: "./schema/api.graphql"
@@ -193,19 +193,20 @@ npm create graphql-markdown-docs@latest -- --from magidoc --output docs/api
 
 :::warning
 
-A Magidoc config is JavaScript. To read it, the scaffolder runs `magidoc.mjs` (or the file you give). Only do this in a project you trust.
+A Magidoc config is JavaScript. To read it, the scaffolder runs `magidoc.mjs` (or the file you give). It asks you first, unless you pass `--yes`. Only do this in a project you trust.
 
 :::
 
 ### Imported from Magidoc
 
-| Magidoc                                  | GraphQL-Markdown                                 |
-| ---------------------------------------- | ------------------------------------------------ |
-| `introspection` of type `url`: `url`     | `schema`                                         |
-| `introspection` of type `url`: `headers` | Loader headers, as [variables](#request-headers) |
-| `introspection` of type `sdl`: `paths`   | `schema`                                         |
-| `website.options.appTitle`               | Site title, for a new site                       |
-| `website.output`                         | Suggested output folder                          |
+| Magidoc                                    | GraphQL-Markdown                                 |
+| ------------------------------------------ | ------------------------------------------------ |
+| `introspection` of type `url`: `url`       | `schema`                                         |
+| `introspection` of type `url`: `headers`   | Loader headers, as [variables](#request-headers) |
+| `introspection` of type `sdl`: `paths`     | `schema`                                         |
+| `introspection` of type `file`: `location` | `schema` (introspection JSON)                    |
+| `website.options.appTitle`                 | Site title, for a new site                       |
+| `website.output`                           | Suggested output folder                          |
 
 ### Not imported from Magidoc
 
@@ -250,12 +251,14 @@ The scaffolder reads `redocly.yaml`, or the file you give, as plain YAML. It run
 
 ### Imported from Redocly
 
-| Redocly                                             | GraphQL-Markdown           |
-| --------------------------------------------------- | -------------------------- |
-| `apis.<name>.root`, when it is a `.graphql` file    | `schema`                   |
-| Without `apis`: the `.graphql` files in the project | `schema`                   |
-| `graphql.info.title`                                | Site title, for a new site |
-| Folder of the schema file                           | Suggested output folder    |
+| Redocly                                                               | GraphQL-Markdown           |
+| --------------------------------------------------------------------- | -------------------------- |
+| `apis.<name>.root`, when it is a `.graphql` file                      | `schema`                   |
+| Without `apis`: the `.graphql` files in the project that define types | `schema`                   |
+| `graphql.info.title`                                                  | Site title, for a new site |
+| Folder of the schema file                                             | Suggested output folder    |
+
+Without `apis`, files that only hold queries, mutations or fragments are skipped.
 
 ### Not imported from Redocly
 
@@ -265,7 +268,7 @@ The scaffolder reads `redocly.yaml`, or the file you give, as plain YAML. It run
 
 :::tip
 
-Redocly renders Markdown too. To keep your Redocly site, add GraphQL-Markdown with `--framework generic` and write the GraphQL pages into a folder of your Redocly content.
+Redocly renders Markdown too. To keep your Redocly site, add GraphQL-Markdown with `--framework generic` and write the GraphQL pages into a folder of your Redocly content. That is why the scaffolder does not suggest removing Redocly.
 
 :::
 
