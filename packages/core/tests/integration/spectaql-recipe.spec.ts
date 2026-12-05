@@ -29,6 +29,7 @@ describe("@spectaql hook recipe", () => {
   let outputDir: string;
   let files: string[];
 
+  // Pass the category folder too: the `user` query and the `User` type are both `user.mdx`
   const read = async (suffix: string): Promise<string> => {
     const file = files.find((f) => {
       return f.endsWith(suffix);
@@ -122,13 +123,13 @@ describe("@spectaql hook recipe", () => {
   test("hides undocumented fields and enum values, and unlinks hidden types", async () => {
     expect.assertions(5);
 
-    const user = await read("user.mdx");
+    const user = await read("objects/user.mdx");
     expect(user).toContain("User.<b>name</b>");
     expect(user).not.toContain("legacyId");
     // a field of a hidden type stays, but its link is `#`
     expect(user).toContain("](#internal)");
 
-    const status = await read("status.mdx");
+    const status = await read("enums/status.mdx");
     expect(status).toContain("ACTIVE");
     expect(status).not.toContain("RETIRED");
   });
@@ -136,8 +137,8 @@ describe("@spectaql hook recipe", () => {
   test("renders example and examples", async () => {
     expect.assertions(2);
 
-    expect(await read("hello.mdx")).toContain("Hello world");
-    expect(await read("user.mdx")).toContain('"name": "Ada"');
+    expect(await read("queries/hello.mdx")).toContain("Hello world");
+    expect(await read("objects/user.mdx")).toContain('"name": "Ada"');
   });
 
   test("does not document the helper directives and input", () => {

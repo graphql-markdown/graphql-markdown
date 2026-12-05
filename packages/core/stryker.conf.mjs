@@ -10,10 +10,9 @@ export default {
   // The shared config keeps `assets` out of the sandbox, but the homepage
   // test reads `assets/generated.md` to assert the inlined template has not
   // drifted from it. Re-include that one file so the sandbox can serve it.
-  // The @spectaql recipe test checks a docs recipe end to end: it reads
-  // docs/customize/hooks.md from the repository and renders through the real
-  // formatter stack, which the sandbox copy can't reproduce. It still runs in
-  // the regular test jobs.
+  // The @spectaql recipe test checks that docs/customize/hooks.md shows the
+  // tested recipe verbatim; that file is outside the package, so the sandbox
+  // copy can't read it. It still runs in the regular test jobs.
   ignorePatterns: [
     ...(config.ignorePatterns ?? []),
     "!assets/generated.md",
