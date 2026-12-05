@@ -91,7 +91,6 @@ const RUNNER_PAIRS = new Map([
   ["pnpm", ["exec", "dlx"]],
   ["yarn", ["dlx", "exec"]],
   ["npm", ["exec"]],
-  ["bundle", ["exec"]],
 ]);
 
 /** Number of consecutive flags (`-y`, `--`...) starting at `start`. */
@@ -103,7 +102,7 @@ function flagCount(segment, start) {
 
 /** Words taken by a prefix at `i` (env, exec, runner...), or 0 when none. */
 function prefixLength(segment, i) {
-  const word = segment[i].replace(/^@/, "");
+  const word = segment[i];
   if (word === "" || word === "exec" || word === "env" || word === "cross-env")
     return 1;
   if (ENV_ASSIGNMENT.test(word)) return 1;
@@ -132,7 +131,7 @@ function segmentArgs(segment, binary) {
     if (step === 0) break;
     i += step;
   }
-  const command = segment[i]?.replace(/^@/, "");
+  const command = segment[i];
   return command && isBinary(command, binary)
     ? segment.slice(i + 1)
     : undefined;
@@ -140,12 +139,12 @@ function segmentArgs(segment, binary) {
 
 /**
  * Arguments of the first segment whose command (after env assignments,
- * `exec`, `cross-env`, package runners and Make's `@`) is `binary`.
+ * `exec`, `cross-env` and package runners) is `binary`.
  * @param {string[]} words Tokens from `tokenize`.
  * @param {string} binary
  * @returns {string[] | undefined}
  */
-export function commandArgs(words, binary) {
+function commandArgs(words, binary) {
   for (const segment of segmentsOf(words)) {
     const args = segmentArgs(segment, binary);
     if (args) return args;

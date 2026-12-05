@@ -1,6 +1,0 @@
-query GetThing($id: ID!) {
-  thing(id: $id) {
-    id
-    name
-  }
-}

@@ -85,20 +85,9 @@ case "$TOOL" in
     grep -q "undocumented" ../create.log ||
       fail "the create output does not warn about items marked undocumented"
     ;;
-  redocly)
-    # The operation document under queries/ is not a schema source.
-    if grep -q "queries/" .graphqlrc || grep -rq "GetThing" schema; then
-      fail "the operation document queries/getThing.graphql ended up in the schema"
-    fi
-    ;;
   magidoc)
     grep -q "Migrated from Magidoc" ../create.log ||
       fail "the create output does not report the Magidoc import"
-    ;;
-  graphql-docs)
-    # The Gemfile is detected, so the summary says how to remove the gem.
-    grep -q "bundle remove graphql-docs" ../create.log ||
-      fail "the create output does not say how to remove the graphql-docs gem"
     ;;
   *) fail "unknown tool '$TOOL'" ;;
 esac

@@ -211,7 +211,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        tool: [spectaql, magidoc, redocly, graphql-docs]
+        tool: [spectaql, magidoc]
     steps:
       - name: Checkout Code Base
         uses: actions/checkout@v7.0.1

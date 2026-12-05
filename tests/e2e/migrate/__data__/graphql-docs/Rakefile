@@ -1,5 +1,0 @@
-require "graphql-docs"
-
-task :docs do
-  GraphQLDocs.build(filename: "schema.graphql", output_dir: "./output")
-end

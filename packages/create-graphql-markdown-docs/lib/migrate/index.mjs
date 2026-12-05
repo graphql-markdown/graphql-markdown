@@ -2,41 +2,19 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { DOCS_URL } from "../helpers.mjs";
-import { readGraphqlDocs } from "./graphql-docs.mjs";
 import { readMagidoc } from "./magidoc.mjs";
-import { hasGraphql, readRedocly, readYaml } from "./redocly.mjs";
-import { readTextFile } from "./paths.mjs";
 import { readSpectaql } from "./spectaql.mjs";
 import { findInvocation } from "./scripts.mjs";
-
-const MAX_MANIFEST_BYTES = 1024 * 1024;
 
 const hasDep = (packageJson, name) =>
   Boolean(
     packageJson?.dependencies?.[name] ?? packageJson?.devDependencies?.[name],
   );
 
-/** Whether a Ruby project lists the graphql-docs gem. */
-function hasGraphqlDocsGem(dir) {
-  const read = (name) =>
-    readTextFile(path.join(dir, name), MAX_MANIFEST_BYTES) ?? "";
-  // Line by line on trimmed lines: anchored patterns, no backtracking.
-  const lines = (file) =>
-    read(file)
-      .split("\n")
-      .map((line) => line.trim());
-  return (
-    lines("Gemfile").some((line) =>
-      /^gem[ (]+["']graphql-docs["']/.test(line),
-    ) || lines("Gemfile.lock").some((line) => line.startsWith("graphql-docs ("))
-  );
-}
-
 const hasScript = (packageJson, binary) =>
   findInvocation(packageJson, binary) !== undefined;
 
-// Only tools with an npm release in the last 12 months are supported.
-/** Supported tools: how to detect them, read them and remove them. */
+/** Supported tools (an npm release in the last 12 months): how to detect, read and remove them. */
 const TOOLS = {
   spectaql: {
     label: "SpectaQL",
@@ -53,21 +31,6 @@ const TOOLS = {
       hasDep(pkg, "@magidoc/cli") ||
       fs.existsSync(path.join(dir, "magidoc.mjs")),
     read: readMagidoc,
-  },
-  "graphql-docs": {
-    label: "graphql-docs",
-    package: "graphql-docs",
-    // A Ruby gem: removed with bundler, not a JavaScript package manager.
-    removeCommand: "bundle remove graphql-docs",
-    detect: (dir) => hasGraphqlDocsGem(dir),
-    read: readGraphqlDocs,
-  },
-  redocly: {
-    label: "Redocly",
-    // No package or removeCommand: Redocly usually hosts other docs too, so
-    // no removal is suggested.
-    detect: (dir) => hasGraphql(readYaml(path.join(dir, "redocly.yaml"))),
-    read: readRedocly,
   },
 };
 
@@ -87,12 +50,8 @@ export const runCodeWarning = (tool) =>
     : undefined;
 
 /** Command that removes the old tool once the migration is done. */
-const removeCommandOf = (source, packageManager) => {
-  const tool = TOOLS[source.tool];
-  if (tool.removeCommand) return tool.removeCommand;
-  const name = tool.package;
-  return name ? `${packageManager} remove ${name}` : undefined;
-};
+const removeCommandOf = (source, packageManager) =>
+  `${packageManager} remove ${TOOLS[source.tool].package}`;
 
 /**
  * Parses `--from <tool>[:<config path>]`.
@@ -165,10 +124,9 @@ export function formatMigration(source, envVars, packageManager) {
   if (envVars.length > 0) {
     lines.push(`Set these environment variables: ${envVars.join(", ")}`);
   }
-  const remove = removeCommandOf(source, packageManager);
-  if (remove) {
-    lines.push(`Remove ${source.label} when you're done: ${remove}`);
-  }
+  lines.push(
+    `Remove ${source.label} when you're done: ${removeCommandOf(source, packageManager)}`,
+  );
   lines.push(
     `Migration guide: ${DOCS_URL}/docs/guides/migrate#from-${source.tool}`,
   );
