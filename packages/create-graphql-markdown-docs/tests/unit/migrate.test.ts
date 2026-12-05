@@ -157,9 +157,11 @@ describe("scripts helpers", () => {
     ]);
     expect(tokenize("a&&b||c|d&e")).toEqual([
       "a",
-      "&&",
+      "&",
+      "&",
       "b",
-      "||",
+      "|",
+      "|",
       "c",
       "|",
       "d",

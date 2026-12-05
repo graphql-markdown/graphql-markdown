@@ -1,15 +1,4 @@
-const SEPARATOR_CHARS = new Set([";", "&", "|"]);
-
-/**
- * Adds a separator token, merging `&&` / `||` with the adjacent previous one.
- */
-function pushSeparator(tokens, char, adjacent) {
-  if (char !== ";" && adjacent && tokens.at(-1) === char) {
-    tokens[tokens.length - 1] = char + char;
-  } else {
-    tokens.push(char);
-  }
-}
+const SEPARATORS = new Set([";", "&", "|"]);
 
 const DOUBLE_QUOTE_ESCAPES = new Set(['"', "\\", "$", "`"]);
 
@@ -54,10 +43,9 @@ function stepBare(state, chars, i) {
     state.started = true;
   } else if (/\s/.test(char)) {
     flush(state);
-  } else if (SEPARATOR_CHARS.has(char)) {
+  } else if (SEPARATORS.has(char)) {
     flush(state);
-    pushSeparator(state.tokens, char, state.separatorAt === i - 1);
-    state.separatorAt = i;
+    state.tokens.push(char);
   } else {
     state.current += char;
     state.started = true;
@@ -67,8 +55,8 @@ function stepBare(state, chars, i) {
 
 /**
  * Splits a shell command into words, honoring quotes and backslash escapes.
- * Unquoted, unescaped `;`, `&`, `|`, `&&` and `||` are returned as their own
- * tokens, even when glued to a word.
+ * Each unquoted, unescaped `;`, `&` or `|` is returned as its own one-character
+ * token, even when glued to a word.
  * @param {string} command
  * @returns {string[]}
  */
@@ -78,7 +66,6 @@ export function tokenize(command) {
     current: "",
     quote: null,
     started: false,
-    separatorAt: -2,
   };
   const chars = [...command];
   let i = 0;
@@ -91,8 +78,6 @@ export function tokenize(command) {
   flush(state);
   return state.tokens;
 }
-
-const SEPARATORS = new Set(["&&", "||", ";", "|", "&"]);
 
 /**
  * Whether a word is the binary (also as a path, e.g. `./node_modules/.bin/x`).
