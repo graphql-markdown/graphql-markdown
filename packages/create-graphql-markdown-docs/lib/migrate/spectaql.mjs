@@ -3,6 +3,7 @@ import path from "node:path";
 
 import { parse } from "yaml";
 
+import { stringHeaders } from "./headers.mjs";
 import { configNotFound, refResolver } from "./paths.mjs";
 import { scanSpectaqlDirective } from "./spectaql-directive.mjs";
 import {
@@ -22,13 +23,6 @@ const asList = (value) => {
     (item) => typeof item === "string" && item !== "",
   );
 };
-
-const stringHeaders = (headers) =>
-  headers && typeof headers === "object" && !Array.isArray(headers)
-    ? Object.fromEntries(
-        Object.entries(headers).map(([k, v]) => [k, String(v)]),
-      )
-    : undefined;
 
 /** Parses the JSON headers of SpectaQL's -H/--headers; undefined when absent or invalid. */
 function jsonHeaders(args) {
@@ -185,7 +179,7 @@ export async function readSpectaql(projectDir, configPath, packageJson) {
   return {
     schema,
     schemaHint: `${LABEL} config ${rel} has no schema source (introspection.schemaFile, introspectionFile or url) — pass --schema.`,
-    ...(headers && Object.keys(headers).length > 0 && { headers }),
+    headers,
     ...(typeof config.info?.title === "string" && { title: config.info.title }),
     outputHint: toRef(config.spectaql?.targetDir ?? "public"),
     ...(scan.loaderOptions && { loaderOptions: scan.loaderOptions }),

@@ -2,17 +2,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
+import { stringHeaders } from "./headers.mjs";
 import { configNotFound, refResolver } from "./paths.mjs";
 
 const LABEL = "Magidoc";
-
-/** Header values as strings; undefined when there is no headers object. */
-const stringHeaders = (headers) =>
-  headers && typeof headers === "object"
-    ? Object.fromEntries(
-        Object.entries(headers).map(([name, value]) => [name, String(value)]),
-      )
-    : undefined;
 
 const isText = (value) => typeof value === "string" && value !== "";
 
@@ -76,7 +69,7 @@ export async function readMagidoc(projectDir, configPath) {
   return {
     schema,
     schemaHint: `Magidoc introspection type "${introspection.type}" has no schema source to import — pass --schema`,
-    ...(headers && Object.keys(headers).length > 0 && { headers }),
+    headers,
     ...(typeof website.options?.appTitle === "string" && {
       title: website.options.appTitle,
     }),

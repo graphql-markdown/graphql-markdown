@@ -1,6 +1,19 @@
 /** A whole-value `${VAR}` reference; anything else in a value is replaced. */
 const ENV_REFERENCE = /^\$\{\w+\}$/;
 
+/**
+ * Header values as strings; undefined unless there is a non-empty plain object.
+ * @param {unknown} headers
+ * @returns {Record<string, string> | undefined}
+ */
+export function stringHeaders(headers) {
+  if (!headers || typeof headers !== "object" || Array.isArray(headers)) {
+    return undefined;
+  }
+  const entries = Object.entries(headers).map(([k, v]) => [k, String(v)]);
+  return entries.length > 0 ? Object.fromEntries(entries) : undefined;
+}
+
 /** RFC 9110 field-name token characters. */
 const HEADER_NAME = /^[!#$%&'*+\-.^`|~\w]+$/;
 
