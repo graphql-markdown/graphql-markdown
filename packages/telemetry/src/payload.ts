@@ -24,6 +24,8 @@ export interface PayloadInput {
   cli?: CliOptions;
   /** Create events only. */
   target?: string;
+  /** Create events only: the docs generator migrated from (--from). */
+  from?: string;
   mode?: "scaffold" | "wire";
   /** Generate events only. */
   pages?: number;
@@ -109,6 +111,9 @@ const truncateVersion = (value: string): string => {
   return /^\d{1,4}\.\d{1,4}(\.\d{1,4})?$/.test(value) ? m[1] : "unknown";
 };
 
+/** Known `--from` tools; anything else is sent as "other", never as free text. */
+const MIGRATION_SOURCES = new Set(["spectaql", "magidoc"]);
+
 export const buildPayload = (input: PayloadInput): TelemetryPayload => {
   const env = input.env ?? process.env;
   const { ci, ciProvider } = detectCi(env);
@@ -154,6 +159,11 @@ export const buildPayload = (input: PayloadInput): TelemetryPayload => {
   }
   if (input.target !== undefined) {
     payload.target = input.target;
+  }
+  if (input.from !== undefined) {
+    payload.from = MIGRATION_SOURCES.has(input.from)
+      ? (input.from as "magidoc" | "spectaql")
+      : "other";
   }
   if (input.mode !== undefined) {
     payload.mode = input.mode;
