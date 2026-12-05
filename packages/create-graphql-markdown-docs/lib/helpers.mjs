@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import path from "node:path";
 
 import * as prompts from "@clack/prompts";
 import {
@@ -54,9 +55,15 @@ export async function readSourceOrFail(tool, projectDir, configPath, args) {
   if (warning) prompts.log.warn(warning);
   let source;
   try {
-    source = await readSource(tool, projectDir, configPath, {
-      schemaOverride: Boolean(args.schema),
-    });
+    // The config path is relative to the current folder, like --schema.
+    source = await readSource(
+      tool,
+      projectDir,
+      configPath && path.resolve(process.cwd(), configPath),
+      {
+        schemaOverride: Boolean(args.schema),
+      },
+    );
   } catch (error) {
     fail(error.message);
   }

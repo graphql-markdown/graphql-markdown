@@ -992,6 +992,48 @@ info:
     expect(outro).toContain("remove spectaql");
   });
 
+  it("wire mode reads the --from config path from the current folder", async () => {
+    seed({
+      "proj/spectaql.yml":
+        "introspection:\n  url: https://api.example.com/graphql\n",
+      "proj/README.md": "# Hi\n",
+    });
+    vi.spyOn(process, "cwd").mockReturnValue(dir);
+    expect(
+      await main([
+        "--dir",
+        path.join(dir, "proj"),
+        "--from",
+        "spectaql:proj/spectaql.yml",
+        "--yes",
+        "--output",
+        "docs/api",
+        "--framework",
+        "generic",
+        "--dry-run",
+      ]),
+    ).toBe(0);
+    expect(errors()).toBe("");
+    expect(String(mocks.prompts.note.mock.calls.flat())).toContain(
+      "https://api.example.com/graphql",
+    );
+  });
+
+  it("names the config path that was tried when it is missing", async () => {
+    await expect(
+      readSource("spectaql", dir, "nope/spectaql.yml"),
+    ).rejects.toThrow(/config not found: .*nope\/spectaql\.yml/);
+    await expect(
+      readSource("magidoc", dir, "nope/magidoc.mjs"),
+    ).rejects.toThrow(/config not found: .*nope\/magidoc\.mjs/);
+    await expect(
+      readSource("redocly", dir, "nope/redocly.yaml"),
+    ).rejects.toThrow(/config not found: .*nope\/redocly\.yaml/);
+    await expect(
+      readSource("graphql-docs", dir, "nope/Rakefile"),
+    ).rejects.toThrow(/file not found: .*nope\/Rakefile/);
+  });
+
   it("wire mode drops imported headers when --schema replaces the source", async () => {
     seed({
       "spectaql.yml": `introspection:

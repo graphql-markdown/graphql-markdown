@@ -123,7 +123,7 @@ export async function readRedocly(projectDir, configPath) {
   const config = fs.existsSync(file) ? readYaml(file) : undefined;
   if (!config) {
     throw new Error(
-      `${LABEL} config not found — pass --from redocly:<redocly.yaml path>.`,
+      `${LABEL} config not found${configPath ? `: ${file}` : ""} — pass --from redocly:<redocly.yaml path>.`,
     );
   }
   const folder = path.dirname(file);

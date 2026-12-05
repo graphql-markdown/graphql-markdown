@@ -152,7 +152,7 @@ export async function readSpectaql(projectDir, configPath, packageJson) {
   const file = findConfig(projectDir, configPath, args);
   if (!file || !fs.existsSync(file)) {
     throw new Error(
-      `${LABEL} config not found — pass --from spectaql:<config path>.`,
+      `${LABEL} config not found${configPath ? `: ${path.resolve(projectDir, configPath)}` : ""} — pass --from spectaql:<config path>.`,
     );
   }
   const rel = path.relative(projectDir, file) || file;

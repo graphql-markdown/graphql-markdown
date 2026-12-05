@@ -50,7 +50,7 @@ export async function readMagidoc(projectDir, configPath) {
   const file = path.resolve(projectDir, configPath ?? "magidoc.mjs");
   if (!fs.existsSync(file)) {
     throw new Error(
-      `${LABEL} config not found (${path.relative(projectDir, file) || file}) — pass --from magidoc:<config path>.`,
+      `${LABEL} config not found${configPath ? `: ${file}` : ""} — pass --from magidoc:<config path>.`,
     );
   }
   const loaded = await import(pathToFileURL(file).href);

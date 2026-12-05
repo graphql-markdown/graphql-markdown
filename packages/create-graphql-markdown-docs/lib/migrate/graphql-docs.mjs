@@ -262,7 +262,7 @@ export async function readGraphqlDocs(projectDir, configPath, packageJson) {
   const files = candidateFiles(projectDir, configPath);
   if (configPath && !fs.existsSync(files[0])) {
     throw new Error(
-      `${LABEL} file not found (${configPath}) — pass --from graphql-docs:<file that calls it>.`,
+      `${LABEL} file not found: ${files[0]} — pass --from graphql-docs:<file that calls it>.`,
     );
   }
   const scripts = Object.values(packageJson?.scripts ?? {}).filter(
