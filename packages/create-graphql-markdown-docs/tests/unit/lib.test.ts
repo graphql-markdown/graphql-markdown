@@ -296,6 +296,34 @@ describe("write* helpers (nuxt)", () => {
     }).toThrow(/nothing matched/);
   });
 
+  it("writeGenerateDocs: default loader with assumeValidSDL uses the long form", () => {
+    const dir = stage("nuxt");
+    const file = detectLoader("a.graphql");
+    writeGenerateDocs(dir, "./api.graphql", {
+      ...file,
+      options: { assumeValidSDL: true },
+    });
+    const out = read(dir, "generate-docs.ts");
+    expect(out).toContain(
+      "{ module: '@graphql-tools/graphql-file-loader', options: { 'assumeValidSDL': true } }",
+    );
+  });
+
+  it("writeGenerateDocs: migrated headers read from env vars", () => {
+    const dir = stage("nuxt");
+    const url = detectLoader("https://x/graphql");
+    writeGenerateDocs(dir, "https://x/graphql", {
+      ...url,
+      options: {
+        ...url.options,
+        headers: { Authorization: "${GQLMD_HEADER_AUTHORIZATION}" },
+      },
+    });
+    expect(read(dir, "generate-docs.ts")).toContain(
+      "options: { headers: { 'Authorization': process.env.GQLMD_HEADER_AUTHORIZATION } }",
+    );
+  });
+
   it("writeGenerateDocs/writeNuxtConfig/writeReadme: escape quotes and $ patterns in schemaRef", () => {
     const ref = "https://x/it's$&$'$$";
     const dir = stage("nuxt");
@@ -406,6 +434,31 @@ describe("write* helpers (docusaurus)", () => {
     expect(() => {
       return writeGraphqlrc(dir, "./s.json", detectLoader("s.json"));
     }).toThrow(/GraphQLFileLoader/);
+  });
+
+  it("writeGraphqlrc: default loader with assumeValidSDL uses the long form", () => {
+    const dir = stage("docusaurus");
+    writeGraphqlrc(dir, "./api.graphql", {
+      ...detectLoader("a.graphql"),
+      options: { assumeValidSDL: true },
+    });
+    const out = read(dir, ".graphqlrc");
+    expect(out).toContain("module: '@graphql-tools/graphql-file-loader'");
+    expect(out).toContain("assumeValidSDL: true");
+  });
+
+  it("writeGraphqlrc: quotes header names and values, refuses line breaks", () => {
+    const dir = stage("docusaurus");
+    const url = detectLoader("https://x");
+    const withHeaders = (headers) => {
+      return { ...url, options: { ...url.options, headers } };
+    };
+    writeGraphqlrc(dir, "https://x", withHeaders({ "X-It's": "${A}" }));
+    expect(read(dir, ".graphqlrc")).toContain("'X-It''s': '${A}'");
+    const fresh = stage("docusaurus");
+    expect(() => {
+      return writeGraphqlrc(fresh, "https://x", withHeaders({ A: "x\ny: z" }));
+    }).toThrow(/line break/);
   });
 
   it("writeGraphqlrc: escapes quotes and keeps $ patterns literal", () => {

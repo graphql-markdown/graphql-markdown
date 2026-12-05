@@ -6,7 +6,22 @@ import {
   EXAMPLE_SCHEMA_REF,
   defaultSchemaLine,
 } from "../schema.mjs";
+import { formatKey, formatScalar } from "../wire/yaml.mjs";
 import { INDENT_STEP, findIndentedLine } from "./lines.mjs";
+
+/** Renders one loader option as lines; a plain object becomes a nested mapping. */
+function renderOption(indent, key, value) {
+  if (value !== null && typeof value === "object") {
+    return [
+      `\n${indent}${formatKey(key)}:`,
+      ...Object.entries(value).map(([name, nested]) => {
+        const path = `${key}.${name}`;
+        return `\n${indent}${INDENT_STEP}${formatKey(name)}: ${formatScalar(nested, path)}`;
+      }),
+    ];
+  }
+  return [`\n${indent}${formatKey(key)}: ${formatScalar(value, key)}`];
+}
 
 /**
  * Rewrite a graphql-config template's .graphqlrc `schema` line and loader entry.
@@ -31,7 +46,7 @@ export function writeGraphqlrc(tempDir, schemaRef, loader) {
     );
   }
 
-  if (!loader.isDefault) {
+  if (!loader.isDefault || loader.options) {
     // Loader options are rendered as-is; a token env var becomes a `${VAR}`
     // reference (graphql-config interpolates `${VAR}` in .graphqlrc).
     const options = {
@@ -47,8 +62,8 @@ export function writeGraphqlrc(tempDir, schemaRef, loader) {
 
     const { line, indent } = found;
     const child = indent + INDENT_STEP;
-    const optionLines = Object.entries(options).map(
-      ([key, value]) => `\n${child}${INDENT_STEP}${key}: '${value}'`,
+    const optionLines = Object.entries(options).flatMap(([key, value]) =>
+      renderOption(`${child}${INDENT_STEP}`, key, value),
     );
     const loaderEntry =
       optionLines.length === 0

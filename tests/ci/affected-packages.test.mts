@@ -139,24 +139,33 @@ describe("computeAffected() smoke targets", () => {
       smoke_cli: true,
       smoke_docusaurus: true,
       smoke_nuxt: true,
+      smoke_migrate: true,
     });
   });
 
   test.each([
-    ["tests/e2e/cli/specs/cli.spec.mjs", true, false, false],
-    ["tests/e2e/docusaurus/specs/cli.spec.mjs", false, true, false],
+    ["tests/e2e/cli/specs/cli.spec.mjs", true, false, false, false],
+    ["tests/e2e/docusaurus/specs/cli.spec.mjs", false, true, false, false],
+    [
+      "tests/e2e/migrate/__data__/magidoc/magidoc.mjs",
+      false,
+      false,
+      false,
+      true,
+    ],
     // Markdown under tests/ is generator input, not documentation.
-    ["tests/e2e/__data__/anilist.md", true, true, true],
-    ["tests/e2e/helpers/cli.mjs", true, true, true],
-    [".github/workflows/smoke.yml", true, true, true],
+    ["tests/e2e/__data__/anilist.md", true, true, true, true],
+    ["tests/e2e/helpers/cli.mjs", true, true, true, true],
+    [".github/workflows/smoke.yml", true, true, true, true],
   ])(
     "scopes %s to the smoke targets it exercises",
-    (file, cli, docusaurus, nuxt) => {
+    (file, cli, docusaurus, nuxt, migrate) => {
       const outputs = computeAffected([file], packagesMap);
 
       expect(outputs.smoke_cli).toBe(cli);
       expect(outputs.smoke_docusaurus).toBe(docusaurus);
       expect(outputs.smoke_nuxt).toBe(nuxt);
+      expect(outputs.smoke_migrate).toBe(migrate);
       // e2e specs are outside every Stryker `mutate` glob.
       expect(outputs.direct_packages).toStrictEqual([]);
     },

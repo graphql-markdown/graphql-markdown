@@ -52,6 +52,7 @@ type AffectedOutputs = {
   smoke_cli: boolean;
   smoke_docusaurus: boolean;
   smoke_nuxt: boolean;
+  smoke_migrate: boolean;
   workflows: boolean;
   docs: boolean;
   website: boolean;
@@ -113,6 +114,9 @@ const SMOKE_PATTERNS = {
   // No spec directory of its own: its script lives under `.github/scripts/`,
   // a global pattern, so editing it already runs every smoke target.
   nuxt: [],
+  // Its script lives under `.github/scripts/` (global), like nuxt's; the
+  // fixtures have a directory of their own.
+  migrate: [/^tests\/e2e\/migrate\//u],
   both: [
     /^tests\/e2e\/__data__\//u,
     /^tests\/e2e\/helpers\//u,
@@ -214,7 +218,7 @@ const getTouchedPackages = (
   );
 };
 
-type SmokeTarget = "cli" | "docusaurus" | "nuxt";
+type SmokeTarget = "cli" | "docusaurus" | "nuxt" | "migrate";
 
 /**
  * Every smoke scaffold installs every workspace package, so any package change
@@ -238,6 +242,7 @@ const getSmokeTargets = (
     cli: runs("cli"),
     docusaurus: runs("docusaurus"),
     nuxt: runs("nuxt"),
+    migrate: runs("migrate"),
   };
 
   return { ...targets, any: Object.values(targets).includes(true) };
@@ -327,6 +332,7 @@ const computeAffected = (
     smoke_cli: smoke.cli,
     smoke_docusaurus: smoke.docusaurus,
     smoke_nuxt: smoke.nuxt,
+    smoke_migrate: smoke.migrate,
     workflows,
     docs,
     website,
