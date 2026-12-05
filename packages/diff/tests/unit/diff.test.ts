@@ -24,6 +24,7 @@ import {
   CompareMethod,
   SCHEMA_HASH_FILE,
   SCHEMA_REF,
+  updateSchemaReference,
 } from "../../src/index";
 
 describe("lib", () => {
@@ -38,6 +39,59 @@ describe("lib", () => {
       vol.reset();
       vi.restoreAllMocks();
       vi.resetAllMocks();
+    });
+
+    describe("updateSchemaReference()", () => {
+      test("writes the schema file for CompareMethod.DIFF", async () => {
+        expect.assertions(1);
+
+        vi.spyOn(graphql, "printSchema").mockImplementation(() => {
+          return "schema";
+        });
+
+        await updateSchemaReference(
+          new GraphQLSchema({}),
+          "/output",
+          CompareMethod.DIFF as DiffMethodName,
+        );
+
+        expect(vol.readFileSync(`/output/${SCHEMA_REF}`, "utf8")).toBe(
+          "schema",
+        );
+      });
+
+      test("writes the hash file for CompareMethod.HASH", async () => {
+        expect.assertions(1);
+
+        vi.spyOn(graphql, "printSchema").mockImplementation(() => {
+          return "schema";
+        });
+
+        await updateSchemaReference(
+          new GraphQLSchema({}),
+          "/output",
+          CompareMethod.HASH as DiffMethodName,
+        );
+
+        expect(vol.readFileSync(`/output/${SCHEMA_HASH_FILE}`, "utf8")).toBe(
+          "df0ad6e43880f09c90ebf95f19110178aba6890df0010ebda7485029e2b543b4",
+        );
+      });
+
+      test.each([CompareMethod.FORCE, CompareMethod.NONE])(
+        "writes nothing for %s",
+        async (method) => {
+          expect.assertions(1);
+
+          await updateSchemaReference(
+            new GraphQLSchema({}),
+            "/output",
+            method as DiffMethodName,
+          );
+
+          expect(vol.readdirSync("/output")).toHaveLength(0);
+        },
+      );
     });
 
     describe("checkSchemaChanges()", () => {

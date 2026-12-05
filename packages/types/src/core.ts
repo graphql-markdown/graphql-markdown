@@ -553,6 +553,16 @@ export type FunctionCheckSchemaChanges = (
 ) => Promise<boolean>;
 
 /**
+ * Function type for refreshing the stored schema reference.
+ * Called after a successful generation so later runs compare against the latest schema.
+ */
+export type FunctionUpdateSchemaReference = (
+  schema: GraphQLSchema,
+  tmpDir: string,
+  diffMethod?: DiffMethodName,
+) => Promise<void>;
+
+/**
  * Generator options that include logger configuration.
  * Extends base options with optional logger module.
  */
