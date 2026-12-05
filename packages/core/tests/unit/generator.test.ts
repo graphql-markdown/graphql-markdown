@@ -107,6 +107,8 @@ const {
   getMDXModuleProperty,
 } = GeneratorModule;
 
+const PAGE = { category: "Objects", filePath: "objects/x.md", name: "X" };
+
 const mockRenderer = {
   generateCategoryMetafile: vi.fn(),
   generateCategoryMetafileType: vi.fn(),
@@ -303,6 +305,7 @@ describe("generator", () => {
       vi.spyOn(CorePrinter, "getPrinter").mockResolvedValueOnce(
         {} as unknown as typeof IPrinter,
       );
+      mockRenderer.renderRootTypes.mockResolvedValueOnce([PAGE]);
       vi.spyOn(CoreRenderer, "getRenderer").mockResolvedValueOnce(mockRenderer);
 
       const loggerSpy = vi.spyOn(globalThis.console, "info");
@@ -512,6 +515,7 @@ describe("generator", () => {
       vi.spyOn(CorePrinter, "getPrinter").mockResolvedValueOnce(
         {} as unknown as typeof IPrinter,
       );
+      mockRenderer.renderRootTypes.mockResolvedValueOnce([PAGE]);
       vi.spyOn(CoreRenderer, "getRenderer").mockResolvedValueOnce(mockRenderer);
       const telemetry = { trigger: "cli" as const };
 
@@ -524,6 +528,26 @@ describe("generator", () => {
           noSchema: false,
           error: undefined,
         }),
+      );
+    });
+
+    test("does not count pages that were skipped or empty", async () => {
+      const mockSchema = { getDirective } as unknown as GraphQLSchema;
+      mockSchemaLoad(mockSchema);
+      vi.spyOn(GraphQL, "getSchemaMap").mockReturnValueOnce({
+        objects: {},
+      } as SchemaMap);
+      vi.spyOn(CorePrinter, "getPrinter").mockResolvedValueOnce(
+        {} as unknown as typeof IPrinter,
+      );
+      mockRenderer.renderRootTypes.mockResolvedValueOnce([PAGE, undefined]);
+      vi.spyOn(CoreRenderer, "getRenderer").mockResolvedValueOnce(mockRenderer);
+      const telemetry = { trigger: "cli" as const };
+
+      await generateDocFromSchema({ ...options, telemetryContext: telemetry });
+
+      expect(CoreTelemetry.reportGeneration).toHaveBeenCalledWith(
+        expect.objectContaining({ pages: 1 }),
       );
     });
 
@@ -550,6 +574,7 @@ describe("generator", () => {
       vi.spyOn(CorePrinter, "getPrinter").mockResolvedValueOnce(
         {} as unknown as typeof IPrinter,
       );
+      mockRenderer.renderRootTypes.mockResolvedValueOnce([PAGE]);
       vi.spyOn(CoreRenderer, "getRenderer").mockResolvedValueOnce(mockRenderer);
 
       const loggerSpy = vi.spyOn(globalThis.console, "info");

@@ -536,7 +536,8 @@ const runGeneration = async (
     }),
   );
 
-  outcome.pages = pages.flat().length;
+  // Pages skipped by a hook or with no content are undefined: not counted.
+  outcome.pages = pages.flat().filter(Boolean).length;
 
   const afterRenderRootTypesEvent = new RenderRootTypesEvent({
     rootTypes,
@@ -598,9 +599,7 @@ const runGeneration = async (
     );
   }
   log(
-    `${
-      pages.flat().length
-    } pages generated in ${duration}s from schema "${toString(schemaLocation)}".`,
+    `${outcome.pages} pages generated in ${duration}s from schema "${toString(schemaLocation)}".`,
   );
 };
 

@@ -600,19 +600,11 @@ export class Renderer {
 
     const category = isFlat ? "schema" : startCase(extractedCategory);
 
-    const events = getEvents();
-    const event = new RenderTypeEntitiesEvent({
-      baseURL: this.baseURL,
-      ...(this.linkRoot !== undefined && { linkRoot: this.linkRoot }),
-      name,
-      filePath,
-      outputDir: this.outputDir,
-      outputAdapter: this.outputAdapter,
-      knownDocPaths: this.knownDocPaths,
-    });
-    const { errors } = await events.emitAsync(
+    const { errors } = await getEvents().emitAsync(
       RenderTypeEntitiesEvents.AFTER_RENDER,
-      event,
+      new RenderTypeEntitiesEvent(
+        this.getTypeEntitiesEventData(name, type, entity, filePath),
+      ),
     );
     logHandlerErrors(RenderTypeEntitiesEvents.AFTER_RENDER, errors);
 
@@ -761,6 +753,27 @@ export class Renderer {
   }
 
   /**
+   * Splits a namespaced operation name (`admin.users`) into its page name and
+   * namespace parts. The namespace stays in the page name under flat hierarchy.
+   */
+  private splitOperationName(
+    name: string,
+    isFlat: boolean,
+    isOperationRootType: boolean,
+  ): { entityName: string; operationNamespaceParts?: string[] } {
+    const namespaceParts = isOperationRootType
+      ? name.split(".").filter(Boolean)
+      : [];
+    if (!name.includes(".") || namespaceParts.length < 2) {
+      return { entityName: name };
+    }
+    return {
+      entityName: isFlat ? name : (namespaceParts.at(-1) ?? name),
+      operationNamespaceParts: namespaceParts.slice(0, -1),
+    };
+  }
+
+  /**
    * Handles rendering of a single root type entry.
    * Extracted from `renderRootTypes` for clarity.
    */
@@ -772,19 +785,24 @@ export class Renderer {
     rootTypeName: SchemaEntity,
   ): Promise<Maybe<Category>> {
     let dirPath = this.outputDir;
-    let entityName = name;
-    let operationNamespaceParts: string[] | undefined;
+    const { entityName, operationNamespaceParts } = this.splitOperationName(
+      name,
+      isFlat,
+      isOperationRootType,
+    );
 
-    const SEPARATOR = ".";
-
-    if (isOperationRootType && name.includes(SEPARATOR)) {
-      const namespaceParts = name.split(SEPARATOR).filter(Boolean);
-      if (namespaceParts.length > 1) {
-        operationNamespaceParts = namespaceParts.slice(0, -1);
-        if (!isFlat) {
-          entityName = namespaceParts.at(-1) ?? entityName;
-        }
-      }
+    // Before any folder or metafile is written, so a skipped page leaves nothing behind.
+    if (
+      await this.isPagePrevented(
+        entityName,
+        this.getTypeEntitiesEventData(
+          entityName,
+          (type as Record<string, unknown>)[name],
+          rootTypeName,
+        ),
+      )
+    ) {
+      return undefined;
     }
 
     if (!isFlat) {
@@ -811,6 +829,50 @@ export class Renderer {
       operationNamespaceParts,
       rootTypeName,
     );
+  }
+
+  /**
+   * Builds the data shared by the before/after render events of a page.
+   * The `filePath` is only known, and set, for the after event.
+   */
+  private getTypeEntitiesEventData(
+    name: string,
+    type: unknown,
+    entity?: SchemaEntity,
+    filePath?: string,
+  ): ConstructorParameters<typeof RenderTypeEntitiesEvent>[0] {
+    return {
+      baseURL: this.baseURL,
+      ...(this.linkRoot !== undefined && { linkRoot: this.linkRoot }),
+      name,
+      ...(filePath !== undefined && { filePath }),
+      outputDir: this.outputDir,
+      outputAdapter: this.outputAdapter,
+      knownDocPaths: this.knownDocPaths,
+      type,
+      ...(entity && { entity }),
+    };
+  }
+
+  /**
+   * Emits the before-render event and tells whether a handler skipped the page.
+   */
+  private async isPagePrevented(
+    name: string,
+    eventData: ConstructorParameters<typeof RenderTypeEntitiesEvent>[0],
+  ): Promise<boolean> {
+    const { errors, defaultPrevented } = await getEvents().emitAsync(
+      RenderTypeEntitiesEvents.BEFORE_RENDER,
+      new RenderTypeEntitiesEvent(eventData, { cancellable: true }),
+    );
+    logHandlerErrors(RenderTypeEntitiesEvents.BEFORE_RENDER, errors);
+    if (defaultPrevented) {
+      log(
+        `Skipping "${name}" - ${RenderTypeEntitiesEvents.BEFORE_RENDER} handler prevented the page`,
+        LogLevel.info,
+      );
+    }
+    return defaultPrevented;
   }
 
   /**
