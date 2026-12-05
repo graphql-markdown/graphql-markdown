@@ -11,6 +11,72 @@ describe("prettier", () => {
   });
 
   describe("prettify()", () => {
+    beforeEach(async () => {
+      const { resetPrettierCache } = await import("../../src/prettier");
+      resetPrettierCache();
+    });
+
+    test("resolves the prettier configuration once across calls", async () => {
+      expect.assertions(3);
+
+      const resolveConfigFile = vi.fn(async () => {
+        return "/project/.prettierrc";
+      });
+      const resolveConfig = vi.fn(async () => {
+        return { semi: false };
+      });
+      const format = vi.fn(async (content: string) => {
+        return `pretty:${content}`;
+      });
+
+      vi.doMock("prettier", () => {
+        return { resolveConfigFile, resolveConfig, format };
+      });
+
+      const { prettify } = await import("../../src/prettier");
+
+      await prettify("first", "mdx");
+      await prettify("second", "mdx");
+
+      expect(resolveConfigFile).toHaveBeenCalledTimes(1);
+      expect(resolveConfig).toHaveBeenCalledTimes(1);
+      expect(format).toHaveBeenCalledWith("second", {
+        semi: false,
+        parser: "mdx",
+      });
+    });
+
+    test("logs a formatting error with a dedicated message", async () => {
+      expect.assertions(2);
+
+      vi.doMock("prettier", () => {
+        return {
+          resolveConfigFile: async () => {
+            return null;
+          },
+          resolveConfig: async () => {
+            return {};
+          },
+          format: async () => {
+            throw new Error("Unexpected token");
+          },
+        };
+      });
+
+      const consoleSpy = vi
+        .spyOn(globalThis.console, "log")
+        .mockImplementation(() => {});
+
+      const { prettify } = await import("../../src/prettier");
+
+      const result = await prettify("<<<", "mdx");
+
+      expect(result).toBeUndefined();
+      expect(consoleSpy).toHaveBeenCalledWith(
+        "Prettier could not format the content: Unexpected token",
+      );
+    });
+
     test("formats content using the specified parser", async () => {
       expect.assertions(1);
 
