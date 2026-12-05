@@ -48,7 +48,7 @@ These steps add GraphQL-Markdown to your existing project. To create a separate 
 - **Config path**: when the config is not in its usual place, add its path after a colon: `--from magidoc:config/magidoc.mjs`. The path is relative to the folder you run the command from, as for `--schema`.
 - **Output folder**: always your choice. The prompt suggests the folder your current tool writes to.
 - **Your values win**: `--schema` replaces the imported schema, and the scaffolder then drops the imported [request headers](#request-headers) and loader options, with a warning. For a new site, `--title` replaces the imported title.
-- **Without `--from`**: in an existing project, the scaffolder looks for a supported tool. If it finds one, it asks whether to import its settings. It never does this for Magidoc, and never with `--yes`. If it finds several, it names them: rerun with the `--from` you want.
+- **Without `--from`**: in an existing project, the scaffolder looks for a supported tool. If it finds one, it asks whether to import its settings. It never does this for Magidoc, and never with `--yes` or `--schema`. If it finds several, it names them: rerun with the `--from` you want.
 
 The scaffolder warns when an imported schema file does not exist. At the end, it lists what it could not import, with what to do instead.
 
@@ -98,7 +98,7 @@ How the names are built:
 - If two headers end up with the same name, the second gets `_2`, such as `GQLMD_HEADER_X_API_KEY_2`.
 - A value that is already an environment variable, such as `${API_TOKEN}`, is kept.
 
-Headers are only imported when the schema comes from a URL. For more, see [Schema loading](/docs/guides/schema-loading).
+Headers are only imported when the schema comes from a URL. For a new Nuxt site, they go in the loader options of `generate-docs.ts` instead of `.graphqlrc`. For more, see [Schema loading](/docs/guides/schema-loading).
 
 ## From SpectaQL
 
