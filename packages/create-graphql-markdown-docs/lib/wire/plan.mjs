@@ -114,7 +114,7 @@ export function validateOutput(projectDir, output) {
  * Build the .graphqlrc content as a plain object.
  * @param {object} inputs
  * @param {object} inputs.descriptor
- * @param {string} inputs.schema
+ * @param {string | string[]} inputs.schema
  * @param {object} inputs.loader
  * @param {string} inputs.output
  * @param {string | null} [inputs.linkRoot] `null` omits linkRoot from the config.

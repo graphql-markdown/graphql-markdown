@@ -84,12 +84,12 @@ describe("toYaml", () => {
     );
   });
 
-  it("throws a TypeError naming the key path for arrays", () => {
+  it("throws a TypeError naming the key path for arrays of objects", () => {
     expect(() => {
-      return toYaml({ extensions: { "graphql-markdown": { x: [1, 2] } } });
+      return toYaml({ extensions: { "graphql-markdown": { x: [{ a: 1 }] } } });
     }).toThrow(TypeError);
     expect(() => {
-      return toYaml({ extensions: { "graphql-markdown": { x: [1, 2] } } });
+      return toYaml({ extensions: { "graphql-markdown": { x: [{ a: 1 }] } } });
     }).toThrow("extensions.graphql-markdown.x");
   });
 

@@ -14,8 +14,20 @@ import {
   unlessCancelled,
   validateSchemaSource,
 } from "../helpers.mjs";
+import {
+  applySourceSettings,
+  hasSchemaOverride,
+  parseFromFlagOrFail,
+  readSourceOrFail,
+} from "../migrate/apply.mjs";
+import {
+  detectSources,
+  formatMigration,
+  runCodeWarning,
+  sourceLabel,
+} from "../migrate/index.mjs";
 import { reportTelemetry } from "../telemetry.mjs";
-import { detectLoader } from "../schema.mjs";
+import { detectLoader, isGlob, isRemoteSchemaSource } from "../schema.mjs";
 import { addDevCommand, addDevDependencies } from "../tasks.mjs";
 import { detectFrameworks, toSchemaRef } from "../target.mjs";
 import { requiredPackages } from "./deps.mjs";
@@ -35,29 +47,92 @@ const needsInstall = (ctx) => {
   return Boolean(ctx.project.packageJson) && ctx.packages.length > 0;
 };
 
-/** Frameworks found in package.json plus the --framework value (empty counts as absent). */
-function requestedFramework(args) {
-  return args.framework || undefined;
+/** The single detected tool, once the user confirms importing it; else undefined. */
+async function confirmDetectedSource(ctx) {
+  const found = detectSources(ctx.projectDir, ctx.project.packageJson);
+  if (found.length > 1) {
+    prompts.log.info(
+      `Detected ${found.map(sourceLabel).join(", ")} — rerun with --from <tool> to import settings.`,
+    );
+    return undefined;
+  }
+  if (found.length !== 1) return undefined;
+  const [tool] = found;
+  const label = sourceLabel(tool);
+  if (runCodeWarning(tool)) {
+    // Never offer to run a detected config file: it may not be trusted.
+    prompts.log.info(
+      `${label} detected — rerun with --from ${tool} to import its settings.`,
+    );
+    return undefined;
+  }
+  const answer = unlessCancelled(
+    await prompts.confirm({
+      message: `Import the schema settings from ${label}?`,
+      initialValue: true,
+    }),
+  );
+  return answer ? { tool } : undefined;
 }
 
-/** With --yes, everything that cannot be guessed must be passed as a flag. */
-function preflight(ctx) {
+/** The tool to read: --from, or a detected one the user confirms. */
+async function requestedSource(ctx) {
   const { args } = ctx;
-  if (!args.yes) return;
-  const missing = [];
-  if (!args.schema) missing.push("--schema");
-  if (!args.output) missing.push("--output");
-  if (!requestedFramework(args) && ctx.detected.length !== 1) {
-    missing.push("--framework");
+  if (args.from) return parseFromFlagOrFail(args.from);
+  if (args.yes || hasSchemaOverride(args)) return undefined;
+  return confirmDetectedSource(ctx);
+}
+
+/** Reads the other docs generator's config named by --from (or the one detected and confirmed). */
+async function resolveSource(ctx) {
+  const { args, projectDir } = ctx;
+  const request = await requestedSource(ctx);
+  if (!request) return;
+  ctx.source = await readSourceOrFail(
+    request.tool,
+    projectDir,
+    request.configPath,
+    args,
+  );
+}
+
+/**
+ * Flags that --yes needs because their value cannot be guessed.
+ * `source` false checks the flags that do not depend on the imported source
+ * (--output, --framework); true checks --schema, which the source can supply.
+ */
+function missingFlags({ args, source, detected }, { sourceChecks }) {
+  if (sourceChecks) {
+    return [!hasSchemaOverride(args) && !source && "--schema"].filter(Boolean);
   }
+  return [
+    !args.output && "--output",
+    !args.framework && detected.length !== 1 && "--framework",
+  ].filter(Boolean);
+}
+
+/** Hint about detected frameworks for the missing-flags error. */
+function detectedHint(detected) {
+  if (detected.length > 1) {
+    return ` Detected: ${detected.map(labelOf).join(", ")}.`;
+  }
+  return detected.length === 0
+    ? " Use --framework generic for an unlisted framework."
+    : "";
+}
+
+/**
+ * With --yes, everything that cannot be guessed must be passed as a flag.
+ * Runs in two phases: before the source is read (`sourceChecks` false) so a
+ * config file is never executed when a flag is missing, then after (true).
+ */
+function preflight(ctx, { sourceChecks = false } = {}) {
+  if (!ctx.args.yes) return;
+  const missing = missingFlags(ctx, { sourceChecks });
   if (missing.length === 0) return;
-  let message = `Missing required options to add GraphQL-Markdown without prompts: ${missing.join(", ")}.`;
-  if (ctx.detected.length > 1) {
-    message += ` Detected: ${ctx.detected.map(labelOf).join(", ")}.`;
-  } else if (ctx.detected.length === 0) {
-    message += " Use --framework generic for an unlisted framework.";
-  }
-  fail(message);
+  fail(
+    `Missing required options to add GraphQL-Markdown without prompts: ${missing.join(", ")}.${detectedHint(ctx.detected)}`,
+  );
 }
 
 function frameworkOptions(ids) {
@@ -70,7 +145,7 @@ function frameworkOptions(ids) {
 
 async function resolveWireFramework(ctx) {
   const { args, detected } = ctx;
-  const requested = requestedFramework(args);
+  const requested = args.framework || undefined;
   if (requested) {
     const aliases = FRAMEWORK_ALIASES.wire;
     if (Object.hasOwn(aliases, requested)) return aliases[requested];
@@ -101,9 +176,41 @@ async function resolveWireFramework(ctx) {
   return unlessCancelled(await select(frameworkOptions(all), "generic"));
 }
 
+/** The loader shared by every schema source of a migrated tool; fails when they differ. */
+function singleLoader({ label, schema }) {
+  const loaders = schema.map((entry) => detectLoader(entry));
+  const kinds = [...new Set(loaders.map((loader) => loader.id))];
+  if (kinds.length > 1) {
+    fail(
+      `${label} lists schema sources of different kinds (${kinds.join(", ")}) — pass --schema with one of them.`,
+    );
+  }
+  return loaders[0];
+}
+
+/** Warns about imported local schema files that do not exist (globs are not checked). */
+function warnMissingSchemaFiles({ source, projectDir }) {
+  for (const entry of source.schema) {
+    if (isRemoteSchemaSource(entry) || isGlob(entry)) continue;
+    if (!fs.existsSync(path.resolve(projectDir, entry))) {
+      prompts.log.warn(
+        `${source.label} schema file not found: ${entry} — check it before generating the docs.`,
+      );
+    }
+  }
+}
+
 async function resolveWireSchema(ctx) {
   const { args, projectDir } = ctx;
   let source = args.schema?.trim();
+  if (!source && ctx.source) {
+    const list = ctx.source.schema;
+    ctx.schemaRef = list.length === 1 ? list[0] : list;
+    ctx.loader = singleLoader(ctx.source);
+    warnMissingSchemaFiles(ctx);
+    applySourceSettings(ctx);
+    return;
+  }
   if (source) {
     const problem = validateSchemaSource(source);
     if (problem) fail(problem);
@@ -117,13 +224,18 @@ async function resolveWireSchema(ctx) {
   }
   ctx.schemaRef = toSchemaRef(source, projectDir);
   ctx.loader = detectLoader(source);
+  applySourceSettings(ctx);
 }
 
 async function resolveWireOutput(ctx) {
   const { args, projectDir, descriptor } = ctx;
   let output = args.output;
   if (output === undefined) {
-    const hint = descriptor.outputHint ? ` (${descriptor.outputHint})` : "";
+    const used = ctx.source?.outputHint
+      ? `${ctx.source.label} used ${ctx.source.outputHint}`
+      : "";
+    const detail = [descriptor.outputHint, used].filter(Boolean).join(" — ");
+    const hint = detail ? ` (${detail})` : "";
     output = unlessCancelled(
       await prompts.text({
         message: `Output folder for the generated docs${hint}`,
@@ -246,11 +358,13 @@ export const WIRE_STEPS = [
   {
     id: "inspect",
     title: "Inspect project",
-    run(ctx) {
+    async run(ctx) {
       ctx.project = inspectProject(ctx.projectDir);
       ctx.detected = detectFrameworks(ctx.project.packageJson);
       ctx.scriptName = ctx.args.script || DEFAULT_SCRIPT_NAME;
       preflight(ctx);
+      await resolveSource(ctx);
+      preflight(ctx, { sourceChecks: true });
     },
   },
   {
@@ -310,9 +424,17 @@ function addDevOptions(ctx) {
   return { workspaceRoot };
 }
 
+/** The "Migrated from" block for the outro, or an empty string. */
+export function migrationNote(ctx) {
+  if (!ctx.source) return "";
+  return `\n${formatMigration(ctx.source, ctx.envVars ?? [], ctx.packageManager ?? "npm")}\n`;
+}
+
 /** Prints the closing summary for wire mode; `outcomes` are the step results. */
 export function printWireOutro(ctx, outcomes = []) {
   if (ctx.args["dry-run"]) {
+    const note = migrationNote(ctx).trim();
+    if (note) prompts.log.info(note);
     if (needsInstall(ctx)) {
       const command = addDevCommand(
         ctx.packageManager,
@@ -353,7 +475,7 @@ export function printWireOutro(ctx, outcomes = []) {
   prompts.outro(`
 ${failureNote(outcomes)}Next steps:
 ${list}
-${tokenHint}
+${tokenHint}${migrationNote(ctx)}
 Documentation: ${DOCS_URL}
     `);
 }

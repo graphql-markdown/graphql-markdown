@@ -1,0 +1,10 @@
+type Query {
+  thing(id: ID!): Thing
+  things: [Thing!]!
+  internal: Thing @spectaql(options: [{ key: "undocumented", value: "true" }])
+}
+
+type Thing {
+  id: ID!
+  name: String!
+}

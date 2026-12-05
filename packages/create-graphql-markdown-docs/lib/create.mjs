@@ -26,14 +26,22 @@ import {
   moveIntoPlace,
   packageRoot,
 } from "./project.mjs";
+import { TOOL_IDS } from "./migrate/index.mjs";
+import {
+  applySourceSettings,
+  hasSchemaOverride,
+  parseFromFlagOrFail,
+  readSourceOrFail,
+} from "./migrate/apply.mjs";
 import {
   EXAMPLE_SCHEMA_REF,
   detectLoader,
+  isGlob,
   isRemoteSchemaSource,
   validateGraphQLSchema,
 } from "./schema.mjs";
 import { reportTelemetry } from "./telemetry.mjs";
-import { WIRE_STEPS, printWireOutro } from "./wire/steps.mjs";
+import { WIRE_STEPS, migrationNote, printWireOutro } from "./wire/steps.mjs";
 import { flagModeError, isEffectivelyEmpty, modeFor } from "./target.mjs";
 import {
   SUPPORTED_PACKAGE_MANAGERS,
@@ -68,6 +76,7 @@ Shared:
                            Wire: ${Object.keys(WIRE_FRAMEWORKS).join(" | ")}
                            Aliases: ${aliasText}
   --schema <source>        Schema source: <path|url|git:|github:>
+  --from <tool>[:<config>] Import schema settings from another docs generator: ${TOOL_IDS.join(" | ")}
   --pm <name>              Package manager: npm | pnpm | yarn | bun
   --install / --no-install Install dependencies (or skip it)
   --no-telemetry           Do not send anonymous usage telemetry
@@ -106,6 +115,7 @@ export function parseCliArgs(argv) {
       framework: { type: "string" },
       dir: { type: "string", short: "d" },
       schema: { type: "string" },
+      from: { type: "string" },
       example: { type: "boolean" },
       pm: { type: "string" },
       title: { type: "string" },
@@ -296,10 +306,53 @@ async function resolveTarget(ctx) {
   ctx.mode = mode;
 }
 
+/**
+ * Reads the --from config (relative to the current folder: a new project has
+ * nothing to read yet) into ctx.source.
+ */
+async function readFromSource(ctx) {
+  const { args } = ctx;
+  const request = parseFromFlagOrFail(args.from);
+  ctx.source = await readSourceOrFail(
+    request.tool,
+    process.cwd(),
+    request.configPath,
+    args,
+  );
+}
+
+/**
+ * Resolves a glob source to its one file (scaffold mode copies one file). An
+ * existing file whose name contains glob characters is used as-is.
+ */
+function expandGlob(label, source) {
+  if (isRemoteSchemaSource(source) || !isGlob(source)) return source;
+  const cwd = process.cwd();
+  const literal = path.resolve(cwd, source);
+  if (fs.existsSync(literal)) return literal;
+  const matches = fs.globSync(source, { cwd });
+  if (matches.length !== 1) {
+    fail(
+      `${label} schema glob ${source} matches ${matches.length} files — scaffold mode takes one schema file; pass --schema <file>, or add GraphQL-Markdown to the existing project to keep the glob.`,
+    );
+  }
+  return path.resolve(cwd, matches[0]);
+}
+
+/** The single schema source of the migrated tool (scaffold mode takes one). */
+function singleSourceSchema({ label, schema }) {
+  if (schema.length > 1) {
+    fail(
+      `${label} lists several schema sources — scaffold mode takes one; pass --schema or run in an existing project.`,
+    );
+  }
+  return expandGlob(label, schema[0]);
+}
+
 /** Resolves the custom schema source, or undefined to use the bundled example. */
-async function resolveSchemaPath(args) {
-  if (args.schema) {
-    const source = args.schema.trim();
+async function resolveSchemaPath(args, fromSchema) {
+  const source = fromSchema ?? args.schema?.trim();
+  if (source) {
     const problem = validateSchemaSource(source);
     if (problem) fail(problem);
     return source;
@@ -334,7 +387,7 @@ async function resolveSchemaPath(args) {
 }
 
 /** Validates a local schema and detects the loader it needs. */
-async function resolveLoader(schemaPath) {
+async function resolveLoader(schemaPath, { assumeValidSDL = false } = {}) {
   // Every schema source needs the matching graphql-tools loader — detect it
   // from the source and report the choice.
   const loader = detectLoader(schemaPath ?? EXAMPLE_SCHEMA_REF);
@@ -343,7 +396,9 @@ async function resolveLoader(schemaPath) {
   // code files need their own loader, and remote sources aren't fetched just
   // to lint them (`nuxi generate` surfaces a real error if one is invalid).
   if (schemaPath && loader.isDefault && !isRemoteSchemaSource(schemaPath)) {
-    const isValid = await validateGraphQLSchema(schemaPath);
+    const isValid = await validateGraphQLSchema(schemaPath, {
+      assumeValidSDL,
+    });
     if (!isValid) {
       prompts.log.warn(
         `${schemaPath} did not parse as a valid GraphQL schema — continuing anyway, but double-check it.`,
@@ -416,26 +471,38 @@ async function wantsCustomization(fw) {
   return Boolean(answer);
 }
 
-/** Optional title and color customization. */
-async function promptCustomization(args, fw) {
-  if (hasNoCustomization(fw)) {
-    if (args.title) {
-      prompts.log.warn(`--title does not apply to ${fw.name} — ignoring it.`);
-    }
-    return { title: "", color: initialColor(args, fw) };
+/** Title prompt; the migrated title is the default when there is one. */
+function askTitle(sourceTitle, fallback) {
+  return askOptional(
+    {
+      message: "Site title:",
+      defaultValue: sourceTitle ?? "My API",
+      ...(sourceTitle && { initialValue: sourceTitle }),
+    },
+    fallback,
+  );
+}
+
+/** Result for a framework without title or color settings. */
+function withoutCustomization(args, fw) {
+  if (args.title) {
+    prompts.log.warn(`--title does not apply to ${fw.name} — ignoring it.`);
   }
-  let title = args.title ?? "";
+  return { title: "", color: initialColor(args, fw) };
+}
+
+/** Optional title and color customization. */
+export async function promptCustomization(args, fw, sourceTitle) {
+  if (hasNoCustomization(fw)) return withoutCustomization(args, fw);
+  // An explicit --title wins; otherwise the migrated title is kept even
+  // when customization is skipped.
+  let title = args.title ?? sourceTitle ?? "";
   let color = initialColor(args, fw);
   if (args.yes || !(await wantsCustomization(fw))) {
     return { title, color };
   }
 
-  if (!args.title) {
-    title = await askOptional(
-      { message: "Site title:", defaultValue: "My API" },
-      title,
-    );
-  }
+  if (!args.title) title = await askTitle(sourceTitle, title);
   if (fw.scaffold.supportsColor && !color) {
     color = await askColor(fw);
   }
@@ -468,14 +535,24 @@ const SCAFFOLD_STEPS = [
     id: "schema",
     title: "Choose schema",
     async run(ctx) {
-      ctx.schemaPath = await resolveSchemaPath(ctx.args);
+      if (ctx.args.from) await readFromSource(ctx);
+      const fromSchema =
+        ctx.source && !hasSchemaOverride(ctx.args)
+          ? singleSourceSchema(ctx.source)
+          : undefined;
+      ctx.schemaPath = await resolveSchemaPath(ctx.args, fromSchema);
     },
   },
   {
     id: "loader",
     title: "Detect schema loader",
     async run(ctx) {
-      ctx.loader = await resolveLoader(ctx.schemaPath);
+      ctx.loader = await resolveLoader(ctx.schemaPath, {
+        assumeValidSDL:
+          Boolean(ctx.source?.loaderOptions?.assumeValidSDL) &&
+          !hasSchemaOverride(ctx.args),
+      });
+      applySourceSettings(ctx);
     },
   },
   {
@@ -489,7 +566,11 @@ const SCAFFOLD_STEPS = [
     id: "customization",
     title: "Customize site",
     async run(ctx) {
-      const { title, color } = await promptCustomization(ctx.args, ctx.fw);
+      const { title, color } = await promptCustomization(
+        ctx.args,
+        ctx.fw,
+        ctx.source?.title,
+      );
       ctx.title = title;
       ctx.color = color;
     },
@@ -619,7 +700,7 @@ function printOutro(ctx, outcomes) {
   prompts.outro(`
 ${failureNote(outcomes)}Next steps:
 ${list}
-${githubHint}
+${githubHint}${migrationNote(ctx)}
 Documentation: ${DOCS_URL}
     `);
 }

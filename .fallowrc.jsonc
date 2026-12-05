@@ -214,7 +214,7 @@
       },
       {
         "from": "create-graphql-markdown-docs",
-        "allow": ["telemetry"],
+        "allow": ["telemetry", "utils"],
       },
       {
         "from": "diff",

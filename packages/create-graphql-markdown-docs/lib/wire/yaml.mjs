@@ -1,8 +1,19 @@
-const BARE_KEY = /^[A-Za-z_][\w-]*$/;
+const BARE_KEY = /^[A-Za-z_][\w.-]*$/;
 
 const INDENT = "  ";
 
-const quoteSingle = (text) => `'${text.replaceAll("'", "''")}'`;
+/**
+ * Single-quoted YAML scalar. Line breaks are refused: a single-quoted scalar
+ * would fold them, and no generated value needs one.
+ */
+const quoteSingle = (text) => {
+  if (/[\r\n]/.test(text)) {
+    throw new Error(
+      `Refusing to write a line break into .graphqlrc: ${JSON.stringify(text)}`,
+    );
+  }
+  return `'${text.replaceAll("'", "''")}'`;
+};
 
 const isPlainObject = (value) => {
   if (value === null || typeof value !== "object" || Array.isArray(value)) {
@@ -19,9 +30,11 @@ const describeType = (value) => {
   return typeof value;
 };
 
-const formatKey = (key) => (BARE_KEY.test(key) ? key : quoteSingle(key));
+/** A mapping key: plain when it is a simple identifier, else quoted. */
+export const formatKey = (key) => (BARE_KEY.test(key) ? key : quoteSingle(key));
 
-const formatScalar = (value, path) => {
+/** A scalar: strings single-quoted; booleans, finite numbers and null plain. */
+export const formatScalar = (value, path) => {
   if (value === null) {
     return "null";
   }
@@ -44,6 +57,18 @@ const formatScalar = (value, path) => {
   }
 };
 
+const serializeArray = (head, pad, path, value, lines) => {
+  if (value.length === 0) {
+    lines.push(`${head}: []`);
+    return;
+  }
+  lines.push(`${head}:`);
+  value.forEach((item, index) => {
+    const itemPath = `${path}[${index}]`;
+    lines.push(`${pad}${INDENT}- ${formatScalar(item, itemPath)}`);
+  });
+};
+
 const serializeObject = (object, depth, parentPath, lines) => {
   const pad = INDENT.repeat(depth);
   for (const key of Object.keys(object)) {
@@ -53,7 +78,9 @@ const serializeObject = (object, depth, parentPath, lines) => {
     }
     const path = parentPath ? `${parentPath}.${key}` : key;
     const head = `${pad}${formatKey(key)}`;
-    if (isPlainObject(value)) {
+    if (Array.isArray(value)) {
+      serializeArray(head, pad, path, value, lines);
+    } else if (isPlainObject(value)) {
       if (Object.keys(value).length === 0) {
         lines.push(`${head}: {}`);
       } else {
@@ -69,10 +96,10 @@ const serializeObject = (object, depth, parentPath, lines) => {
 /**
  * Minimal YAML serializer for `.graphqlrc` files.
  *
- * Exists so that `npm create` does not need a YAML dependency: the generated
- * config only uses plain objects, strings, booleans, finite numbers and null.
- * Strings are always single-quoted, `undefined` values are omitted, and arrays
- * or other unsupported types throw a TypeError naming the offending key path.
+ * Writes the small, fixed-shape `.graphqlrc` with predictable quoting: the
+ * generated config only uses plain objects, arrays of scalars, strings, booleans, finite numbers and null.
+ * Strings are always single-quoted, `undefined` values are omitted, and other
+ * unsupported types (including arrays of objects) throw a TypeError naming the offending key path.
  *
  * @param {Record<string, unknown>} value Plain object to serialize.
  * @returns {string} YAML text with 2-space indentation and a single trailing newline.
