@@ -141,15 +141,16 @@ export async function readSource(
   const packageJson = fs.existsSync(pkgPath)
     ? JSON.parse(fs.readFileSync(pkgPath, "utf8"))
     : null;
-  const { schemaHint, ...source } = await TOOLS[tool].read(
+  const { label } = TOOLS[tool];
+  const { schemaHint, ...result } = await TOOLS[tool].read(
     projectDir,
     configPath,
     packageJson,
   );
-  if (source.schema.length === 0 && !schemaOverride) {
-    throw new Error(schemaHint ?? `${source.label} has no schema source.`);
+  if (result.schema.length === 0 && !schemaOverride) {
+    throw new Error(schemaHint);
   }
-  return source;
+  return { tool, label, ...result };
 }
 
 /**

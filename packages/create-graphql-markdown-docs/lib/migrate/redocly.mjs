@@ -151,12 +151,8 @@ export async function readRedocly(projectDir, configPath) {
   const route = schema[0] && path.posix.dirname(schema[0].replace(/^\.\//, ""));
 
   return {
-    tool: "redocly",
-    label: LABEL,
     schema,
-    ...(schema.length === 0 && {
-      schemaHint: `No GraphQL schema found for ${LABEL} (no .graphql apis root or .graphql file) — pass --schema.`,
-    }),
+    schemaHint: `No GraphQL schema found for ${LABEL} (no .graphql apis root or .graphql file) — pass --schema.`,
     ...(title && { title }),
     ...(route && route !== "." && { outputHint: route }),
     notes: collectNotes(config, folder),

@@ -74,12 +74,8 @@ export async function readMagidoc(projectDir, configPath) {
   const { schema, headers } = readIntrospection(introspection, toRef);
   const website = config.website ?? {};
   return {
-    tool: "magidoc",
-    label: LABEL,
     schema,
-    ...(schema.length === 0 && {
-      schemaHint: `Magidoc introspection type "${introspection.type}" has no schema source to import — pass --schema`,
-    }),
+    schemaHint: `Magidoc introspection type "${introspection.type}" has no schema source to import — pass --schema`,
     ...(headers && Object.keys(headers).length > 0 && { headers }),
     ...(typeof website.options?.appTitle === "string" && {
       title: website.options.appTitle,

@@ -183,12 +183,8 @@ export async function readSpectaql(projectDir, configPath, packageJson) {
     : { notes: [], warnings: [] };
 
   return {
-    tool: "spectaql",
-    label: LABEL,
     schema,
-    ...(schema.length === 0 && {
-      schemaHint: `${LABEL} config ${rel} has no schema source (introspection.schemaFile, introspectionFile or url) — pass --schema.`,
-    }),
+    schemaHint: `${LABEL} config ${rel} has no schema source (introspection.schemaFile, introspectionFile or url) — pass --schema.`,
     ...(headers && Object.keys(headers).length > 0 && { headers }),
     ...(typeof config.info?.title === "string" && { title: config.info.title }),
     outputHint: toRef(config.spectaql?.targetDir ?? "public"),

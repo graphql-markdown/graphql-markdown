@@ -281,10 +281,8 @@ export async function readGraphqlDocs(projectDir, configPath, packageJson) {
     : `${LABEL} schema not found — pass --from graphql-docs:<file that calls it> or --schema.`;
 
   return {
-    tool: "graphql-docs",
-    label: LABEL,
     schema: schema ? [toRef(schema)] : [],
-    ...(!schema && { schemaHint: hint }),
+    schemaHint: hint,
     outputHint: toRef(output ?? DEFAULT_OUTPUT),
     notes: collectNotes(texts.join("\n")),
   };
