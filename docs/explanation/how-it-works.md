@@ -99,7 +99,7 @@ The pipeline has four extension points. They work at different levels, so the ri
 
 | Extension point                                  | Changes                                                | Reach for it when                                                          |
 | ------------------------------------------------ | ------------------------------------------------------ | -------------------------------------------------------------------------- |
-| [Formatter](/docs/customize/custom-formatter)    | How each piece of a page is printed (MDX, links, tags) | Your framework needs a different syntax, or you want your own components   |
+| [Formatter](/docs/reference/formatter)           | How each piece of a page is printed (MDX, links, tags) | Your framework needs a different syntax, or you want your own components   |
 | [Decorators](/docs/customize/decorators)         | What sections a page contains and where they sit       | You want to add, remove or reorder content on a page                       |
 | [Hooks](/docs/customize/hooks)                   | The pipeline at its lifecycle events                   | You need to run code before or after loading, rendering or composing       |
 | [Output adapter](/docs/customize/output-adapter) | Where the generated files are written                  | You want the pages in an object store, a CMS or memory instead of a folder |
