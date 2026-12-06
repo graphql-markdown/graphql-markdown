@@ -37,7 +37,7 @@ import { runtimeModuleSpecifier, toString } from "@graphql-markdown/utils";
 import { dirname } from "node:path";
 
 import { DiffMethod } from "./config.ts";
-import { hasChanges } from "./diff.ts";
+import { hasChanges, updateSchemaReference } from "./diff.ts";
 import { getPrinter } from "./printer.ts";
 import { getRenderer, logHandlerErrors } from "./renderer.ts";
 import { getEvents } from "./event-emitter.ts";
@@ -580,6 +580,15 @@ const runGeneration = async (
   // success line below claims the documentation is complete
   logHandlerErrors(RenderFilesEvents.AFTER_RENDER, renderFilesErrors);
   outcome.postError = renderFilesErrors[0];
+
+  // refreshed only once the output is complete: a failed run must not be
+  // skipped next time because its schema was already recorded
+  if (
+    renderFilesErrors.length === 0 &&
+    (diffMethod === "SCHEMA-DIFF" || diffMethod === "SCHEMA-HASH")
+  ) {
+    await updateSchemaReference(schema, tmpDir, diffMethod as DiffMethodName);
+  }
 
   const duration = (
     Number(process.hrtime.bigint() - start) / NS_PER_SEC

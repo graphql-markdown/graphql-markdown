@@ -14,6 +14,7 @@ import { GraphQLFileLoader } from "@graphql-tools/graphql-file-loader";
 import type {
   DiffMethodName,
   FunctionCheckSchemaChanges,
+  FunctionUpdateSchemaReference,
   GraphQLSchema,
 } from "@graphql-markdown/types";
 
@@ -103,4 +104,27 @@ export const checkSchemaChanges: FunctionCheckSchemaChanges = async (
   }
 
   return true;
+};
+
+/**
+ * Refreshes the stored schema reference (schema copy or hash) with the current schema.
+ * Meant to be called after a successful generation, so that unchanged schemas are skipped on later runs.
+ *
+ * @param schema - The current GraphQL schema
+ * @param outputDir - Directory where schema or hash files are saved
+ * @param method - Comparison method to use (defaults to DIFF)
+ * @returns A promise resolving once the reference is written
+ */
+export const updateSchemaReference: FunctionUpdateSchemaReference = async (
+  schema: GraphQLSchema,
+  outputDir: string,
+  method: DiffMethodName = CompareMethod.DIFF as DiffMethodName,
+): Promise<void> => {
+  if (method.valueOf() === CompareMethod.DIFF.valueOf()) {
+    await saveFile(join(outputDir, SCHEMA_REF), printSchema(schema));
+  }
+
+  if (method.valueOf() === CompareMethod.HASH.valueOf()) {
+    await saveFile(join(outputDir, SCHEMA_HASH_FILE), getSchemaHash(schema));
+  }
 };
