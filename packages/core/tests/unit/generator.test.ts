@@ -381,6 +381,40 @@ describe("generator", () => {
       expect(receivedConfig).toMatchObject({ baseURL: options.baseURL });
     });
 
+    test("uses preloadedSchema without loading, still emitting the load events", async () => {
+      expect.assertions(4);
+
+      const mockSchema = { getDirective } as unknown as GraphQLSchema;
+
+      vi.spyOn(GraphQL, "getSchemaMap").mockReturnValueOnce({
+        objects: {},
+      } as SchemaMap);
+      vi.spyOn(CorePrinter, "getPrinter").mockResolvedValueOnce(
+        {} as unknown as typeof IPrinter,
+      );
+      vi.spyOn(CoreRenderer, "getRenderer").mockResolvedValueOnce(mockRenderer);
+
+      const calls: string[] = [];
+      let loadedSchema: unknown;
+      getEvents().on(SchemaEvents.BEFORE_LOAD, () => {
+        calls.push(SchemaEvents.BEFORE_LOAD);
+      });
+      getEvents().on(SchemaEvents.AFTER_LOAD, (event) => {
+        calls.push(SchemaEvents.AFTER_LOAD);
+        loadedSchema = event.data.schema;
+      });
+
+      await generateDocFromSchema({ ...options, preloadedSchema: mockSchema });
+
+      expect(GraphQL.loadSchema).not.toHaveBeenCalled();
+      expect(calls).toStrictEqual([
+        SchemaEvents.BEFORE_LOAD,
+        SchemaEvents.AFTER_LOAD,
+      ]);
+      expect(loadedSchema).toBe(mockSchema);
+      expect(mockRenderer.renderRootTypes).toHaveBeenCalledWith("objects", {});
+    });
+
     test("applies config mutated by an afterConfigBuildHook listener", async () => {
       expect.assertions(1);
 

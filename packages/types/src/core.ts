@@ -618,6 +618,14 @@ export type FunctionUpdateSchemaReference = (
 export type GeneratorOptions = Options & {
   /** Module to use for logging */
   loggerModule?: string;
+  /**
+   * Schema to use instead of loading it from `schemaLocation`. The schema load
+   * events are still emitted.
+   *
+   * @internal Not a user config option: it is only passed programmatically to
+   * `generateDocFromSchema` and is never accepted from configuration files.
+   */
+  preloadedSchema?: GraphQLSchema;
 };
 
 /**

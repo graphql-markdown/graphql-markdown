@@ -439,7 +439,8 @@ const runGeneration = async (
       schemaLocation: location,
     }),
   );
-  const schema = await loadGraphqlSchema(location, loadersList);
+  const schema =
+    options.preloadedSchema ?? (await loadGraphqlSchema(location, loadersList));
   await events.emitAsync(
     SchemaEvents.AFTER_LOAD,
     new SchemaEvent({
