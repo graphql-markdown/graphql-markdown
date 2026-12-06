@@ -156,6 +156,44 @@ describe("string", () => {
     });
   });
 
+  describe("escapeMDX() unsafe link schemes", () => {
+    test.each([
+      ["[x](javascript:alert(1))", "[x\\](javascript:alert(1))"],
+      ["[x](JavaScript:alert(1))", "[x\\](JavaScript:alert(1))"],
+      ["[x](data:text/html,a)", "[x\\](data:text/html,a)"],
+      ["[x](vbscript:a)", "[x\\](vbscript:a)"],
+      ["[x](mailto:a@b.c)", "[x\\](mailto:a@b.c)"],
+      ["[x](tel:123)", "[x\\](tel:123)"],
+      ["[x](jav&#x61;script:a)", "[x\\](jav&#x61;script:a)"],
+      ["[x](javascript\\:a)", "[x\\](javascript\\:a)"],
+      ["[x](<javascript:a>)", "[x\\](&#x003C;javascript:a&#x003E;)"],
+      ["![x](javascript:a)", "![x\\](javascript:a)"],
+      ["[x](\njavascript:a)", "[x\\](\njavascript:a)"],
+      ["[x]\n(javascript:a)", "[x\\]\n(javascript:a)"],
+      ["[a]: javascript:a", "[a\\]: javascript:a"],
+      ["[a](javascript:a) [b](/ok)", "[a\\](javascript:a) [b](/ok)"],
+    ])("neutralises %j", (value, expected) => {
+      expect(escapeMDX(value)).toBe(expected);
+    });
+
+    test.each([
+      "[x](http://a.b)",
+      "[x](https://a.b)",
+      "[x](HTTPS://a.b)",
+      "[x](./a)",
+      "[x](/docs/x)",
+      "[x](#anchor)",
+      "[x](?q=1)",
+      "[x](/path:with:colons)",
+    ])("keeps safe link %j", (value) => {
+      expect(escapeMDX(value)).toBe(value);
+    });
+
+    test("leaves an already escaped bracket alone", () => {
+      expect(escapeMDX("[x\\](javascript:a)")).toBe("[x\\](javascript:a)");
+    });
+  });
+
   describe("escapeMDX()", () => {
     test("returns string with HTML &#x0000; format for MDX special characters", () => {
       expect.hasAssertions();

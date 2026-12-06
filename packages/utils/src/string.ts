@@ -268,6 +268,62 @@ const hasFenceCloser = (
   return false;
 };
 
+const INLINE_LINK_DESTINATION =
+  /\][ \t]*(?:\n[ \t]*)?\([ \t]*(?:\n[ \t]*)?<?([^\s)]*)/g;
+const LINK_REFERENCE_DEFINITION =
+  /^( {0,3}\[[^\]\n]+)\]:[ \t]*(?:\n[ \t]*)?<?([^\s]*)/gm;
+const HTTP_URL = /^https?:\/\//i;
+const OBFUSCATION_CHARS = /[&\\]/;
+
+/**
+ * Tells whether a link destination can be kept as a link: `http(s)` URLs, or
+ * destinations without a scheme (relative paths, `/abs`, `#anchor`, `?q`).
+ * Destinations with `&` or `\` are rejected unless `http(s)`, since entities
+ * and escapes can hide a scheme (`jav&#x61;script:`, `javascript\:`).
+ */
+const isSafeLinkDestination = (destination: string): boolean => {
+  if (HTTP_URL.test(destination)) {
+    return true;
+  }
+  if (OBFUSCATION_CHARS.test(destination)) {
+    return false;
+  }
+  const colon = destination.indexOf(":");
+  if (colon === -1) {
+    return true;
+  }
+  const separator = destination.search(/[/?#]/);
+  return separator !== -1 && separator < colon;
+};
+
+/**
+ * Escapes the `]` closing the text of links, images and reference
+ * definitions whose destination is not safe (see {@link isSafeLinkDestination}),
+ * so that Markdown renders them as literal text instead of a link.
+ *
+ * Runs on the whole text, code included: over-escaping inside code is
+ * acceptable, consistent with the policy of {@link escapeMDX}.
+ */
+const neutralizeUnsafeLinks = (text: string): string => {
+  const inline = text.replaceAll(
+    INLINE_LINK_DESTINATION,
+    (match: string, destination: string, offset: number) => {
+      const keep =
+        isBackslashEscaped(text, offset) || isSafeLinkDestination(destination);
+      return keep ? match : `\\${match}`;
+    },
+  );
+  return inline.replaceAll(
+    LINK_REFERENCE_DEFINITION,
+    (match: string, prefix: string, destination: string) => {
+      const keep =
+        isBackslashEscaped(prefix, prefix.length) ||
+        isSafeLinkDestination(destination);
+      return keep ? match : `${prefix}\\${match.slice(prefix.length)}`;
+    },
+  );
+};
+
 /**
  * Returns a string with MDX special characters converted to HTML unicode using {@link toHTMLUnicode}.
  * List of special characters: `{`, `<`, `>`, `}`, `_`, `*`.
@@ -307,7 +363,9 @@ const hasFenceCloser = (
 export const escapeMDX = (str: unknown): string => {
   // CommonMark treats `\r\n` and `\r` as line endings too; normalise them so
   // the line-based checks see the same lines Markdown does.
-  const lines = String(str).replaceAll(/\r\n?/g, "\n").split("\n");
+  const lines = neutralizeUnsafeLinks(
+    String(str).replaceAll(/\r\n?/g, "\n"),
+  ).split("\n");
   const output: string[] = [];
   let trusted = true;
   let fenceLength = 0;
