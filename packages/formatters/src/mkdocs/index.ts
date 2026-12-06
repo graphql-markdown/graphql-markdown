@@ -50,6 +50,9 @@ const ADMONITION_TYPE_MAP: Record<string, string> = {
   success: "success",
 };
 
+// Python-Markdown admonition bodies must be indented by four spaces.
+const ADMONITION_INDENT = 4;
+
 const rewriteInternalLinks = createInternalLinksRewriter();
 
 /**
@@ -74,7 +77,7 @@ export const formatMDXAdmonition = (
 ): MDXString => {
   const mkdocsType = ADMONITION_TYPE_MAP[type.toLowerCase()] ?? "note";
   const titleAttr = title ? ` "${title}"` : "";
-  return `${MARKDOWN_EOP}!!! ${mkdocsType}${titleAttr}${MARKDOWN_EOL}${indentMarkdownLines(text, 4, MARKDOWN_EOL)}${MARKDOWN_EOL}` as MDXString;
+  return `${MARKDOWN_EOP}!!! ${mkdocsType}${titleAttr}${MARKDOWN_EOL}${indentMarkdownLines(text, ADMONITION_INDENT, MARKDOWN_EOL)}${MARKDOWN_EOL}` as MDXString;
 };
 
 /**

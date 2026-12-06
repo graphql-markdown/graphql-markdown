@@ -29,6 +29,11 @@ export const escapeHTMLAttribute = (value: string): string => {
     .replace(/}/g, "&#125;");
 };
 
+// Highest 7-bit ASCII code point; anything above is encoded as UTF-8 sequences.
+const MAX_ASCII_CODE = 0x7f;
+// Percent-encoding uses hexadecimal digits.
+const HEX_RADIX = 16;
+
 /**
  * Percent-encodes characters that could end a Markdown link destination or
  * start markup when the value is written as plain text. Whitespace is encoded
@@ -40,9 +45,9 @@ export const escapeHTMLAttribute = (value: string): string => {
  */
 export const escapeMarkdownURL = (value: string): string => {
   return value.replace(MARKDOWN_URL_UNSAFE_CHARS, (char: string): string => {
-    if (char.charCodeAt(0) > 0x7f) {
+    if (char.charCodeAt(0) > MAX_ASCII_CODE) {
       return encodeURIComponent(char);
     }
-    return `%${char.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`;
+    return `%${char.charCodeAt(0).toString(HEX_RADIX).toUpperCase().padStart(2, "0")}`;
   });
 };
