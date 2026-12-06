@@ -147,7 +147,7 @@ bun create graphql-markdown-docs my-docs --framework docusaurus
 
 ### Choose a framework
 
-- **Nuxt** (default): a full API reference site built on the [`@graphql-markdown/nuxt-theme`](/docs/guides/nuxt) layer, with live reload when the schema changes.
+- **Nuxt** (default): a full API reference site built on the [`@graphql-markdown/nuxt-theme`](/docs/guides/nuxt) layer, with live reload when a local schema file changes.
 - **Docusaurus**: a classic Docusaurus site configured with the `@graphql-markdown/docusaurus` plugin.
 
 See [Nuxt Theme](/docs/guides/nuxt) for what the Nuxt layer provides.

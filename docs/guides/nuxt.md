@@ -140,6 +140,23 @@ export const generate = createGenerateDocs({
 });
 ```
 
+## Reload on schema changes
+
+The scaffolded project sets Nuxt's `watch` option to your local schema file. When that file changes, `nuxt dev` restarts and regenerates the pages. The layer's module only watches `generate-docs.ts`, so it cannot know the schema path.
+
+A hand-wired project must add its schema path to `watch` itself:
+
+```ts title="nuxt.config.ts"
+import { fileURLToPath } from "node:url";
+
+export default defineNuxtConfig({
+  extends: ["@graphql-markdown/nuxt-theme"],
+  watch: [fileURLToPath(new URL("./schema/schema.graphql", import.meta.url))],
+});
+```
+
+A remote schema (URL, `git:` or `github:`) is not watched, and the scaffolder removes the `watch` entry. Restart `nuxt dev` to pick up changes.
+
 ## Single-page reference
 
 To show the whole API on one scrollable page, set `printTypeOptions.hierarchy` to `"flat"`:
