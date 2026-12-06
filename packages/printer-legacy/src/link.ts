@@ -259,6 +259,85 @@ const getOperationPathSegments = (
 };
 
 /**
+ * Builds the fully qualified name used for the in-page anchor id, keeping the
+ * namespace of a dotted parent type (e.g. `analytics.Stats`).
+ *
+ * @param name - The name of the type
+ * @param options - Configuration options for link generation
+ * @returns The parent-qualified name when the parent type is namespaced, otherwise `name`
+ */
+const getQualifiedName = (name: string, options: PrintLinkOptions): string => {
+  return typeof options.parentType === "string" &&
+    options.parentType.includes(".")
+    ? `${options.parentType}.${name}`
+    : name;
+};
+
+/**
+ * Resolves the deprecated, custom group and API group folders of a link.
+ * Flat hierarchy has no folders, so every segment is empty.
+ *
+ * @param type - The GraphQL type the link points to
+ * @param category - The resolved category folder of the type
+ * @param isFlat - Whether the flat hierarchy option is active
+ * @param options - Configuration options for link generation
+ * @returns The three optional folder segments, in URL order
+ */
+const getLinkFolders = (
+  type: unknown,
+  category: string,
+  isFlat: boolean,
+  options: PrintLinkOptions,
+): {
+  deprecatedFolder: string;
+  groupFolder: string;
+  apiGroupFolder: string;
+} => {
+  if (isFlat) {
+    return { deprecatedFolder: "", groupFolder: "", apiGroupFolder: "" };
+  }
+
+  return {
+    deprecatedFolder: getLinkDeprecatedFolder(type, options.deprecated),
+    groupFolder: options.groups
+      ? getGroup(type, options.groups, category as SchemaEntity)
+      : "",
+    apiGroupFolder: isHierarchy(options, TypeHierarchy.API)
+      ? getLinkApiGroupFolder(type)
+      : "",
+  };
+};
+
+/**
+ * Applies the optional category folder formatter to a non-empty folder.
+ *
+ * @param folder - The folder segment to format
+ * @param options - Configuration options for link generation
+ * @returns The formatted folder, or `folder` unchanged when empty or no formatter is set
+ */
+const formatLinkFolder = (
+  folder: string,
+  options: PrintLinkOptions,
+): string => {
+  return folder && options.formatCategoryFolderName
+    ? options.formatCategoryFolderName(folder)
+    : folder;
+};
+
+/**
+ * Splits a dotted operation name into its namespace parts.
+ *
+ * @param type - The GraphQL type the link points to
+ * @param name - The full, possibly dotted, name
+ * @returns The non-empty name parts for namespaced operations, empty otherwise
+ */
+const getOperationNameParts = (type: unknown, name: string): string[] => {
+  return isOperation(type) && name.includes(".")
+    ? name.split(".").filter(Boolean)
+    : [];
+};
+
+/**
  * Converts a GraphQL type to a link object.
  *
  * @param type - The GraphQL type to convert
@@ -273,15 +352,10 @@ export const toLink = (
   operation: Maybe<TypeLocale>,
   options: PrintLinkOptions,
 ): TypeLink => {
-  const qualifiedName =
-    typeof options.parentType === "string" && options.parentType.includes(".")
-      ? `${options.parentType}.${name}`
-      : name;
-
   const fallback: TypeLink = {
     text: name,
     url: "#",
-    id: slugify(qualifiedName),
+    id: slugify(getQualifiedName(name, options)),
   };
 
   if (typeof type !== "object" || !hasPrintableDirective(type, options)) {
@@ -300,13 +374,10 @@ export const toLink = (
   // actual filename with the entity kind (e.g. `objects-user.mdx`) to stay
   // unique, so the link generated here has to build the exact same prefix
   // or it would point at a file that doesn't exist.
-  let category: Maybe<string> = getLinkCategoryFolder(
+  const category: Maybe<string> = getLinkCategoryFolder(
     graphQLNamedType,
     operation,
   );
-  let deprecatedFolder = "";
-  let groupFolder = "";
-  let apiGroupFolder = "";
 
   // Arguments, fields and other entities without a category have no page of
   // their own in either layout, so they keep the in-page fallback link.
@@ -314,32 +385,18 @@ export const toLink = (
     return fallback;
   }
 
-  if (!isFlat) {
-    deprecatedFolder = options.deprecated
-      ? getLinkDeprecatedFolder(type, options.deprecated)
-      : "";
-    groupFolder = options.groups
-      ? getGroup(type, options.groups, category as SchemaEntity)
-      : "";
-    apiGroupFolder = isHierarchy(options, TypeHierarchy.API)
-      ? getLinkApiGroupFolder(type)
-      : "";
-  }
+  const { deprecatedFolder, groupFolder, apiGroupFolder } = getLinkFolders(
+    type,
+    category,
+    isFlat,
+    options,
+  );
 
   const text = hasStringProperty(graphQLNamedType, "name")
     ? graphQLNamedType.name
     : toString(graphQLNamedType);
 
-  const formatFolder = (folder: string): string => {
-    return folder && options.formatCategoryFolderName
-      ? options.formatCategoryFolderName(folder)
-      : folder;
-  };
-
-  const operationNameParts =
-    isOperation(type) && name.includes(".")
-      ? name.split(".").filter(Boolean)
-      : [];
+  const operationNameParts = getOperationNameParts(type, name);
   const operationLeafName = operationNameParts.at(-1) ?? text;
 
   const { namespaceFolders, leafSegment } = getOperationPathSegments(
@@ -352,10 +409,10 @@ export const toLink = (
 
   const url = pathUrl.join(
     options.basePath,
-    formatFolder(deprecatedFolder),
-    formatFolder(groupFolder),
-    formatFolder(apiGroupFolder),
-    isFlat ? "" : formatFolder(category),
+    formatLinkFolder(deprecatedFolder, options),
+    formatLinkFolder(groupFolder, options),
+    formatLinkFolder(apiGroupFolder, options),
+    isFlat ? "" : formatLinkFolder(category, options),
     ...namespaceFolders,
     leafSegment,
   );

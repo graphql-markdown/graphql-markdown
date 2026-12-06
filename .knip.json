@@ -44,7 +44,7 @@
         "modules/*.ts",
         "vitest.config.mjs",
         "tests/global-setup.mjs",
-        "app/components/*.vue",
+        "app/components/**/*.vue",
         "app/composables/*.ts!",
         "app/utils/*.ts!"
       ],
@@ -75,12 +75,14 @@
         "scripts/jsr-publish.mts",
         "scripts/showcase-add.mts",
         "scripts/docs-api.mjs",
+        "scripts/docs-api.d.mts",
         "husky/prepare-husky.js",
         "stryker/stryker.conf.mjs",
         "typedoc/api.mjs",
         "typedoc/base.mjs",
         "typedoc/root.mjs",
         "typedoc/custom-frontmatter.mjs",
+        "typedoc/custom-frontmatter.d.mts",
         "typedoc/no-media-plugin.mjs"
       ],
       "ignoreDependencies": [

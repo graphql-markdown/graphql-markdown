@@ -175,6 +175,46 @@ const parseExampleValue = (
 };
 
 /**
+ * Resolves the display name used to track already processed types.
+ *
+ * @internal
+ * @param namedType - The named GraphQL type or operation
+ * @returns The type name, or its string representation when it has none
+ */
+const getExampleTypeName = (namedType: unknown): string => {
+  return hasStringProperty(namedType, "name")
+    ? toString(namedType.name)
+    : toString(namedType);
+};
+
+/**
+ * Handles an error raised while reading the example directive: when the
+ * directive is missing (introspection error) the example is built from the
+ * type fields, any other error is rethrown.
+ *
+ * @internal
+ * @param err - The caught error
+ * @param namedType - The named GraphQL type or operation
+ * @param options - Print type options for configuration
+ * @param mappedTypes - Array of already processed type names to prevent recursion
+ * @returns Example built from the type fields, or `undefined`
+ */
+const recoverFromMissingDirective = (
+  err: unknown,
+  namedType: unknown,
+  options: PrintTypeOptions,
+  mappedTypes: string[],
+): Maybe<unknown> => {
+  if (!(err instanceof IntrospectionError)) {
+    throw err;
+  }
+  if (!isType(namedType)) {
+    return undefined;
+  }
+  return parseTypeFields(namedType as never, options, mappedTypes);
+};
+
+/**
  * Parses example directive from a GraphQL type or operation.
  *
  * @internal
@@ -204,10 +244,7 @@ const parseExampleDirective = (
     return undefined;
   }
 
-  // get type name
-  const typename = hasStringProperty(namedType, "name")
-    ? toString(namedType.name)
-    : toString(namedType);
+  const typename = getExampleTypeName(namedType);
 
   // recursion check
   if (mappedTypes.includes(typename)) {
@@ -222,16 +259,9 @@ const parseExampleDirective = (
       directiveExample.field,
     ) as unknown;
 
-    const parsedValue = parser(arg, namedType as never);
-    return parsedValue;
+    return parser(arg, namedType as never);
   } catch (err: unknown) {
-    if (err instanceof IntrospectionError) {
-      if (!isType(namedType)) {
-        return undefined;
-      }
-      return parseTypeFields(namedType as never, options, mappedTypes);
-    }
-    throw err;
+    return recoverFromMissingDirective(err, namedType, options, mappedTypes);
   }
 };
 

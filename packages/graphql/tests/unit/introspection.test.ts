@@ -181,6 +181,26 @@ describe("introspection", () => {
       expect(Object.keys(list)).toHaveLength(3);
     });
 
+    test("keeps field map entries without a type property as plain operations", () => {
+      expect.hasAssertions();
+
+      const schema = buildSchema(`
+        type Query {
+          ping: String
+        }
+      `);
+      const queryType = schema.getQueryType()!;
+      const rawEntry = { name: "raw" };
+      vi.spyOn(queryType, "getFields").mockReturnValue({
+        raw: rawEntry,
+        text: "plain",
+      } as never);
+
+      const list = getOperation(queryType);
+
+      expect(list).toEqual({ raw: rawEntry, text: "plain" });
+    });
+
     test("does not recurse infinitely for self-referential query namespaces", () => {
       expect.hasAssertions();
 
