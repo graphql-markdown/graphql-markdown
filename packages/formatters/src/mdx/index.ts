@@ -16,7 +16,7 @@ import type {
   Maybe,
   MDXString,
   MetaInfo,
-  RenderTypeEntitiesHook,
+  TransformRenderedPageHook,
   TypeLink,
 } from "@graphql-markdown/types";
 import {
@@ -32,7 +32,7 @@ import {
   formatMDXNameEntity,
   formatMDXSpecifiedByLink,
 } from "../defaults.ts";
-import { createInternalLinksRewriter, rewriteRenderedPage } from "../output.ts";
+import { createInternalLinksRewriter } from "../output.ts";
 
 /** Generic MDX pages use the `.mdx` extension. */
 export const mdxExtension = ".mdx";
@@ -100,12 +100,20 @@ export const formatMDXPermalink: typeof formatMDXEscapedPermalink =
 const rewriteInternalLinks = createInternalLinksRewriter(mdxExtension);
 
 /**
- * Rewrites absolute generated doc links to page-relative `.mdx` paths after each page is rendered.
+ * Rewrites absolute generated doc links to page-relative `.mdx` paths, in memory before each page is written.
  */
-export const afterRenderTypeEntitiesHook: RenderTypeEntitiesHook = async (
-  event,
-): Promise<void> => {
-  await rewriteRenderedPage(event, rewriteInternalLinks);
+export const transformRenderedPage: TransformRenderedPageHook = (
+  content,
+  { filePath, outputDir, baseURL, linkRoot, knownDocPaths },
+) => {
+  return rewriteInternalLinks(
+    content,
+    filePath,
+    outputDir,
+    baseURL,
+    linkRoot,
+    knownDocPaths,
+  );
 };
 
 /**

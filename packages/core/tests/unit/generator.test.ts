@@ -78,6 +78,7 @@ const { mdxParserStub } = vi.hoisted(() => {
       default: undefined,
       mdxDeclaration: undefined,
       mdxExtension: undefined,
+      transformRenderedPage: undefined,
     } as Record<string, unknown>,
   };
 });
@@ -925,6 +926,33 @@ describe("generator", () => {
 
       // Verify the last argument (mdxExtension) is the custom extension
       expect(rendererSpy.mock.calls[0]![0].mdxExtension).toBe(".custom");
+    });
+
+    test("passes transformRenderedPage from mdxModule to the renderer", async () => {
+      expect.assertions(1);
+
+      const mockSchema = { getDirective } as unknown as GraphQLSchema;
+      const transform = vi.fn();
+
+      mdxParserStub.createMDXFormatter = vi.fn();
+      mdxParserStub.transformRenderedPage = transform;
+      mockSchemaLoad(mockSchema);
+
+      vi.spyOn(GraphQL, "getSchemaMap").mockReturnValueOnce({
+        objects: {},
+      } as SchemaMap);
+      const rendererSpy = vi
+        .spyOn(CoreRenderer, "getRenderer")
+        .mockResolvedValueOnce(mockRenderer);
+
+      await generateDocFromSchema({
+        ...options,
+        formatter: "custom-mdx-parser",
+      });
+
+      expect(rendererSpy.mock.calls[0]![0].transformRenderedPage).toBe(
+        transform,
+      );
     });
 
     test("does not use mdxDeclaration as file extension (regression test)", async () => {

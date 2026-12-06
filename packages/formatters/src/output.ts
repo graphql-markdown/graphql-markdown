@@ -37,56 +37,9 @@ const getOutputAdapter = (
 };
 
 /**
- * Adapters a failed read-back has already been reported for.
- *
- * A destination that cannot read back its own writes fails on every page, so
- * reporting each one would bury the run in identical errors. Keyed by adapter
- * rather than a flag, so one destination going quiet says nothing about
- * another. An adapter instance reused across several runs in one process is
- * therefore reported on its first failing run only.
- */
-const readBackReported = new WeakSet<OutputAdapter>();
-
-/**
- * Reads back a page the renderer has written, through its output destination.
- *
- * The page was just written, so nothing coming back means the destination
- * cannot be read - a write-only adapter, a stubbed `readFile`, or a store that
- * is not read-your-writes consistent. Post-processing cannot run without it,
- * which is reported rather than silently skipped.
- *
- * @param filePath - Path of the generated page
- * @param outputAdapter - Adapter carried by the hook event, if any
- * @returns The page content, or `undefined` if it cannot be read back
- * @throws An error the first time this adapter cannot read a page back, so the
- * skipped post-processing surfaces once instead of once per page.
- */
-export const readOutput = async (
-  filePath: string,
-  outputAdapter: Maybe<OutputAdapter>,
-): Promise<string | undefined> => {
-  const adapter = getOutputAdapter(outputAdapter);
-  const content = await adapter.readFile(filePath);
-
-  if (typeof content === "string") {
-    return content;
-  }
-
-  if (!readBackReported.has(adapter)) {
-    readBackReported.add(adapter);
-    throw new Error(
-      `Cannot read back "${filePath}" from the output destination: the formatter cannot post-process what it wrote (e.g. internal link rewriting, navigation/metadata updates) for this run.`,
-    );
-  }
-
-  return undefined;
-};
-
-/**
  * Reads a file the formatter maintains itself, where absence is expected.
  *
- * Unlike {@link readOutput} this reports nothing when there is no content: a
- * navigation or metadata file legitimately does not exist until the formatter
+ * A navigation or metadata file legitimately does not exist until the formatter
  * creates it on the first page of a directory.
  *
  * @param filePath - Path of the file to read
@@ -120,67 +73,6 @@ export const writeOutput = async (
   }
 
   await adapter.writeFile(filePath, content);
-};
-
-/**
- * Rewrites the content of a page a formatter has just rendered.
- *
- * The read-modify-write around an `afterRenderTypeEntities` hook is identical
- * for every preset that post-processes its own output; only the rewriting
- * differs. Presets supply that and nothing else.
- *
- * @param event - The hook event, carrying the page path and its destination
- * @param rewrite - Returns the new content, or the content unchanged to skip
- */
-export const rewriteRenderedPage = async (
-  event: unknown,
-  rewrite: (
-    content: string,
-    filePath: string,
-    outputDir: string,
-    baseURL: string,
-    linkRoot?: string,
-    knownDocPaths?: ReadonlySet<string>,
-  ) => string,
-): Promise<void> => {
-  const {
-    baseURL,
-    filePath,
-    knownDocPaths,
-    linkRoot,
-    outputAdapter,
-    outputDir,
-  } = (
-    event as {
-      data: {
-        baseURL: string;
-        filePath: string;
-        knownDocPaths?: ReadonlySet<string>;
-        linkRoot?: string;
-        outputAdapter?: OutputAdapter;
-        outputDir: string;
-      };
-    }
-  ).data;
-
-  const content = await readOutput(filePath, outputAdapter);
-
-  if (typeof content !== "string") {
-    return;
-  }
-
-  const rewritten = rewrite(
-    content,
-    filePath,
-    outputDir,
-    baseURL,
-    linkRoot,
-    knownDocPaths,
-  );
-
-  if (rewritten !== content) {
-    await writeOutput(filePath, rewritten, outputAdapter);
-  }
 };
 
 /**
@@ -226,7 +118,7 @@ export const createSectionIndexHook = (
  * Creates a rewriter turning absolute generated doc links into page-relative ones.
  *
  * @param extension - Page extension to resolve targets with (defaults to `.md`)
- * @returns A rewrite function usable with {@link rewriteRenderedPage}
+ * @returns A rewrite function usable with a `transformRenderedPage` hook
  */
 export const createInternalLinksRewriter = (
   extension?: string,
@@ -240,7 +132,7 @@ export const createInternalLinksRewriter = (
 ) => string) => {
   return (content, filePath, outputDir, baseURL, linkRoot, knownDocPaths) => {
     return content.replaceAll(
-      /\]\((\/[^)\s#]+)(#[^)\s]+)?\)/g,
+      /\]\((\/[^)\s#\]]+)(#[^)\s\]]+)?\)/g,
       (_match, urlPath, hash = "") => {
         const relativePath = toRelativeGeneratedDocLink({
           baseURL,

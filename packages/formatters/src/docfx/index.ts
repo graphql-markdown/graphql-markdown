@@ -20,6 +20,7 @@ import type {
   MDXString,
   MetaInfo,
   RenderTypeEntitiesHook,
+  TransformRenderedPageHook,
   TypeLink,
 } from "@graphql-markdown/types";
 import { quoteMarkdownLines } from "@graphql-markdown/helpers";
@@ -37,7 +38,7 @@ import {
   formatMDXNameEntity,
   formatMDXSpecifiedByLink,
 } from "../defaults.ts";
-import { readOptionalOutput, readOutput, writeOutput } from "../output.ts";
+import { readOptionalOutput, writeOutput } from "../output.ts";
 
 /** Maps graphql-markdown admonition types to DocFX alert types. */
 const ALERT_TYPE_MAP: Record<string, string> = {
@@ -495,15 +496,42 @@ const updateTocChain = async (
   }
 };
 
+/**
+ * Rewrites the `uid` and the internal links of a page, in memory before it is written.
+ */
+export const transformRenderedPage: TransformRenderedPageHook = (
+  content,
+  { baseURL, filePath, knownDocPaths, outputDir },
+) => {
+  const pagePath = relative(outputDir, filePath);
+
+  // Rewrite uid as a path-derived value to guarantee uniqueness across the site.
+  // e.g. operations/queries/continent.md → uid: operations-queries-continent
+  const uid = pagePath.replace(/\.mdx?$/, "").replaceAll(/[/\\]/g, "-");
+
+  // [ \t]* rather than \s* keeps the match within a single line: \s also
+  // matches newlines, which would overlap with the `m`-flag line anchors and
+  // cause polynomial backtracking when no "uid:" line is present.
+  const withUid = content.replace(/^([ \t]*)uid:.*$/m, `$1uid: ${uid}`);
+  return rewriteInternalLinks(
+    withUid,
+    filePath,
+    outputDir,
+    baseURL,
+    knownDocPaths,
+  );
+};
+
+/**
+ * Maintains the `toc.yml` files for a rendered page.
+ */
 export const afterRenderTypeEntitiesHook: RenderTypeEntitiesHook = async (
   event,
 ): Promise<void> => {
-  const { baseURL, filePath, knownDocPaths, name, outputAdapter, outputDir } = (
+  const { filePath, name, outputAdapter, outputDir } = (
     event as {
       data: {
-        baseURL: string;
         filePath: string;
-        knownDocPaths?: ReadonlySet<string>;
         name: string;
         outputAdapter?: OutputAdapter;
         outputDir: string;
@@ -512,31 +540,6 @@ export const afterRenderTypeEntitiesHook: RenderTypeEntitiesHook = async (
   ).data;
 
   const pagePath = relative(outputDir, filePath);
-
-  // Rewrite uid as a path-derived value to guarantee uniqueness across the site.
-  // e.g. operations/queries/continent.md → uid: operations-queries-continent
-  const uid = pagePath.replace(/\.mdx?$/, "").replaceAll(/[/\\]/g, "-");
-  const content = await readOutput(filePath, outputAdapter);
-
-  if (typeof content !== "string") {
-    return;
-  }
-
-  // [ \t]* rather than \s* keeps the match within a single line: \s also
-  // matches newlines, which would overlap with the `m`-flag line anchors and
-  // cause polynomial backtracking when no "uid:" line is present.
-  const withUid = content.replace(/^([ \t]*)uid:.*$/m, `$1uid: ${uid}`);
-  const rewritten = rewriteInternalLinks(
-    withUid,
-    filePath,
-    outputDir,
-    baseURL,
-    knownDocPaths,
-  );
-
-  if (rewritten !== content) {
-    await writeOutput(filePath, rewritten, outputAdapter);
-  }
 
   // A page outside the output root has no toc to belong to.
   if (pagePath.startsWith("..")) {

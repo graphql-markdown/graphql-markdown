@@ -34,7 +34,7 @@ import type {
   MetaInfo,
   OutputAdapter,
   RenderFilesHook,
-  RenderTypeEntitiesHook,
+  TransformRenderedPageHook,
   TypeLink,
 } from "@graphql-markdown/types";
 import { extractFrontmatterTitle } from "@graphql-markdown/helpers";
@@ -51,7 +51,7 @@ import {
   formatMDXPermalink,
   formatMDXSpecifiedByLink,
 } from "../defaults.ts";
-import { rewriteRenderedPage, writeOutput } from "../output.ts";
+import { writeOutput } from "../output.ts";
 
 /** File extension used for generated pages. */
 export const mdxExtension = ".md" as const;
@@ -277,12 +277,10 @@ export const toYardMarkdown = (content: string): string => {
 };
 
 /**
- * Rewrites each rendered page for kramdown (see {@link toYardMarkdown}).
+ * Rewrites each rendered page for kramdown, in memory before it is written (see {@link toYardMarkdown}).
  */
-export const afterRenderTypeEntitiesHook: RenderTypeEntitiesHook = async (
-  event,
-): Promise<void> => {
-  await rewriteRenderedPage(event, toYardMarkdown);
+export const transformRenderedPage: TransformRenderedPageHook = (content) => {
+  return toYardMarkdown(content);
 };
 
 /**

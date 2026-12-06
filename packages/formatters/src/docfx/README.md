@@ -63,7 +63,7 @@ module.exports = {
 };
 ```
 
-The `uid` field in frontmatter is computed from `props.id` by the default formatter and rewritten to a path-derived value by the `afterRenderTypeEntitiesHook`. Override `formatMDXFrontmatter` only if you need to change the frontmatter structure beyond the `uid` field.
+The `uid` field in frontmatter is computed from `props.id` by the default formatter and rewritten to a path-derived value by `transformRenderedPage`, in memory before the page is written (`afterRenderTypeEntitiesHook` only maintains the `toc.yml` files). Override `formatMDXFrontmatter` only if you need to change the frontmatter structure beyond the `uid` field.
 
 ## Examples
 

@@ -1,9 +1,9 @@
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import {
-  afterRenderTypeEntitiesHook,
+  transformRenderedPage,
   createMDXFormatter,
   formatMDXAdmonition,
   formatMDXBadge,
@@ -147,42 +147,29 @@ describe("mdxExtension", () => {
   });
 });
 
-describe("afterRenderTypeEntitiesHook", () => {
-  test("rewrites absolute internal links to relative .mdx paths", async () => {
-    const rootDir = mkdtempSync(join(tmpdir(), "mdx-hook-"));
-    const outputDir = join(rootDir, "graphql");
-    const filePath = join(outputDir, "types", "objects", "country.mdx");
-    mkdirSync(join(outputDir, "types", "objects"), { recursive: true });
-    writeFileSync(
-      filePath,
+describe("transformRenderedPage", () => {
+  test("rewrites absolute internal links to relative .mdx paths", () => {
+    const filePath = "/workspace/docs/graphql/types/objects/country.mdx";
+
+    const result = transformRenderedPage(
       "# Country\n\n[ID!](/graphql/types/scalars/id.mdx#field) scalar\n",
-      "utf-8",
+      { baseURL: "graphql", filePath, outputDir: "/workspace/docs/graphql" },
     );
 
-    await afterRenderTypeEntitiesHook({
-      data: { baseURL: "graphql", filePath, outputDir },
-    });
-
-    const result = readFileSync(filePath, "utf-8");
     expect(result).not.toContain("](/graphql/");
     expect(result).toContain("](../scalars/id.mdx#field)");
   });
 
-  test("uses linkRoot to rewrite links under a root baseURL", async () => {
+  test("uses linkRoot to rewrite links under a root baseURL", () => {
     const outputDir = mkdtempSync(join(tmpdir(), "mdx-hook-root-"));
     const filePath = join(outputDir, "types", "objects", "country.mdx");
     mkdirSync(join(outputDir, "types", "objects"), { recursive: true });
-    writeFileSync(
-      filePath,
+
+    const result = transformRenderedPage(
       "[ID](/docs/types/scalars/id) and [Auth](/guides/auth)\n",
-      "utf-8",
+      { baseURL: ".", filePath, linkRoot: "/docs", outputDir },
     );
 
-    await afterRenderTypeEntitiesHook({
-      data: { baseURL: ".", filePath, linkRoot: "/docs", outputDir },
-    });
-
-    const result = readFileSync(filePath, "utf-8");
     expect(result).toContain("](../scalars/id.mdx)");
     expect(result).toContain("](/guides/auth)");
   });

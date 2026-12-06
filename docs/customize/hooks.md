@@ -36,6 +36,34 @@ GraphQL-Markdown provides lifecycle hooks for customizing the documentation gene
 | `afterGenerateIndexMetafileHook`  | Called after generating index metafiles                                                                                                                                                                  |
 | `afterRenderFilesHook`            | Called once after all pages have been written — receives the full pages collection                                                                                                                       |
 
+### Page transform
+
+A formatter can also export `transformRenderedPage`. It is not an event hook: it rewrites a page in memory, so no hook has to read the page back and write it a second time.
+
+```ts
+type TransformRenderedPageHook = (
+  content: string,
+  context: {
+    filePath: string;
+    outputDir: string;
+    baseURL: string;
+    linkRoot?: string;
+    knownDocPaths?: ReadonlySet<string>;
+  },
+) => string;
+```
+
+| Argument                | Description                                                 |
+| ----------------------- | ----------------------------------------------------------- |
+| `content`               | The page, already prettified when the `pretty` option is on |
+| `context.filePath`      | Path the page is written to                                 |
+| `context.outputDir`     | Root output folder of the generated documentation           |
+| `context.baseURL`       | Base URL of the generated documentation                     |
+| `context.linkRoot`      | Root for documentation links, when configured               |
+| `context.knownDocPaths` | Slugs of the pages rendered so far                          |
+
+It runs on each type and operation page after prettifying and before the single write, and returns the final content of the page. It does not run on the homepage.
+
 ### Printer hooks
 
 | Hook                        | Description                                                                             |

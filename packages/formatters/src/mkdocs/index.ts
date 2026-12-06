@@ -16,7 +16,7 @@ import type {
   Maybe,
   MDXString,
   MetaInfo,
-  RenderTypeEntitiesHook,
+  TransformRenderedPageHook,
 } from "@graphql-markdown/types";
 import { indentMarkdownLines } from "@graphql-markdown/helpers";
 import { MARKDOWN_EOL, MARKDOWN_EOP } from "@graphql-markdown/utils";
@@ -27,7 +27,7 @@ import {
   formatMDXPermalink,
 } from "../defaults.ts";
 import { escapeMarkdownURL } from "../escape.ts";
-import { createInternalLinksRewriter, rewriteRenderedPage } from "../output.ts";
+import { createInternalLinksRewriter } from "../output.ts";
 
 export const __default: {
   formatMDXBullet: typeof formatMDXBullet;
@@ -130,14 +130,21 @@ export const formatMDXSpecifiedByLink = (url: string): MDXString => {
 export const mdxExtension = ".md" as const;
 
 /**
- * Lifecycle hook that rewrites generated absolute GraphQL-Markdown links
+ * Page transform that rewrites generated absolute GraphQL-Markdown links
  * into page-relative `.md` links compatible with MkDocs validation.
- * @param event - Hook payload containing the current file path and renderer output context
  */
-export const afterRenderTypeEntitiesHook: RenderTypeEntitiesHook = async (
-  event,
-): Promise<void> => {
-  await rewriteRenderedPage(event, rewriteInternalLinks);
+export const transformRenderedPage: TransformRenderedPageHook = (
+  content,
+  { filePath, outputDir, baseURL, linkRoot, knownDocPaths },
+) => {
+  return rewriteInternalLinks(
+    content,
+    filePath,
+    outputDir,
+    baseURL,
+    linkRoot,
+    knownDocPaths,
+  );
 };
 
 export { formatMDXBullet, formatMDXPermalink } from "../defaults.ts";
