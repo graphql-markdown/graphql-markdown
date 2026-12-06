@@ -419,7 +419,7 @@ Additionally, the module can export:
 | `mdxDeclaration` | `string` | Import statements prepended to generated files |
 | `mdxExtension`   | `string` | Custom file extension (defaults to `.mdx`)     |
 
-The custom module can also export lifecycle hooks for customizing the generation process, see **[Hooks Recipes](/docs/reference/hooks)**.
+The custom module can also export lifecycle hooks for customizing the generation process, see the **[hooks reference](/docs/reference/hooks)** and **[Hooks recipes](/docs/customize/hooks)**.
 
 ```js title="docusaurus.config.js"
 plugins: [
