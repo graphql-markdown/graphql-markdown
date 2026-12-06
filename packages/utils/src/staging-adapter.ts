@@ -66,9 +66,8 @@ export const createStagingAdapter = (
   const staged = new Map<string, string>();
 
   const adapter: OutputAdapter = {
-    writeFile: async (filePath, content) => {
+    writeFile: async (filePath, content): Promise<void> => {
       staged.set(filePath, content);
-      return Promise.resolve();
     },
     readFile: async (filePath) => {
       const content = staged.get(filePath);
@@ -104,30 +103,42 @@ export const createStagingAdapter = (
       stale: [],
     };
 
-    for (const dirPath of pendingEmpty) {
-      await target.ensureDir?.(dirPath, { forceEmpty: true });
-    }
+    // Three phases, each in parallel: empty folders, then write, then remove.
+    const toEmpty = [...pendingEmpty];
     pendingEmpty.clear();
+    await Promise.all(
+      toEmpty.map(async (dirPath) => {
+        return target.ensureDir?.(dirPath, { forceEmpty: true });
+      }),
+    );
 
-    for (const [filePath, content] of staged) {
-      if ((await target.readFile(filePath)) === content) {
-        result.unchanged.push(filePath);
-        continue;
-      }
-      await target.writeFile(filePath, content);
-      result.written.push(filePath);
-    }
+    const entries = [...staged];
+    const changed = await Promise.all(
+      entries.map(async ([filePath, content]) => {
+        if ((await target.readFile(filePath)) === content) {
+          return false;
+        }
+        await target.writeFile(filePath, content);
+        return true;
+      }),
+    );
+    entries.forEach(([filePath], index) => {
+      (changed[index] ? result.written : result.unchanged).push(filePath);
+    });
 
-    for (const filePath of previousPaths) {
-      if (staged.has(filePath)) {
-        continue;
-      }
-      if (target.removeFile) {
-        await target.removeFile(filePath);
-        result.removed.push(filePath);
-      } else {
-        result.stale.push(filePath);
-      }
+    const leftover = [...previousPaths].filter((filePath) => {
+      return !staged.has(filePath);
+    });
+    if (target.removeFile) {
+      const { removeFile } = target;
+      await Promise.all(
+        leftover.map(async (filePath) => {
+          return removeFile.call(target, filePath);
+        }),
+      );
+      result.removed.push(...leftover);
+    } else {
+      result.stale.push(...leftover);
     }
 
     return result;
