@@ -1,10 +1,6 @@
 {
   "$schema": "https://turborepo.org/schema.json",
-  "globalDependencies": [
-    "bun.lock",
-    "tsconfig.base.json",
-    "package.json"
-  ],
+  "globalDependencies": ["bun.lock", "tsconfig.base.json", "package.json"],
   "globalPassThroughEnv": ["TMPDIR"],
   "tasks": {
     "build": {
@@ -30,6 +26,28 @@
     },
     "lint:fix": {
       "dependsOn": ["^build"],
+      "cache": false
+    },
+    "//#lint:repo": {
+      "inputs": [
+        ".github/scripts/**/*.{mjs,mts}",
+        "tests/ci/**/*.{mts,mjs}",
+        "tests/e2e/**/*.{js,mjs}",
+        "tsconfig.scripts.json",
+        "packages/tooling-config/eslint/**",
+        "packages/tooling-config/prettier/**",
+        "package.json"
+      ]
+    },
+    "//#ts:check:repo": {
+      "inputs": [
+        ".github/scripts/**/*.mts",
+        "tests/ci/**/*.mts",
+        "tsconfig.scripts.json",
+        "tsconfig.base.json"
+      ]
+    },
+    "//#lint:repo:fix": {
       "cache": false
     },
     "prettier": {},

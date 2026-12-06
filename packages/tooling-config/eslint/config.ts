@@ -37,6 +37,8 @@ const config: Linter.FlatConfig[] = [
       "**/.stryker-tmp/**",
       "**/docs/__api/**",
       "website/**",
+      // Third-party schema fixtures, deliberately left as published.
+      "tests/e2e/__data__/**/*.graphql",
     ],
   },
 
@@ -202,6 +204,19 @@ const config: Linter.FlatConfig[] = [
     },
   },
 
+  // Repo tooling (CI scripts and their tests) lives outside every package, so
+  // it is typed by the root `tsconfig.scripts.json` rather than a package one.
+  {
+    files: [".github/scripts/**/*.mts", "tests/ci/**/*.mts"],
+    languageOptions: {
+      parser: tsParser,
+      parserOptions: {
+        project: ["./tsconfig.scripts.json"],
+        tsconfigRootDir: projectRoot,
+      },
+    },
+  },
+
   // JavaScript files
   {
     files: ["**/*.js", "**/*.mjs", "**/*.cjs"],
@@ -227,7 +242,11 @@ const config: Linter.FlatConfig[] = [
   },
 
   {
-    files: ["**/tests/**/*.js", "**/*.test.js", "**/*.spec.js"],
+    files: [
+      "**/tests/**/*.{js,mjs}",
+      "**/*.test.{js,mjs,mts}",
+      "**/*.spec.{js,mjs,mts}",
+    ],
     plugins: {
       vitest: vitestPlugin,
     },
