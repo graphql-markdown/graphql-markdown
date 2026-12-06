@@ -58,28 +58,43 @@ const namedTypeName = (type: unknown): string | undefined => {
   return getNamedType(type as Maybe<GraphQLType>)?.name;
 };
 
-/**
- * Builds, once per (schemaMap, kind), a reverse index from target type name
- * to the relations of each key.
- *
- * @internal
- */
-const getRelationIndex = <T>(
-  kind: string,
+const getKindCache = (
   schemaMap: SchemaMap,
-  keys: string[],
-  extract: RelationExtractor<T>,
-): RelationIndex<T> => {
+): Map<string, RelationIndex<unknown>> => {
   let kinds = relationCache.get(schemaMap);
   if (!kinds) {
     kinds = new Map();
     relationCache.set(schemaMap, kinds);
   }
-  const cached = kinds.get(kind);
-  if (cached) {
-    return cached as RelationIndex<T>;
-  }
+  return kinds;
+};
 
+const addToIndex = <T>(
+  index: RelationIndex<T>,
+  seen: Set<string>,
+  target: string,
+  relation: string,
+  key: string,
+  item: T,
+): void => {
+  const seenKey = `${target}\u0000${relation}\u0000${key}`;
+  if (seen.has(seenKey)) {
+    return;
+  }
+  seen.add(seenKey);
+  let record = index.get(target);
+  if (!record) {
+    record = {};
+    index.set(target, record);
+  }
+  (record[relation] ??= []).push(item);
+};
+
+const buildRelationIndex = <T>(
+  schemaMap: SchemaMap,
+  keys: string[],
+  extract: RelationExtractor<T>,
+): RelationIndex<T> => {
   const index: RelationIndex<T> = new Map();
   for (const relation of keys) {
     const entity = schemaMap[relation as SchemaEntity] as Maybe<
@@ -92,20 +107,31 @@ const getRelationIndex = <T>(
     for (const [relationName, relationType] of Object.entries(entity)) {
       const { item, key, targets } = extract(relationName, relationType);
       for (const target of new Set(targets)) {
-        const seenKey = `${target}\u0000${relation}\u0000${key}`;
-        if (seen.has(seenKey)) {
-          continue;
-        }
-        seen.add(seenKey);
-        let record = index.get(target);
-        if (!record) {
-          record = {};
-          index.set(target, record);
-        }
-        (record[relation] ??= []).push(item);
+        addToIndex(index, seen, target, relation, key, item);
       }
     }
   }
+  return index;
+};
+
+/**
+ * Builds, once per (schemaMap, kind), a reverse index from target type name
+ * to the relations of each key.
+ *
+ * @internal
+ */
+const getRelationIndex = <T>(
+  kind: string,
+  schemaMap: SchemaMap,
+  keys: string[],
+  extract: RelationExtractor<T>,
+): RelationIndex<T> => {
+  const kinds = getKindCache(schemaMap);
+  const cached = kinds.get(kind);
+  if (cached) {
+    return cached as RelationIndex<T>;
+  }
+  const index = buildRelationIndex(schemaMap, keys, extract);
   kinds.set(kind, index as RelationIndex<unknown>);
   return index;
 };
@@ -198,22 +224,19 @@ const fieldKeys = [
   "directives",
 ];
 
-const extractField: RelationExtractor<RelationOfField> = (
-  relationName,
-  relationType,
-) => {
-  // directives are handled as flat array instead of map
-  const key = isDirectiveType(relationType) ? relationType.name : relationName;
-
+const fieldDefinitions = (relationType: unknown): unknown[] => {
   const paramFieldArgs = isGraphQLFieldType(relationType)
     ? relationType.args
     : {};
-  const fields = {
+  return Object.values({
     ...paramFieldArgs,
     ..._getFields(relationType, undefined, {}),
-  };
+  });
+};
+
+const fieldTargets = (defs: unknown[]): string[] => {
   const targets: string[] = [];
-  for (const fieldDef of Object.values(fields)) {
+  for (const fieldDef of defs) {
     if (fieldDef && isTypeObject(fieldDef) && hasProperty(fieldDef, "type")) {
       const name = namedTypeName(fieldDef.type);
       if (name !== undefined) {
@@ -221,6 +244,16 @@ const extractField: RelationExtractor<RelationOfField> = (
       }
     }
   }
+  return targets;
+};
+
+const extractField: RelationExtractor<RelationOfField> = (
+  relationName,
+  relationType,
+) => {
+  // directives are handled as flat array instead of map
+  const key = isDirectiveType(relationType) ? relationType.name : relationName;
+  const targets = fieldTargets(fieldDefinitions(relationType));
 
   const item =
     isTypeObject(relationType) &&
