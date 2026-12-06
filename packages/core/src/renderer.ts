@@ -84,37 +84,32 @@ const FLAT_PAGE_CATEGORY = "schema";
  * cross-references under flat hierarchy — the two must stay in sync.
  *
  * @param name - The name of the type entity
- * @param isFlat - Whether the flat hierarchy option is active
- * @param entity - The schema entity kind being rendered
+ * @param prefix - Entity kind to prefix the file name with (flat hierarchy only)
  * @returns The page file name
  */
-const getEntityFileName = (
-  name: string,
-  isFlat: boolean,
-  entity?: SchemaEntity,
-): string => {
-  return isFlat && entity ? `${entity}-${slugify(name)}` : slugify(name);
+const getEntityFileName = (name: string, prefix?: SchemaEntity): string => {
+  return prefix ? `${prefix}-${slugify(name)}` : slugify(name);
 };
 
 /**
  * Derives the sidebar category of a rendered page from its relative path.
  *
  * @param pagePath - Page path relative to the output directory
- * @param isFlat - Whether the flat hierarchy option is active
+ * @param pageRegex - Page path pattern for the active hierarchy
  * @returns The category, or `undefined` if the path is not a valid page path
  */
 const getRenderedPageCategory = (
   pagePath: string,
-  isFlat: boolean,
+  pageRegex: RegExp,
 ): string | undefined => {
-  const page = (isFlat ? PAGE_REGEX_FLAT : PAGE_REGEX).exec(pagePath);
+  const page = pageRegex.exec(pagePath);
 
   if (!page?.groups) {
     return undefined;
   }
 
   // Strip numeric prefix from category if it was applied when categorySort is enabled
-  return isFlat
+  return pageRegex === PAGE_REGEX_FLAT
     ? FLAT_PAGE_CATEGORY
     : startCase(stripNumericPrefix(page.groups.category));
 };
@@ -548,7 +543,7 @@ export class Renderer {
 
     const isFlat = isHierarchy(this.options, TypeHierarchy.FLAT);
 
-    const fileName = getEntityFileName(name, isFlat, entity);
+    const fileName = getEntityFileName(name, isFlat ? entity : undefined);
     const filePath = join(
       normalize(dirPath),
       `${fileName}${this.mdxExtension}`,
@@ -569,7 +564,7 @@ export class Renderer {
 
     const category = getRenderedPageCategory(
       relative(this.outputDir, filePath),
-      isFlat,
+      isFlat ? PAGE_REGEX_FLAT : PAGE_REGEX,
     );
 
     if (category === undefined) {
