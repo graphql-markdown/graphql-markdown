@@ -226,7 +226,7 @@ Use these options to toggle the type of information rendered on pages:
 | `printTypeOptions.parentTypePrefix` | `--noParentType`        | `true`    |
 | `printTypeOptions.typeBadges`       | `--noTypeBadges`        | `true`    |
 
-Use [`beforeComposePageTypeHook`](/docs/customize/hooks) to control section visibility and order. To customize the rendering of `printTypeOptions.deprecated: "group"`, see **[customize deprecated sections](/docs/guides/docusaurus#customize-deprecated-sections)**.
+Use [`beforeComposePageTypeHook`](/docs/reference/hooks) to control section visibility and order. To customize the rendering of `printTypeOptions.deprecated: "group"`, see **[customize deprecated sections](/docs/guides/docusaurus#customize-deprecated-sections)**.
 
 :::danger
 
@@ -369,7 +369,7 @@ Declaring the same type in both `onlyDocDirective` and `skipDocDirective` will g
 
 ### `decorators`
 
-Select any node in the schema with a predicate and render a custom section, badge, or description text for it (see [decorators](/docs/customize/decorators)).
+Select any node in the schema with a predicate and render a custom section, badge, or description text for it (see [decorators](/docs/reference/decorators)).
 
 | Setting      | CLI flag        | Default     |
 | ------------ | --------------- | ----------- |
@@ -419,7 +419,7 @@ Additionally, the module can export:
 | `mdxDeclaration` | `string` | Import statements prepended to generated files |
 | `mdxExtension`   | `string` | Custom file extension (defaults to `.mdx`)     |
 
-The custom module can also export lifecycle hooks for customizing the generation process, see **[Hooks Recipes](/docs/customize/hooks)**.
+The custom module can also export lifecycle hooks for customizing the generation process, see the **[hooks reference](/docs/reference/hooks)** and **[Hooks recipes](/docs/customize/hooks)**.
 
 ```js title="docusaurus.config.js"
 plugins: [
@@ -465,12 +465,12 @@ interface OutputAdapter {
 
 Pages are written to the output destination at most 32 at a time. Set the `GRAPHQL_MARKDOWN_MAX_CONCURRENT_WRITES` environment variable to a positive integer to change this, for example a lower value for a rate-limited remote destination.
 
-See **[Output adapter](/docs/customize/output-adapter)** for the full contract and worked examples:
+See the **[output adapter reference](/docs/reference/output-adapter)** for the full contract, and [Output adapter](/docs/customize/output-adapter) for worked examples:
 
-- [when each method is called](/docs/customize/output-adapter#when-each-method-is-called)
-- [how paths map onto keys](/docs/customize/output-adapter#paths-are-keys)
-- [which formatters read their output back](/docs/customize/output-adapter#reading-back)
-- why [omitting `ensureDir`](/docs/customize/output-adapter#deleted-types) leaves pages for deleted types behind
+- [when each method is called](/docs/reference/output-adapter#when-each-method-is-called)
+- [how paths map onto keys](/docs/reference/output-adapter#paths-are-keys)
+- [which formatters read their output back](/docs/reference/output-adapter#reading-back)
+- why [omitting `ensureDir`](/docs/reference/output-adapter#deleted-types) leaves pages for deleted types behind
 - the [limitations](/docs/customize/output-adapter#limitations) worth knowing before relying on one in a pipeline
 
 ### `metatags`

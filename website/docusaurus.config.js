@@ -141,6 +141,10 @@ const config = {
             from: "/docs/advanced/output-adapter",
             to: "/docs/customize/output-adapter",
           },
+          {
+            from: "/docs/customize/custom-formatter",
+            to: "/docs/reference/formatter",
+          },
           { from: "/docs/advanced/jsr", to: "/docs/reference/jsr" },
           { from: "/docs/configuration", to: "/docs/reference/configuration" },
           {

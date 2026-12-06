@@ -265,7 +265,7 @@
     ],
     "preset": {
       "name": "Custom formatter",
-      "link": "/docs/customize/custom-formatter"
+      "link": "/docs/reference/formatter"
     },
     "config": "graphql.config.mjs",
     "live": "https://graphql-markdown.dev/demo-docus/",
@@ -286,7 +286,7 @@
     ],
     "preset": {
       "name": "Custom formatter",
-      "link": "/docs/customize/custom-formatter#extending-a-preset",
+      "link": "/docs/reference/formatter#extending-a-preset",
       "base": "@graphql-markdown/formatters/mkdocs"
     },
     "config": "scripts/generate-docs.mjs",
