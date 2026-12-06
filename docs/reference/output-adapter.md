@@ -87,7 +87,7 @@ A destination that cannot serve back what it wrote may always return `undefined`
 
 Starlight, Fumadocs, Vocs, Hugo and HonKit never read back their output, so a write-only destination costs them nothing.
 
-The adapter reports the first page that cannot be read back once, not once per page. A broken destination stays visible without burying the run in identical errors.
+GraphQL-Markdown reports the first page that cannot be read back once per adapter, not once per page. A broken destination stays visible without burying the run in identical errors.
 
 ## Deleted types
 
