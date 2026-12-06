@@ -54,4 +54,13 @@ export interface OutputAdapter {
    * reported, since post-processing is skipped for the whole run.
    */
   readFile: (filePath: string) => Promise<string | undefined>;
+  /**
+   * Removes a page this adapter wrote earlier. Optional: custom adapters keep
+   * working without it. Must resolve without error when nothing exists at that
+   * path.
+   *
+   * Watch mode uses it to delete the pages of removed types; without it, stale
+   * pages are reported rather than deleted.
+   */
+  removeFile?: (filePath: string) => Promise<void>;
 }

@@ -4,7 +4,7 @@
  * @packageDocumentation
  */
 
-import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, stat, unlink, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 
 import type {
@@ -142,6 +142,16 @@ export const fsOutputAdapter: OutputAdapter = {
         return undefined;
       }
       throw error;
+    }
+  },
+  removeFile: async (filePath: string): Promise<void> => {
+    try {
+      await unlink(filePath);
+    } catch (error) {
+      // nothing to remove is the expected end state, not a failure
+      if ((error as { code?: string }).code !== "ENOENT") {
+        throw error;
+      }
     }
   },
 };
