@@ -5,13 +5,12 @@ import { Kind, parse, visit } from "graphql";
 
 import { DOCS_URL } from "../helpers.mjs";
 import { isGlob } from "../schema.mjs";
-import { isPlainObject, readTextFile } from "./paths.mjs";
+import { isPlainObject, MAX_BYTES, readTextFile } from "./paths.mjs";
 
 export const SETTINGS_URL = `${DOCS_URL}/docs/reference/settings`;
 export const EXAMPLES_URL = `${DOCS_URL}/docs/guides/examples`;
 /** The hook recipe that hides `undocumented` items and shows the directive's examples. */
 const RECIPE_URL = `${DOCS_URL}/docs/customize/hooks#migrate-spectaqls-spectaql-directive`;
-const MAX_BYTES = 4 * 1024 * 1024;
 const DEFAULT_NAME = "spectaql";
 
 /** The `spectaqlDirective` section SpectaQL reads from `introspection`. */

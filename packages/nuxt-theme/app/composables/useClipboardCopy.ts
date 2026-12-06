@@ -1,5 +1,8 @@
 import type { ComputedRef, Ref } from "vue";
 
+// Long enough to notice the check icon, short enough not to feel stuck.
+const COPIED_FEEDBACK_MS = 1500;
+
 /**
  * Copy-to-clipboard state for a code card. `@vueuse/core` is only present as
  * a hoisted dependency of `@nuxt/ui`, so the clipboard call is written
@@ -40,7 +43,7 @@ export const useClipboardCopy = (
       clearTimeout(resetTimer);
       resetTimer = setTimeout(() => {
         copied.value = false;
-      }, 1500);
+      }, COPIED_FEEDBACK_MS);
     } catch {
       // Clipboard access needs a secure context; leave the icon unchanged when
       // the browser refuses rather than reporting a copy that did not happen.

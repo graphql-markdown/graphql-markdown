@@ -7,6 +7,7 @@ import type { GraphQLSchema } from "graphql";
 
 import type { PolledPointer } from "./inputs.ts";
 
+const MS_PER_SECOND = 1000;
 /** Default seconds between two polls of a remote schema. */
 export const DEFAULT_POLL_INTERVAL_SEC = 60;
 /** Shortest interval accepted, to keep load on remote endpoints reasonable. */
@@ -94,7 +95,7 @@ const failureHint = (error: unknown): PollerFailureHint | undefined => {
 
 const retryAfterMs = (error: unknown): number => {
   const value = errorField(error, "retryAfterSec");
-  return typeof value === "number" && value > 0 ? value * 1000 : 0;
+  return typeof value === "number" && value > 0 ? value * MS_PER_SECOND : 0;
 };
 
 const effectiveIntervalSec = (
@@ -160,7 +161,7 @@ export const createPoller = (options: PollerOptions): Poller => {
       options.intervalSec ?? DEFAULT_POLL_INTERVAL_SEC,
       options.pointers,
       options.onNotice,
-    ) * 1000;
+    ) * MS_PER_SECOND;
 
   let timer: ReturnType<typeof setTimeout> | undefined;
   let lastHash: string | undefined = options.initialHash;

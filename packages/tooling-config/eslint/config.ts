@@ -158,6 +158,20 @@ const config: Linter.FlatConfig[] = [
       "func-style": ["error", "expression", { allowArrowFunctions: true }],
       // Disable expensive rules if not critical
       "sonarjs/cognitive-complexity": "off",
+      // Numbers with a meaning (defaults, limits, timeouts, levels) get a
+      // named constant. Tests are exempt: literal test data reads better.
+      "no-magic-numbers": "off",
+      "@typescript-eslint/no-magic-numbers": [
+        "error",
+        {
+          ignore: [-1, 0, 1, 2],
+          ignoreArrayIndexes: true,
+          ignoreEnums: true,
+          ignoreNumericLiteralTypes: true,
+          ignoreReadonlyClassProperties: true,
+          ignoreTypeIndexes: true,
+        },
+      ],
     },
   },
 
@@ -184,6 +198,7 @@ const config: Linter.FlatConfig[] = [
       "@typescript-eslint/explicit-module-boundary-types": "off",
       "@typescript-eslint/no-confusing-void-expression": "off",
       "@typescript-eslint/no-floating-promises": "off",
+      "@typescript-eslint/no-magic-numbers": "off",
     },
   },
 
@@ -238,6 +253,11 @@ const config: Linter.FlatConfig[] = [
           allowSingleLine: false,
         },
       ],
+      // Same rule as for TypeScript (see above); tests are exempt below.
+      "no-magic-numbers": [
+        "error",
+        { ignore: [-1, 0, 1, 2], ignoreArrayIndexes: true },
+      ],
     },
   },
 
@@ -254,6 +274,10 @@ const config: Linter.FlatConfig[] = [
       globals: {
         ...vitestPlugin.environments.env.globals,
       },
+    },
+    rules: {
+      "no-magic-numbers": "off",
+      "@typescript-eslint/no-magic-numbers": "off",
     },
   },
 

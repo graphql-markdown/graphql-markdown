@@ -100,6 +100,11 @@ export const getDiff = async (
  * @param stats - The `lstat` result of the folder
  * @returns The reason, or `undefined` when the folder is safe
  */
+// Group-write and other-write bits: either one lets another user alter the cache.
+const GROUP_OTHER_WRITE_MODE = 0o022;
+// Owner-only access (rwx------) so no other user can read or tamper with the cache.
+const PRIVATE_DIR_MODE = 0o700;
+
 const LOOSE_PERMISSIONS = "it is writable by other users";
 
 const getUnsafeReason = (stats: Stats): string | undefined => {
@@ -116,7 +121,7 @@ const getUnsafeReason = (stats: Stats): string | undefined => {
   if (stats.uid !== uid) {
     return "it is owned by another user";
   }
-  if ((stats.mode & 0o022) !== 0) {
+  if ((stats.mode & GROUP_OTHER_WRITE_MODE) !== 0) {
     return LOOSE_PERMISSIONS;
   }
   return undefined;
@@ -143,7 +148,7 @@ const inspectDir = async (dir: string): Promise<Inspection> => {
   if (reason !== LOOSE_PERMISSIONS) {
     return { reason, tightened: false };
   }
-  await chmod(dir, 0o700);
+  await chmod(dir, PRIVATE_DIR_MODE);
   return { reason: getUnsafeReason(await lstat(dir)), tightened: true };
 };
 

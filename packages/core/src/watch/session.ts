@@ -23,7 +23,11 @@ import { createFileWatcher, type FileWatcher } from "./file-watcher.ts";
 import { fingerprintConfig } from "./fingerprint.ts";
 import { resolveWatchInputs, type WatchInputs } from "./inputs.ts";
 import { maskPointer } from "./mask.ts";
-import { createPoller, MIN_POLL_INTERVAL_SEC } from "./poller.ts";
+import {
+  createPoller,
+  DEFAULT_POLL_INTERVAL_SEC,
+  MIN_POLL_INTERVAL_SEC,
+} from "./poller.ts";
 import { pollerDownMessage } from "./poll-messages.ts";
 import { leasePoller, type PollerLease } from "./poller-registry.ts";
 import { createScheduler, type Scheduler } from "./scheduler.ts";
@@ -290,7 +294,7 @@ const logStartup = (inputs: WatchInputs, intervalSec: number): void => {
 export const startWatchSession = async (
   params: WatchSessionParams,
 ): Promise<WatchSession> => {
-  const intervalSec = params.intervalSec ?? 60;
+  const intervalSec = params.intervalSec ?? DEFAULT_POLL_INTERVAL_SEC;
   if (intervalSec < MIN_POLL_INTERVAL_SEC) {
     throw new Error(
       `Watch interval must be at least ${MIN_POLL_INTERVAL_SEC} seconds, got ${intervalSec}.`,

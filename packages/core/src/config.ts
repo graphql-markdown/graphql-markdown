@@ -176,6 +176,9 @@ const editDistance = (a: string, b: string): number => {
   return previous[right.length];
 };
 
+/** Keys this short are too easily confused to tolerate more than one typo. */
+const SHORT_KEY_MAX_LENGTH = 4;
+
 /**
  * Returns the supported setting closest to `key` when it looks like a typo,
  * i.e. within one edit for short names and two for longer ones.
@@ -185,7 +188,7 @@ const suggestSetting = (
   key: string,
   supported: ReadonlySet<string>,
 ): string | undefined => {
-  const maxDistance = key.length > 4 ? 2 : 1;
+  const maxDistance = key.length > SHORT_KEY_MAX_LENGTH ? 2 : 1;
   let best: string | undefined;
   let bestDistance = maxDistance + 1;
   for (const candidate of supported) {

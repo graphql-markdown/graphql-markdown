@@ -13,6 +13,9 @@ export {
   MARKDOWN_EOP,
 } from "@graphql-markdown/utils";
 
+// CommonMark requires a fence of at least three characters.
+const MIN_FENCE_LENGTH = 3;
+
 /**
  * Human-readable labels for each GraphQL root type used when rendering copy or badges.
  */
@@ -60,6 +63,6 @@ export const printCodeBlock = (
   for (const [run] of code.matchAll(new RegExp(`${char}+`, "g"))) {
     longestRun = Math.max(longestRun, run.length);
   }
-  const fence = char.repeat(Math.max(3, longestRun + 1));
+  const fence = char.repeat(Math.max(MIN_FENCE_LENGTH, longestRun + 1));
   return `${MARKDOWN_EOL}${fence}${language}${MARKDOWN_EOL}${code}${MARKDOWN_EOL}${fence}${MARKDOWN_EOL}`;
 };

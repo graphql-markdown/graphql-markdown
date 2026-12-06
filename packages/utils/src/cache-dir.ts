@@ -2,6 +2,9 @@ import { createHash } from "node:crypto";
 import { homedir, tmpdir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
 
+// 16 hex chars (64 bits) keep directory names short while avoiding collisions.
+const HASH_LENGTH = 16;
+
 const nonEmpty = (value: string | undefined): string | undefined => {
   return value === undefined || value === "" ? undefined : value;
 };
@@ -49,7 +52,7 @@ export const getOutputDirId = (outputDir: string): string => {
   return createHash("sha256")
     .update(resolve(outputDir))
     .digest("hex")
-    .slice(0, 16);
+    .slice(0, HASH_LENGTH);
 };
 
 /**

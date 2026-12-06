@@ -87,6 +87,9 @@ const findPackagesDir = (from) => {
  * @property {boolean} [coverage]
  */
 
+// Vitest's own default, kept explicit so packages can override it from one place.
+const DEFAULT_TEST_TIMEOUT_MS = 5000;
+
 /**
  * @param {string} name package folder name under `packages/`
  * @param {string} configUrl `import.meta.url` of the calling config file
@@ -121,7 +124,7 @@ export const createPackageConfig = (name, configUrl, options = {}) => {
       benchmark: {
         include: ["tests/bench/**/*.bench.ts"],
       },
-      testTimeout: options.testTimeout ?? 5000,
+      testTimeout: options.testTimeout ?? DEFAULT_TEST_TIMEOUT_MS,
       // Every package tests plain Node code with no native addon and no
       // `process.chdir`, so worker threads are safe and avoid a child process
       // per test file. Roughly 30% off the wall time of the larger packages,

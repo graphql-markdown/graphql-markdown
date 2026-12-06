@@ -8,6 +8,11 @@ import { buildPayload, fingerprint } from "./payload.ts";
 import type { PayloadInput } from "./payload.ts";
 import { getStatePath, readState, writeState } from "./state.ts";
 
+// Ingest answers 202 when it accepted the event.
+const HTTP_ACCEPTED = 202;
+// Ingest answers 410 once telemetry is sunset, telling clients to stop sending.
+const HTTP_GONE = 410;
+
 export interface TrackInput extends Omit<PayloadInput, "noStateBefore"> {
   /** Value of the `telemetry` option. */
   option?: boolean;
@@ -83,11 +88,11 @@ export const track = async (input: TrackInput): Promise<void> => {
       body,
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-    if (response.status === 202) {
+    if (response.status === HTTP_ACCEPTED) {
       if (dedupe) {
         writeState({ lastSentConfigs: [fp] }, statePath);
       }
-    } else if (response.status === 410) {
+    } else if (response.status === HTTP_GONE) {
       writeState({ enabled: false, reason: "sunset" }, statePath);
     }
   } catch {

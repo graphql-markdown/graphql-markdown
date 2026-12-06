@@ -28,6 +28,13 @@ export enum TypeHierarchy {
   FLAT = "flat",
 }
 
+/** Default heading depth (`###`) for a section when none is requested. */
+export const DEFAULT_SECTION_LEVEL = 3;
+/** Heading depth (`####`) for items nested under a section. */
+export const ITEM_SECTION_LEVEL = 4;
+/** Heading depth (`#####`) for arguments nested under an item; the deepest level used. */
+export const ARGUMENT_SECTION_LEVEL = 5;
+
 export enum SectionLevels {
   /**
    * @deprecated Use `SectionLevels.LEVEL` instead.

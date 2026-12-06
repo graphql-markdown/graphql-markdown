@@ -127,6 +127,11 @@ export const stringCaseBuilder = (
   return prune(stringCase, separator);
 };
 
+// Hexadecimal radix for code point formatting.
+const HEX_RADIX = 16;
+// HTML numeric references are conventionally zero-padded to four hex digits.
+const UNICODE_HEX_DIGITS = 4;
+
 /**
  * Converts a character to its equivalent HTML unicode representation `&#x0000`.
  *
@@ -148,7 +153,11 @@ export const toHTMLUnicode = (char: Maybe<string>): string => {
   if (typeof char !== "string") {
     return "";
   }
-  const unicodeChar = char.codePointAt(0)?.toString(16).padStart(4, "0") ?? "";
+  const unicodeChar =
+    char
+      .codePointAt(0)
+      ?.toString(HEX_RADIX)
+      .padStart(UNICODE_HEX_DIGITS, "0") ?? "";
   return `&#x${unicodeChar.toUpperCase()};`;
 };
 
@@ -321,6 +330,80 @@ const neutralizeUnsafeLinks = (text: string): string => {
   );
 };
 
+/** Line-by-line state of {@link escapeMDX}, with the escaped text of the line. */
+interface EscapeState {
+  trusted: boolean;
+  fenceLength: number;
+}
+interface EscapeStep extends EscapeState {
+  text: string;
+}
+
+/** Escapes a line inside a trusted fenced code block, closing the fence if needed. */
+const escapeFencedLine = (line: string, fenceLength: number): EscapeStep => {
+  const closer = BACKTICK_FENCE_CLOSER.exec(line);
+  if (!closer || closer[1].length < fenceLength) {
+    return { text: line, trusted: true, fenceLength };
+  }
+  // An indented closer ends the fence for MDX but not for CommonMark,
+  // so what follows may be outside code for one of them.
+  const trusted = STRICT_FENCE_CLOSER.test(line);
+  return {
+    text: trusted ? line : escapeMDXText(line),
+    trusted,
+    fenceLength: 0,
+  };
+};
+
+/** Escapes a fence-like line: opens a trusted fence or stops trusting the rest. */
+const escapeFenceLikeLine = (
+  lines: string[],
+  lineIndex: number,
+  line: string,
+): EscapeStep => {
+  const opener = TRUSTED_FENCE_OPENER.exec(line);
+  if (
+    lineIndex > 0 &&
+    opener !== null &&
+    hasFenceCloser(lines, lineIndex, opener[1].length)
+  ) {
+    return { text: line, trusted: true, fenceLength: opener[1].length };
+  }
+  return { text: escapeMDXText(line), trusted: false, fenceLength: 0 };
+};
+
+/** Escapes a line outside code, while the previous lines are still trusted. */
+const escapeTrustedLine = (
+  lines: string[],
+  lineIndex: number,
+  line: string,
+): EscapeStep => {
+  if (FENCE_LIKE_LINE.test(line) && !NON_FENCE_BACKTICK_LINE.test(line)) {
+    return escapeFenceLikeLine(lines, lineIndex, line);
+  }
+  if (LINK_DESTINATION.test(line)) {
+    return { text: escapeMDXText(line), trusted: false, fenceLength: 0 };
+  }
+  const { text, closed } = escapeMDXLine(line);
+  return { text, trusted: closed, fenceLength: 0 };
+};
+
+/** Escapes one line of {@link escapeMDX} given the state left by the previous one. */
+const escapeNextLine = (
+  lines: string[],
+  lineIndex: number,
+  line: string,
+  state: EscapeState,
+): EscapeStep => {
+  if (!state.trusted) {
+    return { text: escapeMDXText(line), trusted: false, fenceLength: 0 };
+  }
+  if (state.fenceLength > 0) {
+    return escapeFencedLine(line, state.fenceLength);
+  }
+  return escapeTrustedLine(lines, lineIndex, line);
+};
+
 /**
  * Returns a string with MDX special characters converted to HTML unicode using {@link toHTMLUnicode}.
  * List of special characters: `{`, `<`, `>`, `}`, `_`, `*`.
@@ -364,54 +447,12 @@ export const escapeMDX = (str: unknown): string => {
     String(str).replaceAll(/\r\n?/g, "\n"),
   ).split("\n");
   const output: string[] = [];
-  let trusted = true;
-  let fenceLength = 0;
+  let state: EscapeState = { trusted: true, fenceLength: 0 };
 
   for (const [lineIndex, line] of lines.entries()) {
-    if (!trusted) {
-      output.push(escapeMDXText(line));
-      continue;
-    }
-
-    if (fenceLength > 0) {
-      const closer = BACKTICK_FENCE_CLOSER.exec(line);
-      if (closer && closer[1].length >= fenceLength) {
-        fenceLength = 0;
-        // An indented closer ends the fence for MDX but not for CommonMark,
-        // so what follows may be outside code for one of them.
-        trusted = STRICT_FENCE_CLOSER.test(line);
-        output.push(trusted ? line : escapeMDXText(line));
-        continue;
-      }
-      output.push(line);
-      continue;
-    }
-
-    if (FENCE_LIKE_LINE.test(line) && !NON_FENCE_BACKTICK_LINE.test(line)) {
-      const opener = TRUSTED_FENCE_OPENER.exec(line);
-      if (
-        lineIndex > 0 &&
-        opener !== null &&
-        hasFenceCloser(lines, lineIndex, opener[1].length)
-      ) {
-        fenceLength = opener[1].length;
-        output.push(line);
-      } else {
-        trusted = false;
-        output.push(escapeMDXText(line));
-      }
-      continue;
-    }
-
-    if (LINK_DESTINATION.test(line)) {
-      trusted = false;
-      output.push(escapeMDXText(line));
-      continue;
-    }
-
-    const { text, closed } = escapeMDXLine(line);
-    output.push(text);
-    trusted = closed;
+    const step = escapeNextLine(lines, lineIndex, line, state);
+    output.push(step.text);
+    state = step;
   }
 
   return output.join("\n");

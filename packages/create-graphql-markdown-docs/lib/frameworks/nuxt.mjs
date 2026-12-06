@@ -12,6 +12,9 @@ import { findIndentedLine } from "../rewrites/lines.mjs";
 /**
  * Rewrite app.config.ts with custom title and/or color overrides.
  */
+// The `watch` array must close with "],\n"; the whole closing text is removed.
+const WATCH_ENTRY_END = "],\n";
+
 export function writeAppConfig(tempDir, titleOverride, colorOverride) {
   if (!titleOverride && !colorOverride) {
     return; // No changes needed
@@ -150,12 +153,12 @@ export function removeWatchBlock(content) {
     return content;
   }
   const closeIdx = content.indexOf("]", watchIdx);
-  if (closeIdx === -1 || !content.startsWith(",\n", closeIdx + 1)) {
+  if (closeIdx === -1 || !content.startsWith(WATCH_ENTRY_END, closeIdx)) {
     return content;
   }
   let start = markerIdx;
   while (start > 0 && /\s/.test(content[start - 1])) start--;
-  return `${content.slice(0, start)}\n${content.slice(closeIdx + 3)}`;
+  return `${content.slice(0, start)}\n${content.slice(closeIdx + WATCH_ENTRY_END.length)}`;
 }
 
 /**

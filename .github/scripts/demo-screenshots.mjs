@@ -26,7 +26,12 @@ const OUTPUT_DIR = join(
   "assets",
   "demos",
 );
-const VIEWPORT = { width: 1280, height: 800 };
+const VIEWPORT_WIDTH = 1280;
+const VIEWPORT_HEIGHT = 800;
+const VIEWPORT = { width: VIEWPORT_WIDTH, height: VIEWPORT_HEIGHT };
+const NAVIGATION_TIMEOUT_MS = 60_000;
+const SETTLE_DELAY_MS = 1_000;
+const SCREENSHOT_QUALITY = 80;
 
 const DEMOS = [
   { id: "demo-docusaurus", page: "types/objects/project" },
@@ -74,17 +79,21 @@ for (const { id, page: path, url: fullUrl, waitFor } of demos) {
   try {
     const response = await page.goto(url, {
       waitUntil: "networkidle",
-      timeout: 60_000,
+      timeout: NAVIGATION_TIMEOUT_MS,
     });
     if (!response?.ok()) {
       throw new Error(`HTTP ${response?.status() ?? "no response"}`);
     }
     if (waitFor) {
-      await page.waitForSelector(waitFor, { timeout: 60_000 });
+      await page.waitForSelector(waitFor, { timeout: NAVIGATION_TIMEOUT_MS });
     }
-    await page.waitForTimeout(1_000); // let fonts and client-side rendering settle
+    await page.waitForTimeout(SETTLE_DELAY_MS); // let fonts and client-side rendering settle
     const file = join(OUTPUT_DIR, `${id}.jpg`);
-    await page.screenshot({ path: file, type: "jpeg", quality: 80 });
+    await page.screenshot({
+      path: file,
+      type: "jpeg",
+      quality: SCREENSHOT_QUALITY,
+    });
     console.log(`✔ ${id} → ${file}`);
   } catch (error) {
     failures += 1;

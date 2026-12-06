@@ -243,11 +243,16 @@ export type PrintTypeOptions = Partial<Formatter> & {
 };
 
 /**
+ * Heading depths a section can use (`###` to `#####`), or 0 for none.
+ */
+type SectionLevelNumber = 0 | 3 | 4 | 5;
+
+/**
  * Represents valid section level values for documentation hierarchy
  */
-export type SectionLevelValue = {
+export type SectionLevelValue = SectionLevelNumber & {
   _opaque: typeof SECTION_LEVEL_VALUE;
-} & (0 | 3 | 4 | 5);
+};
 // eslint-disable-next-line @typescript-eslint/no-unused-vars -- only referenced via typeof
 declare const SECTION_LEVEL_VALUE: unique symbol;
 
