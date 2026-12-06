@@ -73,13 +73,22 @@ const computeMerge = (): Merge => {
     return r.type === "required_status_checks";
   });
   const existing = rule?.parameters?.required_status_checks ?? [];
+  // A CI check may itself be pinned to the GitHub Actions app (it then has an
+  // `integration_id` too), so CI contexts never count as app checks.
   const appChecks = existing.filter((c) => {
-    return typeof c.integration_id === "number";
+    return (
+      typeof c.integration_id === "number" && !CI_CHECKS.includes(c.context)
+    );
   });
+  // Reuse a CI check's live entry so its app pin survives the update.
   const merged = [
     ...appChecks,
     ...CI_CHECKS.map((context) => {
-      return { context };
+      return (
+        existing.find((c) => {
+          return c.context === context;
+        }) ?? { context }
+      );
     }),
   ];
 
