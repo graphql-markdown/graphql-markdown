@@ -132,7 +132,7 @@ export const createInternalLinksRewriter = (
 ) => string) => {
   return (content, filePath, outputDir, baseURL, linkRoot, knownDocPaths) => {
     return content.replaceAll(
-      /\]\((\/[^)\s#]+)(#[^)\s]+)?\)/g,
+      /\]\((\/[^)\s#\]]+)(#[^)\s\]]+)?\)/g,
       (_match, urlPath, hash = "") => {
         const relativePath = toRelativeGeneratedDocLink({
           baseURL,
