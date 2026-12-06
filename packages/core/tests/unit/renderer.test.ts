@@ -2008,7 +2008,7 @@ describe("renderer", () => {
       });
 
       test("maintains consistent positions across multiple calls", async () => {
-        expect.assertions(4);
+        expect.assertions(3);
 
         const mockGenerateIndexMetafile = vi.fn();
         mockGenerateIndexMetafileHook(mockGenerateIndexMetafile);
@@ -2033,11 +2033,11 @@ describe("renderer", () => {
         await renderer.generateIndexMetafile("/output/alpha", "alpha");
         await renderer.generateIndexMetafile("/output/beta", "beta");
 
-        // Second call to same categories
+        // Second call to same categories is deduplicated (once per directory)
         await renderer.generateIndexMetafile("/output/alpha", "alpha");
         await renderer.generateIndexMetafile("/output/beta", "beta");
 
-        // All calls should get the same positions
+        expect(mockGenerateIndexMetafile).toHaveBeenCalledTimes(2);
         expect(mockGenerateIndexMetafile).toHaveBeenNthCalledWith(
           1,
           "/output/alpha",
@@ -2050,18 +2050,72 @@ describe("renderer", () => {
           "beta",
           expect.objectContaining({ sidebarPosition: 2 }),
         );
-        expect(mockGenerateIndexMetafile).toHaveBeenNthCalledWith(
-          3,
-          "/output/alpha",
-          "alpha",
-          expect.objectContaining({ sidebarPosition: 1 }),
-        );
-        expect(mockGenerateIndexMetafile).toHaveBeenNthCalledWith(
-          4,
-          "/output/beta",
-          "beta",
-          expect.objectContaining({ sidebarPosition: 2 }),
-        );
+      });
+
+      test("generates the index metafile once per directory", async () => {
+        expect.assertions(7);
+
+        const mockFn = vi.fn();
+        mockGenerateIndexMetafileHook(mockFn);
+        const renderer = await getRenderer({
+          printer: Printer as unknown as typeof IPrinter,
+          outputDir: "/output",
+          baseURL: baseURL,
+          group: undefined,
+          prettify: false,
+          docOptions: DEFAULT_RENDERER_OPTIONS,
+          mdxExtension: "mdx",
+        });
+
+        const events = getEvents();
+        const originalEmitAsync = events.emitAsync.bind(events);
+        let releaseBeforeGenerate: () => void = () => {};
+        const beforeGenerateGate = new Promise<void>((resolve) => {
+          releaseBeforeGenerate = resolve;
+        });
+        let beforeGenerateCalls = 0;
+        const emitSpy = vi
+          .spyOn(events, "emitAsync")
+          .mockImplementation(async (name: any, event: any) => {
+            if (name === GenerateIndexMetafileEvents.BEFORE_GENERATE) {
+              beforeGenerateCalls += 1;
+              await beforeGenerateGate;
+            }
+            return originalEmitAsync(name, event);
+          });
+
+        let firstDone = false;
+        let secondDone = false;
+        const first = renderer
+          .generateIndexMetafile("/output/same", "same")
+          .then(() => {
+            firstDone = true;
+          });
+        const second = renderer
+          .generateIndexMetafile("/output/same", "same")
+          .then(() => {
+            secondDone = true;
+          });
+
+        // flush pending microtasks while the first BEFORE_GENERATE is still blocked
+        await new Promise((resolve) => {
+          setTimeout(resolve, 0);
+        });
+        expect(secondDone).toBe(false);
+
+        releaseBeforeGenerate();
+        await Promise.all([first, second]);
+        expect(firstDone).toBe(true);
+        expect(secondDone).toBe(true);
+        expect(beforeGenerateCalls).toBe(1);
+        emitSpy.mockRestore();
+        expect(mockFn).toHaveBeenCalledTimes(1);
+
+        await renderer.generateIndexMetafile("/output/same", "same");
+        expect(mockFn).toHaveBeenCalledTimes(1);
+
+        await renderer.generateIndexMetafile("/output/other", "other");
+        expect(mockFn).toHaveBeenCalledTimes(2);
       });
 
       test("prefixes folder names with order numbers when categorySort is set", async () => {
