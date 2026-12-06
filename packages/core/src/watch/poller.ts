@@ -152,7 +152,12 @@ export const createPoller = (options: PollerOptions): Poller => {
 
   const backoffMs = (error: unknown): number => {
     const jitter = 1 + (random() * 2 - 1) * JITTER;
-    const delay = Math.min(baseMs * 2 ** failures * jitter, MAX_BACKOFF_MS);
+    // The cap never drops below the interval: a failing endpoint must not be
+    // polled more often than a healthy one.
+    const delay = Math.min(
+      baseMs * 2 ** failures * jitter,
+      Math.max(MAX_BACKOFF_MS, baseMs),
+    );
     return Math.max(delay, retryAfterMs(error));
   };
 

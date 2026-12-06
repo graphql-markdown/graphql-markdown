@@ -129,6 +129,27 @@ describe("createPoller", () => {
     poller.close();
   });
 
+  test("never retries a failure sooner than a long interval", async () => {
+    const load = vi.fn().mockRejectedValue(new Error("down"));
+    const poller = createPoller({
+      pointers,
+      intervalSec: 600,
+      load,
+      hash,
+      onChange: vi.fn(),
+      random: () => {
+        return 0;
+      },
+    });
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect(load).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(599_000);
+    expect(load).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(load).toHaveBeenCalledTimes(2);
+    poller.close();
+  });
+
   test("keeps jitter within 20 percent and caps at 300 seconds", async () => {
     const load = vi.fn().mockRejectedValue(new Error("down"));
     const poller = createPoller({
