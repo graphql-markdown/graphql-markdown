@@ -428,8 +428,8 @@ export interface ConfigOptions {
   docOptions?: Maybe<ConfigDocOptions>;
   /** Forces regeneration of all files regardless of changes */
   force?: boolean;
-  /** Directives used to group schema types */
-  groupByDirective?: Maybe<GroupByDirectiveOptions>;
+  /** Directive used to group schema types, as an object or a `@directive(field|=fallback)` string */
+  groupByDirective?: Maybe<GroupByDirectiveOptions | string>;
   /** Location of the homepage content */
   homepage?: Maybe<string | false>;
   /** Identifier for the project */
@@ -538,7 +538,7 @@ export interface CliOptions {
  */
 export type Options = Omit<
   ConfigOptions,
-  "homepage" | "linkRoot" | "pretty" | "rootPath"
+  "groupByDirective" | "homepage" | "linkRoot" | "pretty" | "rootPath"
 > &
   Required<
     Pick<
@@ -574,6 +574,8 @@ export type Options = Omit<
   > & {
     /** @internal Telemetry decision made by buildConfig */
     telemetryContext?: { trigger?: TelemetryTrigger; option?: boolean };
+    /** Grouping directive, always parsed to the object form by `buildConfig` */
+    groupByDirective?: Maybe<GroupByDirectiveOptions>;
   };
 
 /**
