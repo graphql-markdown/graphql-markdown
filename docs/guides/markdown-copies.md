@@ -132,10 +132,9 @@ Frameworks that serve a folder as-is, such as `public/` or `static/`, also serve
 
 ## Link from each page
 
-To add a "View as Markdown" link at the bottom of every generated page, add an `afterRenderTypeEntitiesHook` to the formatter of the main project. The hook runs after each page is written: it takes the page's path in the generated folder and appends a link to the copy with the same path.
+To add a "View as Markdown" link at the bottom of every generated page, export a `transformRenderedPage` from the formatter of the main project. It runs on each page in memory, after prettifying and before the page is written: it receives the page content and its path in the generated folder, and returns the content with a link to the copy with the same path appended.
 
 ```js title="lib/page-link.cjs"
-const { readFile, writeFile } = require("node:fs/promises");
 const { relative, sep } = require("node:path");
 
 // The formatter of your main project
@@ -144,28 +143,21 @@ const preset = require("@graphql-markdown/formatters/starlight");
 // Public URL of your generated pages' folder, origin included
 const COPIES_URL = "https://example.com/schema";
 
-const afterRenderTypeEntitiesHook = async (event) => {
-  // Keep the preset's own hook, if any
-  await preset.afterRenderTypeEntitiesHook?.(event);
+const transformRenderedPage = (pageContent, context) => {
+  // Keep the preset's own transform, if any
+  const content =
+    preset.transformRenderedPage?.(pageContent, context) ?? pageContent;
 
-  const { filePath, outputDir, outputAdapter } = event.data;
-  const path = relative(outputDir, filePath)
+  const path = relative(context.outputDir, context.filePath)
     .split(sep)
     .join("/")
     .replace(/\.mdx?$/, "");
   const link = `\n\n[View as Markdown](${COPIES_URL}/${path}.md)\n`;
 
-  // Use the output adapter when one is configured, the file system otherwise
-  const page = outputAdapter?.readFile
-    ? await outputAdapter.readFile(filePath)
-    : await readFile(filePath, "utf8");
-  const content = `${page.trimEnd()}${link}`;
-  await (outputAdapter?.writeFile
-    ? outputAdapter.writeFile(filePath, content)
-    : writeFile(filePath, content));
+  return `${content.trimEnd()}${link}`;
 };
 
-module.exports = { ...preset, afterRenderTypeEntitiesHook };
+module.exports = { ...preset, transformRenderedPage };
 ```
 
 Then make it the formatter of the main project, in `graphql.config.mjs`:
