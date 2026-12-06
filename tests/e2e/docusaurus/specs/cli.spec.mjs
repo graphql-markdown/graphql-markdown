@@ -7,9 +7,11 @@ import cli from "../../helpers/cli.mjs";
 
 const rootDir = global["__ROOT_DIR__"];
 
-const pluginConfigs = (await import(
-  `${rootDir}/data/graphql-doc-generator-multi-instance.config.mjs`
-)).default;
+const pluginConfigs = (
+  await import(
+    `${rootDir}/data/graphql-doc-generator-multi-instance.config.mjs`
+  )
+).default;
 
 const docsDirs = [];
 const messagesGenerated = [];

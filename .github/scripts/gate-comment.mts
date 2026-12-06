@@ -35,19 +35,19 @@ interface IssueComment {
   body: string;
 }
 
-function requireEnv(name: string): string {
+const requireEnv = (name: string): string => {
   const value = process.env[name];
   if (!value) throw new Error(`missing required env var ${name}`);
   return value;
-}
+};
 
-function ghApi(args: string[]): string {
+const ghApi = (args: string[]): string => {
   return execFileSync("gh", ["api", ...args], { encoding: "utf8" });
-}
+};
 
-function ghApiJson<T>(args: string[]): T {
+const ghApiJson = <T,>(args: string[]): T => {
   return JSON.parse(ghApi(args)) as T;
-}
+};
 
 const CONCLUSION_ICON: Record<string, string> = {
   success: "✅",
@@ -69,7 +69,7 @@ interface GateConfig {
   excludeJobName: string;
 }
 
-function readConfig(): GateConfig {
+const readConfig = (): GateConfig => {
   return {
     repo: requireEnv("GITHUB_REPOSITORY"),
     runId: requireEnv("GITHUB_RUN_ID"),
@@ -79,15 +79,17 @@ function readConfig(): GateConfig {
     jobPrefixes: JSON.parse(requireEnv("JOB_PREFIXES")),
     excludeJobName: process.env.EXCLUDE_JOB_NAME ?? "",
   };
-}
+};
 
-function belongsToGate(job: RunJob, config: GateConfig): boolean {
+const belongsToGate = (job: RunJob, config: GateConfig): boolean => {
   if (job.name === config.excludeJobName) return false;
-  return config.jobPrefixes.some((prefix) => job.name.startsWith(prefix));
-}
+  return config.jobPrefixes.some((prefix) => {
+    return job.name.startsWith(prefix);
+  });
+};
 
 /** A rerun can leave older attempts for the same job name; keep only the latest. */
-function dedupeByLatestStart(jobs: RunJob[]): RunJob[] {
+const dedupeByLatestStart = (jobs: RunJob[]): RunJob[] => {
   const latestByName = new Map<string, RunJob>();
   for (const job of jobs) {
     const existing = latestByName.get(job.name);
@@ -96,28 +98,38 @@ function dedupeByLatestStart(jobs: RunJob[]): RunJob[] {
     }
   }
   return [...latestByName.values()];
-}
+};
 
 /** This gate's matrix jobs from the run, one entry per job name. */
-function fetchMatrixJobs(config: GateConfig): RunJob[] {
+const fetchMatrixJobs = (config: GateConfig): RunJob[] => {
   const { jobs } = ghApiJson<{ jobs: RunJob[] }>([
     `repos/${config.repo}/actions/runs/${config.runId}/jobs`,
     "--paginate",
   ]);
 
-  const matching = jobs.filter((job) => belongsToGate(job, config));
-  return dedupeByLatestStart(matching).sort((a, b) => a.name.localeCompare(b.name));
-}
+  const matching = jobs.filter((job) => {
+    return belongsToGate(job, config);
+  });
+  return dedupeByLatestStart(matching).sort((a, b) => {
+    return a.name.localeCompare(b.name);
+  });
+};
 
-function renderHeading(gateName: string, results: RunJob[]): string {
+const renderHeading = (gateName: string, results: RunJob[]): string => {
   // `cancelled` almost always means a newer push superseded this run (this
   // workflow's `cancel-in-progress: true`), not a real failure -- reporting
   // it as "N checks failed" is misleading once the run for the latest commit
   // finishes and this same comment gets overwritten anyway.
-  const cancelled = results.filter((job) => job.conclusion === "cancelled");
-  const failed = results.filter(
-    (job) => job.conclusion !== "success" && job.conclusion !== "skipped" && job.conclusion !== "cancelled",
-  );
+  const cancelled = results.filter((job) => {
+    return job.conclusion === "cancelled";
+  });
+  const failed = results.filter((job) => {
+    return (
+      job.conclusion !== "success" &&
+      job.conclusion !== "skipped" &&
+      job.conclusion !== "cancelled"
+    );
+  });
 
   if (failed.length > 0) {
     return `## ❌ ${gateName} — ${failed.length} check${failed.length === 1 ? "" : "s"} failed`;
@@ -126,12 +138,18 @@ function renderHeading(gateName: string, results: RunJob[]): string {
     return `## ⏳ ${gateName} — superseded by a newer push (${cancelled.length} cancelled)`;
   }
   return `## ✅ ${gateName} — all checks passed`;
-}
+};
 
-function renderBody(gateName: string, marker: string, results: RunJob[]): string {
+const renderBody = (
+  gateName: string,
+  marker: string,
+  results: RunJob[],
+): string => {
   const heading = renderHeading(gateName, results);
   const rows = results
-    .map((job) => `| ${job.name} | ${CONCLUSION_ICON[job.conclusion ?? ""] ?? "❔"} ${job.conclusion ?? "unknown"} |`)
+    .map((job) => {
+      return `| ${job.name} | ${CONCLUSION_ICON[job.conclusion ?? ""] ?? "❔"} ${job.conclusion ?? "unknown"} |`;
+    })
     .join("\n");
 
   return [
@@ -144,12 +162,22 @@ function renderBody(gateName: string, marker: string, results: RunJob[]): string
     "",
     `<sub>Updated automatically for the latest commit.</sub>`,
   ].join("\n");
-}
+};
 
 /** Posts `body` as a new PR comment, or updates the one already carrying `marker`. */
-function upsertComment(repo: string, prNumber: string, marker: string, body: string): void {
-  const comments = ghApiJson<IssueComment[]>([`repos/${repo}/issues/${prNumber}/comments`, "--paginate"]);
-  const existing = comments.find((c) => c.body.includes(marker));
+const upsertComment = (
+  repo: string,
+  prNumber: string,
+  marker: string,
+  body: string,
+): void => {
+  const comments = ghApiJson<IssueComment[]>([
+    `repos/${repo}/issues/${prNumber}/comments`,
+    "--paginate",
+  ]);
+  const existing = comments.find((c) => {
+    return c.body.includes(marker);
+  });
 
   const [method, path] = existing
     ? ["PATCH", `repos/${repo}/issues/comments/${existing.id}`]
@@ -159,14 +187,14 @@ function upsertComment(repo: string, prNumber: string, marker: string, body: str
     input: JSON.stringify({ body }),
     stdio: ["pipe", "inherit", "inherit"],
   });
-}
+};
 
-function main(): void {
+const main = (): void => {
   const config = readConfig();
   const results = fetchMatrixJobs(config);
   const marker = `<!-- gate:${config.gateMarker} -->`;
   const body = renderBody(config.gateName, marker, results);
   upsertComment(config.repo, config.prNumber, marker, body);
-}
+};
 
 main();

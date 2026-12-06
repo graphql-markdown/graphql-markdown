@@ -37,6 +37,12 @@ jobs:
       RUN_CODE_CHECKS: >-
         ${{ needs.changes.result != 'success'
           || needs.changes.outputs.code == 'true' }}
+      # The e2e specs and fixtures under `tests/e2e` are linted by `bun run
+      # lint` (its `//#lint:repo` root task) but only count as a smoke change,
+      # not a code change, so they need their own signal.
+      RUN_SMOKE_CHECKS: >-
+        ${{ needs.changes.result != 'success'
+          || needs.changes.outputs.smoke == 'true' }}
       # `website/scripts` is one of the three directories the shellcheck `find`
       # below scans, so it needs its own signal: `workflows` only tracks
       # `.github/`/`tests/ci/` and would otherwise never fire for it.
@@ -74,6 +80,7 @@ jobs:
         if: >-
           env.RUN_CODE_CHECKS == 'true' || env.RUN_WORKFLOW_CHECKS == 'true'
           || env.RUN_WEBSITE_CHECKS == 'true' || env.RUN_DOCS_CHECKS == 'true'
+          || env.RUN_SMOKE_CHECKS == 'true'
         uses: $/.github/actions/setup
 
       # The CI gate script decides which jobs the rest of the matrix skips, so
@@ -118,6 +125,12 @@ jobs:
       - name: Run ESLint
         if: env.RUN_CODE_CHECKS == 'true'
         run: bun run lint
+
+      # A smoke-only change (e.g. `tests/e2e/**`) leaves RUN_CODE_CHECKS false,
+      # so the full lint above is skipped; lint just the repo-level paths.
+      - name: Run ESLint (repo scripts)
+        if: env.RUN_SMOKE_CHECKS == 'true' && env.RUN_CODE_CHECKS != 'true'
+        run: bun run lint:repo
 
       - name: Run knip
         if: env.RUN_CODE_CHECKS == 'true'

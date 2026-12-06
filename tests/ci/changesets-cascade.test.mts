@@ -31,9 +31,11 @@ const writeJson = (path: string, value: unknown): void => {
   writeFileSync(path, JSON.stringify(value, null, 2) + "\n");
 };
 
-const version = (name: string): string =>
-  JSON.parse(readFileSync(join(work, "packages", name, "package.json"), "utf8"))
-    .version;
+const version = (name: string): string => {
+  return JSON.parse(
+    readFileSync(join(work, "packages", name, "package.json"), "utf8"),
+  ).version;
+};
 
 beforeEach(() => {
   work = mkdtempSync(join(tmpdir(), "changesets-cascade-"));

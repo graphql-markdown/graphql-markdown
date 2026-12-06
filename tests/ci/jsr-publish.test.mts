@@ -59,10 +59,26 @@ describe("jsr helpers", () => {
   test.each(["jsr", "deno"])("resolveLocalBin() for %s", (name) => {
     const pkgBin = `/r/packages/tooling-config/node_modules/.bin/${name}`;
     const rootBin = `/r/node_modules/.bin/${name}`;
-    expect(resolveLocalBin("/r", name, (p) => p === pkgBin)).toBe(pkgBin);
-    expect(resolveLocalBin("/r", name, (p) => p === rootBin)).toBe(rootBin);
-    expect(resolveLocalBin("/r", name, () => true)).toBe(pkgBin);
-    expect(resolveLocalBin("/r", name, () => false)).toBeUndefined();
+    expect(
+      resolveLocalBin("/r", name, (p) => {
+        return p === pkgBin;
+      }),
+    ).toBe(pkgBin);
+    expect(
+      resolveLocalBin("/r", name, (p) => {
+        return p === rootBin;
+      }),
+    ).toBe(rootBin);
+    expect(
+      resolveLocalBin("/r", name, () => {
+        return true;
+      }),
+    ).toBe(pkgBin);
+    expect(
+      resolveLocalBin("/r", name, () => {
+        return false;
+      }),
+    ).toBeUndefined();
   });
 
   test("dirtyTreeIsFatal()", () => {
@@ -90,9 +106,14 @@ describe("jsr helpers", () => {
 });
 
 describe("isPublishedOnJsr()", () => {
-  const respond = (ok: boolean, body: unknown = {}) => {
-    return (async () => {
-      return { ok, json: async () => body };
+  const respond = (ok: boolean, body: unknown = {}): typeof fetch => {
+    return (async (): Promise<unknown> => {
+      return {
+        ok,
+        json: async (): Promise<unknown> => {
+          return body;
+        },
+      };
     }) as unknown as typeof fetch;
   };
 
