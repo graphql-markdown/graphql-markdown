@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { defineNuxtModule, useNuxt } from "@nuxt/kit";
+import { createJiti } from "jiti";
 
 /**
  * Generates GraphQL API documentation before \@nuxt/content indexes the
@@ -62,11 +63,20 @@ export default defineNuxtModule<{ entry?: string }>({
     // module existed.
     nuxt.options.watch.push(entryPath);
 
-    // Verified in T5's fixture cold-build test: plain dynamic import() of a
-    // .ts file works here because nuxi's own process bootstraps through
-    // jiti, which installs Node loader hooks for the whole process — not
-    // something this module sets up itself.
-    const { generate } = await import(pathToFileURL(entryPath).href);
+    // Load the entry through a jiti instance with its module cache disabled.
+    // `nuxi dev` restarts Nuxt inside the same process, so a plain dynamic
+    // `import()` (even with a cache-busting query, which jiti ignores) would
+    // hand back the first version of generate-docs.ts and silently ignore the
+    // edit that triggered the restart. jiti also transpiles the .ts entry
+    // itself, so this does not depend on the host process's loader hooks.
+    const jiti = createJiti(import.meta.url, {
+      moduleCache: false,
+      fsCache: false,
+      interopDefault: true,
+    });
+    const { generate } = await jiti.import<{ generate: () => Promise<void> }>(
+      pathToFileURL(entryPath).href,
+    );
     await generate();
   },
 });
