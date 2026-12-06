@@ -301,6 +301,26 @@ describe("example", () => {
       );
     });
 
+    test("rethrows errors raised by a custom parser", () => {
+      expect.assertions(1);
+
+      const type = schema.getType("CustomExampleDirective");
+      const parser = (): unknown => {
+        throw new Error("parser failure");
+      };
+
+      expect(() => {
+        return printExample(type, {
+          schema,
+          exampleSection: {
+            directive: "spectaql",
+            field: "options",
+            parser,
+          },
+        } as PrintTypeOptions);
+      }).toThrow("parser failure");
+    });
+
     test.each([
       { typename: "Measure", expected: '{\n  "arguments": [\n    {}\n  ]\n}' },
       {
