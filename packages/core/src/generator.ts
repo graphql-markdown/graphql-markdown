@@ -17,6 +17,7 @@ import type {
   LoaderOption,
   Maybe,
   MetaInfo,
+  OutputAdapter,
   PackageName,
   SchemaEntity,
   TransformRenderedPageHook,
@@ -35,6 +36,7 @@ import {
 
 import { runtimeModuleSpecifier, toString } from "@graphql-markdown/utils";
 
+import { readdir } from "node:fs/promises";
 import { dirname } from "node:path";
 
 import { DiffMethod } from "./config.ts";
@@ -243,9 +245,9 @@ const formatSchemaLocation = (schemaLocation: SchemaLocation): string => {
  * @param schemaLocation - The location/path of the GraphQL schema to load (e.g., file path, URL, or glob pattern).
  * @param loadersList - Optional loader configuration for customizing how the schema is loaded.
  *
- * @returns A promise that resolves to the loaded GraphQL schema, or undefined if:
- *   - The loaders cannot be initialized
- *   - An error occurs during schema loading
+ * @returns A promise that resolves to the loaded GraphQL schema, or undefined when
+ *   the loaders cannot be initialized. Errors raised while loading the schema are
+ *   not caught: they reject the promise.
  *
  * @internal
  */
@@ -299,11 +301,6 @@ export const checkSchemaDifferences = async (
       undefined,
       { isDefaultTmpDir },
     );
-    if (!changed) {
-      log(
-        `No changes detected in schema "${formatSchemaLocation(schemaLocation)}".`,
-      );
-    }
   }
 
   return changed;
@@ -351,11 +348,41 @@ export const resolveSkipAndOnlyDirectives = (
   );
 };
 
-/** Facts about a generation run, collected for telemetry. */
-interface GenerationOutcome {
+/**
+ * Tells whether the output folder already holds at least one file, in which case
+ * an unchanged schema can skip generation. Only the default file system output is
+ * checked: a custom `outputAdapter` has no way to tell, so it is never skipped.
+ */
+const hasExistingOutput = async (
+  outputDir: string,
+  outputAdapter: Maybe<OutputAdapter>,
+): Promise<boolean> => {
+  if (outputAdapter) {
+    return false;
+  }
+  try {
+    const entries = await readdir(outputDir, {
+      recursive: true,
+      withFileTypes: true,
+    });
+    return entries.some((entry) => {
+      return entry.isFile();
+    });
+  } catch {
+    return false;
+  }
+};
+
+/** Facts about a generation run, collected for telemetry and returned to the caller. */
+export interface GenerationOutcome {
+  /** Number of pages generated. */
   pages: number;
+  /** `true` when the schema could not be loaded. */
   noSchema: boolean;
+  /** First post-processing error reported by a render hook, if any. */
   postError?: unknown;
+  /** `true` when generation was skipped because the schema is unchanged and the output already exists. */
+  skipped: boolean;
 }
 
 // fallow-ignore-next-line complexity
@@ -447,6 +474,20 @@ const runGeneration = async (
     DiffEvents.AFTER_CHECK,
     new DiffCheckEvent({ schemaHasChanges }),
   );
+
+  if (!schemaHasChanges) {
+    const schemaName = formatSchemaLocation(location);
+    if (await hasExistingOutput(outputDir, outputAdapter)) {
+      log(
+        `No changes detected in schema "${schemaName}": documentation not regenerated. Use --force to regenerate.`,
+      );
+      outcome.skipped = true;
+      return;
+    }
+    log(
+      `No changes detected in schema "${schemaName}", but "${outputDir}" has no documentation yet: generating it.`,
+    );
+  }
 
   const [onlyDocDirectives, skipDocDirectives] = resolveSkipAndOnlyDirectives(
     onlyDocDirective,
@@ -646,13 +687,17 @@ const runGeneration = async (
  * - Generates markdown files
  *
  * @param options - Complete configuration for the documentation generation
- * @returns Promise that resolves when documentation is fully generated
+ * @returns Promise that resolves with the outcome of the run once documentation is fully generated
  */
 export const generateDocFromSchema = async (
   options: GeneratorOptions,
-): Promise<void> => {
+): Promise<GenerationOutcome> => {
   const start = process.hrtime.bigint();
-  const outcome: GenerationOutcome = { pages: 0, noSchema: false };
+  const outcome: GenerationOutcome = {
+    pages: 0,
+    noSchema: false,
+    skipped: false,
+  };
   let failed = false;
   let thrown: unknown;
 
@@ -672,4 +717,6 @@ export const generateDocFromSchema = async (
       postError: outcome.postError,
     });
   }
+
+  return outcome;
 };

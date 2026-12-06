@@ -66,15 +66,18 @@
   },
   "dependencies": {
     "@graphql-inspector/core": "^8.0.0",
-    "@graphql-markdown/graphql": "workspace:^",
     "@graphql-markdown/logger": "workspace:^",
     "@graphql-markdown/types": "workspace:^",
     "@graphql-markdown/utils": "workspace:^",
     "@graphql-tools/graphql-file-loader": "catalog:graphql-tools",
-    "@graphql-tools/load": "catalog:graphql-tools"
+    "@graphql-tools/load": "catalog:graphql-tools",
+    "@graphql-tools/utils": "catalog:graphql-tools"
   },
   "devDependencies": {
     "@graphql-markdown/tooling-config": "workspace:^"
+  },
+  "peerDependencies": {
+    "graphql": "catalog:"
   },
   "resolutions": {
     "braces": "3.0.3"

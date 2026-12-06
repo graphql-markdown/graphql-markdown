@@ -15,7 +15,6 @@
   },
 
   "references": [
-    { "path": "../graphql" },
     { "path": "../logger" },
     { "path": "../utils" }
   ]

@@ -3,6 +3,7 @@
  */
 
 export { generateDocFromSchema } from "./generator.ts";
+export type { GenerationOutcome } from "./generator.ts";
 export { buildConfig } from "./config.ts";
 export type { BuildConfigContext } from "./telemetry.ts";
 

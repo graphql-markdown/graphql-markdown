@@ -8,10 +8,8 @@ vi.mock("node:fs/promises", async () => {
 import type { DiffMethodName } from "@graphql-markdown/types";
 
 import * as fsp from "node:fs/promises";
+import { buildSchema } from "graphql";
 import { GraphQLSchema } from "graphql/type";
-
-vi.mock("graphql/utilities");
-import * as graphql from "graphql/utilities";
 
 vi.mock("@graphql-tools/load");
 import * as graphqlLoad from "@graphql-tools/load";
@@ -23,6 +21,8 @@ import type { Change } from "@graphql-inspector/core/diff/changes/change";
 import {
   checkSchemaChanges,
   CompareMethod,
+  getSchemaHash,
+  printSchemaReference,
   ensureSafeDir,
   writeReferenceAtomically,
   SCHEMA_HASH_FILE,
@@ -48,10 +48,6 @@ describe("lib", () => {
       test("writes the schema file for CompareMethod.DIFF", async () => {
         expect.assertions(1);
 
-        vi.spyOn(graphql, "printSchema").mockImplementation(() => {
-          return "schema";
-        });
-
         await updateSchemaReference(
           new GraphQLSchema({}),
           "/output",
@@ -59,16 +55,27 @@ describe("lib", () => {
         );
 
         expect(vol.readFileSync(`/output/${SCHEMA_REF}`, "utf8")).toBe(
-          "schema",
+          printSchemaReference(new GraphQLSchema({})),
+        );
+      });
+
+      test("overwrites an existing reference", async () => {
+        expect.assertions(1);
+
+        vol.fromJSON({ [`/output/${SCHEMA_HASH_FILE}`]: "old" });
+        await updateSchemaReference(
+          new GraphQLSchema({}),
+          "/output",
+          CompareMethod.HASH as DiffMethodName,
+        );
+
+        expect(vol.readFileSync(`/output/${SCHEMA_HASH_FILE}`, "utf8")).toBe(
+          getSchemaHash(new GraphQLSchema({})),
         );
       });
 
       test("writes the hash file for CompareMethod.HASH", async () => {
         expect.assertions(1);
-
-        vi.spyOn(graphql, "printSchema").mockImplementation(() => {
-          return "schema";
-        });
 
         await updateSchemaReference(
           new GraphQLSchema({}),
@@ -77,7 +84,7 @@ describe("lib", () => {
         );
 
         expect(vol.readFileSync(`/output/${SCHEMA_HASH_FILE}`, "utf8")).toBe(
-          "df0ad6e43880f09c90ebf95f19110178aba6890df0010ebda7485029e2b543b4",
+          getSchemaHash(new GraphQLSchema({})),
         );
       });
 
@@ -177,7 +184,6 @@ describe("lib", () => {
         vi.spyOn(fsp, "lstat").mockImplementation(async () => {
           return stats(loose ? { mode: 0o40775 } : {});
         });
-        vi.spyOn(graphql, "printSchema").mockReturnValue("schema");
         await expect(
           checkSchemaChanges(
             new GraphQLSchema({}),
@@ -222,7 +228,6 @@ describe("lib", () => {
         vi.spyOn(fsp, "lstat").mockImplementation(async () => {
           return stats(loose ? { mode: 0o40775 } : {});
         });
-        vi.spyOn(graphql, "printSchema").mockReturnValue("schema");
         const read = vi.spyOn(fsp, "readFile");
         const run = async () => {
           return checkSchemaChanges(
@@ -265,7 +270,6 @@ describe("lib", () => {
         expect(vol.existsSync(`${dir}/${SCHEMA_HASH_FILE}`)).toBe(false);
         expect(vol.existsSync(`${dir}/${SCHEMA_REF}.1.tmp`)).toBe(false);
         // a failed update leaves nothing to trust: the next run is "safe" but changed
-        vi.spyOn(graphql, "printSchema").mockReturnValue("schema");
         await expect(
           checkSchemaChanges(
             new GraphQLSchema({}),
@@ -356,7 +360,6 @@ describe("lib", () => {
       test("does not check an explicit folder when checking changes", async () => {
         expect.assertions(1);
         const lstat = vi.spyOn(fsp, "lstat");
-        vi.spyOn(graphql, "printSchema").mockReturnValue("schema");
         await checkSchemaChanges(
           new GraphQLSchema({}),
           "/output",
@@ -398,13 +401,72 @@ describe("lib", () => {
       });
     });
 
-    describe("checkSchemaChanges()", () => {
-      test("returns true if no valid comparison method is selected", async () => {
+    describe("schema reference print", () => {
+      const base = `type Query { a: A b: B } type A { x: Int } type B { y: Int }`;
+
+      test("a change of applied directive changes the hash", () => {
         expect.assertions(1);
 
-        vi.spyOn(graphql, "printSchema").mockImplementationOnce(() => {
-          return "schema";
-        });
+        const plain = buildSchema(`directive @tag on OBJECT\n${base}`);
+        const tagged = buildSchema(
+          `directive @tag on OBJECT\n${base.replace("type A", "type A @tag")}`,
+        );
+
+        expect(getSchemaHash(tagged)).not.toBe(getSchemaHash(plain));
+      });
+
+      test("reordering fields changes the hash, as pages follow definition order", () => {
+        expect.assertions(1);
+
+        const reordered = base.replace(
+          "type Query { a: A b: B }",
+          "type Query { b: B a: A }",
+        );
+
+        expect(getSchemaHash(buildSchema(reordered))).not.toBe(
+          getSchemaHash(buildSchema(base)),
+        );
+      });
+    });
+
+    describe("checkSchemaChanges()", () => {
+      test("never writes the reference, even when it is missing", async () => {
+        expect.assertions(3);
+
+        const schema = buildSchema(`type Query { a: Int }`);
+        const hash = await checkSchemaChanges(
+          schema,
+          "/output",
+          CompareMethod.HASH as DiffMethodName,
+        );
+        vi.spyOn(graphqlLoad, "loadSchema").mockResolvedValue(schema);
+        const diff = await checkSchemaChanges(
+          schema,
+          "/output",
+          CompareMethod.DIFF as DiffMethodName,
+        );
+
+        expect(hash).toBe(true);
+        expect(diff).toBe(true);
+        expect(vol.readdirSync("/output")).toHaveLength(0);
+      });
+
+      test("stays changed until the reference is updated", async () => {
+        expect.assertions(3);
+
+        const schema = buildSchema(`type Query { a: Int }`);
+        const method = CompareMethod.HASH as DiffMethodName;
+
+        expect(await checkSchemaChanges(schema, "/output", method)).toBe(true);
+        await updateSchemaReference(schema, "/output", method);
+        expect(await checkSchemaChanges(schema, "/output", method)).toBe(false);
+
+        const next = buildSchema(`type Query { a: Int b: Int }`);
+        expect(await checkSchemaChanges(next, "/output", method)).toBe(true);
+      });
+
+      test("returns true if no valid comparison method is selected", async () => {
+        expect.assertions(1);
 
         const check: boolean = await checkSchemaChanges(
           new GraphQLSchema({}),
@@ -418,18 +480,10 @@ describe("lib", () => {
       test("returns true if CompareMethod.HASH comparison differs", async () => {
         expect.assertions(1);
 
-        const printSchema = vi.spyOn(graphql, "printSchema");
-        printSchema.mockImplementationOnce(() => {
-          return "schema";
-        });
-
         vol.fromJSON({
           [`${"/output"}/${SCHEMA_HASH_FILE}`]: "",
         });
 
-        printSchema.mockImplementationOnce(() => {
-          return "schema-new";
-        });
         const check = await checkSchemaChanges(
           new GraphQLSchema({}),
           "/output",
@@ -442,13 +496,10 @@ describe("lib", () => {
       test("returns false if CompareMethod.HASH comparison is equals", async () => {
         expect.assertions(1);
 
-        vi.spyOn(graphql, "printSchema").mockImplementation(() => {
-          return "schema";
-        });
-
         vol.fromJSON({
-          [`${"/output"}/${SCHEMA_HASH_FILE}`]:
-            "df0ad6e43880f09c90ebf95f19110178aba6890df0010ebda7485029e2b543b4",
+          [`${"/output"}/${SCHEMA_HASH_FILE}`]: getSchemaHash(
+            new GraphQLSchema({}),
+          ),
         });
 
         const check = await checkSchemaChanges(
@@ -462,10 +513,6 @@ describe("lib", () => {
 
       test("returns true if CompareMethod.HASH comparison has no reference hash file", async () => {
         expect.assertions(1);
-
-        vi.spyOn(graphql, "printSchema").mockImplementation(() => {
-          return "schema";
-        });
 
         vol.fromJSON({
           [`${"/output"}/${SCHEMA_REF}`]: "schema",
@@ -482,10 +529,6 @@ describe("lib", () => {
 
       test("returns true if CompareMethod.DIFF comparison differs", async () => {
         expect.assertions(1);
-
-        vi.spyOn(graphql, "printSchema").mockImplementationOnce(() => {
-          return "schema";
-        });
         vi.spyOn(graphqlLoad, "loadSchema").mockImplementationOnce(async () => {
           return new GraphQLSchema({});
         });
@@ -515,10 +558,6 @@ describe("lib", () => {
 
       test("returns false if CompareMethod.DIFF comparison is equals", async () => {
         expect.assertions(1);
-
-        vi.spyOn(graphql, "printSchema").mockImplementationOnce(() => {
-          return "schema";
-        });
         vi.spyOn(graphqlLoad, "loadSchema").mockImplementationOnce(async () => {
           return new GraphQLSchema({});
         });
@@ -541,10 +580,6 @@ describe("lib", () => {
 
       test("returns true if CompareMethod.DIFF no schema introspection file exists", async () => {
         expect.assertions(1);
-
-        vi.spyOn(graphql, "printSchema").mockImplementationOnce(() => {
-          return "schema";
-        });
         vi.spyOn(graphqlLoad, "loadSchema").mockImplementationOnce(async () => {
           return new GraphQLSchema({});
         });
