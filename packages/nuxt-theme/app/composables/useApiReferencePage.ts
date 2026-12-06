@@ -6,6 +6,9 @@ import { LANDING_DOC_NAME, isLandingDocPath } from "../../constants";
 type Page = Record<string, any> | null | undefined;
 type Resolved<T extends (...args: any[]) => any> = Awaited<ReturnType<T>>;
 
+// The category (e.g. `objects`) is the second-to-last URL segment, just before the type name.
+const CATEGORY_SEGMENT_INDEX = -2;
+
 export interface ApiReferencePage {
   route: ReturnType<typeof useRoute>;
   baseURLPath: Ref<string>;
@@ -48,11 +51,11 @@ export const useApiReferencePage = async (): Promise<ApiReferencePage> => {
 
   /** `/api-reference/types/objects/user` → `OBJECT`, for the code-column badge. */
   const schemaKind = computed(() => {
-    return schemaKindLabel(pathSegments.value.at(-2));
+    return schemaKindLabel(pathSegments.value.at(CATEGORY_SEGMENT_INDEX));
   });
 
   const isOperation = computed(() => {
-    return isOperationCategory(pathSegments.value.at(-2));
+    return isOperationCategory(pathSegments.value.at(CATEGORY_SEGMENT_INDEX));
   });
 
   const { data } = await useAsyncData(route.path, async () => {
