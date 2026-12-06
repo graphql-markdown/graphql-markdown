@@ -180,9 +180,11 @@ const clearReferences = async (dir: string): Promise<void> => {
   const leftovers = (await readdir(dir)).filter((name) => {
     return name.endsWith(".tmp");
   });
-  for (const name of [SCHEMA_REF, SCHEMA_HASH_FILE, ...leftovers]) {
-    await unlinkIfExists(join(dir, name));
-  }
+  await Promise.all(
+    [SCHEMA_REF, SCHEMA_HASH_FILE, ...leftovers].map(async (name) => {
+      return unlinkIfExists(join(dir, name));
+    }),
+  );
 };
 
 /**
