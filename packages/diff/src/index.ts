@@ -8,6 +8,7 @@ import {
   chmod,
   lstat,
   mkdir,
+  readdir,
   rename,
   unlink,
   writeFile,
@@ -157,6 +158,33 @@ const checkDirs = async (
   return { safety: tightened ? "tightened" : "safe" };
 };
 
+const unlinkIfExists = async (file: string): Promise<void> => {
+  try {
+    await unlink(file);
+  } catch (error: unknown) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+      throw error;
+    }
+  }
+};
+
+/**
+ * Deletes the reference files, and the leftovers of an atomic write, from a folder that
+ * had to be tightened: someone else may have planted them, and the "tightened" outcome
+ * is not stored anywhere, so a later run must not find anything to trust.
+ * Rejects when a file cannot be deleted (other than because it is absent).
+ *
+ * @param dir - The folder holding the schema reference
+ */
+const clearReferences = async (dir: string): Promise<void> => {
+  const leftovers = (await readdir(dir)).filter((name) => {
+    return name.endsWith(".tmp");
+  });
+  for (const name of [SCHEMA_REF, SCHEMA_HASH_FILE, ...leftovers]) {
+    await unlinkIfExists(join(dir, name));
+  }
+};
+
 /**
  * Creates the folder holding the schema reference (private to the user) and checks it can be trusted.
  * The checks only apply to the default folder: a folder set by the user is used as is.
@@ -180,6 +208,9 @@ export const ensureSafeDir = async (
   try {
     await mkdir(dir, { recursive: true, mode: 0o700 });
     result = await checkDirs(dir);
+    if (result.safety === "tightened") {
+      await clearReferences(dir);
+    }
   } catch (error: unknown) {
     const reason = error instanceof Error ? error.message : String(error);
     result = { safety: "unsafe", reason };

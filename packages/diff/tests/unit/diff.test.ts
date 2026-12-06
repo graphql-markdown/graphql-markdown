@@ -153,6 +153,7 @@ describe("lib", () => {
 
       test("tightens an owned group-writable parent and accepts it", async () => {
         expect.assertions(2);
+        vol.fromJSON({ [`${dir}/keep.txt`]: "other" });
         const loose = new Set(["/cache/graphql-markdown-1"]);
         const chmod = vi
           .spyOn(fsp, "chmod")
@@ -242,6 +243,51 @@ describe("lib", () => {
         );
         await expect(run()).resolves.toBe(false);
         expect(read).toHaveBeenCalledTimes(1);
+      });
+
+      test("deletes the references of a tightened folder", async () => {
+        expect.assertions(5);
+        vol.fromJSON({
+          [`${dir}/${SCHEMA_REF}`]: "planted",
+          [`${dir}/${SCHEMA_HASH_FILE}`]: "planted",
+          [`${dir}/${SCHEMA_REF}.1.tmp`]: "planted",
+          [`${dir}/keep.txt`]: "other",
+        });
+        let loose = true;
+        vi.spyOn(fsp, "chmod").mockImplementation(async () => {
+          loose = false;
+        });
+        vi.spyOn(fsp, "lstat").mockImplementation(async () => {
+          return stats(loose ? { mode: 0o40775 } : {});
+        });
+        await expect(ensureSafeDir(dir, true)).resolves.toBe("tightened");
+        expect(vol.existsSync(`${dir}/${SCHEMA_REF}`)).toBe(false);
+        expect(vol.existsSync(`${dir}/${SCHEMA_HASH_FILE}`)).toBe(false);
+        expect(vol.existsSync(`${dir}/${SCHEMA_REF}.1.tmp`)).toBe(false);
+        // a failed update leaves nothing to trust: the next run is "safe" but changed
+        vi.spyOn(graphql, "printSchema").mockReturnValue("schema");
+        await expect(
+          checkSchemaChanges(
+            new GraphQLSchema({}),
+            dir,
+            CompareMethod.HASH as DiffMethodName,
+            { isDefaultTmpDir: true },
+          ),
+        ).resolves.toBe(true);
+      });
+
+      test("refuses a tightened folder whose references cannot be deleted", async () => {
+        expect.assertions(1);
+        vol.fromJSON({ [`${dir}/${SCHEMA_REF}`]: "planted" });
+        vi.spyOn(fsp, "chmod").mockResolvedValue(undefined);
+        let calls = 0;
+        vi.spyOn(fsp, "lstat").mockImplementation(async () => {
+          return stats(calls++ === 0 ? { mode: 0o40775 } : {});
+        });
+        vi.spyOn(fsp, "unlink").mockRejectedValue(
+          Object.assign(new Error("EACCES"), { code: "EACCES" }),
+        );
+        await expect(ensureSafeDir(dir, true)).resolves.toBe("unsafe");
       });
 
       test("refuses when chmod throws", async () => {
