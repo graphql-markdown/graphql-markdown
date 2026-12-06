@@ -7,7 +7,9 @@
 [![Coverage](https://sonarcloud.io/api/project_badges/measure?project=graphql-markdown_graphql&metric=coverage)](https://sonarcloud.io/summary/new_code?id=graphql-markdown_graphql)
 [![Mutation Score](https://img.shields.io/endpoint?label=mutation%20score&style=flat&url=https%3A%2F%2Fbadge-api.stryker-mutator.io%2Fgithub.com%2Fgraphql-markdown%2Fgraphql-markdown%2Fmain%3Fmodule%3Dgraphql)](https://dashboard.stryker-mutator.io/reports/github.com/graphql-markdown/graphql-markdown/main?module=graphql)
 
-Low-level **GraphQL schema** utilities used by GraphQL-Markdown: schema loading, introspection, directive resolution, and the decorator predicates used to filter and group schema types. This package is a building block for [`@graphql-markdown/core`](https://www.npmjs.com/package/@graphql-markdown/core) and [`@graphql-markdown/printer-legacy`](https://www.npmjs.com/package/@graphql-markdown/printer-legacy); most users should not need to depend on it directly.
+Low-level **GraphQL schema** utilities for GraphQL-Markdown. They cover schema loading, introspection, directive resolution, and the decorator predicates that filter and group schema types.
+
+This package is a building block for [`@graphql-markdown/core`](https://www.npmjs.com/package/@graphql-markdown/core) and [`@graphql-markdown/printer-legacy`](https://www.npmjs.com/package/@graphql-markdown/printer-legacy). Most users do not need to depend on it directly.
 
 ## Installation
 
@@ -18,6 +20,8 @@ npm install @graphql-markdown/graphql
 ## Usage
 
 ### Loading a schema
+
+Load a schema file with a graphql-tools loader:
 
 ```ts
 import { GraphQLFileLoader } from "@graphql-tools/graphql-file-loader";
@@ -30,6 +34,8 @@ const schema = await loadSchema("./schema.graphql", {
 
 ### Introspecting a schema
 
+Build a map of the schema's types:
+
 ```ts
 import { getSchemaMap } from "@graphql-markdown/graphql";
 
@@ -37,6 +43,8 @@ const schemaMap = getSchemaMap(schema);
 ```
 
 ### Filtering types with decorator predicates
+
+Combine predicates to select nodes, here deprecated object types:
 
 ```ts
 import { and, hasDirectiveNamed, isEntity } from "@graphql-markdown/graphql";
@@ -49,8 +57,8 @@ const isDeprecatedObject = and(
 
 ## Documentation
 
-- [Configuration Options](https://graphql-markdown.dev/docs/reference/settings)
-- [Decorators](https://graphql-markdown.dev/docs/reference/decorators)
+- [Settings reference](https://graphql-markdown.dev/docs/reference/settings)
+- [Decorators reference](https://graphql-markdown.dev/docs/reference/decorators)
 
 ## License
 

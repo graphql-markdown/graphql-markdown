@@ -9,7 +9,7 @@
 
 Framework formatter presets for [GraphQL-Markdown](https://graphql-markdown.dev).
 
-This package provides ready-to-use formatter presets for popular documentation frameworks, with each formatter in its own package subpath.
+It provides ready-to-use formatter presets for popular documentation frameworks. Each formatter lives in its own package subpath.
 
 ## Installation
 
@@ -19,7 +19,7 @@ npm install @graphql-markdown/formatters
 
 ## Usage
 
-Use any formatter in your GraphQL-Markdown configuration:
+Set the formatter in your GraphQL-Markdown configuration:
 
 ```yaml
 schema: ./schema.graphql
@@ -30,7 +30,7 @@ extensions:
     formatter: "@graphql-markdown/formatters/docusaurus"
 ```
 
-Or programmatically:
+Or call it from code:
 
 ```ts
 import { runGraphQLMarkdown } from "@graphql-markdown/cli";
@@ -65,12 +65,12 @@ Each formatter has its own setup guide:
 
 ## Custom formatter
 
-For frameworks not listed above, create a custom MDX module. See the [Integration Guide](https://graphql-markdown.dev/docs/reference/formatter) for the full formatter contract, the `formatMDXDetails` `\r` delimiter invariant, and examples of extending a preset.
+For a framework not listed above, create a custom MDX module. The [Formatter reference](https://graphql-markdown.dev/docs/reference/formatter) covers the full formatter contract, the `formatMDXDetails` `\r` delimiter invariant, and how to extend a preset.
 
 ## Documentation
 
-- [Integration with Frameworks](https://graphql-markdown.dev/docs/guides/other-frameworks)
-- [Configuration Options](https://graphql-markdown.dev/docs/reference/settings)
+- [Integration with frameworks](https://graphql-markdown.dev/docs/guides/other-frameworks)
+- [Settings reference](https://graphql-markdown.dev/docs/reference/settings)
 
 ## Contributing
 
@@ -84,9 +84,21 @@ For frameworks not listed above, create a custom MDX module. See the [Integratio
 
 ### Formatter contract
 
-A formatter module exports `createMDXFormatter` and any subset of the standard formatter functions (`formatMDXBadge`, `formatMDXAdmonition`, `formatMDXBullet`, `formatMDXDetails`, `formatMDXFrontmatter`, `formatMDXLink`, `formatMDXNameEntity`, `formatMDXPermalink`, `formatMDXSpecifiedByLink`). Optional exports include `formatMDXTitle` (a visible page title printed after the front matter), `mdxDeclaration`, `mdxExtension`, and lifecycle hooks.
+A formatter module exports `createMDXFormatter` and any subset of the standard formatter functions:
 
-See the [Integration Guide](https://graphql-markdown.dev/docs/reference/formatter) for the full contract, type signatures, and the `formatMDXDetails` `\r` delimiter invariant.
+- `formatMDXBadge`
+- `formatMDXAdmonition`
+- `formatMDXBullet`
+- `formatMDXDetails`
+- `formatMDXFrontmatter`
+- `formatMDXLink`
+- `formatMDXNameEntity`
+- `formatMDXPermalink`
+- `formatMDXSpecifiedByLink`
+
+Optional exports are `formatMDXTitle` (a visible page title printed after the front matter), `mdxDeclaration`, `mdxExtension`, and lifecycle hooks.
+
+For the full contract, type signatures, and the `formatMDXDetails` `\r` delimiter invariant, see the [Formatter reference](https://graphql-markdown.dev/docs/reference/formatter).
 
 ### Testing checklist
 
@@ -96,7 +108,7 @@ Add tests that verify:
 2. `createMDXFormatter` returns all required formatter methods.
 3. Framework-specific behavior and edge cases (for example link extension mapping, frontmatter behavior, empty title fallback).
 
-Run targeted tests while developing:
+Run targeted tests while you develop:
 
 ```shell
 cd packages/formatters
@@ -112,7 +124,7 @@ bun run prettier
 bun run test:unit
 ```
 
-For repository-wide validation:
+To validate the whole repository, run this from the repository root:
 
 ```shell
 cd /path/to/graphql-markdown
