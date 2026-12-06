@@ -91,7 +91,7 @@ The GraphQL schema location.
 
 ### `loaders`
 
-GraphQL schema loaders to use (see [schema loading](/docs/guides/schema-loading)). There is no default loader: at least one loader matching the schema source is required.
+GraphQL schema loaders to use (see [schema loading](/docs/guides/schema-loading)). There is no default loader: at least one loader matching the schema source is required. The Nuxt theme's `createGenerateDocs` is the exception: it defaults to `@graphql-tools/graphql-file-loader`.
 
 Each loader is a package name, an absolute path or file URL, or a path relative to the current working directory (for example `./lib/my-loader.mjs`). Relative paths must start with `./` or `../`, and resolve from the current working directory, not from the configuration file's folder. A path without that prefix is read as a package name.
 
