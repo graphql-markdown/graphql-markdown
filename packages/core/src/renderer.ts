@@ -58,6 +58,7 @@ import {
   getApiGroupFolder,
   stripNumericPrefix,
   isHierarchy,
+  createLimiter,
 } from "./rendererHelpers.ts";
 
 /**
@@ -86,6 +87,11 @@ export interface CategoryMetafileOptions {
   sidebarPosition?: number;
   styleClass?: string;
 }
+
+/**
+ * Maximum number of pages written to the output destination at the same time.
+ */
+const MAX_CONCURRENT_WRITES = 32;
 
 /**
  * Default natural sorting function for categories.
@@ -252,6 +258,7 @@ export class Renderer {
   private readonly categoryPositionManager: CategoryPositionManager;
   private readonly knownDocPaths = new Set<string>();
   private readonly indexMetafiles = new Map<string, Promise<void>>();
+  private readonly writeLimiter = createLimiter(MAX_CONCURRENT_WRITES);
 
   /**
    * Creates a new Renderer instance.
@@ -1076,16 +1083,19 @@ export class Renderer {
    *
    * Prettifying happens here rather than in the destination so every adapter
    * receives identical content, and a custom adapter cannot accidentally skip
-   * the `pretty` option.
+   * the `pretty` option. At most `MAX_CONCURRENT_WRITES` writes are in flight
+   * at once, so large schemas do not open thousands of files or requests.
    *
    * @param filePath - Absolute path of the page, rooted at `outputDir`
    * @param content - Rendered page content
    */
   private async writeOutput(filePath: string, content: string): Promise<void> {
-    const output = this.prettify
-      ? ((await prettifyMarkdown(content)) ?? content)
-      : content;
-    await this.outputAdapter.writeFile(filePath, output);
+    return this.writeLimiter(async () => {
+      const output = this.prettify
+        ? ((await prettifyMarkdown(content)) ?? content)
+        : content;
+      await this.outputAdapter.writeFile(filePath, output);
+    });
   }
 }
 

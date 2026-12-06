@@ -165,3 +165,44 @@ export const isHierarchy = (
 ): options is RendererDocOptions & { hierarchy: TypeHierarchyObjectType } => {
   return options?.hierarchy?.[hierarchy] !== undefined;
 };
+
+/**
+ * Creates a limiter that runs at most `max` async tasks at the same time.
+ * Extra tasks wait in a FIFO queue until a running task settles.
+ *
+ * @param max - Maximum number of tasks running concurrently
+ * @returns A function that runs a task once a slot is free and resolves with its result
+ *
+ * @example
+ * ```typescript
+ * const limit = createLimiter(2);
+ * await Promise.all(files.map((file) => limit(() => write(file))));
+ * ```
+ */
+export const createLimiter = (
+  max: number,
+): (<T>(task: () => Promise<T>) => Promise<T>) => {
+  let active = 0;
+  const waiting: (() => void)[] = [];
+
+  return async <T>(task: () => Promise<T>): Promise<T> => {
+    if (active >= max) {
+      // The slot is handed over directly by the finishing task.
+      await new Promise<void>((resolve) => {
+        waiting.push(resolve);
+      });
+    } else {
+      active++;
+    }
+    try {
+      return await task();
+    } finally {
+      const next = waiting.shift();
+      if (next) {
+        next();
+      } else {
+        active--;
+      }
+    }
+  };
+};

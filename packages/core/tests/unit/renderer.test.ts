@@ -1677,6 +1677,56 @@ describe("renderer", () => {
           expect(fsWriteFile).not.toHaveBeenCalled();
         });
 
+        test("caps the number of pending adapter writes at 32", async () => {
+          expect.assertions(3);
+
+          const gates: (() => void)[] = [];
+          let pending = 0;
+          let peak = 0;
+          const adapter = makeAdapter();
+          adapter.writeFile = vi.fn(async () => {
+            pending++;
+            peak = Math.max(peak, pending);
+            return new Promise<void>((resolve) => {
+              gates.push(() => {
+                pending--;
+                resolve();
+              });
+            });
+          });
+
+          const renderer = await getRenderer({
+            printer: Printer as unknown as typeof IPrinter,
+            outputDir: "/output",
+            baseURL: "graphql",
+            group: undefined,
+            prettify: false,
+            docOptions: DEFAULT_RENDERER_OPTIONS,
+            mdxExtension: ".mdx",
+            outputAdapter: adapter,
+          });
+
+          const writes = Array.from({ length: 40 }, async (_, i) => {
+            return renderer["writeOutput"](`/output/page-${i}.mdx`, "content");
+          });
+
+          await new Promise((resolve) => {
+            return setTimeout(resolve, 0);
+          });
+          expect(adapter.writeFile).toHaveBeenCalledTimes(32);
+
+          while (gates.length > 0) {
+            gates.shift()!();
+            await new Promise((resolve) => {
+              return setTimeout(resolve, 0);
+            });
+          }
+          await Promise.all(writes);
+
+          expect(adapter.writeFile).toHaveBeenCalledTimes(40);
+          expect(peak).toBe(32);
+        });
+
         test("prettifies before handing content to the adapter", async () => {
           expect.assertions(1);
 
