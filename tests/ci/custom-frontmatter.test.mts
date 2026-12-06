@@ -7,28 +7,32 @@ import { load } from "../../packages/tooling-config/typedoc/custom-frontmatter.m
 type Handler = (event: Record<string, unknown>) => void;
 
 /** Register the plugin on a fake app and return the BEGIN page handler. */
-function registerHandler(): Handler {
+const registerHandler = (): Handler => {
   const handlers = new Map<string, Handler>();
   load({
     renderer: {
-      on: (name: string, handler: Handler) => handlers.set(name, handler),
+      on: (name: string, handler: Handler) => {
+        return handlers.set(name, handler);
+      },
     },
   } as never);
   const handler = handlers.get(MarkdownPageEvent.BEGIN);
   if (!handler) throw new Error("BEGIN handler not registered");
   return handler;
-}
+};
 
-function pageEvent(
+const pageEvent = (
   model: Record<string, unknown>,
   { reflection = true, frontmatter = {} } = {},
-) {
+): Record<string, unknown> & { frontmatter: Record<string, unknown> } => {
   return {
-    isReflectionEvent: () => reflection,
+    isReflectionEvent: () => {
+      return reflection;
+    },
     model,
     frontmatter,
   } as Record<string, unknown> & { frontmatter: Record<string, unknown> };
-}
+};
 
 describe("custom-frontmatter load()", () => {
   const handler = registerHandler();

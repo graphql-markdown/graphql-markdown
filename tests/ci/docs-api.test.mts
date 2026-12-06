@@ -5,9 +5,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
-const { spawnMock } = vi.hoisted(() => ({ spawnMock: vi.fn() }));
+const { spawnMock } = vi.hoisted(() => {
+  return { spawnMock: vi.fn() };
+});
 
-vi.mock("node:child_process", () => ({ spawn: spawnMock }));
+vi.mock("node:child_process", () => {
+  return { spawn: spawnMock };
+});
 
 import {
   assertTypeDocSucceeded,
@@ -51,37 +55,37 @@ describe("waitForProcess()", () => {
 
 describe("assertTypeDocSucceeded()", () => {
   test("accepts a clean exit", () => {
-    expect(() =>
-      assertTypeDocSucceeded({ type: "exit", exitCode: 0, signal: null }),
-    ).not.toThrow();
+    expect(() => {
+      assertTypeDocSucceeded({ type: "exit", exitCode: 0, signal: null });
+    }).not.toThrow();
   });
 
   test("reports a spawn error", () => {
-    expect(() =>
-      assertTypeDocSucceeded({ type: "error", err: new Error("ENOENT") }),
-    ).toThrow("unable to spawn bun typedoc process: ENOENT");
+    expect(() => {
+      assertTypeDocSucceeded({ type: "error", err: new Error("ENOENT") });
+    }).toThrow("unable to spawn bun typedoc process: ENOENT");
   });
 
   test("wraps a non-Error spawn failure", () => {
-    expect(() =>
-      assertTypeDocSucceeded({ type: "error", err: "boom" }),
-    ).toThrow("unable to spawn bun typedoc process: boom");
+    expect(() => {
+      assertTypeDocSucceeded({ type: "error", err: "boom" });
+    }).toThrow("unable to spawn bun typedoc process: boom");
   });
 
   test("reports termination by signal", () => {
-    expect(() =>
+    expect(() => {
       assertTypeDocSucceeded({
         type: "exit",
         exitCode: null,
         signal: "SIGTERM",
-      }),
-    ).toThrow("bun x typedoc terminated by signal SIGTERM");
+      });
+    }).toThrow("bun x typedoc terminated by signal SIGTERM");
   });
 
   test("reports a non-zero exit code", () => {
-    expect(() =>
-      assertTypeDocSucceeded({ type: "exit", exitCode: 2, signal: null }),
-    ).toThrow("bun x typedoc exited with non-zero code 2");
+    expect(() => {
+      assertTypeDocSucceeded({ type: "exit", exitCode: 2, signal: null });
+    }).toThrow("bun x typedoc exited with non-zero code 2");
   });
 });
 
