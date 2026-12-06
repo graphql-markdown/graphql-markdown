@@ -35,7 +35,57 @@ const mockLoadConfig = (
   } as unknown as any);
 };
 
+const mockLoadConfigWithPath = (schema: unknown, filepath: string) => {
+  return vi.spyOn(GraphQLConfig, "loadConfig").mockResolvedValueOnce({
+    filepath,
+    getProject: () => {
+      return {
+        extension: (): any => {
+          return { schema };
+        },
+      } as unknown as any;
+    },
+  } as unknown as any);
+};
+
 describe("graphql-config", () => {
+  describe("config filepath and schema pointers", () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    test("exposes the resolved config file path without leaking it into the config", async () => {
+      expect.hasAssertions();
+
+      mockLoadConfigWithPath("schema.graphql", "/repo/.graphqlrc.yml");
+
+      const result = await CoreGraphQLConfig.loadConfiguration("default");
+
+      expect(result).toStrictEqual({ schema: "schema.graphql" });
+      expect(CoreGraphQLConfig.getConfigFilepath(result)).toBe(
+        "/repo/.graphqlrc.yml",
+      );
+      expect(CoreGraphQLConfig.getConfigFilepath(undefined)).toBeUndefined();
+    });
+
+    test("warns when extra schema pointers are ignored", async () => {
+      expect.hasAssertions();
+
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      mockLoadConfigWithPath(
+        [{ "http://a/graphql": { headers: {} } }, "b.graphql", "c.graphql"],
+        "/repo/.graphqlrc.yml",
+      );
+
+      const result = await CoreGraphQLConfig.loadConfiguration("default");
+
+      expect(result?.schema).toBe("http://a/graphql");
+      expect(warn.mock.calls.flat().join(" ")).toContain(
+        "Only the first schema pointer is used; 2 more were ignored.",
+      );
+    });
+  });
+
   describe("loadConfiguration()", () => {
     afterEach(() => {
       vol.reset();
