@@ -533,7 +533,7 @@ How and when generation runs.
 
 ### `force`
 
-Force generating documentation in an empty folder and set [`diffMethod`](#diffmethod) to `FORCE`. If the folder located at `rootPath/baseURL` is not empty, then the plugin will delete the folder recursively and recreate it.
+Force generating documentation in an empty folder and set [`diffMethod`](#diffmethod) to `FORCE`: the schema comparison is skipped and the documentation is always regenerated. If the folder located at `rootPath/baseURL` is not empty, then the plugin will delete the folder recursively and recreate it.
 
 | Setting | CLI flag      | Default |
 | ------- | ------------- | ------- |
@@ -548,7 +548,13 @@ The possible values are:
 - `FORCE`: skip diff, always generate documentation, also triggered by [`force`](#force) setting.
 - `NONE`: skip diff (same as `FORCE`).
 - `SCHEMA-DIFF`: use [GraphQL Inspector](https://graphql-inspector.com) to identify changes in the schema (including description).
-- `SCHEMA-HASH`: use the schema SHA-256 hash for identifying changes in the schema (this method is sensitive to white spaces and invisible characters).
+- `SCHEMA-HASH`: use the schema SHA-256 hash for identifying changes in the schema. The hash covers applied directives, and does not depend on the order of the definitions in the schema.
+
+With `SCHEMA-DIFF` and `SCHEMA-HASH`, the schema reference is saved in [`tmpDir`](#tmpdir) after each successful generation (never after a failed one). When the schema is unchanged and the output folder already contains files, generation is skipped and a message says so. The documentation is generated when the schema changed, when there is no reference yet, or when the output folder is empty or missing. A custom `outputAdapter` is never skipped.
+
+:::note Settings-only changes
+The comparison only looks at the schema. After changing a setting that affects the output (`formatter`, `hierarchy`, `groupByDirective`...) with an unchanged schema, run the generation with [`--force`](#force) to regenerate.
+:::
 
 | Setting      | CLI flag                  | Default |
 | ------------ | ------------------------- | ------- |
@@ -589,7 +595,7 @@ bun add @graphql-markdown/diff
 
 ### `tmpDir`
 
-The folder used for storing schema copy and signature is used by [`diffMethod`](#diffmethod) setting.
+The folder used by the [`diffMethod`](#diffmethod) setting for storing the schema reference (schema copy for `SCHEMA-DIFF`, signature for `SCHEMA-HASH`). The reference is saved there after each successful generation, and an unchanged schema skips generation when the output already exists.
 
 | Setting  | CLI flag             | Default             |
 | -------- | -------------------- | ------------------- |

@@ -190,8 +190,8 @@ describe("renderer", () => {
       ).toBe(true);
     });
 
-    test('outputs "no schema changed" message when called twice', async () => {
-      expect.assertions(1);
+    test("skips generation when called twice with an unchanged schema", async () => {
+      expect.assertions(4);
 
       const logSpy = vi.spyOn(console, "info");
 
@@ -221,10 +221,21 @@ describe("renderer", () => {
       };
 
       vi.spyOn(diff, "checkSchemaChanges").mockResolvedValue(false);
-      await generateDocFromSchema(config);
 
+      // no documentation yet: generated even though the schema is unchanged
+      const first = await generateDocFromSchema(config);
+      const files = vol.toJSON(config.outputDir, undefined, true);
+
+      // documentation exists: skipped, nothing rewritten
+      const second = await generateDocFromSchema(config);
+
+      expect(first.skipped).toBe(false);
+      expect(second).toMatchObject({ skipped: true, pages: 0 });
+      expect(vol.toJSON(config.outputDir, undefined, true)).toStrictEqual(
+        files,
+      );
       expect(logSpy).toHaveBeenCalledWith(
-        `No changes detected in schema "${String(config.schemaLocation)}".`,
+        `No changes detected in schema "${String(config.schemaLocation)}": documentation not regenerated. Use --force to regenerate.`,
       );
     });
 

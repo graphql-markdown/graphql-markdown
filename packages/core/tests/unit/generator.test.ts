@@ -16,9 +16,15 @@ import type {
 
 import { GraphQLDirective } from "graphql/type";
 
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
+// `readdir` backs the "output already exists" check; the rest stays real.
+vi.mock("node:fs/promises", async (importOriginal) => {
+  const original = await importOriginal<Record<string, unknown>>();
+  return { ...original, readdir: vi.fn().mockResolvedValue([]) };
+});
 
 import * as GraphQL from "@graphql-markdown/graphql";
 vi.mock("@graphql-markdown/graphql", () => {
@@ -787,6 +793,157 @@ describe("generator", () => {
       expect(errorSpy).toHaveBeenCalledWith(
         expect.stringContaining("the output is incomplete"),
       );
+    });
+
+    describe("diff gates generation", () => {
+      const file = {
+        isFile: () => {
+          return true;
+        },
+      };
+      const dir = {
+        isFile: () => {
+          return false;
+        },
+      };
+      const setup = () => {
+        mockSchemaLoad({ getDirective } as unknown as GraphQLSchema);
+        vi.spyOn(GraphQL, "getSchemaMap").mockReturnValueOnce({} as SchemaMap);
+        vi.spyOn(CorePrinter, "getPrinter").mockResolvedValueOnce(
+          {} as unknown as typeof IPrinter,
+        );
+        vi.spyOn(CoreRenderer, "getRenderer").mockResolvedValueOnce(
+          mockRenderer,
+        );
+      };
+      const generate = async (
+        diffMethod: string,
+        extra: Partial<GeneratorOptions> = {},
+      ) => {
+        return generateDocFromSchema({
+          ...options,
+          diffMethod: diffMethod as DiffMethod,
+          ...extra,
+        });
+      };
+
+      beforeEach(() => {
+        vi.mocked(readdir).mockResolvedValue([] as never);
+      });
+
+      test("skips an unchanged schema with existing output", async () => {
+        expect.assertions(6);
+
+        setup();
+        vi.mocked(CoreDiff.hasChanges).mockResolvedValueOnce(false);
+        vi.mocked(readdir).mockResolvedValue([file] as never);
+        const infoSpy = vi.spyOn(console, "info");
+
+        const outcome = await generate("SCHEMA-HASH");
+
+        expect(outcome).toStrictEqual({
+          pages: 0,
+          noSchema: false,
+          skipped: true,
+        });
+        expect(infoSpy).toHaveBeenCalledWith(
+          'No changes detected in schema "schema location": documentation not regenerated. Use --force to regenerate.',
+        );
+        expect(
+          infoSpy.mock.calls.filter(([message]) => {
+            return String(message).startsWith("No changes detected");
+          }),
+        ).toHaveLength(1);
+        expect(mockRenderer.renderRootTypes).not.toHaveBeenCalled();
+        expect(mockRenderer.renderHomepage).not.toHaveBeenCalled();
+        expect(CoreDiff.updateSchemaReference).not.toHaveBeenCalled();
+      });
+
+      test("reports a skipped run to telemetry without throwing", async () => {
+        expect.assertions(1);
+
+        setup();
+        vi.mocked(CoreDiff.hasChanges).mockResolvedValueOnce(false);
+        vi.mocked(readdir).mockResolvedValue([file] as never);
+
+        await generate("SCHEMA-DIFF");
+
+        expect(CoreTelemetry.reportGeneration).toHaveBeenCalledWith(
+          expect.objectContaining({ pages: 0, error: undefined }),
+        );
+      });
+
+      test("regenerates and saves the reference when the schema changed", async () => {
+        expect.assertions(3);
+
+        setup();
+        vi.mocked(CoreDiff.hasChanges).mockResolvedValueOnce(true);
+        vi.mocked(readdir).mockResolvedValue([file] as never);
+
+        const outcome = await generate("SCHEMA-DIFF");
+
+        expect(outcome.skipped).toBe(false);
+        expect(mockRenderer.renderHomepage).toHaveBeenCalledTimes(1);
+        expect(CoreDiff.updateSchemaReference).toHaveBeenCalledTimes(1);
+      });
+
+      test.each([
+        ["an empty output folder", [] as unknown[]],
+        ["an output folder with only folders", [dir]],
+      ])("does not skip with %s", async (_label, entries) => {
+        expect.assertions(2);
+
+        setup();
+        vi.mocked(CoreDiff.hasChanges).mockResolvedValueOnce(false);
+        vi.mocked(readdir).mockResolvedValue(entries as never);
+
+        const outcome = await generate("SCHEMA-HASH");
+
+        expect(outcome.skipped).toBe(false);
+        expect(mockRenderer.renderHomepage).toHaveBeenCalledTimes(1);
+      });
+
+      test("does not skip when the output folder is missing", async () => {
+        expect.assertions(1);
+
+        setup();
+        vi.mocked(CoreDiff.hasChanges).mockResolvedValueOnce(false);
+        vi.mocked(readdir).mockRejectedValue(new Error("ENOENT"));
+
+        const outcome = await generate("SCHEMA-HASH");
+
+        expect(outcome.skipped).toBe(false);
+      });
+
+      test("does not skip with a custom outputAdapter", async () => {
+        expect.assertions(2);
+
+        setup();
+        vi.mocked(CoreDiff.hasChanges).mockResolvedValueOnce(false);
+        vi.mocked(readdir).mockResolvedValue([file] as never);
+
+        const outcome = await generate("SCHEMA-HASH", {
+          outputAdapter: {
+            writeFile: vi.fn(),
+            readFile: vi.fn(),
+          },
+        });
+
+        expect(outcome.skipped).toBe(false);
+        expect(readdir).not.toHaveBeenCalled();
+      });
+
+      test.each(["NONE", "FORCE"])("never skips with %s", async (method) => {
+        expect.assertions(1);
+
+        setup();
+        vi.mocked(CoreDiff.hasChanges).mockResolvedValueOnce(true);
+        vi.mocked(readdir).mockResolvedValue([file] as never);
+
+        const outcome = await generate(method);
+
+        expect(outcome.skipped).toBe(false);
+      });
     });
 
     describe("schema reference refresh", () => {
@@ -1708,7 +1865,7 @@ describe("generator", () => {
       expect(result).toBe(true);
     });
 
-    test("logs message when no changes detected", async () => {
+    test("does not log when no changes detected (the generator logs it)", async () => {
       expect.assertions(1);
 
       vi.spyOn(CoreDiff, "hasChanges").mockResolvedValueOnce(false);
@@ -1721,9 +1878,7 @@ describe("generator", () => {
         tmpDir,
       );
 
-      expect(infoSpy).toHaveBeenCalledWith(
-        `No changes detected in schema "${schemaLocation}".`,
-      );
+      expect(infoSpy).not.toHaveBeenCalled();
     });
 
     test("does not log when changes detected", async () => {
