@@ -538,9 +538,11 @@ export interface CliOptions {
  */
 export type Options = Omit<
   ConfigOptions,
-  "homepage" | "linkRoot" | "pretty" | "rootPath"
-> &
-  Required<
+  "groupByDirective" | "homepage" | "linkRoot" | "pretty" | "rootPath"
+> & {
+  /** Grouping directive, always parsed to the object form by `buildConfig` */
+  groupByDirective?: Maybe<GroupByDirectiveOptions>;
+} & Required<
     Pick<
       ConfigOptions,
       | "diffMethod"
