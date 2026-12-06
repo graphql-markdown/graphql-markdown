@@ -85,13 +85,21 @@ Generation hooks run in this order for each run. A `before` hook always runs bef
 1. `afterConfigBuildHook`, once, after the configuration is resolved.
 2. `beforeLoadSchemaHook`, then `afterLoadSchemaHook`.
 3. `beforeCheckDiffHook`, then `afterCheckDiffHook`.
-4. `beforeRenderRootTypesHook`, then `afterRenderRootTypesHook`.
-5. `beforeRenderHomepageHook`, then `afterRenderHomepageHook`.
-6. `beforeRenderTypeEntitiesHook`, then `afterRenderTypeEntitiesHook`.
-7. `beforeGenerateIndexMetafileHook`, then `afterGenerateIndexMetafileHook`.
-8. `afterRenderFilesHook`, once, after all pages are written.
+4. `beforeRenderRootTypesHook`. While root types render:
+   - `beforeGenerateIndexMetafileHook` and `afterGenerateIndexMetafileHook` run for each category folder.
+   - `beforeRenderTypeEntitiesHook` and `afterRenderTypeEntitiesHook` run for each type page.
+5. `afterRenderRootTypesHook`.
+6. `beforeRenderHomepageHook`, then `afterRenderHomepageHook`.
+7. `afterRenderFilesHook`, once, after all pages are written.
 
-Printer hooks run while a page is rendered, inside step 6. For one type or operation page, `beforeComposePageTypeHook` runs first, then `beforePrintTypeHook` and `beforePrintCodeHook` with their `after` counterparts for each part of the page. The page transform then runs on the finished page, before it is written.
+Printer hooks run inside the type-entity hooks of step 4. For one type or operation page, the order is:
+
+1. `beforePrintTypeHook`.
+2. The page sections are printed. `beforePrintCodeHook` and `afterPrintCodeHook` wrap the code block.
+3. `beforeComposePageTypeHook`, with every section available to reorder or hide.
+4. `afterPrintTypeHook`.
+
+The page transform runs on the finished page, before it is written.
 
 ## Semantics
 
