@@ -428,8 +428,8 @@ export interface ConfigOptions {
   docOptions?: Maybe<ConfigDocOptions>;
   /** Forces regeneration of all files regardless of changes */
   force?: boolean;
-  /** Directives used to group schema types */
-  groupByDirective?: Maybe<GroupByDirectiveOptions>;
+  /** Directive used to group schema types, as an object or a `@directive(field|=fallback)` string */
+  groupByDirective?: Maybe<GroupByDirectiveOptions | string>;
   /** Location of the homepage content */
   homepage?: Maybe<string | false>;
   /** Identifier for the project */

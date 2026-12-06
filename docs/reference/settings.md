@@ -29,7 +29,7 @@ A setting that is not listed on this page is rejected with an error. The error n
 | [`linkRoot`](#linkroot)                 | `string`            | `/`                 | Root path used for type cross-links                             |
 | [`docOptions`](#docoptions)             | `object`            | -                   | Index pages, front matter, category sort, header IDs            |
 | [`printTypeOptions`](#printtypeoptions) | `object`            | -                   | Hierarchy, deprecated handling, badges, parent prefix           |
-| [`groupByDirective`](#groupbydirective) | `string`            | `undefined`         | Group types by a directive: `@directive(field\|=fallback)`      |
+| [`groupByDirective`](#groupbydirective) | `string \| object`  | `undefined`         | Group types by a directive: `@directive(field\|=fallback)`      |
 | [`homepage`](#homepage)                 | `string` \| `false` | `generated.md`      | Landing page file, `false` to disable                           |
 | [`id`](#id)                             | `string`            | `default`           | Identifier of the configuration instance                        |
 | [`onlyDocDirective`](#onlydocdirective) | `string[]`          | `[]`                | Include only types with these directives                        |
@@ -312,6 +312,16 @@ Use a GraphQL directive for creating documentation categories (see [documentatio
 | Setting            | CLI flag                                                                  | Default     |
 | ------------------ | ------------------------------------------------------------------------- | ----------- |
 | `groupByDirective` | <code>--groupByDirective &lt;&#64;directive(field&#124;=fallback)></code> | `undefined` |
+
+Accepts a string or an object (an invalid string throws an error):
+
+```js
+// string form
+groupByDirective: "@doc(category|=Common)",
+
+// object form
+groupByDirective: { directive: "doc", field: "category", fallback: "Common" },
+```
 
 ### `homepage`
 

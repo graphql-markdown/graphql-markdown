@@ -1128,7 +1128,10 @@ export const buildConfig = async (
     docOptions: getDocOptions(cliOpts, config.docOptions),
     force,
     groupByDirective:
-      parseGroupByOption(cliOpts.groupByDirective) ?? config.groupByDirective,
+      parseGroupByOption(cliOpts.groupByDirective) ??
+      (typeof config.groupByDirective === "string"
+        ? parseGroupByOption(config.groupByDirective)
+        : config.groupByDirective),
     homepageLocation: parseHomepageOption(cliOpts.homepage, config.homepage),
     id: id ?? DEFAULT_OPTIONS.id,
     linkRoot,
