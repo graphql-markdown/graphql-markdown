@@ -176,6 +176,10 @@ describe("string", () => {
       ["1. [a]: javascript:x", "1. [a\\]: javascript:x"],
       ["[a\nb]: javascript:x", "[a\nb\\]: javascript:x"],
       ["[a\\]b]: javascript:x", "[a\\]b\\]: javascript:x"],
+      ["[a](/[c](javascript:alert(1))", "[a](/[c\\](javascript:alert(1))"],
+      ["[a](#[c](data:x))", "[a](#[c\\](data:x))"],
+      ["[a](?q[c](vbscript:x))", "[a](?q[c\\](vbscript:x))"],
+      ["    [a]: javascript:x", "    [a\\]: javascript:x"],
       ["[a]:\njavascript:x", "[a\\]:\njavascript:x"],
       ["[a](javascript:a) [b](/ok)", "[a\\](javascript:a) [b](/ok)"],
     ])("neutralises %j", (value, expected) => {

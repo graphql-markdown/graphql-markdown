@@ -269,9 +269,9 @@ const hasFenceCloser = (
 };
 
 const INLINE_LINK_DESTINATION =
-  /\][ \t]*(?:\n[ \t]*)?\([ \t]*(?:\n[ \t]*)?<?([^\s)]*)/g;
+  /\](?=[ \t]*(?:\n[ \t]*)?\([ \t]*(?:\n[ \t]*)?<?([^\s)]*))/g;
 const LINK_REFERENCE_DEFINITION =
-  /\][ \t]*(?:\n[ \t]*)?:[ \t]*(?:\n[ \t]*)?<?([^\s]*)/g;
+  /\](?=[ \t]*(?:\n[ \t]*)?:[ \t]*(?:\n[ \t]*)?<?(\S*))/g;
 const HTTP_URL = /^https?:\/\//i;
 const OBFUSCATION_CHARS = /[&\\]/;
 
@@ -303,7 +303,7 @@ const neutralizeDestinations = (text: string, pattern: RegExp): string => {
     (match: string, destination: string, offset: number) => {
       const keep =
         isBackslashEscaped(text, offset) || isSafeLinkDestination(destination);
-      return keep ? match : `\\${match}`;
+      return keep ? match : "\\]";
     },
   );
 };
