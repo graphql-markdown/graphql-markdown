@@ -80,12 +80,16 @@ const FILE_EXTENSION = {
  * between seconds and nanoseconds.
  *
  */
-const NS_PER_SEC = 1e9 as const;
+const NS_PER_SEC = 1e9;
 /**
  * The number of decimal places to display when reporting times in seconds.
  *
  */
-const SEC_DECIMALS = 3 as const;
+const SEC_DECIMALS = 3;
+/**
+ * Nanoseconds per millisecond, to convert `hrtime.bigint()` deltas to milliseconds.
+ */
+const NS_PER_MS = 1e6;
 
 /**
  * Asynchronously loads an MDX module dynamically.
@@ -712,7 +716,7 @@ export const generateDocFromSchema = async (
     void reportGeneration({
       telemetry: options.telemetryContext,
       pages: outcome.pages,
-      durationMs: Number(process.hrtime.bigint() - start) / 1e6,
+      durationMs: Number(process.hrtime.bigint() - start) / NS_PER_MS,
       error: failed ? (thrown ?? new Error("unknown")) : undefined,
       noSchema: outcome.noSchema,
       postError: outcome.postError,
