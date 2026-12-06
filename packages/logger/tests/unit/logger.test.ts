@@ -421,6 +421,29 @@ describe("logger", () => {
       expect(resolved).toHaveProperty("warn");
     });
 
+    test("ignores nested default without info and falls back to logger export", () => {
+      expect.hasAssertions();
+
+      const nestedLogger = {
+        info: () => {
+          return "logger";
+        },
+      };
+
+      expect(
+        Logger.__internal.resolveLoggerInstance({
+          default: { warn: () => {} },
+          logger: nestedLogger,
+        }),
+      ).toBe(nestedLogger);
+      expect(
+        Logger.__internal.resolveLoggerInstance({
+          default: { warn: () => {} },
+          logger: { warn: () => {} },
+        }),
+      ).toBeUndefined();
+    });
+
     test("prioritizes direct instance over nested patterns", () => {
       expect.hasAssertions();
 
