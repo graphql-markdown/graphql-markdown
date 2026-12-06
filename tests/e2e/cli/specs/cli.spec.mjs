@@ -27,7 +27,7 @@ for (const [
 }
 
 const messageNoUpdate = [
-  `No changes detected in schema "${pluginConfigs["default"].schema}".`,
+  `No changes detected in schema "${pluginConfigs["default"].schema}": documentation not regenerated. Use --force to regenerate.`,
 ];
 
 describe("graphql-to-doc", () => {

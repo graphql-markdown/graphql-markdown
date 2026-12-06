@@ -32,7 +32,7 @@ for (const pluginConfig of pluginConfigs) {
 }
 
 const messageNoUpdate = [
-  `No changes detected in schema "${pluginConfigs[0].schema}".`,
+  `No changes detected in schema "${pluginConfigs[0].schema}": documentation not regenerated. Use --force to regenerate.`,
 ];
 
 describe("graphql-to-doc", () => {
