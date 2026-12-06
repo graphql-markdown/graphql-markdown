@@ -192,20 +192,26 @@ describe("diff", () => {
         expect.assertions(1);
 
         const logSpy = vi.spyOn(console, "warn");
-        vi.doMock("legacy-diff-module", () => {
+        vi.doMock("@graphql-markdown/diff", () => {
           return {
+            checkSchemaChanges: vi.fn(),
             updateSchemaReference: undefined,
           };
         });
 
-        await updateSchemaReference(
-          new GraphQLSchema({}),
-          "/tmp",
-          "SCHEMA-DIFF" as DiffMethodName,
-          "legacy-diff-module",
-        );
+        try {
+          await updateSchemaReference(
+            new GraphQLSchema({}),
+            "/tmp",
+            "SCHEMA-DIFF" as DiffMethodName,
+          );
 
-        expect(logSpy).not.toHaveBeenCalled();
+          expect(logSpy).not.toHaveBeenCalled();
+        } finally {
+          vi.doMock("@graphql-markdown/diff", async () => {
+            return import("../__mocks__/@graphql-markdown/diff");
+          });
+        }
       });
 
       test("logs a warning if the update throws", async () => {
