@@ -127,6 +127,11 @@ export const stringCaseBuilder = (
   return prune(stringCase, separator);
 };
 
+// Hexadecimal radix for code point formatting.
+const HEX_RADIX = 16;
+// HTML numeric references are conventionally zero-padded to four hex digits.
+const UNICODE_HEX_DIGITS = 4;
+
 /**
  * Converts a character to its equivalent HTML unicode representation `&#x0000`.
  *
@@ -148,7 +153,11 @@ export const toHTMLUnicode = (char: Maybe<string>): string => {
   if (typeof char !== "string") {
     return "";
   }
-  const unicodeChar = char.codePointAt(0)?.toString(16).padStart(4, "0") ?? "";
+  const unicodeChar =
+    char
+      .codePointAt(0)
+      ?.toString(HEX_RADIX)
+      .padStart(UNICODE_HEX_DIGITS, "0") ?? "";
   return `&#x${unicodeChar.toUpperCase()};`;
 };
 
