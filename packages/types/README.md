@@ -24,8 +24,8 @@ const printType = (schema: GraphQLSchema, options: PrintTypeOptions) => {
 
 ## Documentation
 
-- [Custom Formatters](https://graphql-markdown.dev/docs/customize/custom-formatter)
-- [Decorators](https://graphql-markdown.dev/docs/customize/decorators)
+- [Custom Formatters](https://graphql-markdown.dev/docs/reference/formatter)
+- [Decorators](https://graphql-markdown.dev/docs/reference/decorators)
 
 ## License
 
