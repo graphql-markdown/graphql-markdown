@@ -1,4 +1,5 @@
 export * from "./array.ts";
+export * from "./cache-dir.ts";
 export * from "./events.ts";
 export * from "./frontmatter.ts";
 export * from "./fs.ts";

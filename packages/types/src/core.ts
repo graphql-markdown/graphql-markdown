@@ -566,6 +566,8 @@ export type Options = Omit<
       schemaLocation: Pointer;
       /** Temporary directory */
       tmpDir: string;
+      /** `true` when `tmpDir` is the default folder, not set by the user */
+      isDefaultTmpDir?: boolean;
       /** Directives to skip */
       skipDocDirective: DirectiveName[];
     }
@@ -575,6 +577,17 @@ export type Options = Omit<
   };
 
 /**
+ * Options passed to the diff module.
+ */
+export interface DiffOptions {
+  /**
+   * `true` when the reference folder is the default one chosen by core, and not a user-set `tmpDir`.
+   * The diff module only checks the safety of the default folder.
+   */
+  isDefaultTmpDir?: boolean;
+}
+
+/**
  * Function type for checking schema changes.
  * Used to determine if documentation needs to be regenerated.
  */
@@ -582,6 +595,7 @@ export type FunctionCheckSchemaChanges = (
   schema: GraphQLSchema,
   tmpDir: string,
   diffMethod?: DiffMethodName,
+  options?: DiffOptions,
 ) => Promise<boolean>;
 
 /**
@@ -592,6 +606,7 @@ export type FunctionUpdateSchemaReference = (
   schema: GraphQLSchema,
   tmpDir: string,
   diffMethod?: DiffMethodName,
+  options?: DiffOptions,
 ) => Promise<void>;
 
 /**

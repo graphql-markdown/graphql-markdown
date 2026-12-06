@@ -139,6 +139,27 @@ describe("diff", () => {
         vi.resetAllMocks();
       });
 
+      test("passes the diff options to the diff module", async () => {
+        expect.assertions(1);
+
+        const schema = new GraphQLSchema({});
+        const spy = vi
+          .spyOn(diff, "updateSchemaReference")
+          .mockResolvedValueOnce(undefined);
+
+        await updateSchemaReference(
+          schema,
+          "/tmp",
+          "SCHEMA-DIFF" as DiffMethodName,
+          undefined,
+          { isDefaultTmpDir: true },
+        );
+
+        expect(spy).toHaveBeenCalledWith(schema, "/tmp", "SCHEMA-DIFF", {
+          isDefaultTmpDir: true,
+        });
+      });
+
       test("calls the diff module updateSchemaReference", async () => {
         expect.assertions(1);
 
@@ -153,7 +174,12 @@ describe("diff", () => {
           "SCHEMA-DIFF" as DiffMethodName,
         );
 
-        expect(spy).toHaveBeenCalledWith(schema, "/tmp", "SCHEMA-DIFF");
+        expect(spy).toHaveBeenCalledWith(
+          schema,
+          "/tmp",
+          "SCHEMA-DIFF",
+          undefined,
+        );
       });
 
       test.each([[undefined], [null]])(

@@ -7,6 +7,7 @@ vi.mock("node:fs/promises", async () => {
 
 import type { DiffMethodName } from "@graphql-markdown/types";
 
+import * as fsp from "node:fs/promises";
 import { GraphQLSchema } from "graphql/type";
 
 vi.mock("graphql/utilities");
@@ -22,6 +23,8 @@ import type { Change } from "@graphql-inspector/core/diff/changes/change";
 import {
   checkSchemaChanges,
   CompareMethod,
+  ensureSafeDir,
+  writeReferenceAtomically,
   SCHEMA_HASH_FILE,
   SCHEMA_REF,
   updateSchemaReference,
@@ -92,6 +95,307 @@ describe("lib", () => {
           expect(vol.readdirSync("/output")).toHaveLength(0);
         },
       );
+    });
+
+    describe("safe default folder", () => {
+      const uid = process.getuid?.() ?? 0;
+      const dir = "/cache/graphql-markdown-1/diff/abc";
+      const stats = (over: Record<string, unknown> = {}) => {
+        return {
+          isSymbolicLink: () => {
+            return false;
+          },
+          isDirectory: () => {
+            return true;
+          },
+          uid,
+          mode: 0o40700,
+          ...over,
+        } as unknown as Awaited<ReturnType<typeof fsp.lstat>>;
+      };
+
+      test("accepts a private folder owned by the user", async () => {
+        expect.assertions(1);
+        vi.spyOn(fsp, "lstat").mockResolvedValue(stats());
+        await expect(ensureSafeDir(dir, true)).resolves.toBe("safe");
+      });
+
+      test("never checks an explicit folder", async () => {
+        expect.assertions(2);
+        const lstat = vi.spyOn(fsp, "lstat");
+        await expect(ensureSafeDir(dir, false)).resolves.toBe("safe");
+        expect(lstat).not.toHaveBeenCalled();
+      });
+
+      test.each([
+        [
+          "a symlink",
+          {
+            isSymbolicLink: () => {
+              return true;
+            },
+          },
+        ],
+        [
+          "not a directory",
+          {
+            isDirectory: () => {
+              return false;
+            },
+          },
+        ],
+        ["a foreign owner", { uid: uid + 1 }],
+      ])("rejects %s", async (_name, over) => {
+        expect.assertions(1);
+        vi.spyOn(fsp, "lstat").mockResolvedValue(stats(over));
+        await expect(ensureSafeDir(dir, true)).resolves.toBe("unsafe");
+      });
+
+      test("tightens an owned group-writable parent and accepts it", async () => {
+        expect.assertions(2);
+        vol.fromJSON({ [`${dir}/keep.txt`]: "other" });
+        const loose = new Set(["/cache/graphql-markdown-1"]);
+        const chmod = vi
+          .spyOn(fsp, "chmod")
+          .mockImplementation(async (path) => {
+            loose.delete(String(path));
+          });
+        vi.spyOn(fsp, "lstat").mockImplementation(async (path) => {
+          return stats(loose.has(String(path)) ? { mode: 0o40775 } : {});
+        });
+        await expect(ensureSafeDir(dir, true)).resolves.toBe("tightened");
+        expect(chmod).toHaveBeenCalledWith("/cache/graphql-markdown-1", 0o700);
+      });
+
+      test("reads and writes the reference after tightening", async () => {
+        expect.assertions(2);
+        vol.fromJSON({ [`${dir}/${SCHEMA_HASH_FILE}`]: "old" });
+        let loose = true;
+        vi.spyOn(fsp, "chmod").mockImplementation(async () => {
+          loose = false;
+        });
+        vi.spyOn(fsp, "lstat").mockImplementation(async () => {
+          return stats(loose ? { mode: 0o40775 } : {});
+        });
+        vi.spyOn(graphql, "printSchema").mockReturnValue("schema");
+        await expect(
+          checkSchemaChanges(
+            new GraphQLSchema({}),
+            dir,
+            CompareMethod.HASH as DiffMethodName,
+            { isDefaultTmpDir: true },
+          ),
+        ).resolves.toBe(true);
+        await updateSchemaReference(
+          new GraphQLSchema({}),
+          dir,
+          CompareMethod.HASH as DiffMethodName,
+          { isDefaultTmpDir: true },
+        );
+        expect(vol.readFileSync(`${dir}/${SCHEMA_HASH_FILE}`, "utf8")).not.toBe(
+          "old",
+        );
+      });
+
+      test("inspects the outermost folder first", async () => {
+        expect.assertions(1);
+        const lstat = vi.spyOn(fsp, "lstat").mockResolvedValue(stats());
+        await ensureSafeDir(dir, true);
+        expect(
+          lstat.mock.calls.map(([path]) => {
+            return String(path);
+          }),
+        ).toEqual([
+          "/cache/graphql-markdown-1",
+          "/cache/graphql-markdown-1/diff",
+          dir,
+        ]);
+      });
+
+      test("does not trust the reference of a tightened folder, then trusts it next run", async () => {
+        expect.assertions(4);
+        vol.fromJSON({ [`${dir}/${SCHEMA_HASH_FILE}`]: "planted" });
+        let loose = true;
+        vi.spyOn(fsp, "chmod").mockImplementation(async () => {
+          loose = false;
+        });
+        vi.spyOn(fsp, "lstat").mockImplementation(async () => {
+          return stats(loose ? { mode: 0o40775 } : {});
+        });
+        vi.spyOn(graphql, "printSchema").mockReturnValue("schema");
+        const read = vi.spyOn(fsp, "readFile");
+        const run = async () => {
+          return checkSchemaChanges(
+            new GraphQLSchema({}),
+            dir,
+            CompareMethod.HASH as DiffMethodName,
+            { isDefaultTmpDir: true },
+          );
+        };
+
+        await expect(run()).resolves.toBe(true);
+        expect(read).not.toHaveBeenCalled();
+        await updateSchemaReference(
+          new GraphQLSchema({}),
+          dir,
+          CompareMethod.HASH as DiffMethodName,
+          { isDefaultTmpDir: true },
+        );
+        await expect(run()).resolves.toBe(false);
+        expect(read).toHaveBeenCalledTimes(1);
+      });
+
+      test("deletes the references of a tightened folder", async () => {
+        expect.assertions(5);
+        vol.fromJSON({
+          [`${dir}/${SCHEMA_REF}`]: "planted",
+          [`${dir}/${SCHEMA_HASH_FILE}`]: "planted",
+          [`${dir}/${SCHEMA_REF}.1.tmp`]: "planted",
+          [`${dir}/keep.txt`]: "other",
+        });
+        let loose = true;
+        vi.spyOn(fsp, "chmod").mockImplementation(async () => {
+          loose = false;
+        });
+        vi.spyOn(fsp, "lstat").mockImplementation(async () => {
+          return stats(loose ? { mode: 0o40775 } : {});
+        });
+        await expect(ensureSafeDir(dir, true)).resolves.toBe("tightened");
+        expect(vol.existsSync(`${dir}/${SCHEMA_REF}`)).toBe(false);
+        expect(vol.existsSync(`${dir}/${SCHEMA_HASH_FILE}`)).toBe(false);
+        expect(vol.existsSync(`${dir}/${SCHEMA_REF}.1.tmp`)).toBe(false);
+        // a failed update leaves nothing to trust: the next run is "safe" but changed
+        vi.spyOn(graphql, "printSchema").mockReturnValue("schema");
+        await expect(
+          checkSchemaChanges(
+            new GraphQLSchema({}),
+            dir,
+            CompareMethod.HASH as DiffMethodName,
+            { isDefaultTmpDir: true },
+          ),
+        ).resolves.toBe(true);
+      });
+
+      test("refuses a tightened folder whose references cannot be deleted", async () => {
+        expect.assertions(1);
+        vol.fromJSON({ [`${dir}/${SCHEMA_REF}`]: "planted" });
+        vi.spyOn(fsp, "chmod").mockResolvedValue(undefined);
+        let calls = 0;
+        vi.spyOn(fsp, "lstat").mockImplementation(async () => {
+          return stats(calls++ === 0 ? { mode: 0o40775 } : {});
+        });
+        vi.spyOn(fsp, "unlink").mockRejectedValue(
+          Object.assign(new Error("EACCES"), { code: "EACCES" }),
+        );
+        await expect(ensureSafeDir(dir, true)).resolves.toBe("unsafe");
+      });
+
+      test("refuses when chmod throws", async () => {
+        expect.assertions(1);
+        vi.spyOn(fsp, "lstat").mockResolvedValue(stats({ mode: 0o40775 }));
+        vi.spyOn(fsp, "chmod").mockRejectedValue(new Error("EPERM"));
+        await expect(ensureSafeDir(dir, true)).resolves.toBe("unsafe");
+      });
+
+      test("refuses when the folder is still loose after chmod", async () => {
+        expect.assertions(1);
+        vi.spyOn(fsp, "lstat").mockResolvedValue(stats({ mode: 0o40775 }));
+        vi.spyOn(fsp, "chmod").mockResolvedValue(undefined);
+        await expect(ensureSafeDir(dir, true)).resolves.toBe("unsafe");
+      });
+
+      test("rejects a foreign-owned fallback root", async () => {
+        expect.assertions(1);
+        vi.spyOn(fsp, "lstat").mockImplementation(async (path) => {
+          return stats(
+            String(path) === "/cache/graphql-markdown-1"
+              ? { uid: uid + 1 }
+              : {},
+          );
+        });
+        await expect(ensureSafeDir(dir, true)).resolves.toBe("unsafe");
+      });
+
+      test("rejects when the folder cannot be inspected", async () => {
+        expect.assertions(1);
+        vi.spyOn(fsp, "lstat").mockRejectedValue(new Error("EACCES"));
+        await expect(ensureSafeDir(dir, true)).resolves.toBe("unsafe");
+      });
+
+      test("reports a changed schema without reading or writing the reference", async () => {
+        expect.assertions(3);
+        vol.fromJSON({ [`${dir}/${SCHEMA_REF}`]: "schema" });
+        vi.spyOn(fsp, "lstat").mockResolvedValue(stats({ uid: uid + 1 }));
+        const write = vi.spyOn(fsp, "writeFile");
+        const read = vi.spyOn(fsp, "readFile");
+        const changed = await checkSchemaChanges(
+          new GraphQLSchema({}),
+          dir,
+          CompareMethod.DIFF as DiffMethodName,
+          { isDefaultTmpDir: true },
+        );
+        expect(changed).toBe(true);
+        expect(write).not.toHaveBeenCalled();
+        expect(read).not.toHaveBeenCalled();
+      });
+
+      test("does not update the reference in an unsafe folder", async () => {
+        expect.assertions(2);
+        vi.spyOn(fsp, "lstat").mockResolvedValue(stats({ uid: uid + 1 }));
+        const write = vi.spyOn(fsp, "writeFile");
+        await updateSchemaReference(
+          new GraphQLSchema({}),
+          dir,
+          CompareMethod.HASH as DiffMethodName,
+          { isDefaultTmpDir: true },
+        );
+        expect(write).not.toHaveBeenCalled();
+        expect(vol.existsSync(`${dir}/${SCHEMA_HASH_FILE}`)).toBe(false);
+      });
+
+      test("does not check an explicit folder when checking changes", async () => {
+        expect.assertions(1);
+        const lstat = vi.spyOn(fsp, "lstat");
+        vi.spyOn(graphql, "printSchema").mockReturnValue("schema");
+        await checkSchemaChanges(
+          new GraphQLSchema({}),
+          "/output",
+          CompareMethod.HASH as DiffMethodName,
+        );
+        expect(lstat).not.toHaveBeenCalled();
+      });
+    });
+
+    describe("writeReferenceAtomically()", () => {
+      test("writes through a temporary file renamed into place", async () => {
+        expect.assertions(3);
+        const rename = vi.spyOn(fsp, "rename");
+        await writeReferenceAtomically("/output/ref", "content");
+        expect(vol.readFileSync("/output/ref", "utf8")).toBe("content");
+        expect(rename).toHaveBeenCalledWith(
+          `/output/ref.${process.pid}.tmp`,
+          "/output/ref",
+        );
+        expect(vol.existsSync(`/output/ref.${process.pid}.tmp`)).toBe(false);
+      });
+
+      test("replaces a symlink instead of following it", async () => {
+        expect.assertions(2);
+        vol.fromJSON({ "/elsewhere": "victim" });
+        vol.symlinkSync("/elsewhere", "/output/ref");
+        await writeReferenceAtomically("/output/ref", "content");
+        expect(vol.readFileSync("/elsewhere", "utf8")).toBe("victim");
+        expect(vol.readFileSync("/output/ref", "utf8")).toBe("content");
+      });
+
+      test("removes the temporary file when the rename fails", async () => {
+        expect.assertions(2);
+        vi.spyOn(fsp, "rename").mockRejectedValue(new Error("boom"));
+        await expect(
+          writeReferenceAtomically("/output/ref", "content"),
+        ).rejects.toThrow("boom");
+        expect(vol.existsSync(`/output/ref.${process.pid}.tmp`)).toBe(false);
+      });
     });
 
     describe("checkSchemaChanges()", () => {

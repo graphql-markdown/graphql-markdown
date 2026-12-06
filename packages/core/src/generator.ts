@@ -273,6 +273,7 @@ export const loadGraphqlSchema = async (
  * @param schemaLocation - The location/path of the schema file for logging purposes.
  * @param diffMethod - The method to use for detecting differences. If set to `NONE`, changes detection is skipped.
  * @param tmpDir - The temporary directory path used for storing and comparing schema versions.
+ * @param isDefaultTmpDir - Whether `tmpDir` is the default folder, which the diff module then checks.
  *
  * @returns A promise that resolves to `true` if changes are detected or if diff method is `NONE`,
  *          or `false` if no changes are detected.
@@ -286,11 +287,18 @@ export const checkSchemaDifferences = async (
   schemaLocation: SchemaLocation,
   diffMethod: Maybe<TypeDiffMethod>,
   tmpDir: string,
+  isDefaultTmpDir: boolean = false,
 ): Promise<boolean> => {
   let changed = true;
 
   if (diffMethod !== DiffMethod.NONE) {
-    changed = await hasChanges(schema, tmpDir, diffMethod as DiffMethodName);
+    changed = await hasChanges(
+      schema,
+      tmpDir,
+      diffMethod as DiffMethodName,
+      undefined,
+      { isDefaultTmpDir },
+    );
     if (!changed) {
       log(
         `No changes detected in schema "${formatSchemaLocation(schemaLocation)}".`,
@@ -390,6 +398,7 @@ const runGeneration = async (
     prettify,
     printTypeOptions,
     schemaLocation,
+    isDefaultTmpDir,
     skipDocDirective,
     tmpDir,
   } = options;
@@ -432,6 +441,7 @@ const runGeneration = async (
     location,
     diffMethod,
     tmpDir,
+    isDefaultTmpDir,
   );
   await events.emitAsync(
     DiffEvents.AFTER_CHECK,
@@ -594,7 +604,13 @@ const runGeneration = async (
     renderFilesErrors.length === 0 &&
     (diffMethod === "SCHEMA-DIFF" || diffMethod === "SCHEMA-HASH")
   ) {
-    await updateSchemaReference(schema, tmpDir, diffMethod as DiffMethodName);
+    await updateSchemaReference(
+      schema,
+      tmpDir,
+      diffMethod as DiffMethodName,
+      undefined,
+      { isDefaultTmpDir },
+    );
   }
 
   const duration = (

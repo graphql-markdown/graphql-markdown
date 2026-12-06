@@ -5,6 +5,7 @@
  */
 import type {
   DiffMethodName,
+  DiffOptions,
   FunctionCheckSchemaChanges,
   FunctionUpdateSchemaReference,
   GraphQLSchema,
@@ -32,6 +33,7 @@ import { OPTIONAL_DEPENDENCY_RANGES } from "./optional-dependencies.ts";
  * @param tmpDir - The temporary directory to store intermediate files during the diff process.
  * @param diffMethod - The name of the diff method to use. Must be a string or `null`.
  * @param diffModule - The module to import for performing the diff. Defaults to `@graphql-markdown/diff`.
+ * @param options - Diff options; `isDefaultTmpDir` tells the diff module `tmpDir` is the default folder, which it then checks. Older diff versions ignore it.
  * @returns A promise that resolves to `true` if changes are detected or if the diff method/module is invalid, otherwise `false`.
  *
  * @example
@@ -73,6 +75,7 @@ export const hasChanges = async (
   tmpDir: string,
   diffMethod: Maybe<DiffMethodName>,
   diffModule: Maybe<string> = "@graphql-markdown/diff",
+  options?: DiffOptions,
 ): Promise<boolean> => {
   if (typeof diffMethod !== "string" || typeof diffModule !== "string") {
     return true;
@@ -93,7 +96,7 @@ export const hasChanges = async (
     }: { checkSchemaChanges: FunctionCheckSchemaChanges } = await import(
       specifier
     );
-    return await checkSchemaChanges(schema, tmpDir, diffMethod);
+    return await checkSchemaChanges(schema, tmpDir, diffMethod, options);
   } catch {
     log(
       `Cannot find module '${diffModule}' from @graphql-markdown/core!`,
@@ -114,6 +117,7 @@ export const hasChanges = async (
  * @param tmpDir - The temporary directory where the schema reference is stored.
  * @param diffMethod - The name of the diff method to use. Must be a string.
  * @param diffModule - The module to import. Defaults to `@graphql-markdown/diff`.
+ * @param options - Diff options; `isDefaultTmpDir` tells the diff module `tmpDir` is the default folder.
  * @returns A promise that resolves once the reference is refreshed or skipped.
  *
  * @see {@link FunctionUpdateSchemaReference} for the signature of the function imported from the diff module
@@ -124,6 +128,7 @@ export const updateSchemaReference = async (
   tmpDir: string,
   diffMethod: Maybe<DiffMethodName>,
   diffModule: Maybe<string> = "@graphql-markdown/diff",
+  options?: DiffOptions,
 ): Promise<void> => {
   if (typeof diffMethod !== "string" || typeof diffModule !== "string") {
     return;
@@ -141,7 +146,7 @@ export const updateSchemaReference = async (
     if (typeof mod.updateSchemaReference !== "function") {
       return;
     }
-    await mod.updateSchemaReference(schema, tmpDir, diffMethod);
+    await mod.updateSchemaReference(schema, tmpDir, diffMethod, options);
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : String(error);
     log(

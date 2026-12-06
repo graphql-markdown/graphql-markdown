@@ -379,7 +379,8 @@ describe("config", () => {
           },
           schemaLocation: graphqlConfig.schema,
           skipDocDirective: DEFAULT_OPTIONS.skipDocDirective,
-          tmpDir: expect.stringMatching(/.+@graphql-markdown\/docusaurus$/),
+          isDefaultTmpDir: true,
+          tmpDir: expect.stringContaining("graphql-markdown"),
         }),
       );
     });

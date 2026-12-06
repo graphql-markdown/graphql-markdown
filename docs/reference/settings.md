@@ -20,30 +20,30 @@ A setting that is not listed on this page is rejected with an error. The error n
 
 ## At a glance
 
-| Option                                  | Type                | Default            | Purpose                                                         |
-| :-------------------------------------- | :------------------ | :----------------- | :-------------------------------------------------------------- |
-| [`schema`](#schema)                     | `string`            | `./schema.graphql` | Path, URL or introspection result of the schema                 |
-| [`loaders`](#loaders)                   | `object`            | `{ }`              | GraphQL schema loaders                                          |
-| [`rootPath`](#rootpath)                 | `string`            | `./docs`           | Root folder for the generated documentation                     |
-| [`baseURL`](#baseurl)                   | `string`            | `schema`           | Base URL and output folder name under `rootPath`                |
-| [`linkRoot`](#linkroot)                 | `string`            | `/`                | Root path used for type cross-links                             |
-| [`docOptions`](#docoptions)             | `object`            | -                  | Index pages, front matter, category sort, header IDs            |
-| [`printTypeOptions`](#printtypeoptions) | `object`            | -                  | Hierarchy, deprecated handling, badges, parent prefix           |
-| [`groupByDirective`](#groupbydirective) | `string`            | `undefined`        | Group types by a directive: `@directive(field\|=fallback)`      |
-| [`homepage`](#homepage)                 | `string` \| `false` | `generated.md`     | Landing page file, `false` to disable                           |
-| [`id`](#id)                             | `string`            | `default`          | Identifier of the configuration instance                        |
-| [`onlyDocDirective`](#onlydocdirective) | `string[]`          | `[]`               | Include only types with these directives                        |
-| [`skipDocDirective`](#skipdocdirective) | `string[]`          | `[]`               | Exclude types with these directives                             |
-| [`decorators`](#decorators)             | `object`            | `undefined`        | Render custom content for schema nodes                          |
-| [`formatter`](#formatter)               | `string`            | `undefined`        | Package name or path to a formatter module                      |
-| [`outputAdapter`](#outputadapter)       | `object`            | local filesystem   | Write pages somewhere other than the filesystem                 |
-| [`metatags`](#metatags)                 | `object[]`          | `[]`               | Page `<head>` metadata                                          |
-| [`pretty`](#pretty)                     | `boolean`           | `false`            | Format generated files with Prettier                            |
-| [`force`](#force)                       | `boolean`           | `false`            | Force regeneration of all files                                 |
-| [`diffMethod`](#diffmethod)             | `string`            | `NONE`             | Change detection: `NONE`, `FORCE`, `SCHEMA-DIFF`, `SCHEMA-HASH` |
-| [`tmpDir`](#tmpdir)                     | `string`            | _OS temp folder_   | Folder for the schema copy and signature                        |
-| [`telemetry`](#telemetry)               | `boolean`           | _on_               | Anonymous usage telemetry                                       |
-| [`--config`](#--config)                 | flag                | `null`             | Print the resolved configuration                                |
+| Option                                  | Type                | Default             | Purpose                                                         |
+| :-------------------------------------- | :------------------ | :------------------ | :-------------------------------------------------------------- |
+| [`schema`](#schema)                     | `string`            | `./schema.graphql`  | Path, URL or introspection result of the schema                 |
+| [`loaders`](#loaders)                   | `object`            | `{ }`               | GraphQL schema loaders                                          |
+| [`rootPath`](#rootpath)                 | `string`            | `./docs`            | Root folder for the generated documentation                     |
+| [`baseURL`](#baseurl)                   | `string`            | `schema`            | Base URL and output folder name under `rootPath`                |
+| [`linkRoot`](#linkroot)                 | `string`            | `/`                 | Root path used for type cross-links                             |
+| [`docOptions`](#docoptions)             | `object`            | -                   | Index pages, front matter, category sort, header IDs            |
+| [`printTypeOptions`](#printtypeoptions) | `object`            | -                   | Hierarchy, deprecated handling, badges, parent prefix           |
+| [`groupByDirective`](#groupbydirective) | `string`            | `undefined`         | Group types by a directive: `@directive(field\|=fallback)`      |
+| [`homepage`](#homepage)                 | `string` \| `false` | `generated.md`      | Landing page file, `false` to disable                           |
+| [`id`](#id)                             | `string`            | `default`           | Identifier of the configuration instance                        |
+| [`onlyDocDirective`](#onlydocdirective) | `string[]`          | `[]`                | Include only types with these directives                        |
+| [`skipDocDirective`](#skipdocdirective) | `string[]`          | `[]`                | Exclude types with these directives                             |
+| [`decorators`](#decorators)             | `object`            | `undefined`         | Render custom content for schema nodes                          |
+| [`formatter`](#formatter)               | `string`            | `undefined`         | Package name or path to a formatter module                      |
+| [`outputAdapter`](#outputadapter)       | `object`            | local filesystem    | Write pages somewhere other than the filesystem                 |
+| [`metatags`](#metatags)                 | `object[]`          | `[]`                | Page `<head>` metadata                                          |
+| [`pretty`](#pretty)                     | `boolean`           | `false`             | Format generated files with Prettier                            |
+| [`force`](#force)                       | `boolean`           | `false`             | Force regeneration of all files                                 |
+| [`diffMethod`](#diffmethod)             | `string`            | `NONE`              | Change detection: `NONE`, `FORCE`, `SCHEMA-DIFF`, `SCHEMA-HASH` |
+| [`tmpDir`](#tmpdir)                     | `string`            | _User cache folder_ | Folder for the schema copy and signature                        |
+| [`telemetry`](#telemetry)               | `boolean`           | _on_                | Anonymous usage telemetry                                       |
+| [`--config`](#--config)                 | flag                | `null`              | Print the resolved configuration                                |
 
 ## CLI flags
 
@@ -579,9 +579,25 @@ bun add @graphql-markdown/diff
 
 The folder used for storing schema copy and signature is used by [`diffMethod`](#diffmethod) setting.
 
-| Setting  | CLI flag             | Default          |
-| -------- | -------------------- | ---------------- |
-| `tmpDir` | `-t, --tmp <tmpDir>` | _OS temp folder_ |
+| Setting  | CLI flag             | Default             |
+| -------- | -------------------- | ------------------- |
+| `tmpDir` | `-t, --tmp <tmpDir>` | _User cache folder_ |
+
+By default, each project gets its own private folder, named after the resolved output folder, so two projects never share a schema copy:
+
+| OS      | Default location                                                                        |
+| ------- | --------------------------------------------------------------------------------------- |
+| Linux   | `$XDG_CACHE_HOME/graphql-markdown/diff/<id>` (or `~/.cache/graphql-markdown/diff/<id>`) |
+| macOS   | `~/Library/Caches/graphql-markdown/diff/<id>`                                           |
+| Windows | `%LOCALAPPDATA%\graphql-markdown\diff\<id>`                                             |
+
+`<id>` is a short hash of the resolved output folder (`rootPath` + `baseURL`), so it stays the same from one run to the next. When no home folder can be found, the folder is `graphql-markdown-<uid>/diff/<id>` in the OS temp folder.
+
+The default folder is checked before use: it must be a real folder (not a symbolic link), owned by the current user, and not writable by others (a folder of yours that is writable by others is set to `0700` first). If a check fails, a warning is logged, the schema is treated as changed, and nothing is read or written there. A folder you set with `tmpDir` or `--tmp` is used as is, without these checks.
+
+:::tip Caching in CI
+To skip regeneration in CI, cache the default folder, or set `tmpDir` to a folder inside the workspace and cache that one. Jobs that cached the former default `/tmp/@graphql-markdown/docusaurus` must switch to the new location.
+:::
 
 ### `telemetry`
 
