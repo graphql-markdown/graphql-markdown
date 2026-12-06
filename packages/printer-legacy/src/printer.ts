@@ -163,6 +163,77 @@ const normalizeHierarchy = (
 };
 
 /**
+ * Resolves the directive filters, defaulting to empty lists.
+ * @internal
+ */
+const resolveDirectiveFilters = (
+  onlyDocDirectives: PrinterInitOptions["onlyDocDirectives"],
+  skipDocDirectives: PrinterInitOptions["skipDocDirectives"],
+): Pick<PrintTypeOptions, "onlyDocDirectives" | "skipDocDirectives"> => {
+  return {
+    onlyDocDirectives: onlyDocDirectives ?? [],
+    skipDocDirectives: skipDocDirectives ?? [],
+  };
+};
+
+/**
+ * Resolves the example section, only objects being valid definitions.
+ * @internal
+ */
+const resolveExampleSection = (
+  printTypeOptions: PrinterInitOptions["printTypeOptions"],
+): PrintTypeOptions["exampleSection"] => {
+  return typeof printTypeOptions?.exampleSection === "object"
+    ? printTypeOptions.exampleSection
+    : undefined;
+};
+
+/**
+ * Resolves the deprecation option, falling back to the legacy top-level
+ * `deprecated` option, then to the default.
+ * @internal
+ */
+const resolveDeprecated = (
+  printTypeOptions: PrinterInitOptions["printTypeOptions"],
+  deprecated: PrinterInitOptions["deprecated"],
+): PrintTypeOptions["deprecated"] => {
+  return (
+    printTypeOptions?.deprecated ??
+    deprecated ??
+    PRINT_TYPE_DEFAULT_OPTIONS.deprecated
+  );
+};
+
+/**
+ * Resolves the options driven by `printTypeOptions`, falling back to defaults.
+ * @internal
+ */
+const resolvePrintTypeOptions = (
+  printTypeOptions: PrinterInitOptions["printTypeOptions"],
+  deprecated: PrinterInitOptions["deprecated"],
+): Pick<
+  PrintTypeOptions,
+  | "deprecated"
+  | "exampleSection"
+  | "hierarchy"
+  | "parentTypePrefix"
+  | "typeBadges"
+> => {
+  return {
+    exampleSection: resolveExampleSection(printTypeOptions),
+    parentTypePrefix:
+      printTypeOptions?.parentTypePrefix ??
+      PRINT_TYPE_DEFAULT_OPTIONS.parentTypePrefix,
+    deprecated: resolveDeprecated(printTypeOptions, deprecated),
+    typeBadges:
+      printTypeOptions?.typeBadges ?? PRINT_TYPE_DEFAULT_OPTIONS.typeBadges,
+    hierarchy:
+      normalizeHierarchy(printTypeOptions?.hierarchy) ??
+      PRINT_TYPE_DEFAULT_OPTIONS.hierarchy,
+  };
+};
+
+/**
  * The Printer class implements the core functionality for generating Markdown documentation
  * from GraphQL schema types.
  *
@@ -269,29 +340,13 @@ export class Printer implements IPrinter {
       ...DEFAULT_OPTIONS,
       basePath: pathUrl.join(linkRoot ?? "", baseURL ?? ""),
       decorators,
-      exampleSection:
-        typeof printTypeOptions?.exampleSection === "object"
-          ? printTypeOptions.exampleSection
-          : undefined,
       groups,
-      parentTypePrefix:
-        printTypeOptions?.parentTypePrefix ??
-        PRINT_TYPE_DEFAULT_OPTIONS.parentTypePrefix,
-      deprecated:
-        printTypeOptions?.deprecated ??
-        deprecated ??
-        PRINT_TYPE_DEFAULT_OPTIONS.deprecated,
       schema,
-      onlyDocDirectives: onlyDocDirectives ?? [],
-      skipDocDirectives: skipDocDirectives ?? [],
       sectionHeaderId: sectionHeaderId ?? DEFAULT_OPTIONS.sectionHeaderId,
-      typeBadges:
-        printTypeOptions?.typeBadges ?? PRINT_TYPE_DEFAULT_OPTIONS.typeBadges,
       metatags: metatags ?? [],
-      hierarchy:
-        normalizeHierarchy(printTypeOptions?.hierarchy) ??
-        PRINT_TYPE_DEFAULT_OPTIONS.hierarchy,
       meta: meta,
+      ...resolveDirectiveFilters(onlyDocDirectives, skipDocDirectives),
+      ...resolvePrintTypeOptions(printTypeOptions, deprecated),
       // Merge formatter functions: default formatter with any overrides
       ...createDefaultFormatter(),
       ...formatter,
