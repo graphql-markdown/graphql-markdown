@@ -117,6 +117,47 @@ describe("createFileWatcher", () => {
     ).toBe(true);
   });
 
+  test("does not watch excluded directories created after start", async () => {
+    mkdirSync(join(dir, "schemas"));
+    const seen = start({
+      files: [],
+      globs: [
+        {
+          base: join(dir, "schemas"),
+          pattern: join(dir, "schemas/**/*.graphql"),
+          extension: ".graphql",
+          recursive: true,
+        },
+      ],
+      exclude: ["node_modules"],
+    });
+    mkdirSync(join(dir, "schemas", "node_modules"));
+    let round = 0;
+    expect(
+      await waitFor(() => {
+        writeFileSync(
+          join(dir, "schemas", "node_modules", "n.graphql"),
+          String(round),
+        );
+        writeFileSync(join(dir, "schemas", "a.graphql"), String(round++));
+        return seen.includes(join(dir, "schemas", "a.graphql"));
+      }),
+    ).toBe(true);
+    let extra = 0;
+    await waitFor(() => {
+      writeFileSync(
+        join(dir, "schemas", "node_modules", "n.graphql"),
+        String(extra),
+      );
+      return extra++ >= 5;
+    });
+    expect(
+      seen.some((p) => {
+        return p.includes("node_modules");
+      }),
+    ).toBe(false);
+  });
+
   test("a flat glob ignores subdirectories", async () => {
     mkdirSync(join(dir, "schemas", "nested"), { recursive: true });
     const seen = start({

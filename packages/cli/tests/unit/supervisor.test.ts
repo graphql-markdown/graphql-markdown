@@ -1,0 +1,145 @@
+import {
+  appendFileSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { RESTART_EXIT_CODE, superviseWatch } from "../../src/supervisor";
+
+vi.mock("@graphql-markdown/logger", () => {
+  return { log: vi.fn(), LogLevel: { warn: "warn" } };
+});
+
+// A tiny real child: reports its paths, then restarts, crashes, exits or stays
+// alive depending on the mode given in argv.
+const CHILD = `
+import { appendFileSync, existsSync, writeFileSync } from "node:fs";
+const [, , log, mode] = process.argv;
+appendFileSync(log, "start " + mode + "\\n");
+process.send?.({ type: "watch-paths", paths: JSON.parse(process.env.CHILD_PATHS ?? "[]") });
+if (mode === "restart-once" && !existsSync(log + ".restarted")) {
+  writeFileSync(log + ".restarted", "");
+  setTimeout(() => process.exit(${RESTART_EXIT_CODE}), 30);
+} else if (mode === "crash") {
+  setTimeout(() => process.exit(1), 30);
+} else if (mode === "exit") {
+  setTimeout(() => process.exit(0), 30);
+} else {
+  const stop = () => { appendFileSync(log, "stopped\\n"); process.exit(0); };
+  process.on("SIGINT", stop);
+  process.on("SIGTERM", stop);
+  setInterval(() => {}, 1000);
+}
+`;
+
+let dir: string;
+let logFile: string;
+
+const starts = (): number => {
+  return existsSync(logFile)
+    ? readFileSync(logFile, "utf8")
+        .split("\n")
+        .filter((line) => {
+          return line.startsWith("start ");
+        }).length
+    : 0;
+};
+
+const supervise = async (
+  mode: string,
+  paths: string[] = [],
+): ReturnType<typeof superviseWatch> => {
+  const script = join(dir, "child.mjs");
+  writeFileSync(script, CHILD);
+  return superviseWatch({
+    execArgv: [],
+    argv: ["node", script, logFile, mode],
+    env: { ...process.env, CHILD_PATHS: JSON.stringify(paths) },
+  });
+};
+
+const interrupt = (): void => {
+  process.emit("SIGINT", "SIGINT");
+};
+
+describe("superviseWatch", () => {
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "gqlmd-supervisor-"));
+    logFile = join(dir, "child.log");
+  });
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  test("starts a new child when the child asks for a restart, and stops on a signal", async () => {
+    const done = supervise("restart-once");
+    await vi.waitFor(
+      () => {
+        expect(starts()).toBe(2);
+      },
+      { timeout: 5000 },
+    );
+    interrupt();
+
+    await expect(done).resolves.toBe(0);
+    expect(readFileSync(logFile, "utf8")).toContain("stopped");
+  });
+
+  test("exits 0 when the child exits 0 by itself", async () => {
+    await expect(supervise("exit")).resolves.toBe(0);
+  });
+
+  test("returns the exit code of a crash when no path can bring it back", async () => {
+    await expect(supervise("crash")).resolves.toBe(1);
+    expect(starts()).toBe(1);
+  });
+
+  test("after a crash, waits for a change instead of looping, then starts again", async () => {
+    const watched = join(dir, "config.yml");
+    writeFileSync(watched, "a");
+    const done = supervise("crash", [watched]);
+    await vi.waitFor(
+      () => {
+        expect(starts()).toBe(1);
+      },
+      { timeout: 5000 },
+    );
+    await new Promise((resolve) => {
+      return setTimeout(resolve, 500);
+    });
+    expect(starts()).toBe(1);
+
+    appendFileSync(watched, "b");
+    await vi.waitFor(
+      () => {
+        expect(starts()).toBe(2);
+      },
+      { timeout: 5000 },
+    );
+
+    await new Promise((resolve) => {
+      return setTimeout(resolve, 300);
+    });
+    interrupt();
+    await expect(done).resolves.toBe(0);
+  });
+
+  test("forwards the signal to the child and waits for it to exit", async () => {
+    const done = supervise("stay");
+    await vi.waitFor(
+      () => {
+        expect(starts()).toBe(1);
+      },
+      { timeout: 5000 },
+    );
+    interrupt();
+
+    await expect(done).resolves.toBe(0);
+    expect(readFileSync(logFile, "utf8")).toContain("stopped");
+  });
+});

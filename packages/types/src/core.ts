@@ -530,6 +530,12 @@ export interface CliOptions {
   telemetry?: boolean;
   /** Temporary directory */
   tmp?: string;
+  /** Regenerate the documentation when the schema changes (development only) */
+  watch?: boolean;
+  /** Seconds between two polls of a remote schema (requires `watch`) */
+  watchInterval?: number;
+  /** Empty the output folder before the first run of the watch session (requires `watch`) */
+  watchClean?: boolean;
 }
 
 /**

@@ -119,6 +119,19 @@ export const createFileWatcher = ({
     }
   };
 
+  // A new directory under a recursive glob must be watched too.
+  const watchNewDirectory = (
+    path: string,
+    matchingGlobs: WatchedGlob[],
+  ): void => {
+    const deepGlobs = matchingGlobs.filter((glob) => {
+      return glob.recursive;
+    });
+    if (deepGlobs.length === 0) return;
+    if (isExcluded(path, exclude) || !isDirectory(path)) return;
+    addTree(path, deepGlobs);
+  };
+
   onEvent = (dir: string, name: string | null): void => {
     if (closed || name === null) return;
     const path = join(dir, name);
@@ -128,12 +141,7 @@ export const createFileWatcher = ({
     const matchesGlob = matchingGlobs.some((glob) => {
       return glob.extension === undefined || name.endsWith(glob.extension);
     });
-    const deepGlobs = matchingGlobs.filter((glob) => {
-      return glob.recursive;
-    });
-    if (deepGlobs.length > 0 && isDirectory(path)) {
-      addTree(path, deepGlobs);
-    }
+    watchNewDirectory(path, matchingGlobs);
     if (matchesFile || matchesGlob) onChange([path]);
   };
 

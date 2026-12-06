@@ -6,6 +6,18 @@ export { generateDocFromSchema } from "./generator.ts";
 export type { GenerationOutcome } from "./generator.ts";
 export { buildConfig } from "./config.ts";
 export type { BuildConfigContext } from "./telemetry.ts";
+export { startWatchSession } from "./watch/session.ts";
+export { createFileWatcher } from "./watch/file-watcher.ts";
+export { createScheduler } from "./watch/scheduler.ts";
+export {
+  DEFAULT_POLL_INTERVAL_SEC,
+  MIN_POLL_INTERVAL_SEC,
+} from "./watch/poller.ts";
+export type {
+  WatchRunInfo,
+  WatchSession,
+  WatchSessionParams,
+} from "./watch/session.ts";
 
 // Event system exports
 export {
