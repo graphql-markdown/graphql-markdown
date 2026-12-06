@@ -530,6 +530,18 @@ const isNestedOperationNamespaceType = (
 };
 
 /**
+ * Checks whether a field map entry is an object exposing a `type` property.
+ *
+ * @param operation - Field map entry to inspect.
+ * @returns `true` if the entry has a `type` property.
+ */
+const hasFieldType = (operation: unknown): operation is { type: unknown } => {
+  return (
+    typeof operation === "object" && operation !== null && "type" in operation
+  );
+};
+
+/**
  * Recursively collects operation fields, including nested namespace fields,
  * into a flattened dotted-key map.
  *
@@ -553,34 +565,27 @@ const collectOperationFields = (
   Object.entries(fieldMap).forEach(([name, operation]) => {
     const key = prefix ? `${prefix}.${name}` : name;
 
-    if (!(
-      typeof operation === "object" &&
-      operation !== null &&
-      "type" in operation
-    )) {
+    if (!hasFieldType(operation)) {
       list[key] = operation as GraphQLOperationType;
       return;
     }
 
     const nestedType = getNamedType(operation.type as GraphQLType);
     const nestedTypeName = getTypeName(nestedType);
-    const isNamespaceType = isNestedOperationNamespaceType(
-      nestedType,
-      operationKind,
-      rootTypeName,
-    );
-
-    if (!isNamespaceType) {
-      list[key] = operation as GraphQLOperationType;
-    } else if (nestedTypeName) {
-      namespaceTypeNames.add(nestedTypeName);
-    }
 
     if (
-      !isNamespaceType ||
-      !nestedTypeName ||
-      visitedTypeNames.has(nestedTypeName)
+      !isNestedOperationNamespaceType(nestedType, operationKind, rootTypeName)
     ) {
+      list[key] = operation as GraphQLOperationType;
+      return;
+    }
+
+    if (!nestedTypeName) {
+      return;
+    }
+    namespaceTypeNames.add(nestedTypeName);
+
+    if (visitedTypeNames.has(nestedTypeName)) {
       return;
     }
 
