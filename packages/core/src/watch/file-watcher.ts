@@ -131,7 +131,11 @@ export const createFileWatcher = ({
     const deepGlobs = matchingGlobs.filter((glob) => {
       return glob.recursive;
     });
-    if (deepGlobs.length > 0 && isDirectory(path)) {
+    if (
+      deepGlobs.length > 0 &&
+      !isExcluded(path, exclude) &&
+      isDirectory(path)
+    ) {
       addTree(path, deepGlobs);
     }
     if (matchesFile || matchesGlob) onChange([path]);
