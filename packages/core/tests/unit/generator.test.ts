@@ -175,6 +175,23 @@ describe("generator", () => {
 
     afterEach(() => {
       vi.clearAllMocks();
+      // clearAllMocks keeps implementations: drop unused once-values and the
+      // readdir result so tests stay independent under --sequence.shuffle.
+      // A skipped run never maps, prints or renders, so its queued values must
+      // not leak into the next test either.
+      for (const fn of [
+        CoreDiff.hasChanges,
+        GraphQL.getDocumentLoaders,
+        GraphQL.loadSchema,
+        GraphQL.getSchemaMap,
+        CorePrinter.getPrinter,
+        CoreRenderer.getRenderer,
+      ]) {
+        vi.mocked(fn).mockReset();
+      }
+      vi.mocked(readdir)
+        .mockReset()
+        .mockResolvedValue([] as never);
       resetEvents();
     });
 
