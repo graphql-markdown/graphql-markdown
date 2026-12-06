@@ -7,10 +7,18 @@ import type { GraphQLSchema } from "graphql";
 
 import type { PolledPointer } from "./inputs.ts";
 
-const MIN_POLL_INTERVAL_SEC = 20;
+/** Default seconds between two polls of a remote schema. */
+export const DEFAULT_POLL_INTERVAL_SEC = 60;
+/** Shortest interval accepted, to keep load on remote endpoints reasonable. */
+export const MIN_POLL_INTERVAL_SEC = 20;
+/** Shortest interval for `github:` pointers, because of GitHub's rate limits. */
 const GITHUB_POLL_INTERVAL_SEC = 60;
+/** Longest wait between retries of a failing endpoint (unless the interval is longer). */
 const MAX_BACKOFF_MS = 300_000;
+/** Random spread applied to retry delays (±20%), so pollers don't retry in step. */
 const JITTER = 0.2;
+/** Default time allowed for one schema load before it counts as a failure. */
+const DEFAULT_LOAD_TIMEOUT_MS = 10_000;
 
 export type PollerState = "down" | "up";
 
@@ -21,6 +29,7 @@ export interface PollerStateInfo {
 
 export interface PollerOptions {
   pointers: PolledPointer[];
+  /** Seconds between polls; defaults to {@link DEFAULT_POLL_INTERVAL_SEC}. */
   intervalSec?: number;
   /** Loads the schema through the regular pipeline. */
   load: (signal: AbortSignal) => Promise<GraphQLSchema>;
@@ -120,11 +129,17 @@ const withTimeout = async <T>(
  * @throws When `intervalSec` is below the minimum.
  */
 export const createPoller = (options: PollerOptions): Poller => {
-  const { load, hash, onChange, onStateChange, timeoutMs = 10_000 } = options;
+  const {
+    load,
+    hash,
+    onChange,
+    onStateChange,
+    timeoutMs = DEFAULT_LOAD_TIMEOUT_MS,
+  } = options;
   const random = options.random ?? Math.random;
   const baseMs =
     effectiveIntervalSec(
-      options.intervalSec ?? 60,
+      options.intervalSec ?? DEFAULT_POLL_INTERVAL_SEC,
       options.pointers,
       options.onNotice,
     ) * 1000;

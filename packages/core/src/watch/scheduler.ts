@@ -8,6 +8,9 @@
  */
 import { log } from "@graphql-markdown/logger";
 
+/** Quiet time after the last change before a run starts, so one save triggers one run. */
+const DEFAULT_DEBOUNCE_MS = 200;
+
 export interface SchedulerOptions {
   debounceMs?: number;
   run: (reasons: string[]) => Promise<void> | void;
@@ -33,7 +36,7 @@ const defaultOnError = (error: unknown): void => {
  * @returns `trigger` to request a run and `close` to stop and drain.
  */
 export const createScheduler = ({
-  debounceMs = 200,
+  debounceMs = DEFAULT_DEBOUNCE_MS,
   run,
   onError = defaultOnError,
 }: SchedulerOptions): Scheduler => {
