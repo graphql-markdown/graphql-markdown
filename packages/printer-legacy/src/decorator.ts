@@ -31,6 +31,7 @@ import { always, getSchemaEntity } from "@graphql-markdown/graphql";
 import { printExample } from "./example.ts";
 
 import { MARKDOWN_EOP, printCodeBlock } from "./const/strings.ts";
+import { DEFAULT_SECTION_LEVEL } from "./const/options.ts";
 
 export { getSchemaEntity };
 
@@ -227,7 +228,7 @@ export const printDecorator = (
     // The render callback owns its Markdown: trimming here would alter content
     // whose leading whitespace is significant, such as an indented code block.
     content: `${content}${MARKDOWN_EOP}`,
-    level: decorator.level ?? 3,
+    level: decorator.level ?? DEFAULT_SECTION_LEVEL,
   };
 };
 

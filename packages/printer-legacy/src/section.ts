@@ -32,7 +32,13 @@ import {
 } from "./link.ts";
 
 import { DEPRECATED, MARKDOWN_EOL, MARKDOWN_EOP } from "./const/strings.ts";
-import { DEFAULT_OPTIONS, SectionLevels } from "./const/options.ts";
+import {
+  ARGUMENT_SECTION_LEVEL,
+  DEFAULT_OPTIONS,
+  DEFAULT_SECTION_LEVEL,
+  ITEM_SECTION_LEVEL,
+  SectionLevels,
+} from "./const/options.ts";
 
 /**
  * Prints a permalink for the section header if enabled in the options.
@@ -72,7 +78,9 @@ export const printSectionItem = <T>(
   options: PrintTypeOptions,
 ): MDXString | string => {
   const level =
-    "level" in options && typeof options.level === "number" ? options.level : 4;
+    "level" in options && typeof options.level === "number"
+      ? options.level
+      : ITEM_SECTION_LEVEL;
 
   if (!hasPrintableDirective(type, options)) {
     return "";
@@ -127,7 +135,7 @@ export const printSectionItem = <T>(
     // eslint-disable-next-line @typescript-eslint/no-use-before-define
     const args = printSectionItems(type.args as GraphQLArgument[], {
       ...options,
-      level: 5 as SectionLevelValue,
+      level: ARGUMENT_SECTION_LEVEL as SectionLevelValue,
       parentType:
         options.parentType === undefined
           ? type.name
@@ -158,7 +166,9 @@ export const printSectionItems = <V>(
   }
 
   const level = (
-    "level" in options && typeof options.level === "number" ? options.level : 4
+    "level" in options && typeof options.level === "number"
+      ? options.level
+      : ITEM_SECTION_LEVEL
   ) as SectionLevelValue;
 
   const items = values
@@ -194,7 +204,9 @@ export const printSection = <V>(
   }
 
   const level = (
-    "level" in options && typeof options.level === "number" ? options.level : 3
+    "level" in options && typeof options.level === "number"
+      ? options.level
+      : DEFAULT_SECTION_LEVEL
   ) as SectionLevelValue;
 
   const [openSection, closeSection] = ((): MDXString[] | string[] => {
@@ -211,7 +223,9 @@ export const printSection = <V>(
     ...options,
     collapsible: undefined, // do not propagate collapsible
     level:
-      level >= 3 && level <= 5 ? ((level + 1) as SectionLevelValue) : undefined,
+      level >= DEFAULT_SECTION_LEVEL && level <= ARGUMENT_SECTION_LEVEL
+        ? ((level + 1) as SectionLevelValue)
+        : undefined,
   });
 
   if (items === "") {
@@ -300,7 +314,7 @@ export const printMetadataSection = <T, V>(
       const level = (
         "level" in options && typeof options.level === "number"
           ? options.level
-          : 3
+          : DEFAULT_SECTION_LEVEL
       ) as SectionLevelValue;
 
       return {

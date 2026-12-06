@@ -28,7 +28,7 @@ import {
 import { getRelationLink } from "./link.ts";
 import { CSS_BADGE_CLASSNAME, printBadge } from "./badge.ts";
 import { MARKDOWN_EOP, ROOT_TYPE_LOCALE } from "./const/strings.ts";
-import { SectionLevels } from "./const/options.ts";
+import { DEFAULT_SECTION_LEVEL, SectionLevels } from "./const/options.ts";
 
 /**
  * Converts a string representation of a root type to its corresponding `TypeLocale`
@@ -147,7 +147,7 @@ export const printRelationOf = <T>(
     })
     .join(options.formatMDXBullet!()) as MDXString;
 
-  return `${SectionLevels.LEVEL.repeat(3)} ${section}${MARKDOWN_EOP}${content}${MARKDOWN_EOP}`;
+  return `${SectionLevels.LEVEL.repeat(DEFAULT_SECTION_LEVEL)} ${section}${MARKDOWN_EOP}${content}${MARKDOWN_EOP}`;
 };
 
 /**

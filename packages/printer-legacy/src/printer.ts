@@ -106,6 +106,7 @@ import { MARKDOWN_EOL, MARKDOWN_EOP, printCodeBlock } from "./const/strings.ts";
 import { createDefaultFormatter } from "./formatter.ts";
 import {
   DEFAULT_OPTIONS,
+  DEFAULT_SECTION_LEVEL,
   PRINT_TYPE_DEFAULT_OPTIONS,
   SectionLevels,
 } from "./const/options.ts";
@@ -727,7 +728,7 @@ export class Printer implements IPrinter {
       return hasContent ? content : "";
     }
 
-    const level = Math.max(1, section.level ?? 3);
+    const level = Math.max(1, section.level ?? DEFAULT_SECTION_LEVEL);
     const heading = `${SectionLevels.LEVEL.repeat(level)} ${section.title}`;
 
     return hasContent ? `${heading}${MARKDOWN_EOP}${content}` : heading;
