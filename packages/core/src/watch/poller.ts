@@ -95,9 +95,7 @@ const failureHint = (error: unknown): PollerFailureHint | undefined => {
 
 const retryAfterMs = (error: unknown): number => {
   const value = errorField(error, "retryAfterSec");
-  return typeof value === "number" && value > 0
-    ? value * MS_PER_SECOND
-    : 0;
+  return typeof value === "number" && value > 0 ? value * MS_PER_SECOND : 0;
 };
 
 const effectiveIntervalSec = (
