@@ -218,7 +218,7 @@
       },
       {
         "from": "diff",
-        "allow": ["graphql", "types", "utils"],
+        "allow": ["graphql", "logger", "types", "utils"],
       },
       {
         "from": "docusaurus",

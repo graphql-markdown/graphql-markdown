@@ -69,6 +69,11 @@ export const getDefaultDiffDir = (
 ): string => {
   const id = getOutputDirId(outputDir);
   if (home === "") {
+    // Predictable path in a shared folder, on purpose: the reference must be the
+    // same from one run to the next. It is safe because the diff module checks it
+    // as the default folder (real directories, owned by the user, not writable by
+    // others, from this root down to the leaf); when a check fails nothing is
+    // read or written there and the schema is treated as changed.
     const uid = process.getuid?.() ?? "user";
     return join(tmpdir(), `graphql-markdown-${uid}`, "diff", id);
   }

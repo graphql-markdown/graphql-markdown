@@ -67,6 +67,7 @@
   "dependencies": {
     "@graphql-inspector/core": "^8.0.0",
     "@graphql-markdown/graphql": "workspace:^",
+    "@graphql-markdown/logger": "workspace:^",
     "@graphql-markdown/types": "workspace:^",
     "@graphql-markdown/utils": "workspace:^",
     "@graphql-tools/graphql-file-loader": "catalog:graphql-tools",

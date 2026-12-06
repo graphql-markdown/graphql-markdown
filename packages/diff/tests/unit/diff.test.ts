@@ -7,6 +7,7 @@ vi.mock("node:fs/promises", async () => {
 
 import type { DiffMethodName } from "@graphql-markdown/types";
 
+import * as fsp from "node:fs/promises";
 import { GraphQLSchema } from "graphql/type";
 
 vi.mock("graphql/utilities");
@@ -22,6 +23,8 @@ import type { Change } from "@graphql-inspector/core/diff/changes/change";
 import {
   checkSchemaChanges,
   CompareMethod,
+  ensureSafeDir,
+  writeReferenceAtomically,
   SCHEMA_HASH_FILE,
   SCHEMA_REF,
   updateSchemaReference,
@@ -92,6 +95,156 @@ describe("lib", () => {
           expect(vol.readdirSync("/output")).toHaveLength(0);
         },
       );
+    });
+
+    describe("safe default folder", () => {
+      const uid = process.getuid?.() ?? 0;
+      const dir = "/cache/graphql-markdown-1/diff/abc";
+      const stats = (over: Record<string, unknown> = {}) => {
+        return {
+          isSymbolicLink: () => {
+            return false;
+          },
+          isDirectory: () => {
+            return true;
+          },
+          uid,
+          mode: 0o40700,
+          ...over,
+        } as unknown as Awaited<ReturnType<typeof fsp.lstat>>;
+      };
+
+      test("accepts a private folder owned by the user", async () => {
+        expect.assertions(1);
+        vi.spyOn(fsp, "lstat").mockResolvedValue(stats());
+        await expect(ensureSafeDir(dir, true)).resolves.toBe(true);
+      });
+
+      test("never checks an explicit folder", async () => {
+        expect.assertions(2);
+        const lstat = vi.spyOn(fsp, "lstat");
+        await expect(ensureSafeDir(dir, false)).resolves.toBe(true);
+        expect(lstat).not.toHaveBeenCalled();
+      });
+
+      test.each([
+        [
+          "a symlink",
+          {
+            isSymbolicLink: () => {
+              return true;
+            },
+          },
+        ],
+        [
+          "not a directory",
+          {
+            isDirectory: () => {
+              return false;
+            },
+          },
+        ],
+        ["group writable", { mode: 0o40770 }],
+        ["world writable", { mode: 0o40707 }],
+        ["a foreign owner", { uid: uid + 1 }],
+      ])("rejects %s", async (_name, over) => {
+        expect.assertions(1);
+        vi.spyOn(fsp, "lstat").mockResolvedValue(stats(over));
+        await expect(ensureSafeDir(dir, true)).resolves.toBe(false);
+      });
+
+      test("rejects a foreign-owned fallback root", async () => {
+        expect.assertions(1);
+        vi.spyOn(fsp, "lstat").mockImplementation(async (path) => {
+          return stats(
+            String(path) === "/cache/graphql-markdown-1"
+              ? { uid: uid + 1 }
+              : {},
+          );
+        });
+        await expect(ensureSafeDir(dir, true)).resolves.toBe(false);
+      });
+
+      test("rejects when the folder cannot be inspected", async () => {
+        expect.assertions(1);
+        vi.spyOn(fsp, "lstat").mockRejectedValue(new Error("EACCES"));
+        await expect(ensureSafeDir(dir, true)).resolves.toBe(false);
+      });
+
+      test("reports a changed schema without reading or writing the reference", async () => {
+        expect.assertions(3);
+        vol.fromJSON({ [`${dir}/${SCHEMA_REF}`]: "schema" });
+        vi.spyOn(fsp, "lstat").mockResolvedValue(stats({ uid: uid + 1 }));
+        const write = vi.spyOn(fsp, "writeFile");
+        const read = vi.spyOn(fsp, "readFile");
+        const changed = await checkSchemaChanges(
+          new GraphQLSchema({}),
+          dir,
+          CompareMethod.DIFF as DiffMethodName,
+          { isDefaultTmpDir: true },
+        );
+        expect(changed).toBe(true);
+        expect(write).not.toHaveBeenCalled();
+        expect(read).not.toHaveBeenCalled();
+      });
+
+      test("does not update the reference in an unsafe folder", async () => {
+        expect.assertions(2);
+        vi.spyOn(fsp, "lstat").mockResolvedValue(stats({ uid: uid + 1 }));
+        const write = vi.spyOn(fsp, "writeFile");
+        await updateSchemaReference(
+          new GraphQLSchema({}),
+          dir,
+          CompareMethod.HASH as DiffMethodName,
+          { isDefaultTmpDir: true },
+        );
+        expect(write).not.toHaveBeenCalled();
+        expect(vol.existsSync(`${dir}/${SCHEMA_HASH_FILE}`)).toBe(false);
+      });
+
+      test("does not check an explicit folder when checking changes", async () => {
+        expect.assertions(1);
+        const lstat = vi.spyOn(fsp, "lstat");
+        vi.spyOn(graphql, "printSchema").mockReturnValue("schema");
+        await checkSchemaChanges(
+          new GraphQLSchema({}),
+          "/output",
+          CompareMethod.HASH as DiffMethodName,
+        );
+        expect(lstat).not.toHaveBeenCalled();
+      });
+    });
+
+    describe("writeReferenceAtomically()", () => {
+      test("writes through a temporary file renamed into place", async () => {
+        expect.assertions(3);
+        const rename = vi.spyOn(fsp, "rename");
+        await writeReferenceAtomically("/output/ref", "content");
+        expect(vol.readFileSync("/output/ref", "utf8")).toBe("content");
+        expect(rename).toHaveBeenCalledWith(
+          `/output/ref.${process.pid}.tmp`,
+          "/output/ref",
+        );
+        expect(vol.existsSync(`/output/ref.${process.pid}.tmp`)).toBe(false);
+      });
+
+      test("replaces a symlink instead of following it", async () => {
+        expect.assertions(2);
+        vol.fromJSON({ "/elsewhere": "victim" });
+        vol.symlinkSync("/elsewhere", "/output/ref");
+        await writeReferenceAtomically("/output/ref", "content");
+        expect(vol.readFileSync("/elsewhere", "utf8")).toBe("victim");
+        expect(vol.readFileSync("/output/ref", "utf8")).toBe("content");
+      });
+
+      test("removes the temporary file when the rename fails", async () => {
+        expect.assertions(2);
+        vi.spyOn(fsp, "rename").mockRejectedValue(new Error("boom"));
+        await expect(
+          writeReferenceAtomically("/output/ref", "content"),
+        ).rejects.toThrow("boom");
+        expect(vol.existsSync(`/output/ref.${process.pid}.tmp`)).toBe(false);
+      });
     });
 
     describe("checkSchemaChanges()", () => {
