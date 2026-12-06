@@ -86,3 +86,7 @@ extensions:
       fallback: "Common" # default is Miscellaneous
     # highlight-end
 ```
+
+## Changing grouping on an existing output
+
+Generation never deletes files on its own. After you enable, change or remove `groupByDirective` (or change [`hierarchy`](/docs/reference/settings#printtypeoptions)), pages from the previous layout stay next to the new ones. Run once with [`force`](/docs/reference/settings#force) (`--force`) to empty the output folder and regenerate it.
