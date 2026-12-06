@@ -60,6 +60,23 @@ describe("generate module", () => {
     expect((globalThis as Record<string, unknown>).__generateCalls).toBe(1);
   });
 
+  it("re-reads the entry when it changes between runs", async () => {
+    const entry = join(root, "reload.ts");
+    writeFileSync(
+      entry,
+      "export const generate = async () => { globalThis.__generateCalls += 1; };",
+    );
+    await mod.setup({ entry: "./reload.ts" });
+
+    writeFileSync(
+      entry,
+      "export const generate = async () => { globalThis.__generateCalls += 10; };",
+    );
+    await mod.setup({ entry: "./reload.ts" });
+
+    expect((globalThis as Record<string, unknown>).__generateCalls).toBe(11);
+  });
+
   it("propagates errors thrown by generate()", async () => {
     writeFileSync(
       join(root, "fail.mjs"),
