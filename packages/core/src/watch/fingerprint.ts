@@ -26,7 +26,11 @@ const normalise = (value: unknown, seen: WeakSet<object>): unknown => {
         .filter((key) => {
           return !IGNORED_KEYS.has(key);
         })
-        .sort()
+        // Code-unit order, not localeCompare: the hash must not depend on locale.
+        .sort((a, b) => {
+          if (a === b) return 0;
+          return a < b ? -1 : 1;
+        })
         .map((key) => {
           return [
             key,

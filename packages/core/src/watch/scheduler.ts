@@ -43,11 +43,18 @@ export const createScheduler = ({
   let rerun = false;
   let closed = false;
 
+  // A finished run may have queued a rerun, so wait until none is left.
+  const drain = async (): Promise<void> => {
+    if (!current) return;
+    await current;
+    return drain();
+  };
+
   const execute = async (batch: string[]): Promise<void> => {
     const previous = processLock;
     let release!: () => void;
     processLock = new Promise<void>((done) => {
-      return (release = done);
+      release = done;
     });
     await previous;
     try {
@@ -95,9 +102,7 @@ export const createScheduler = ({
       closed = true;
       clearTimeout(timer);
       timer = undefined;
-      while (current) {
-        await current;
-      }
+      await drain();
     },
   };
 };
