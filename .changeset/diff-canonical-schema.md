@@ -2,7 +2,7 @@
 "@graphql-markdown/diff": minor
 ---
 
-The schema hash and the saved `SCHEMA-DIFF` reference now use a canonical print of the schema: types, fields and arguments are sorted, and applied directives are included. Reordering definitions no longer changes the hash, while a change of applied directive does.
+The schema hash and the saved `SCHEMA-DIFF` reference now include applied directives, so a directive-only change (used by `groupByDirective`, `--only` and `--skip`) is detected.
 
 ⚠️ Breaking change: existing saved hashes change once, so the first run after upgrading regenerates the documentation.
 

@@ -548,7 +548,7 @@ The possible values are:
 - `FORCE`: skip diff, always generate documentation, also triggered by [`force`](#force) setting.
 - `NONE`: skip diff (same as `FORCE`).
 - `SCHEMA-DIFF`: use [GraphQL Inspector](https://graphql-inspector.com) to identify changes in the schema (including description).
-- `SCHEMA-HASH`: use the schema SHA-256 hash for identifying changes in the schema. The hash covers applied directives, and does not depend on the order of the definitions in the schema.
+- `SCHEMA-HASH`: use the schema SHA-256 hash for identifying changes in the schema. The hash covers applied directives and the order of definitions, as the generated pages follow that order.
 
 With `SCHEMA-DIFF` and `SCHEMA-HASH`, the schema reference is saved in [`tmpDir`](#tmpdir) after each successful generation (never after a failed one). When the schema is unchanged and the output folder already contains files, generation is skipped and a message says so. The documentation is generated when the schema changed, when there is no reference yet, or when the output folder is empty or missing. A custom `outputAdapter` is never skipped.
 

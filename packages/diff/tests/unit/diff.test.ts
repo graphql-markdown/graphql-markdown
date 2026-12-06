@@ -22,7 +22,7 @@ import {
   checkSchemaChanges,
   CompareMethod,
   getSchemaHash,
-  printCanonicalSchema,
+  printSchemaReference,
   ensureSafeDir,
   writeReferenceAtomically,
   SCHEMA_HASH_FILE,
@@ -55,7 +55,7 @@ describe("lib", () => {
         );
 
         expect(vol.readFileSync(`/output/${SCHEMA_REF}`, "utf8")).toBe(
-          printCanonicalSchema(new GraphQLSchema({})),
+          printSchemaReference(new GraphQLSchema({})),
         );
       });
 
@@ -401,7 +401,7 @@ describe("lib", () => {
       });
     });
 
-    describe("canonical schema", () => {
+    describe("schema reference print", () => {
       const base = `type Query { a: A b: B } type A { x: Int } type B { y: Int }`;
 
       test("a change of applied directive changes the hash", () => {
@@ -415,16 +415,16 @@ describe("lib", () => {
         expect(getSchemaHash(tagged)).not.toBe(getSchemaHash(plain));
       });
 
-      test("reordering types and fields does not change the hash", () => {
-        expect.assertions(2);
+      test("reordering fields changes the hash, as pages follow definition order", () => {
+        expect.assertions(1);
 
-        const reordered = `type B { y: Int } type A { x: Int } type Query { b: B a: A }`;
-
-        expect(getSchemaHash(buildSchema(reordered))).toBe(
-          getSchemaHash(buildSchema(base)),
+        const reordered = base.replace(
+          "type Query { a: A b: B }",
+          "type Query { b: B a: A }",
         );
-        expect(printCanonicalSchema(buildSchema(reordered))).toBe(
-          printCanonicalSchema(buildSchema(base)),
+
+        expect(getSchemaHash(buildSchema(reordered))).not.toBe(
+          getSchemaHash(buildSchema(base)),
         );
       });
     });

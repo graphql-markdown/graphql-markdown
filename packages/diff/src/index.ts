@@ -17,8 +17,6 @@ import type { Stats } from "node:fs";
 import { dirname, join } from "node:path";
 import { createHash } from "node:crypto";
 
-import { lexicographicSortSchema } from "graphql";
-
 import { loadSchema } from "@graphql-tools/load";
 import { printSchemaWithDirectives } from "@graphql-tools/utils";
 import { diff, type Change } from "@graphql-inspector/core";
@@ -56,26 +54,26 @@ export enum CompareMethod {
 }
 
 /**
- * Prints a schema in a canonical form: types, fields and arguments sorted
- * alphabetically, applied directives included. Two schemas that differ only by
- * definition order print the same SDL; a change of applied directive does not.
+ * Prints a schema for change detection, applied directives included.
+ * Definition order is kept on purpose: the generated pages list fields,
+ * arguments and enum values in that order, so reordering them is a change.
  *
  * @param schema - The GraphQL schema to print
- * @returns The canonical SDL of the schema
+ * @returns The SDL of the schema, with applied directives
  */
-export const printCanonicalSchema = (schema: GraphQLSchema): string => {
-  return printSchemaWithDirectives(lexicographicSortSchema(schema));
+export const printSchemaReference = (schema: GraphQLSchema): string => {
+  return printSchemaWithDirectives(schema);
 };
 
 /**
- * Generates a SHA-256 hash for a GraphQL schema, from its canonical SDL
- * (see {@link printCanonicalSchema}).
+ * Generates a SHA-256 hash for a GraphQL schema, from its SDL with applied directives
+ * (see {@link printSchemaReference}).
  *
  * @param schema - The GraphQL schema to generate a hash for
  * @returns A SHA-256 hash string representing the schema
  */
 export const getSchemaHash = (schema: GraphQLSchema): string => {
-  const printedSchema = printCanonicalSchema(schema);
+  const printedSchema = printSchemaReference(schema);
   return createHash("sha256").update(printedSchema).digest("hex");
 };
 
@@ -364,7 +362,7 @@ export const updateSchemaReference: FunctionUpdateSchemaReference = async (
   if (method.valueOf() === CompareMethod.DIFF.valueOf()) {
     await writeReferenceAtomically(
       join(outputDir, SCHEMA_REF),
-      printCanonicalSchema(schema),
+      printSchemaReference(schema),
     );
     return;
   }
