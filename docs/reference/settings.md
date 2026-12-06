@@ -593,7 +593,7 @@ By default, each project gets its own private folder, named after the resolved o
 
 `<id>` is a short hash of the resolved output folder (`rootPath` + `baseURL`), so it stays the same from one run to the next. When no home folder can be found, the folder is `graphql-markdown-<uid>/diff/<id>` in the OS temp folder.
 
-The default folder is checked before use: it must be a real folder (not a symbolic link), owned by the current user, and not writable by others. If a check fails, a warning is logged, the schema is treated as changed, and nothing is read or written there. A folder you set with `tmpDir` or `--tmp` is used as is, without these checks.
+The default folder is checked before use: it must be a real folder (not a symbolic link), owned by the current user, and not writable by others (a folder of yours that is writable by others is set to `0700` first). If a check fails, a warning is logged, the schema is treated as changed, and nothing is read or written there. A folder you set with `tmpDir` or `--tmp` is used as is, without these checks.
 
 :::tip Caching in CI
 To skip regeneration in CI, cache the default folder, or set `tmpDir` to a folder inside the workspace and cache that one. Jobs that cached the former default `/tmp/@graphql-markdown/docusaurus` must switch to the new location.

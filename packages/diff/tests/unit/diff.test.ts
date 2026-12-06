@@ -144,12 +144,69 @@ describe("lib", () => {
             },
           },
         ],
-        ["group writable", { mode: 0o40770 }],
-        ["world writable", { mode: 0o40707 }],
         ["a foreign owner", { uid: uid + 1 }],
       ])("rejects %s", async (_name, over) => {
         expect.assertions(1);
         vi.spyOn(fsp, "lstat").mockResolvedValue(stats(over));
+        await expect(ensureSafeDir(dir, true)).resolves.toBe(false);
+      });
+
+      test("tightens an owned group-writable parent and accepts it", async () => {
+        expect.assertions(2);
+        const loose = new Set(["/cache/graphql-markdown-1"]);
+        const chmod = vi
+          .spyOn(fsp, "chmod")
+          .mockImplementation(async (path) => {
+            loose.delete(String(path));
+          });
+        vi.spyOn(fsp, "lstat").mockImplementation(async (path) => {
+          return stats(loose.has(String(path)) ? { mode: 0o40775 } : {});
+        });
+        await expect(ensureSafeDir(dir, true)).resolves.toBe(true);
+        expect(chmod).toHaveBeenCalledWith("/cache/graphql-markdown-1", 0o700);
+      });
+
+      test("reads and writes the reference after tightening", async () => {
+        expect.assertions(2);
+        vol.fromJSON({ [`${dir}/${SCHEMA_HASH_FILE}`]: "old" });
+        let loose = true;
+        vi.spyOn(fsp, "chmod").mockImplementation(async () => {
+          loose = false;
+        });
+        vi.spyOn(fsp, "lstat").mockImplementation(async () => {
+          return stats(loose ? { mode: 0o40775 } : {});
+        });
+        vi.spyOn(graphql, "printSchema").mockReturnValue("schema");
+        await expect(
+          checkSchemaChanges(
+            new GraphQLSchema({}),
+            dir,
+            CompareMethod.HASH as DiffMethodName,
+            { isDefaultTmpDir: true },
+          ),
+        ).resolves.toBe(true);
+        await updateSchemaReference(
+          new GraphQLSchema({}),
+          dir,
+          CompareMethod.HASH as DiffMethodName,
+          { isDefaultTmpDir: true },
+        );
+        expect(vol.readFileSync(`${dir}/${SCHEMA_HASH_FILE}`, "utf8")).not.toBe(
+          "old",
+        );
+      });
+
+      test("refuses when chmod throws", async () => {
+        expect.assertions(1);
+        vi.spyOn(fsp, "lstat").mockResolvedValue(stats({ mode: 0o40775 }));
+        vi.spyOn(fsp, "chmod").mockRejectedValue(new Error("EPERM"));
+        await expect(ensureSafeDir(dir, true)).resolves.toBe(false);
+      });
+
+      test("refuses when the folder is still loose after chmod", async () => {
+        expect.assertions(1);
+        vi.spyOn(fsp, "lstat").mockResolvedValue(stats({ mode: 0o40775 }));
+        vi.spyOn(fsp, "chmod").mockResolvedValue(undefined);
         await expect(ensureSafeDir(dir, true)).resolves.toBe(false);
       });
 

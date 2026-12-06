@@ -4,7 +4,14 @@
  * @module \@graphql-markdown/diff
  */
 
-import { lstat, mkdir, rename, unlink, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  lstat,
+  mkdir,
+  rename,
+  unlink,
+  writeFile,
+} from "node:fs/promises";
 import type { Stats } from "node:fs";
 import { dirname, join } from "node:path";
 import { createHash } from "node:crypto";
@@ -79,6 +86,8 @@ export const getDiff = async (
  * @param stats - The `lstat` result of the folder
  * @returns The reason, or `undefined` when the folder is safe
  */
+const LOOSE_PERMISSIONS = "it is writable by other users";
+
 const getUnsafeReason = (stats: Stats): string | undefined => {
   if (stats.isSymbolicLink()) {
     return "it is a symbolic link";
@@ -94,9 +103,26 @@ const getUnsafeReason = (stats: Stats): string | undefined => {
     return "it is owned by another user";
   }
   if ((stats.mode & 0o022) !== 0) {
-    return "it is writable by other users";
+    return LOOSE_PERMISSIONS;
   }
   return undefined;
+};
+
+/**
+ * Inspects a folder. One we own that is writable by others (it existed before us,
+ * as our own folders are created 0o700) is tightened to 0o700 and inspected again.
+ * A failing `chmod` rejects, which the caller turns into a refusal.
+ *
+ * @param dir - The folder to inspect
+ * @returns The reason the folder is unsafe, or `undefined`
+ */
+const inspectDir = async (dir: string): Promise<string | undefined> => {
+  const reason = getUnsafeReason(await lstat(dir));
+  if (reason !== LOOSE_PERMISSIONS) {
+    return reason;
+  }
+  await chmod(dir, 0o700);
+  return getUnsafeReason(await lstat(dir));
 };
 
 /** Default folder layout: `<root>/graphql-markdown[-uid]/diff/<id>`, all three levels are checked. */
@@ -112,7 +138,7 @@ const CHECKED_LEVELS = 3;
 const getUnsafeDirReason = async (dir: string): Promise<string | undefined> => {
   let current = dir;
   for (let level = 0; level < CHECKED_LEVELS; level++) {
-    const reason = getUnsafeReason(await lstat(current));
+    const reason = await inspectDir(current);
     if (reason !== undefined) {
       return `"${current}": ${reason}`;
     }
