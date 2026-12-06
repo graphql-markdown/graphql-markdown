@@ -8,6 +8,7 @@ import type {
   RendererDocOptions,
   SchemaEntitiesGroupMap,
   SchemaEntity,
+  TransformRenderedPageHook,
 } from "@graphql-markdown/types";
 
 import { basename, join, relative, normalize } from "node:path";
@@ -257,6 +258,8 @@ export interface RendererOptions {
   mdxExtension: string;
   /** Destination for generated pages; defaults to the local filesystem */
   outputAdapter?: OutputAdapter | null;
+  /** Rewrites each type page after prettifying and before it is written */
+  transformRenderedPage?: TransformRenderedPageHook;
 }
 
 /**
@@ -281,6 +284,7 @@ export class Renderer {
   readonly options: Maybe<RendererDocOptions>;
   readonly mdxExtension: string;
   readonly outputAdapter: OutputAdapter;
+  readonly transformRenderedPage?: TransformRenderedPageHook;
   // mdxModuleIndexFileSupport: boolean;
   private readonly printer: typeof IPrinter;
   private readonly rootLevelPositionManager: CategoryPositionManager;
@@ -305,6 +309,7 @@ export class Renderer {
     docOptions,
     mdxExtension,
     outputAdapter = undefined,
+    transformRenderedPage,
   }: RendererOptions) {
     this.printer = printer;
 
@@ -318,6 +323,9 @@ export class Renderer {
     this.options = docOptions;
     this.mdxExtension = mdxExtension;
     this.outputAdapter = outputAdapter ?? fsOutputAdapter;
+    if (transformRenderedPage !== undefined) {
+      this.transformRenderedPage = transformRenderedPage;
+    }
 
     // Initialize position managers for different hierarchy levels
     // rootLevelPositionManager: for root-level categories (Query, Mutation, Deprecated, etc.)
@@ -586,7 +594,21 @@ export class Renderer {
       return undefined;
     }
 
-    await this.writeOutput(filePath, content);
+    const transform = this.transformRenderedPage;
+    await this.writeOutput(
+      filePath,
+      content,
+      transform &&
+        ((text: string): string => {
+          return transform(text, {
+            filePath,
+            outputDir: this.outputDir,
+            baseURL: this.baseURL,
+            ...(this.linkRoot !== undefined && { linkRoot: this.linkRoot }),
+            knownDocPaths: this.knownDocPaths,
+          });
+        }),
+    );
 
     const pagePath = relative(this.outputDir, filePath);
 
@@ -1117,12 +1139,18 @@ export class Renderer {
    *
    * @param filePath - Absolute path of the page, rooted at `outputDir`
    * @param content - Rendered page content
+   * @param transform - Optional rewrite applied after prettifying, before the write
    */
-  private async writeOutput(filePath: string, content: string): Promise<void> {
+  private async writeOutput(
+    filePath: string,
+    content: string,
+    transform?: (text: string) => string,
+  ): Promise<void> {
     return this.writeLimiter(async () => {
-      const output = this.prettify
+      const prettified = this.prettify
         ? ((await prettifyMarkdown(content)) ?? content)
         : content;
+      const output = transform ? transform(prettified) : prettified;
       await this.outputAdapter.writeFile(filePath, output);
     });
   }
@@ -1158,6 +1186,7 @@ export const getRenderer = async ({
   docOptions,
   mdxExtension,
   outputAdapter = undefined,
+  transformRenderedPage,
 }: RendererOptions): Promise<InstanceType<typeof Renderer>> => {
   const adapter = outputAdapter ?? fsOutputAdapter;
   // Optional on the interface: a destination with no directory concept (an
@@ -1173,5 +1202,6 @@ export const getRenderer = async ({
     docOptions,
     mdxExtension,
     outputAdapter: adapter,
+    ...(transformRenderedPage !== undefined && { transformRenderedPage }),
   });
 };

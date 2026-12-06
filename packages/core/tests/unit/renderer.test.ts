@@ -240,6 +240,48 @@ describe("renderer", () => {
         );
       });
 
+      test("transforms the prettified page once before writing it", async () => {
+        expect.assertions(3);
+
+        vi.spyOn(Printer, "printType").mockResolvedValue(
+          "Lorem   ipsum" as MDXString,
+        );
+        vi.spyOn(Utils, "prettifyMarkdown").mockResolvedValueOnce(
+          "Lorem ipsum",
+        );
+        const spy = vi.mocked(Utils.fsOutputAdapter.writeFile);
+        const transform = vi.fn((content: string) => {
+          return `${content} (rewritten)`;
+        });
+
+        const renderer = await getRenderer({
+          printer: Printer as unknown as typeof IPrinter,
+          outputDir: "/output",
+          baseURL,
+          linkRoot: "/docs",
+          group: undefined,
+          prettify: true,
+          docOptions: DEFAULT_RENDERER_OPTIONS,
+          mdxExtension: ".mdx",
+          transformRenderedPage: transform,
+        });
+
+        await renderer.renderTypeEntities("/output/foobar", "FooBar", "FooBar");
+
+        expect(transform).toHaveBeenCalledWith("Lorem ipsum", {
+          filePath: "/output/foobar/foo-bar.mdx",
+          outputDir: "/output",
+          baseURL,
+          linkRoot: "/docs",
+          knownDocPaths: expect.any(Set),
+        });
+        expect(spy).toHaveBeenCalledTimes(1);
+        expect(spy).toHaveBeenCalledWith(
+          "/output/foobar/foo-bar.mdx",
+          "Lorem ipsum (rewritten)",
+        );
+      });
+
       test("do nothing if type is not defined", async () => {
         expect.assertions(1);
 
@@ -512,6 +554,35 @@ describe("renderer", () => {
     });
 
     describe("renderHomepage()", () => {
+      test("does not apply transformRenderedPage to the homepage", async () => {
+        expect.assertions(2);
+
+        vi.spyOn(Utils, "readFile").mockResolvedValueOnce("Test Homepage");
+        const spy = vi.mocked(Utils.fsOutputAdapter.writeFile);
+        const transform = vi.fn((content: string) => {
+          return `${content}!`;
+        });
+
+        const renderer = await getRenderer({
+          printer: Printer as unknown as typeof IPrinter,
+          outputDir: "/output",
+          baseURL,
+          group: undefined,
+          prettify: false,
+          docOptions: DEFAULT_RENDERER_OPTIONS,
+          mdxExtension: ".mdx",
+          transformRenderedPage: transform,
+        });
+
+        await renderer.renderHomepage("/assets/generated.md");
+
+        expect(transform).not.toHaveBeenCalled();
+        expect(spy).toHaveBeenCalledWith(
+          "/output/generated.md",
+          "Test Homepage",
+        );
+      });
+
       test("copies default homepage into output folder", async () => {
         expect.assertions(1);
 

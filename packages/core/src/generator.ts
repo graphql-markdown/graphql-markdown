@@ -19,6 +19,7 @@ import type {
   MetaInfo,
   PackageName,
   SchemaEntity,
+  TransformRenderedPageHook,
   TypeDiffMethod,
   TypeHierarchyObjectType,
 } from "@graphql-markdown/types";
@@ -500,6 +501,11 @@ const runGeneration = async (
     mdxExtension = FILE_EXTENSION.MD;
   }
 
+  const transformRenderedPage = getMDXModuleProperty<TransformRenderedPageHook>(
+    mdxModule,
+    "transformRenderedPage",
+  );
+
   const renderer = await getRenderer({
     printer,
     outputDir,
@@ -515,6 +521,7 @@ const runGeneration = async (
     },
     mdxExtension,
     outputAdapter,
+    ...(transformRenderedPage !== undefined && { transformRenderedPage }),
   });
 
   // Pre-collect all categories before rendering to ensure consistent positions

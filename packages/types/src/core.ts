@@ -57,6 +57,33 @@ export type GenerateIndexMetafileType = (
 ) => Promise<void> | void;
 
 /**
+ * Context handed to a {@link TransformRenderedPageHook}.
+ */
+export interface TransformRenderedPageContext {
+  /** Absolute path the page will be written to */
+  filePath: string;
+  /** Root output directory of the generated documentation */
+  outputDir: string;
+  /** Base URL of the generated documentation */
+  baseURL: string;
+  /** Root for documentation links, when configured */
+  linkRoot?: string;
+  /** Slugs of the pages rendered so far */
+  knownDocPaths?: ReadonlySet<string>;
+}
+
+/**
+ * Rewrites a rendered type page in memory.
+ *
+ * Runs on each type page after prettifying and before the single write; return
+ * the final content.
+ */
+export type TransformRenderedPageHook = (
+  content: string,
+  context: TransformRenderedPageContext,
+) => string;
+
+/**
  * Options for collapsible sections in documentation.
  * Controls the open/close states of collapsible content.
  */
@@ -103,6 +130,11 @@ export interface MDXSupportType {
   beforeGenerateIndexMetafileHook?: GenerateIndexMetafileHook;
   afterGenerateIndexMetafileHook?: GenerateIndexMetafileHook;
   afterRenderFilesHook?: RenderFilesHook;
+  /**
+   * Runs on each type page after prettifying and before the single write;
+   * return the final content.
+   */
+  transformRenderedPage?: TransformRenderedPageHook;
   beforePrintCodeHook?: PrintCodeHook;
   afterPrintCodeHook?: PrintCodeHook;
   beforePrintTypeHook?: PrintTypeHook;
