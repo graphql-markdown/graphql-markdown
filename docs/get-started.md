@@ -147,7 +147,7 @@ bun create graphql-markdown-docs my-docs --framework docusaurus
 
 ### Choose a framework
 
-- **Nuxt** (default): a full API reference site built on the [`@graphql-markdown/nuxt-theme`](/docs/guides/nuxt) layer, with live reload when the schema changes.
+- **Nuxt** (default): a full API reference site built on the [`@graphql-markdown/nuxt-theme`](/docs/guides/nuxt) layer, with live reload when a local schema file changes.
 - **Docusaurus**: a classic Docusaurus site configured with the `@graphql-markdown/docusaurus` plugin.
 
 See [Nuxt Theme](/docs/guides/nuxt) for what the Nuxt layer provides.
@@ -158,14 +158,14 @@ Without `--schema`, the site uses a bundled example schema. Pass `--schema <path
 
 The CLI picks the matching [graphql-tools loader](https://github.com/ardatan/graphql-tools/tree/master/packages/loaders), adds it as a dependency, and writes it into the site configuration. That file is `.graphqlrc` for Docusaurus and `generate-docs.ts` for Nuxt.
 
-| Schema source                      | Example                                        | Loader added                      |
-| ---------------------------------- | ---------------------------------------------- | --------------------------------- |
-| Local `.graphql`/`.gql` file       | `./schema/api.graphql`                         | None (default loader)             |
-| Local `.json` introspection result | `./introspection.json`                         | `@graphql-tools/json-file-loader` |
-| Local code-first schema            | `./schema.ts`                                  | `@graphql-tools/code-file-loader` |
-| Introspection/SDL endpoint         | `https://api.example.com/graphql`              | `@graphql-tools/url-loader`       |
-| Git-hosted file                    | `git:branch:path/schema.graphql`               | `@graphql-tools/git-loader`       |
-| GitHub-hosted file                 | `github:owner/repo#branch:path/schema.graphql` | `@graphql-tools/github-loader`    |
+| Schema source                      | Example                                        | Loader added                                                                                    |
+| ---------------------------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Local `.graphql`/`.gql` file       | `./schema/api.graphql`                         | `@graphql-tools/graphql-file-loader` (in the scaffolded `.graphqlrc`; the Nuxt theme's default) |
+| Local `.json` introspection result | `./introspection.json`                         | `@graphql-tools/json-file-loader`                                                               |
+| Local code-first schema            | `./schema.ts`                                  | `@graphql-tools/code-file-loader`                                                               |
+| Introspection/SDL endpoint         | `https://api.example.com/graphql`              | `@graphql-tools/url-loader`                                                                     |
+| Git-hosted file                    | `git:branch:path/schema.graphql`               | `@graphql-tools/git-loader`                                                                     |
+| GitHub-hosted file                 | `github:owner/repo#branch:path/schema.graphql` | `@graphql-tools/github-loader`                                                                  |
 
 `github:` sources call the GitHub API and need a token. Set the `GITHUB_TOKEN` environment variable before generating the docs. The scaffolded config reads it.
 

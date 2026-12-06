@@ -25,7 +25,7 @@ The CLI rejects any setting not listed on this page. The error names each unsupp
 | Option                                  | Type                | Default             | Purpose                                                         |
 | :-------------------------------------- | :------------------ | :------------------ | :-------------------------------------------------------------- |
 | [`schema`](#schema)                     | `string`            | `./schema.graphql`  | Path, URL or introspection result of the schema                 |
-| [`loaders`](#loaders)                   | `object`            | `{ }`               | GraphQL schema loaders                                          |
+| [`loaders`](#loaders)                   | `object`            | _none (required)_   | GraphQL schema loaders                                          |
 | [`rootPath`](#rootpath)                 | `string`            | `./docs`            | Root folder for the generated documentation                     |
 | [`baseURL`](#baseurl)                   | `string`            | `schema`            | Base URL and output folder name under `rootPath`                |
 | [`linkRoot`](#linkroot)                 | `string`            | `/`                 | Root path used for type cross-links                             |
@@ -91,13 +91,13 @@ The GraphQL schema location.
 
 ### `loaders`
 
-GraphQL schema loaders to use (see [schema loading](/docs/guides/schema-loading)).
+GraphQL schema loaders to use (see [schema loading](/docs/guides/schema-loading)). There is no default loader: at least one loader matching the schema source is required. The Nuxt theme's `createGenerateDocs` is the exception: it defaults to `@graphql-tools/graphql-file-loader`.
 
-Each loader is a package name, an absolute path or file URL, or a path relative to the current working directory (for example `./lib/my-loader.mjs`).
+Each loader is a package name, an absolute path or file URL, or a path relative to the current working directory (for example `./lib/my-loader.mjs`). Relative paths must start with `./` or `../`, and resolve from the current working directory, not from the configuration file's folder. A path without that prefix is read as a package name.
 
-| Setting   | CLI flag        | Default |
-| --------- | --------------- | ------- |
-| `loaders` | _not supported_ | `{ }`   |
+| Setting   | CLI flag        | Default           |
+| --------- | --------------- | ----------------- |
+| `loaders` | _not supported_ | _none (required)_ |
 
 ### `rootPath`
 
@@ -395,7 +395,7 @@ How pages are formatted, written and decorated.
 
 Provide a custom module for formatting output content. You can also use built-in formatter presets from [`@graphql-markdown/formatters`](https://github.com/graphql-markdown/graphql-markdown/tree/main/packages/formatters). `@graphql-markdown/docusaurus` comes with `@graphql-markdown/formatters/docusaurus` by default.
 
-The value is a package name, an absolute path or file URL, or a path relative to the current working directory (for example `./lib/custom-mdx.cjs`).
+The value is a package name, an absolute path or file URL, or a path relative to the current working directory (for example `./lib/custom-mdx.cjs`). Relative paths must start with `./` or `../`, and resolve from the current working directory, not from the configuration file's folder. A path without that prefix is read as a package name.
 
 | Setting     | CLI flag      | Default     |
 | ----------- | ------------- | ----------- |

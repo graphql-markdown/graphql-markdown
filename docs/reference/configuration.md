@@ -54,4 +54,5 @@ CLI flags let you override settings temporarily without editing your configurati
 **Current limitations:**
 
 - Single schema only, no schema stitching
-- `include`, `exclude`, `documents` and glob pattern are not supported
+- `include`, `exclude` and `documents` are not supported
+- `schema` accepts a glob pattern such as `./schema/*.graphql`, if a matching loader is configured (see [schema loading](/docs/guides/schema-loading))
