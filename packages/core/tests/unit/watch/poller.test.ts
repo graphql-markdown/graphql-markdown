@@ -111,7 +111,8 @@ describe("createPoller", () => {
     await vi.advanceTimersByTimeAsync(20_000);
     expect(load).toHaveBeenCalledTimes(1);
     expect(onStateChange).toHaveBeenCalledWith("down", expect.any(Error), {
-      authHint: true,
+      hint: "auth",
+      gitHost: false,
     });
     // next delay: 20 s * 2 = 40 s
     await vi.advanceTimersByTimeAsync(39_000);
@@ -147,6 +148,46 @@ describe("createPoller", () => {
     expect(load).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(1000);
     expect(load).toHaveBeenCalledTimes(2);
+    poller.close();
+  });
+
+  test.each([
+    {
+      name: "a 404 on a URL means a wrong address",
+      kind: "url" as const,
+      error: new Error("HTTP 404 Not Found"),
+      info: { hint: "not-found", gitHost: false },
+    },
+    {
+      name: "a 404 on github: may also mean no access",
+      kind: "github" as const,
+      error: new Error("Response 404"),
+      info: { hint: "not-found", gitHost: true },
+    },
+    {
+      name: "a status field wins over the message",
+      kind: "url" as const,
+      error: Object.assign(new Error("404 in some text"), { status: 401 }),
+      info: { hint: "auth", gitHost: false },
+    },
+    {
+      name: "other statuses get no hint",
+      kind: "url" as const,
+      error: Object.assign(new Error("HTTP 500"), { statusCode: 500 }),
+      info: { gitHost: false },
+    },
+  ])("$name", async ({ kind, error, info }) => {
+    const onStateChange = vi.fn();
+    const poller = createPoller({
+      pointers: [{ kind, pointer: "x" }],
+      intervalSec: 60,
+      load: vi.fn().mockRejectedValue(error),
+      hash,
+      onChange: vi.fn(),
+      onStateChange,
+    });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(onStateChange).toHaveBeenCalledExactlyOnceWith("down", error, info);
     poller.close();
   });
 
@@ -212,7 +253,7 @@ describe("createPoller", () => {
     });
     await vi.advanceTimersByTimeAsync(25_000);
     expect(onStateChange).toHaveBeenCalledWith("down", expect.any(Error), {
-      authHint: false,
+      gitHost: false,
     });
     poller.close();
   });

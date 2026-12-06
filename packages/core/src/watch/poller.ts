@@ -22,9 +22,19 @@ const DEFAULT_LOAD_TIMEOUT_MS = 10_000;
 
 export type PollerState = "down" | "up";
 
+/**
+ * What a failed poll most likely means, for the message shown to the user.
+ * - `auth`: 401/403, the credentials or headers are missing or rejected.
+ * - `not-found`: 404, the URL or path is wrong. GitHub also answers 404 for a
+ *   private repository the token cannot read, hence `gitHost`.
+ */
+export type PollerFailureHint = "auth" | "not-found";
+
 export interface PollerStateInfo {
-  /** `true` when the failure looks like a 401/403 (credentials or headers). */
-  authHint: boolean;
+  /** Absent when the failure is not an HTTP status we can explain. */
+  hint?: PollerFailureHint;
+  /** `true` when a `github:` or `git:` pointer is polled (404 may mean no access). */
+  gitHost: boolean;
 }
 
 export interface PollerOptions {
@@ -59,7 +69,12 @@ export interface Poller {
   resume: () => void;
 }
 
-const AUTH_STATUS = /\b(401|403)\b/;
+const HTTP_STATUS_IN_MESSAGE = /\b(401|403|404)\b/;
+const HINT_BY_STATUS: Record<number, PollerFailureHint> = {
+  401: "auth",
+  403: "auth",
+  404: "not-found",
+};
 
 const errorField = (error: unknown, field: string): unknown => {
   return error && typeof error === "object"
@@ -67,11 +82,14 @@ const errorField = (error: unknown, field: string): unknown => {
     : undefined;
 };
 
-const isAuthError = (error: unknown): boolean => {
+// Loaders expose the HTTP status in different ways: as a field, or only in
+// the message. A status field wins over the message.
+const failureHint = (error: unknown): PollerFailureHint | undefined => {
   const status = errorField(error, "status") ?? errorField(error, "statusCode");
-  if (status === 401 || status === 403) return true;
+  if (typeof status === "number") return HINT_BY_STATUS[status];
   const message = error instanceof Error ? error.message : String(error);
-  return AUTH_STATUS.test(message);
+  const match = HTTP_STATUS_IN_MESSAGE.exec(message);
+  return match ? HINT_BY_STATUS[Number(match[1])] : undefined;
 };
 
 const retryAfterMs = (error: unknown): number => {
@@ -188,11 +206,19 @@ export const createPoller = (options: PollerOptions): Poller => {
     if (changed && !closed) onChange(schema);
   };
 
+  const gitHost = options.pointers.some(({ kind }) => {
+    return kind === "github" || kind === "git";
+  });
+
   const fail = (error: unknown): number => {
     failures += 1;
     if (!down) {
       down = true;
-      onStateChange?.("down", error, { authHint: isAuthError(error) });
+      const hint = failureHint(error);
+      onStateChange?.("down", error, {
+        ...(hint ? { hint } : {}),
+        gitHost,
+      });
     }
     return backoffMs(error);
   };
