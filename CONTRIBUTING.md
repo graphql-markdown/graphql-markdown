@@ -102,6 +102,19 @@ The project uses Markdown for writing documentation ([doc](https://docs.github.c
 
 You should edit the documentation or add new documentation files directly in your branch from your GitHub fork.
 
+#### Which kind of page?
+
+The documentation follows the [Divio documentation system](https://docs.divio.com/documentation-system/), which has four kinds of page. Pick the one that matches what the reader needs:
+
+- **Tutorial** (`docs/tutorial.md`): learning by doing. Test: does it take a newcomer through one working result, step by step?
+- **How-to guide** (`docs/guides/`, `docs/customize/`, `docs/troubleshooting.md`): solving one task. Test: does it start from a goal, such as "load a schema from a URL"?
+- **Reference** (`docs/reference/` and the generated [API](https://graphql-markdown.dev/api/)): facts to look up. Test: is it a list of options, values or behaviour that the reader checks while working?
+- **Explanation** (`docs/explanation/`): background and reasoning. Test: does it answer "why" or "how does it work", without steps?
+
+Reference pages don't restate the generated API. They only cover what it can't express, such as call order, semantics and lifecycle. Link to the API for signatures.
+
+Documentation sources live in `docs/`. `website/docs` is a build copy, so don't edit it. CI checks the documentation with Prettier, so run Prettier on the files you change before you push.
+
 ### Code
 
 > We are using a monorepo, so you might want to [read about monorepo](https://monorepo.tools/) before jumping into the code.
