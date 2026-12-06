@@ -68,7 +68,7 @@ import { createGenerateDocs } from "@graphql-markdown/nuxt-theme/generate";
 
 export const generate = createGenerateDocs({
   schema: "./schema/example.graphql",
-  groupByDirective: { directive: "doc", field: "category", fallback: "Common" },
+  groupByDirective: "@doc(category|=Common)",
 });
 ```
 
@@ -80,7 +80,7 @@ npm run dev
 
 **Expected result:** the terminal prints `13 pages generated`, one more than before, because the `@doc` directive gets its own page. The reference has three groups. `Accounts` holds `User`, `Basics` holds `DateTime`, and `Common` holds everything without a `@doc` directive, such as the queries. The new files are in `content/api-reference/accounts`, `basics` and `common`. The old ungrouped files stay in `content/api-reference`. Delete `content/api-reference/types` and `content/api-reference/operations` to remove them.
 
-The `fallback` value names the group for types without the directive. Learn more in [group types with a directive](/docs/guides/group-by-directive).
+The `|=Common` part names the group for types without the directive. Learn more in [group types with a directive](/docs/guides/group-by-directive).
 
 ## 4. Add an example
 
