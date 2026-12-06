@@ -6,6 +6,7 @@ import { parse } from "yaml";
 import { stringHeaders } from "./headers.mjs";
 import {
   configNotFound,
+  MAX_BYTES,
   notesFor,
   readTextFile,
   refResolver,
@@ -82,8 +83,6 @@ const VALUE_FLAGS = [
   "--grunt-config-file",
 ];
 const VARIADIC_FLAGS = ["--schema-file"];
-
-const MAX_BYTES = 4 * 1024 * 1024;
 
 /** Finds the config file: explicit, from a package.json script, or by name. */
 function findConfig(projectDir, configPath, args) {

@@ -14,6 +14,12 @@ export const refResolver =
   (value) =>
     toSchemaRef(value, projectDir, fromDir);
 
+const BYTES_PER_KIB = 1024; // binary units, as file sizes are usually quoted
+const MAX_MIB = 4; // generous for any real config or schema, small enough to refuse a stray huge file
+
+/** Largest config or schema file the migrators read. */
+export const MAX_BYTES = MAX_MIB * BYTES_PER_KIB * BYTES_PER_KIB;
+
 /**
  * Text of a file, or undefined when it is missing, not a file, larger than
  * `maxBytes`, unreadable or binary.
