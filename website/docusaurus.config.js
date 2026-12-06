@@ -525,7 +525,7 @@ const config = {
             title: "Docs",
             items: [
               { label: "Get started", to: "/docs/get-started" },
-              { label: "Guides", to: "/docs/category/guides" },
+              { label: "How-to guides", to: "/docs/category/guides" },
               { label: "Reference", to: "/docs/category/reference" },
               { label: "TypeScript API", to: "/api/" },
             ],
