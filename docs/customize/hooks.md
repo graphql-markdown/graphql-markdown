@@ -338,7 +338,7 @@ How it works:
 
 ## Migrate SpectaQL's `@spectaql` directive
 
-SpectaQL lets you write `@spectaql(options: [...])` in your SDL without defining it. This recipe makes GraphQL-Markdown follow it, and leaves your schema files as they are.
+SpectaQL lets you write `@spectaql(options: [...])` in your SDL without defining it. This recipe makes GraphQL-Markdown follow it, and leaves your schema files as they are. For the migration steps, see [The `@spectaql` directive](/docs/guides/migrate#the-spectaql-directive).
 
 - `undocumented` hides a type, field, argument, enum value, query or mutation. It disappears from its page, from lists and from links (a link becomes `#`).
 - `example` and `examples` fill the example section. `examples` uses its first entry.

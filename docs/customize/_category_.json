@@ -1,8 +1,9 @@
 {
-  "label": "Customize the output",
+  "label": "How-to: customize the output",
   "position": 70,
   "className": "sidebar-customize",
   "link": {
-    "type": "generated-index"
+    "type": "generated-index",
+    "slug": "/category/customize-the-output"
   }
 }

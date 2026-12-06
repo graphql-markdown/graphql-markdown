@@ -18,28 +18,7 @@ import TabItem from "@theme/TabItem";
 
 GraphQL-Markdown use external loaders for loading GraphQL schemas (see [full list](https://github.com/ardatan/graphql-tools/tree/master/packages/loaders)).
 
-You can declare as many loaders as you need using a `LoaderOption` map:
-
-```ts
-// highlight-start
-type LoaderOption = {
-  [name: ClassName]: PackageName | PackageConfig;
-};
-// highlight-end
-
-type PackageName = string & { _opaque: typeof PackageName };
-
-type ClassName = string & { _opaque: typeof ClassName };
-
-type PackageConfig = {
-  module: PackageName;
-  options?: PackageOptionsConfig;
-};
-
-type RootTypes = { query?: string; mutation?: string; subscription?: string };
-
-type PackageOptionsConfig = BaseLoaderOptions & RootTypes;
-```
+You can declare as many loaders as you need using a `LoaderOption` map, as described in the [API reference](/api).
 
 ## Local schema (file)
 
