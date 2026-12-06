@@ -19,7 +19,7 @@ You need Node.js 22.18 or above (check with `node -v`) and a terminal. The tutor
 
 ## 1. Create the site
 
-Run the scaffolder. It creates a Nuxt site with an example schema and asks nothing:
+Run the scaffolder. It creates a Nuxt site with an example schema and asks no questions:
 
 ```shell
 npm create graphql-markdown-docs@latest -- --yes --framework nuxt --dir my-api-docs
@@ -33,21 +33,23 @@ npm create graphql-markdown-docs@latest -- --yes --framework nuxt --dir my-api-d
 
 ## 2. Start the dev server
 
+Install the dependencies and start the dev server:
+
 ```shell
 cd my-api-docs
 npm install
 npm run dev
 ```
 
-**Expected result:** the terminal prints a line like `12 pages generated` and a local URL. Open it in your browser (by default `http://localhost:3000`). You see the landing page. Open `/api-reference` for the generated reference: a `Query` section with `user` and `users`, and a `User` type with its fields.
+**Expected result:** the terminal prints `12 pages generated` and a local URL. The URL uses port 3000, or the next free port if 3000 is taken. Open it in your browser to see the landing page. Open `/api-reference` for the generated reference. It has the `user` and `users` queries and a `User` type with its fields.
 
-The pages are Markdown files in `content/api-reference`. The dev server regenerates them whenever you save `schema/example.graphql` or `generate-docs.ts`, so you never run a separate generate command.
+The pages are Markdown files in `content/api-reference`. The dev server regenerates them when you save `schema/example.graphql`, so you never run a separate generate command. It reads `generate-docs.ts` only at startup. After you change that file, stop the server with `Ctrl+C` and run `npm run dev` again.
 
 ## 3. Group types with a directive
 
 By default, types are listed by kind. A directive can group them into categories instead.
 
-**a.** Declare a `@doc` directive at the top of `schema/example.graphql`, and use it on the `DateTime` scalar and the `User` type:
+**a.** Edit `schema/example.graphql`. Declare a `@doc` directive at the top, and use it on the `DateTime` scalar and the `User` type:
 
 ```graphql title="schema/example.graphql"
 directive @doc(category: String) on OBJECT | SCALAR | FIELD_DEFINITION
@@ -59,7 +61,7 @@ type User @doc(category: "Accounts") {
 }
 ```
 
-**b.** Tell GraphQL-Markdown which directive to read. Add `groupByDirective` to `generate-docs.ts`:
+**b.** Tell GraphQL-Markdown which directive to read. Add `groupByDirective` to `generate-docs.ts`, as shown here:
 
 ```ts title="generate-docs.ts"
 import { createGenerateDocs } from "@graphql-markdown/nuxt-theme/generate";
@@ -70,13 +72,19 @@ export const generate = createGenerateDocs({
 });
 ```
 
-**Expected result:** after you save, the reference has three groups: `Accounts` holds `User`, `Basics` holds `DateTime`, and `Common` holds everything without a `@doc` directive, such as the queries. The generated files move to `content/api-reference/accounts`, `basics` and `common`.
+**c.** Restart the dev server, because you changed `generate-docs.ts`. Press `Ctrl+C`, then run:
 
-The `fallback` value names the group for types without the directive. See [documentation categories](/docs/guides/group-by-directive) for more ways to use it.
+```shell
+npm run dev
+```
+
+**Expected result:** the terminal prints `13 pages generated`, one more than before, because the `@doc` directive gets its own page. The reference has three groups. `Accounts` holds `User`, `Basics` holds `DateTime`, and `Common` holds everything without a `@doc` directive, such as the queries. The new files are in `content/api-reference/accounts`, `basics` and `common`. The old ungrouped files stay in `content/api-reference`. Delete `content/api-reference/types` and `content/api-reference/operations` to remove them.
+
+The `fallback` value names the group for types without the directive. Learn more in [group types with a directive](/docs/guides/group-by-directive).
 
 ## 4. Add an example
 
-Declare an `@example` directive, and use it on `User`. No settings change is needed.
+Add an example to the `User` type. Declare an `@example` directive in `schema/example.graphql`, and use it on `User`. You change no settings, and the running dev server picks up the edit.
 
 ```graphql title="schema/example.graphql"
 directive @example(value: String) on OBJECT | FIELD_DEFINITION
@@ -88,7 +96,7 @@ type User
 }
 ```
 
-**Expected result:** the `User` page has a new `Example` section with your value. Examples work on fields and other types too. See [examples](/docs/guides/examples).
+**Expected result:** after you save, the terminal prints `14 pages generated`. The `User` page has a new `Example` section with your value. Examples also work on fields and other types. Learn more in [add examples to your reference](/docs/guides/examples).
 
 ## Where next
 
