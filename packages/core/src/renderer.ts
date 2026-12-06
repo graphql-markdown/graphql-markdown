@@ -58,6 +58,7 @@ import {
   getApiGroupFolder,
   stripNumericPrefix,
   isHierarchy,
+  createLimiter,
 } from "./rendererHelpers.ts";
 
 /**
@@ -86,6 +87,40 @@ export interface CategoryMetafileOptions {
   sidebarPosition?: number;
   styleClass?: string;
 }
+
+/**
+ * Default maximum number of pages written to the output destination at the same time.
+ */
+const DEFAULT_MAX_CONCURRENT_WRITES = 32;
+
+/**
+ * Resolves the maximum number of pages written to the output destination at the same time.
+ *
+ * Reads the `GRAPHQL_MARKDOWN_MAX_CONCURRENT_WRITES` environment variable, trimming surrounding
+ * whitespace. A positive integer is used as the limit. When the variable is unset, the default
+ * of {@link DEFAULT_MAX_CONCURRENT_WRITES} applies. When it is set to any other value, a warning
+ * is logged and the default is used instead.
+ *
+ * @param env - Environment variables to read from. Defaults to `process.env`.
+ * @returns The maximum number of concurrent page writes.
+ */
+export const getMaxConcurrentWrites = (
+  env: NodeJS.ProcessEnv = process.env,
+): number => {
+  const raw = env.GRAPHQL_MARKDOWN_MAX_CONCURRENT_WRITES;
+  if (raw === undefined) {
+    return DEFAULT_MAX_CONCURRENT_WRITES;
+  }
+  const value = raw.trim();
+  if (/^\d+$/.test(value) && Number(value) > 0) {
+    return Number(value);
+  }
+  log(
+    `Ignoring GRAPHQL_MARKDOWN_MAX_CONCURRENT_WRITES="${value}": expected a positive integer, using ${DEFAULT_MAX_CONCURRENT_WRITES}.`,
+    LogLevel.warn,
+  );
+  return DEFAULT_MAX_CONCURRENT_WRITES;
+};
 
 /**
  * Default natural sorting function for categories.
@@ -252,6 +287,7 @@ export class Renderer {
   private readonly categoryPositionManager: CategoryPositionManager;
   private readonly knownDocPaths = new Set<string>();
   private readonly indexMetafiles = new Map<string, Promise<void>>();
+  private readonly writeLimiter = createLimiter(getMaxConcurrentWrites());
 
   /**
    * Creates a new Renderer instance.
@@ -1076,16 +1112,19 @@ export class Renderer {
    *
    * Prettifying happens here rather than in the destination so every adapter
    * receives identical content, and a custom adapter cannot accidentally skip
-   * the `pretty` option.
+   * the `pretty` option. At most `getMaxConcurrentWrites()` writes are in flight
+   * at once, so large schemas do not open thousands of files or requests.
    *
    * @param filePath - Absolute path of the page, rooted at `outputDir`
    * @param content - Rendered page content
    */
   private async writeOutput(filePath: string, content: string): Promise<void> {
-    const output = this.prettify
-      ? ((await prettifyMarkdown(content)) ?? content)
-      : content;
-    await this.outputAdapter.writeFile(filePath, output);
+    return this.writeLimiter(async () => {
+      const output = this.prettify
+        ? ((await prettifyMarkdown(content)) ?? content)
+        : content;
+      await this.outputAdapter.writeFile(filePath, output);
+    });
   }
 }
 

@@ -463,6 +463,8 @@ interface OutputAdapter {
 }
 ```
 
+Pages are written to the output destination at most 32 at a time. Set the `GRAPHQL_MARKDOWN_MAX_CONCURRENT_WRITES` environment variable to a positive integer to change this, for example a lower value for a rate-limited remote destination.
+
 See **[Output adapter](/docs/customize/output-adapter)** for the full contract and worked examples:
 
 - [when each method is called](/docs/customize/output-adapter#when-each-method-is-called)
