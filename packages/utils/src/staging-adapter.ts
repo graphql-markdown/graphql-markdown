@@ -51,6 +51,10 @@ export interface StagingResult {
  * merging stale entries); anything else is read from the target.
  * Each call returns a new adapter identity.
  *
+ * Nothing reaches the target until `flush()`, which the caller runs only after
+ * a successful run. `ensureDir` creates directories right away, but a
+ * `forceEmpty` request is held and applied on flush, before the writes.
+ *
  * @param target - adapter receiving the content on flush.
  * @param options - see {@link StagingAdapterOptions}.
  */
@@ -78,10 +82,17 @@ export const createStagingAdapter = (
     },
   };
 
+  // Directories to empty on flush. `forceEmpty` is never forwarded while
+  // staging: it would wipe the live output before the run is known to succeed.
+  const pendingEmpty = new Set<string>();
+
   if (target.ensureDir) {
     const ensureDir = target.ensureDir.bind(target);
     adapter.ensureDir = async (dirPath, dirOptions): Promise<void> => {
-      await ensureDir(dirPath, dirOptions);
+      if (dirOptions?.forceEmpty === true) {
+        pendingEmpty.add(dirPath);
+      }
+      await ensureDir(dirPath);
     };
   }
 
@@ -92,6 +103,11 @@ export const createStagingAdapter = (
       removed: [],
       stale: [],
     };
+
+    for (const dirPath of pendingEmpty) {
+      await target.ensureDir?.(dirPath, { forceEmpty: true });
+    }
+    pendingEmpty.clear();
 
     for (const [filePath, content] of staged) {
       if ((await target.readFile(filePath)) === content) {

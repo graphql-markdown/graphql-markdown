@@ -71,14 +71,50 @@ describe("createStagingAdapter", () => {
     expect(await adapter.readFile("toc.yml")).toBe("fresh");
   });
 
-  test("ensureDir() passes through to the target", async () => {
+  test("ensureDir() creates the directory without emptying it", async () => {
     expect.assertions(1);
     const { target } = makeTarget();
     const { adapter } = createStagingAdapter(target);
 
     await adapter.ensureDir!("dir", { forceEmpty: true });
 
-    expect(target.ensureDir).toHaveBeenCalledWith("dir", { forceEmpty: true });
+    expect(target.ensureDir).toHaveBeenCalledExactlyOnceWith("dir");
+  });
+
+  test("forceEmpty is applied on flush, before writing", async () => {
+    expect.assertions(2);
+    const { target } = makeTarget();
+    const order: string[] = [];
+    vi.mocked(target.ensureDir!).mockImplementation(async (_dir, options) => {
+      if (options?.forceEmpty === true) {
+        order.push("empty");
+      }
+    });
+    vi.mocked(target.writeFile).mockImplementation(async (path) => {
+      order.push(`write:${path}`);
+    });
+    const { adapter, flush } = createStagingAdapter(target);
+
+    await adapter.ensureDir!("dir", { forceEmpty: true });
+    await adapter.writeFile("dir/a.md", "a");
+
+    expect(order).toStrictEqual([]);
+    await flush();
+    expect(order).toStrictEqual(["empty", "write:dir/a.md"]);
+  });
+
+  test("a run that is never flushed leaves the target untouched", async () => {
+    expect.assertions(2);
+    const { target } = makeTarget();
+    const { adapter } = createStagingAdapter(target);
+
+    await adapter.ensureDir!("dir", { forceEmpty: true });
+    await adapter.writeFile("dir/a.md", "a");
+
+    expect(target.ensureDir).not.toHaveBeenCalledWith("dir", {
+      forceEmpty: true,
+    });
+    expect(target.writeFile).not.toHaveBeenCalled();
   });
 
   test("ensureDir is absent when the target has none", () => {
