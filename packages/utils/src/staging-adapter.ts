@@ -1,0 +1,127 @@
+/**
+ * Output adapter that stages writes in memory before they reach the real target.
+ *
+ * @packageDocumentation
+ */
+
+import type { OutputAdapter } from "@graphql-markdown/types";
+
+/**
+ * Options for {@link createStagingAdapter}.
+ */
+export interface StagingAdapterOptions {
+  /** Paths written by an earlier run. Reads of these paths see nothing until rewritten in this run. */
+  previousPaths?: ReadonlySet<string>;
+}
+
+/**
+ * Outcome of {@link StagingResult.flush}.
+ */
+export interface FlushResult {
+  /** Paths written to the target because their content changed or was new. */
+  written: string[];
+  /** Paths whose content already matched the target. */
+  unchanged: string[];
+  /** Paths from the previous run, not written in this one, removed from the target. */
+  removed: string[];
+  /** Paths that should have been removed, but the target has no `removeFile`. */
+  stale: string[];
+}
+
+/**
+ * Result of {@link createStagingAdapter}.
+ */
+export interface StagingResult {
+  /** Adapter to hand to the generator. Writes are kept in memory. */
+  adapter: OutputAdapter;
+  /**
+   * Applies the staged pages to the target. The adapter never calls it by
+   * itself: the caller decides, and should do so only after a successful run.
+   */
+  flush: () => Promise<FlushResult>;
+  /** Paths written through the adapter in this run. */
+  writtenPaths: () => ReadonlySet<string>;
+}
+
+/**
+ * Wraps a target adapter so a run writes into memory first.
+ *
+ * Reads see this run's staged content; paths from `previousPaths` that were not
+ * rewritten yet read as missing (so merging formatters rebuild instead of
+ * merging stale entries); anything else is read from the target.
+ * Each call returns a new adapter identity.
+ *
+ * @param target - adapter receiving the content on flush.
+ * @param options - see {@link StagingAdapterOptions}.
+ */
+export const createStagingAdapter = (
+  target: OutputAdapter,
+  options: StagingAdapterOptions = {},
+): StagingResult => {
+  const previousPaths = options.previousPaths ?? new Set<string>();
+  const staged = new Map<string, string>();
+
+  const adapter: OutputAdapter = {
+    writeFile: async (filePath, content) => {
+      staged.set(filePath, content);
+      return Promise.resolve();
+    },
+    readFile: async (filePath) => {
+      const content = staged.get(filePath);
+      if (content !== undefined) {
+        return content;
+      }
+      if (previousPaths.has(filePath)) {
+        return undefined;
+      }
+      return target.readFile(filePath);
+    },
+  };
+
+  if (target.ensureDir) {
+    const ensureDir = target.ensureDir.bind(target);
+    adapter.ensureDir = async (dirPath, dirOptions): Promise<void> => {
+      await ensureDir(dirPath, dirOptions);
+    };
+  }
+
+  const flush = async (): Promise<FlushResult> => {
+    const result: FlushResult = {
+      written: [],
+      unchanged: [],
+      removed: [],
+      stale: [],
+    };
+
+    for (const [filePath, content] of staged) {
+      if ((await target.readFile(filePath)) === content) {
+        result.unchanged.push(filePath);
+        continue;
+      }
+      await target.writeFile(filePath, content);
+      result.written.push(filePath);
+    }
+
+    for (const filePath of previousPaths) {
+      if (staged.has(filePath)) {
+        continue;
+      }
+      if (target.removeFile) {
+        await target.removeFile(filePath);
+        result.removed.push(filePath);
+      } else {
+        result.stale.push(filePath);
+      }
+    }
+
+    return result;
+  };
+
+  return {
+    adapter,
+    flush,
+    writtenPaths: (): ReadonlySet<string> => {
+      return new Set(staged.keys());
+    },
+  };
+};
