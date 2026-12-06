@@ -83,7 +83,7 @@ Where the schema comes from and how its pages are addressed.
 
 ### `schema`
 
-The GraphQL schema location.
+The GraphQL schema location: a path, a glob pattern or a URL. In a GraphQL Config file, it can also be a list (see [configuration](/docs/reference/configuration#configuration-lifecycle)).
 
 | Setting  | CLI flag                | Default            |
 | -------- | ----------------------- | ------------------ |

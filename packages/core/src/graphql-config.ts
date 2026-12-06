@@ -32,6 +32,7 @@ const GRAPHQL_CONFIG_MODULE: string = "graphql-config";
 interface GraphQLConfigModule {
   loadConfig: (options: Record<string, unknown>) => Promise<
     | {
+        filepath?: string;
         getProject: (id: string) => {
           extension: (name: string) => ExtensionProjectConfig;
         };
@@ -62,6 +63,24 @@ const EXTENSION_NAME = "graphql-markdown" as const;
 // Used only by unit tests for direct whitebox coverage; not part of the production public API.
 export const graphQLConfigExtension: GraphQLExtensionDeclaration = () => {
   return { name: EXTENSION_NAME } as const;
+};
+
+/**
+ * Resolved GraphQL Config file path per loaded configuration object.
+ * Kept out of the configuration itself so it never reaches generator options or telemetry.
+ */
+const configFilepaths = new WeakMap<object, string>();
+
+/**
+ * Returns the GraphQL Config file path a configuration returned by {@link loadConfiguration} was read from.
+ *
+ * @param config - The configuration returned by `loadConfiguration`.
+ * @returns The resolved file path, or `undefined` when unknown.
+ */
+export const getConfigFilepath = (
+  config: Maybe<Readonly<ExtensionProjectConfig>>,
+): string | undefined => {
+  return config ? configFilepaths.get(config) : undefined;
 };
 
 /**
@@ -127,6 +146,15 @@ export const setLoaderOptions = (
     }
   }
   return loaders;
+};
+
+const warnIgnoredPointers = (count: number): void => {
+  if (count > 1) {
+    log(
+      `Only the first schema pointer is used; ${count - 1} more ${count - 1 === 1 ? "was" : "were"} ignored.`,
+      "warn",
+    );
+  }
 };
 
 /**
@@ -209,8 +237,10 @@ export const loadConfiguration = async (
         projectConfig.schema = entries as string[];
       } else if (isSchemaString(schema)) {
         projectConfig.schema = schema;
+        warnIgnoredPointers(entries.length);
       } else if (isSchemaObject(schema)) {
         projectConfig.schema = Object.keys(schema)[0];
+        warnIgnoredPointers(entries.length);
 
         if (projectConfig.loaders) {
           projectConfig.loaders = setLoaderOptions(
@@ -219,6 +249,10 @@ export const loadConfiguration = async (
           );
         }
       }
+    }
+
+    if (config.filepath) {
+      configFilepaths.set(projectConfig, config.filepath);
     }
 
     return projectConfig;
