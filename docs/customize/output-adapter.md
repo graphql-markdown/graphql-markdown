@@ -177,7 +177,7 @@ Calling `generateDocFromSchema` more than once in one process, such as in a watc
 
 To avoid this, construct a new adapter object per run. If the adapter holds an expensive client, keep the client in a shared scope and return a fresh wrapper around it.
 
-With the default filesystem output, the built-in adapter is a single shared instance. Repeated runs in one process therefore share this state, and you cannot give each run its own.
+With the default filesystem output, the built-in adapter is a single shared instance, so repeated runs in one process share this state. To give each run its own, pass a fresh copy of it: `outputAdapter: { ...fsOutputAdapter }` (from `@graphql-markdown/utils/fs`).
 
 ### Deleted types stay in merged navigation files
 
