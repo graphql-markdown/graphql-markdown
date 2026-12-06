@@ -11,11 +11,13 @@ keywords:
 
 # Output adapter
 
-By default every generated page is written to the local filesystem, under [`rootPath`](/docs/reference/settings#rootpath)/[`baseURL`](/docs/reference/settings#baseurl). The [`outputAdapter`](/docs/reference/settings#outputadapter) setting replaces that destination with one of your own.
+By default, GraphQL-Markdown writes every generated page to the local filesystem, under [`rootPath`](/docs/reference/settings#rootpath)/[`baseURL`](/docs/reference/settings#baseurl). The [`outputAdapter`](/docs/reference/settings#outputadapter) setting replaces that destination with one of your own.
 
-This page covers what the renderer expects from an adapter. For worked examples, see [Output adapter](/docs/customize/output-adapter). For the setting itself, see [`outputAdapter`](/docs/reference/settings#outputadapter).
+This page covers what the renderer expects from an adapter. For worked examples, see [Output adapter recipes](/docs/customize/output-adapter). For the setting itself, see [`outputAdapter`](/docs/reference/settings#outputadapter).
 
 ## The contract
+
+An adapter is an object with this shape:
 
 ```ts
 interface OutputAdapter {
@@ -28,7 +30,7 @@ interface OutputAdapter {
 }
 ```
 
-`writeFile` and `readFile` are required. `ensureDir` is optional, so a destination with no directory concept can leave it out — but read [Deleted types](#deleted-types) before you do.
+`writeFile` and `readFile` are required. `ensureDir` is optional, so a destination with no directory concept can leave it out. Read [Deleted types](#deleted-types) before you do.
 
 ## When each method is called
 
@@ -38,19 +40,21 @@ interface OutputAdapter {
 | `writeFile` | once per type page, once for the homepage, plus any navigation file the preset maintains (`_category_.yml`, `_index.md`, `toc.yml`, `SUMMARY.md`) |
 | `readFile`  | once per page for the DocFX, mdBook and MkDocs presets, once per category for Docusaurus, and once per navigation file a preset maintains         |
 
-An adapter is used for the whole run: there is no per-page opt-out.
+An adapter serves the whole run. There is no per-page opt-out.
 
 ## Paths are keys
 
-The paths handed to an adapter are the ones the filesystem writer would use. Two properties matter if you map them onto something that is not a filesystem:
+An adapter receives the paths the filesystem writer would use. Two properties matter if you map them onto something other than a filesystem.
 
-**They are relative to the working directory**, not absolute, unless [`rootPath`](/docs/reference/settings#rootpath) is itself absolute. With the default `rootPath: "./docs"` and `baseURL: "schema"`, a page arrives as `docs/schema/types/objects/book.md`. Key off them directly, or make them relative to `outputDir` — do not assume a leading `/`.
+**They are relative to the working directory**, not absolute, unless [`rootPath`](/docs/reference/settings#rootpath) is itself absolute. With the default `rootPath: "./docs"` and `baseURL: "schema"`, a page arrives as `docs/schema/types/objects/book.md`. Key off them directly, or make them relative to `outputDir`. Do not assume a leading `/`.
 
-Because they are relative, a key derived from them depends on the working directory the generator was started from. Resolve both sides before comparing them, and the two forms can no longer be mixed — a relative `rootPath` against an absolute path yields a key that climbs out of the tree with `..`.
+A key derived from a relative path depends on the working directory the generator started from. Resolve both sides before comparing them. Mixing the two forms, such as a relative `rootPath` against an absolute path, yields a key that climbs out of the tree with `..`.
 
 **One path sits outside the output directory.** mdBook requires `SUMMARY.md` one level above the generated pages, so an adapter computing keys with `path.relative(outputDir, filePath)` gets a leading `..` for that one file, which many object stores reject.
 
-Do not strip the `..`: that moves `SUMMARY.md` in among the pages, and the links it holds — `schema/index.md` and the like — then resolve one level too deep. Key off [`rootPath`](/docs/reference/settings#rootpath) instead, which keeps every path inside the tree and preserves the layout:
+Do not strip the `..`. That moves `SUMMARY.md` in among the pages, and its links, such as `schema/index.md`, then resolve one level too deep. Key off [`rootPath`](/docs/reference/settings#rootpath) instead. It keeps every path inside the tree and preserves the layout.
+
+This helper computes such a key:
 
 ```js
 const toKey = (location) =>
@@ -59,6 +63,8 @@ const toKey = (location) =>
     .split(path.sep)
     .join("/");
 ```
+
+With the default settings, the keys are:
 
 | Written                             | Key                            |
 | ----------------------------------- | ------------------------------ |
@@ -72,23 +78,23 @@ Use forward slashes in keys regardless of the OS that generated them, so the sam
 
 Some presets post-process what they just wrote: DocFX rewrites `uid` values and builds `toc.yml`, mdBook and MkDocs rewrite internal links to relative paths, and Docusaurus checks whether a `_category_.yml` already exists before replacing it.
 
-That is what `readFile` is for. It returns `undefined` when there is nothing at the path — a normal answer, not a failure.
+`readFile` serves that purpose. It returns `undefined` when there is nothing at the path. That is a normal answer, not a failure.
 
-A destination that genuinely cannot serve back what it wrote may return `undefined` always, but then:
+A destination that cannot serve back what it wrote may always return `undefined`. The consequences:
 
 - DocFX, mdBook and MkDocs cannot rewrite internal links, which stay as absolute paths, and DocFX produces no `toc.yml`
 - Docusaurus regenerates `_category_.yml` on every run, discarding edits made to it by hand
 
 Starlight, Fumadocs, Vocs, Hugo and HonKit never read back their output, so a write-only destination costs them nothing.
 
-The first page that cannot be read back is reported once for that adapter, rather than once per page, so a broken destination is visible without burying the run in identical errors.
+GraphQL-Markdown reports the first page that cannot be read back once per adapter, not once per page. A broken destination stays visible without burying the run in identical errors.
 
 ## Deleted types
 
-`ensureDir` receives `{ forceEmpty: true }` when [`force`](/docs/reference/settings#force) is set, which is how a run clears out what a previous one left behind. Omit `ensureDir` and `force` has nothing to act on: pages for types deleted from the schema stay in the destination forever.
+`ensureDir` receives `{ forceEmpty: true }` when [`force`](/docs/reference/settings#force) is set, which is how a run clears out what a previous one left behind. Without `ensureDir`, `force` has nothing to act on, and pages for types deleted from the schema stay in the destination forever.
 
-A destination with no directories still usually wants `ensureDir` for exactly that reason — deleting by key prefix is the natural equivalent, as in the [Cloudflare R2 adapter](/docs/customize/output-adapter#a-cloudflare-r2-adapter). Leave it out only when the destination is disposable or pruned elsewhere.
+A destination with no directories usually still wants `ensureDir` for that reason. Deleting by key prefix is the natural equivalent, as in the [Cloudflare R2 adapter](/docs/customize/output-adapter#a-cloudflare-r2-adapter). Leave it out only when the destination is disposable or pruned elsewhere.
 
 ## Formatting
 
-Content arrives already formatted, so an adapter never handles [`pretty`](/docs/reference/settings#pretty) itself. Prettifying happens before the adapter is called, so every destination receives identical bytes.
+Content arrives already formatted, so an adapter never handles [`pretty`](/docs/reference/settings#pretty). Prettifying happens before the adapter is called, so every destination receives identical bytes.

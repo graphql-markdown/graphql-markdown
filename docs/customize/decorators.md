@@ -14,15 +14,15 @@ keywords:
 
 # Decorators
 
-See the [decorators reference](/docs/reference/decorators) for the options, the helpers and how `position` works.
+Use decorators to add custom sections, badges, or description text to the generated pages. For the options, the helpers and how `position` works, see the [decorators reference](/docs/reference/decorators).
 
-Use decorators to add custom sections, badges, or description text to the generated pages. A decorator selects **nodes** in the schema (a type, field, or argument the printer is about to render) with a **predicate**, which defaults to every node.
+A decorator selects **nodes** in the schema with a **predicate**. A node is a type, field, or argument the printer is about to render, and the predicate defaults to every node.
 
-Values come from a **resolve** callback (default: none) and are rendered by a **render** callback you provide. A decorator with a `title` becomes its own top-level section of the type page. One without a `title` renders bare content into a named slot instead, such as a badge next to the heading or a line appended to the description.
+Values come from a **resolve** callback (default: none). A **render** callback you provide turns them into content. A decorator with a `title` becomes its own top-level section of the type page. One without a `title` renders bare content into a named slot instead, such as a badge next to the heading or a line appended to the description.
 
 ## Usage
 
-This walkthrough shows the most common case, a decorator driven by a directive; a directive is not required — see [response type for operations](#response-type-for-operations) below for one driven entirely by the schema's own shape instead.
+This walkthrough shows the most common case: a decorator driven by a directive. A directive is not required. For a decorator driven by the schema's own shape, see [response type for operations](#response-type-for-operations).
 
 **1. Declare a directive in the schema**
 
@@ -194,7 +194,9 @@ This mirrors the [`afterPrintCode` hook recipe](/docs/customize/hooks#display-re
 
 ## Migrating from `customDirective`
 
-From release [1.44.0](https://github.com/graphql-markdown/graphql-markdown/releases/tag/1.44.0) of GraphQL-Markdown, the `customDirective` setting has been removed in favor of `decorators`; both flow through the same rendering pipeline, but `decorators` selects nodes with any predicate, not only a directive's presence, and lets a decorator target any section position or slot rather than only a description line, a tag, or the built-in "Directives" section.
+Release [1.44.0](https://github.com/graphql-markdown/graphql-markdown/releases/tag/1.44.0) removed the `customDirective` setting in favor of `decorators`. Both use the same rendering pipeline. A decorator can select nodes with any predicate, not only a directive's presence. It can also target any section position or slot, not only a description line, a tag, or the built-in "Directives" section.
+
+This diff converts a `customDirective` entry to two decorators:
 
 ```diff
 - customDirective: {

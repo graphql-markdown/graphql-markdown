@@ -10,11 +10,11 @@ keywords:
 
 # Custom formatter
 
-Use a custom formatter module for frameworks without a preset, or to change how a preset renders pages. It exports the formatter functions below and falls back to the defaults for the rest.
+Use a custom formatter module for a framework without a preset, or to change how a preset renders pages. The module exports the formatter functions below. The defaults cover the rest.
 
 ## MDX module contract
 
-A custom MDX module can export individual formatter functions:
+A custom MDX module can export any of these formatter functions:
 
 | Export                     | Type                                                              | Description                                                                                                                                     |
 | -------------------------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -36,11 +36,13 @@ Optional exports:
 | `mdxDeclaration` | `string` | Import statements prepended to generated files |
 | `mdxExtension`   | `string` | Custom file extension (defaults to `.mdx`)     |
 
-You only need to export the formatter functions your framework requires. Any missing functions use the default HTML-like implementation.
+Export only the functions your framework needs. Missing functions use the default HTML-like implementation.
 
 ## `formatMDXDetails` contract
 
-The string returned by `formatMDXDetails` **must** contain a single `\r` (carriage return) character as a delimiter between the opening and closing parts. The printer splits on `"\r"` to wrap content, so reserve `\r` only for that separator and use `\n` for line breaks.
+The string returned by `formatMDXDetails` **must** contain a single `\r` (carriage return) as a delimiter between the opening and closing parts. The printer splits on `"\r"` to wrap content. Use `\r` only for that separator and `\n` for line breaks.
+
+The first example below is correct. The other two break the contract.
 
 ```js
 // ✅ correct — use \n for line breaks and a single standalone \r as the delimiter
@@ -58,7 +60,7 @@ export const formatMDXDetails = ({ dataOpen }) =>
 
 ## Extending a preset
 
-To customize a preset, spread its exports and override specific formatters:
+To customize a preset, spread its exports and override the formatters you want to change:
 
 ```js
 // src/modules/custom-mdx.cjs
@@ -79,4 +81,6 @@ Formatter functions you export override the ones built by the preset's `createMD
 
 ## Lifecycle hooks
 
-Custom MDX modules can also export lifecycle hooks to customize the generation process. See the [hooks reference](/docs/reference/hooks#available-hooks) for the full list and [Hooks recipes](/docs/customize/hooks) for examples. See [Link entities in deprecation reasons](/docs/customize/hooks#link-entities-in-deprecation-reasons) for an example combining a formatter override with a hook.
+A custom MDX module can also export lifecycle hooks. The [hooks reference](/docs/reference/hooks#available-hooks) lists them, and [Hooks recipes](/docs/customize/hooks) shows examples.
+
+For a formatter override combined with a hook, see [Link entities in deprecation reasons](/docs/customize/hooks#link-entities-in-deprecation-reasons).

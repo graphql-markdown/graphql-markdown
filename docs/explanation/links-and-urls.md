@@ -44,7 +44,7 @@ Some formatters make a choice for their framework:
 - HonKit links use the `.html` extension.
 - mdBook and MkDocs rewrite their internal links to relative paths after writing the files.
 
-That last step reads the files back. With an [output adapter](/docs/customize/output-adapter#reading-back) that can't serve them back, those links stay absolute.
+That last step reads the files back. With an [output adapter](/docs/reference/output-adapter#reading-back) that can't serve them back, those links stay absolute.
 
 For the other frameworks, see the [formatter list](/docs/guides/other-frameworks#supported-formatters) and the README of each preset.
 

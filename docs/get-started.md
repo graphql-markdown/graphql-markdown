@@ -20,19 +20,23 @@ import TabItem from "@theme/TabItem";
 
 New here? Follow the [tutorial](/docs/tutorial).
 
-The fastest way to start is the [`create-graphql-markdown-docs`](https://github.com/graphql-markdown/graphql-markdown/tree/main/packages/create-graphql-markdown-docs) scaffolder, which creates a ready-to-run Nuxt or Docusaurus site, or [adds GraphQL-Markdown to an existing site](#add-to-an-existing-site). Or try it right away with one of our [demos](/docs/try-it).
+The fastest way to start is the [`create-graphql-markdown-docs`](https://github.com/graphql-markdown/graphql-markdown/tree/main/packages/create-graphql-markdown-docs) scaffolder. It creates a ready-to-run Nuxt or Docusaurus site, or [adds GraphQL-Markdown to an existing site](#add-to-an-existing-site).
+
+To see the output first, try one of the [demos](/docs/try-it).
 
 ## Create a new site
 
 ### Requirements
 
-Node.js version [22.18](https://nodejs.org/en/download/) or above (which can be checked by running `node -v`) is required.
+You need Node.js [22.18](https://nodejs.org/en/download/) or above. Check your version with `node -v`.
 
-You can use `npm`, `yarn`, `pnpm` or `bun` as your package manager. Command examples have a tab for each package manager; pick yours once and every page follows. To manage several Node.js versions on one machine, use [nvm](https://github.com/nvm-sh/nvm).
+Use `npm`, `yarn`, `pnpm` or `bun` as your package manager. Command examples have a tab for each one. Pick yours once and every page follows.
+
+To manage several Node.js versions on one machine, use [nvm](https://github.com/nvm-sh/nvm).
 
 ### Run the scaffolder
 
-You can type these commands into Command Prompt, Powershell, Terminal, or any other integrated terminal of your code editor.
+Run these commands in any terminal, including the one in your code editor.
 
 <Tabs groupId="package-manager" queryString>
 <TabItem value="npm" label="npm" default>
@@ -98,7 +102,7 @@ bun create graphql-markdown-docs my-docs
 </TabItem>
 </Tabs>
 
-With npm, flags follow a `--` separator so that npm forwards them to the CLI; the other package managers pass them directly:
+Flags choose options without a prompt. With npm, put them after a `--` separator so npm forwards them to the CLI. The other package managers pass them directly:
 
 <Tabs groupId="package-manager" queryString>
 <TabItem value="npm" label="npm" default>
@@ -150,7 +154,9 @@ See [Nuxt Theme](/docs/guides/nuxt) for what the Nuxt layer provides.
 
 ### Use your own schema
 
-A schema loader is required to load your GraphQL schema. Without `--schema`, the site uses a bundled example schema. Pass `--schema <path-or-url>` (or answer the prompt) to use your own: the CLI picks the matching [graphql-tools loader](https://github.com/ardatan/graphql-tools/tree/master/packages/loaders), adds it as a dependency, and writes it into the site configuration (`.graphqlrc` for Docusaurus, `generate-docs.ts` for Nuxt).
+Without `--schema`, the site uses a bundled example schema. Pass `--schema <path-or-url>`, or answer the prompt, to use your own.
+
+The CLI picks the matching [graphql-tools loader](https://github.com/ardatan/graphql-tools/tree/master/packages/loaders), adds it as a dependency, and writes it into the site configuration. That file is `.graphqlrc` for Docusaurus and `generate-docs.ts` for Nuxt.
 
 | Schema source                      | Example                                        | Loader added                      |
 | ---------------------------------- | ---------------------------------------------- | --------------------------------- |
@@ -161,9 +167,9 @@ A schema loader is required to load your GraphQL schema. Without `--schema`, the
 | Git-hosted file                    | `git:branch:path/schema.graphql`               | `@graphql-tools/git-loader`       |
 | GitHub-hosted file                 | `github:owner/repo#branch:path/schema.graphql` | `@graphql-tools/github-loader`    |
 
-`github:` sources call the GitHub API and need a token: set the `GITHUB_TOKEN` environment variable before generating the docs (the scaffolded config reads it).
+`github:` sources call the GitHub API and need a token. Set the `GITHUB_TOKEN` environment variable before generating the docs. The scaffolded config reads it.
 
-A local SDL/JSON file is copied into the scaffolded project's `schema/` directory; a remote source is referenced as-is. Local code-first schemas are referenced in place rather than copied, so their imports keep working.
+The scaffolder copies a local SDL or JSON file into the project's `schema/` directory. It references a remote source as-is. It references local code-first schemas in place, so their imports keep working.
 
 See [schema loading](/docs/guides/schema-loading) for other loaders and configuration options.
 
@@ -251,7 +257,7 @@ bun run start
 
 If you skipped the install step, install the dependencies first (`npm install`, `pnpm install`, `yarn` or `bun install`).
 
-The `doc` script is a shortcut in the scaffolded site for `docusaurus graphql-to-doc`. The `start` script builds your website locally and serves it through a development server, ready for you to view at [http://localhost:3000/](http://localhost:3000/).
+The `doc` script is a shortcut for `docusaurus graphql-to-doc`. The `start` script builds your site locally and serves it at [http://localhost:3000/](http://localhost:3000/).
 
 ### Non-interactive usage (CI)
 
@@ -312,7 +318,9 @@ Run the scaffolder inside your existing project. When the folder already holds a
 
 Coming from SpectaQL or Magidoc? See [Migrate from another GraphQL docs generator](/docs/guides/migrate).
 
-It detects your framework from `package.json` (or asks you), then asks for your schema (a path, glob or URL) and the output folder for the generated docs. It writes a `.graphqlrc` file and a `gqlmd` script, and prints the one step left for your framework, such as adding a sidebar or navigation entry.
+The scaffolder detects your framework from `package.json`, or asks you. It then asks for your schema (a path, glob or URL) and the output folder for the generated docs.
+
+It writes a `.graphqlrc` file and a `gqlmd` script. It prints the one step left for your framework, such as adding a sidebar or navigation entry.
 
 <Tabs groupId="package-manager" queryString>
 <TabItem value="npm" label="npm" default>
@@ -464,7 +472,11 @@ For Hugo, MkDocs, DocFX, mdBook and other formatter-based setups, see [Other fra
 
 ## Use the API
 
-To generate the documentation from your own script instead of the CLI or a framework plugin, call `@graphql-markdown/core` directly. `buildConfig` takes the same [settings](/docs/reference/settings) as the configuration file and fills in the defaults; `generateDocFromSchema` loads the schema and writes the pages. The `loaders` option is required: it names the [schema loader](/docs/guides/schema-loading) used to read the schema.
+To generate the documentation from your own script, call `@graphql-markdown/core` directly instead of the CLI or a framework plugin.
+
+`buildConfig` takes the same [settings](/docs/reference/settings) as the configuration file and fills in the defaults. `generateDocFromSchema` loads the schema and writes the pages. The `loaders` option is required. It names the [schema loader](/docs/guides/schema-loading) that reads the schema.
+
+Install the core package, `graphql`, and a loader:
 
 <Tabs groupId="package-manager" queryString>
 <TabItem value="npm" label="npm" default>
@@ -497,6 +509,8 @@ bun add @graphql-markdown/core graphql @graphql-tools/graphql-file-loader
 </TabItem>
 </Tabs>
 
+Then write a script that builds the configuration and generates the pages:
+
 ```ts title="generate-docs.ts"
 import { buildConfig, generateDocFromSchema } from "@graphql-markdown/core";
 
@@ -514,14 +528,14 @@ await generateDocFromSchema(config);
 
 Run it with any TypeScript-aware runtime, for example `node generate-docs.ts` (Node.js 22.18 or above), `bun generate-docs.ts` or `deno run -A generate-docs.ts`.
 
-`buildConfig` also reads a [GraphQL Config](/docs/reference/configuration#graphql-config) file when `graphql-config` is installed, and merges it with the options passed in code. Without it, the options in code are all that is needed.
+When `graphql-config` is installed, `buildConfig` also reads a [GraphQL Config](/docs/reference/configuration#graphql-config) file and merges it with the options passed in code. Without it, the options in code are enough.
 
 ## Install from JSR
 
-The GraphQL-Markdown libraries are also published on [JSR](https://jsr.io/@graphql-markdown) for Deno, Node.js and Bun. See [JSR](/docs/reference/jsr) for installation, the supported GraphQL.js version and optional features.
+The GraphQL-Markdown libraries are also on [JSR](https://jsr.io/@graphql-markdown) for Deno, Node.js and Bun. For installation, the supported GraphQL.js version and optional features, see [JSR](/docs/reference/jsr).
 
 ## Regenerate the documentation
 
 In a Docusaurus site, see [Docusaurus recipes](/docs/guides/docusaurus#regenerate-the-documentation) for the build/regenerate commands.
 
-In a Nuxt site, generation runs automatically on `npm run dev`, `npm run generate` and `npm run build` through the layer's own module, so there is no separate command.
+In a Nuxt site, the layer's own module runs generation automatically on `npm run dev`, `npm run generate` and `npm run build`. There is no separate command.

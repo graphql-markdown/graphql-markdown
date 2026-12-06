@@ -15,7 +15,9 @@ GraphQL-Markdown reads its settings from a GraphQL Config file, from framework o
 
 ## GraphQL Config
 
-GraphQL Config is the recommended way to configure GraphQL-Markdown across all frameworks. Use a [GraphQL Config](https://the-guild.dev/graphql/config/docs/user/usage) file (multiple formats supported) to configure GraphQL-Markdown:
+[GraphQL Config](https://the-guild.dev/graphql/config/docs/user/usage) is the recommended way to configure GraphQL-Markdown on every framework. It supports several file formats.
+
+This `.graphqlrc` file sets a remote schema, the Hugo formatter, and loader options:
 
 ```yaml title=".graphqlrc"
 schema: "https://graphql.anilist.co/"
@@ -40,7 +42,7 @@ For Docusaurus plugin options and site settings, see the [Docusaurus guide](/doc
 
 ## Configuration lifecycle
 
-GraphQL-Markdown processes configuration sources in the following priority order (later sources override earlier ones):
+GraphQL-Markdown reads these sources in order. Later sources override earlier ones:
 
 1. **Default configuration**: Built-in default settings
 2. **GraphQL Config file** (`.graphqlrc`): Framework-agnostic project settings

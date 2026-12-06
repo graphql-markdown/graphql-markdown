@@ -11,11 +11,13 @@ keywords:
 
 # Hooks
 
-Hooks run your code at fixed points of the generation. A formatter module exports them by name. This page lists what each hook does and when it runs. For the event types and signatures, see the [events API](/api/category/events). For worked examples, see [Hooks recipes](/docs/customize/hooks).
+Hooks run your code at fixed points of the generation. A formatter module exports them by name. This page lists each hook and when it runs.
+
+For event types and signatures, see the [events API](/api/category/events). For worked examples, see [Hooks recipes](/docs/customize/hooks).
 
 ## Available hooks
 
-GraphQL-Markdown provides lifecycle hooks for customizing the documentation generation process. They fall into generation hooks, a page transform, and printer hooks.
+The hooks fall into three groups: generation hooks, a page transform, and printer hooks.
 
 ## Generation hooks
 
@@ -38,7 +40,9 @@ GraphQL-Markdown provides lifecycle hooks for customizing the documentation gene
 
 ## Page transform
 
-A formatter can also export `transformRenderedPage`. It is not an event hook: it rewrites a page in memory, so no hook has to read the page back and write it a second time.
+A formatter can also export `transformRenderedPage`. It is not an event hook. It rewrites a page in memory, so no hook has to read the page back and write it a second time.
+
+The function has this signature:
 
 ```ts
 type TransformRenderedPageHook = (
@@ -62,7 +66,7 @@ type TransformRenderedPageHook = (
 | `context.linkRoot`      | Root for documentation links, when configured               |
 | `context.knownDocPaths` | Slugs of the pages rendered so far                          |
 
-It runs on each type and operation page after prettifying and before the single write, and returns the final content of the page. It does not run on the homepage.
+It runs on each type and operation page, after prettifying and before the single write. It returns the final content of the page. It does not run on the homepage.
 
 ## Printer hooks
 
@@ -76,7 +80,7 @@ It runs on each type and operation page after prettifying and before the single 
 
 All hooks receive an `event` object with a `data` property containing context-specific information. Printer hooks also have an `output` property that can be modified.
 
-For `beforeComposePageTypeHook`, `event.output` is the ordered list of section keys to render, and `event.data.sections` is the section content map.
+In `beforeComposePageTypeHook`, `event.output` is the ordered list of section keys to render, and `event.data.sections` is the section content map.
 
 ## Call order
 

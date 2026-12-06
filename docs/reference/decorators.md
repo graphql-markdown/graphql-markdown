@@ -16,11 +16,15 @@ import TabItem from "@theme/TabItem";
 
 # Decorators
 
-A decorator selects **nodes** in the schema with a **predicate**, produces values with **resolve**, and renders them with **render**. **Position** says where the result goes. This page describes how each option behaves and which helpers exist. For a walkthrough and examples, see [Decorators](/docs/customize/decorators). For the setting itself, see [`decorators`](/docs/reference/settings#decorators). For signatures, see the [API reference](/api).
+A decorator selects **nodes** in the schema with a **predicate**, produces values with **resolve**, and renders them with **render**. **Position** says where the result goes.
+
+This page describes how each option behaves and which helpers exist. For a walkthrough, see [Decorators](/docs/customize/decorators). For the setting, see [`decorators`](/docs/reference/settings#decorators). For signatures, see the [API reference](/api).
 
 ## Options
 
-The key is a free-form, unique id — it does not need to name a schema directive, and does not become the section heading (set `title` for that). It must not be one of the built-in section names (see [Position](#position)).
+Each decorator has a key. The key is a free-form, unique id. It need not name a schema directive, and it does not become the section heading (set `title` for that). It must not be a built-in section name (see [Position](#position)).
+
+The decorator accepts these options:
 
 | Option      | Required | Description                                                                                                                                      |
 | ----------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -157,9 +161,9 @@ Use [`beforeComposePageTypeHook`](/docs/reference/hooks) when the placement has 
 
 ## Helpers
 
-The packages `@graphql-markdown/helpers` and `@graphql-markdown/graphql` provide a few helper functions to quickly start.
+The packages `@graphql-markdown/helpers` and `@graphql-markdown/graphql` provide helper functions to get started quickly.
 
-`@graphql-markdown/helpers` is an optional peer dependency, and it needs to be installed before using it.
+`@graphql-markdown/helpers` is an optional peer dependency. Install it before use:
 
 <Tabs groupId="package-manager" queryString>
 <TabItem value="npm" label="npm" default>

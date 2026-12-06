@@ -11,7 +11,7 @@ keywords:
 
 # How it works
 
-GraphQL-Markdown reads your schema, parses every type and operation, and writes one MDX file per type category — ready to publish with Docusaurus or any MDX framework.
+GraphQL-Markdown reads your schema and writes one MDX file per type and operation. Publish the files with Docusaurus or any MDX framework.
 
 ## Pipeline
 
@@ -19,7 +19,7 @@ GraphQL-Markdown reads your schema, parses every type and operation, and writes 
 
 ### Input
 
-Given this schema:
+The input is a GraphQL schema like this one:
 
 ```graphql
 type User {
@@ -51,7 +51,7 @@ type Query {
 
 ### Output
 
-GraphQL-Markdown generates a file per type category. For example, `objects/user.mdx`:
+GraphQL-Markdown writes one file per type or operation. For example, it writes this `objects/user.mdx` for the `User` type:
 
 ```mdx
 ---
@@ -76,7 +76,7 @@ Object Type
 [`getUser`](/docs/graphql/queries/get-user)
 ```
 
-Notice the cross-link on `Post` and the back-reference under "Returned by" — these are generated automatically from the schema graph.
+The page links `Post` to its own page and lists `getUser` under "Returned by". GraphQL-Markdown builds both from the schema graph.
 
 ## What gets generated
 
@@ -95,7 +95,7 @@ Notice the cross-link on `Post` and the back-reference under "Returned by" — t
 
 ## Customization
 
-The pipeline has four extension points. They work at different levels, so the right one depends on what you want to change.
+The pipeline has four extension points. Each works at a different level, so pick the one that matches what you want to change.
 
 | Extension point                                  | Changes                                                | Reach for it when                                                          |
 | ------------------------------------------------ | ------------------------------------------------------ | -------------------------------------------------------------------------- |

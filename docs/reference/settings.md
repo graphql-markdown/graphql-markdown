@@ -14,9 +14,11 @@ import TabItem from "@theme/TabItem";
 
 # Settings
 
-Every setting is a plugin option in your config file, and most have a CLI flag that overrides it. Run the CLI with `npx docusaurus graphql-to-doc` (Docusaurus plugin) or `npx gqlmd graphql-to-doc` (standalone), and see [configuration](/docs/reference/configuration) for where the config lives.
+Every setting is a plugin option in your config file, and most have a CLI flag that overrides it. For where the config lives, see [configuration](/docs/reference/configuration).
 
-A setting that is not listed on this page is rejected with an error. The error names each unsupported setting and suggests the closest supported one for a likely typo. If you are upgrading from an earlier version, see [Upgrade to 1.44](/docs/guides/upgrade-1-44).
+The CLI runs as `npx docusaurus graphql-to-doc` (Docusaurus plugin) or `npx gqlmd graphql-to-doc` (standalone).
+
+The CLI rejects any setting not listed on this page. The error names each unsupported setting and suggests the closest supported one for a likely typo. If you are upgrading from an earlier version, see [Upgrade to 1.44](/docs/guides/upgrade-1-44).
 
 ## At a glance
 
@@ -73,7 +75,7 @@ Every flag below works with `npx docusaurus graphql-to-doc` (Docusaurus plugin) 
 | `--config`                  | [`--config`](#--config)                                  | Print resolved config (debug)                |
 | `--no-telemetry`            | [`telemetry`](#telemetry)                                | Disable anonymous usage telemetry            |
 
-`--formatter` is only registered when the CLI has a default formatter package, as `@graphql-markdown/docusaurus` does. The standalone `gqlmd` command doesn't expose it, so set `formatter` in your configuration file instead.
+The CLI registers `--formatter` only when it has a default formatter package, as `@graphql-markdown/docusaurus` does. The standalone `gqlmd` command doesn't expose it, so set `formatter` in your configuration file instead.
 
 ## Input
 
@@ -100,7 +102,7 @@ Each loader is a package name, an absolute path or file URL, or a path relative 
 ### `rootPath`
 
 The output root path for the generated documentation, relative to the current workspace.
-It works with [`baseURL`](#baseurl), and the final path will be `rootPath/baseURL`.
+It works with [`baseURL`](#baseurl). The final path is `rootPath/baseURL`.
 
 | Setting    | CLI flag                | Default  |
 | ---------- | ----------------------- | -------- |
@@ -108,7 +110,7 @@ It works with [`baseURL`](#baseurl), and the final path will be `rootPath/baseUR
 
 ### `baseURL`
 
-The base URL used by Docusaurus. It will also be used as the folder name under [`rootPath`](#rootpath) for the generated documentation.
+The base URL used by Docusaurus. It is also the folder name under [`rootPath`](#rootpath) for the generated documentation.
 
 | Setting   | CLI flag               | Default  |
 | --------- | ---------------------- | -------- |

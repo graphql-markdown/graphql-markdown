@@ -11,13 +11,13 @@ keywords:
 
 # Output adapter
 
-By default every generated page is written to the local filesystem, under [`rootPath`](/docs/reference/settings#rootpath)/[`baseURL`](/docs/reference/settings#baseurl). The [`outputAdapter`](/docs/reference/settings#outputadapter) setting replaces that destination with one of your own — an object store, a headless CMS, a database, an in-memory map in a test — without forking the renderer.
+By default every generated page is written to the local filesystem, under [`rootPath`](/docs/reference/settings#rootpath)/[`baseURL`](/docs/reference/settings#baseurl). The [`outputAdapter`](/docs/reference/settings#outputadapter) setting replaces that destination with one of your own, without forking the renderer. The destination can be an object store, a headless CMS, a database, or an in-memory map in a test.
 
-This page shows two worked examples. For what the renderer expects from an adapter, see the [output adapter reference](/docs/reference/output-adapter). For the setting itself, see [`outputAdapter`](/docs/reference/settings#outputadapter) in the settings reference.
+This page shows two worked examples. For what the renderer expects from an adapter, see the [output adapter reference](/docs/reference/output-adapter). For the setting, see [`outputAdapter`](/docs/reference/settings#outputadapter) in the settings reference.
 
 ## An adapter for tests
 
-The smallest useful adapter keeps pages in memory, which makes generated output straightforward to assert against:
+The smallest useful adapter keeps pages in memory, so tests can assert against the generated output. This adapter stores each page in a `Map`:
 
 ```js
 const pages = new Map();
@@ -154,29 +154,29 @@ module.exports = {
 
 ## Limitations
 
-Two things are worth knowing before you rely on an adapter in an automated pipeline.
+Know these two limits before you rely on an adapter in an automated pipeline.
 
 ### A failed hook does not fail the process
 
-If a formatter's post-processing throws — an adapter rejecting the write of mdBook's `SUMMARY.md`, say — the error is logged and the run reports that the output is incomplete, but the process still exits `0`.
+If a formatter's post-processing throws, the error is logged and the run reports the output as incomplete. The process still exits `0`. An example is an adapter rejecting the write of mdBook's `SUMMARY.md`.
 
 Handler errors are collected rather than raised, so one failing hook does not abort a generation that otherwise succeeded.
 
-A pipeline that must not publish incomplete documentation should not treat a zero exit status as sufficient. Check the log for the incomplete-output line, or assert on what actually landed in the destination — for an object store, that the page count matches the number of types, and that any navigation file the preset needs is present.
+A pipeline that must not publish incomplete documentation cannot rely on a zero exit status. Check the log for the incomplete-output line, or assert on what landed in the destination. For an object store, check that the page count matches the number of types and that the navigation files the preset needs are present.
 
 ### State is kept per adapter instance, not per run
 
-Two pieces of bookkeeping live for as long as the adapter object does, rather than for the length of a run:
+Two pieces of bookkeeping live as long as the adapter object, not as long as a run:
 
 - DocFX records which directories it has already given an "Overview" entry, so the check runs once per directory rather than once per page.
 - The first page that cannot be read back is reported once, so a write-only destination does not repeat the same error for every page.
 
-Generating once per process — which is what the CLI and every framework plugin do — is unaffected.
+Generating once per process is unaffected. The CLI and every framework plugin work this way.
 
-Calling `generateDocFromSchema` repeatedly inside one process while passing the _same_ adapter object carries that state into the later runs. A second run over a directory cleared by [`force`](/docs/reference/settings#force) can leave its `toc.yml` without the "Overview" entry, and a destination that still cannot serve reads stays quiet after the first report.
+Calling `generateDocFromSchema` repeatedly in one process with the _same_ adapter object carries that state into later runs. A second run over a directory cleared by [`force`](/docs/reference/settings#force) can leave its `toc.yml` without the "Overview" entry, and a destination that still cannot serve reads stays quiet after the first report.
 
-Construct a new adapter object per run to avoid it. An adapter that holds an expensive client can keep the client in a shared scope and return a fresh wrapper object around it.
+To avoid this, construct a new adapter object per run. If the adapter holds an expensive client, keep the client in a shared scope and return a fresh wrapper around it.
 
 ## Generation still runs under Node
 
-`outputAdapter` changes where documentation is written, not what runs it. `@graphql-markdown/core` and its dependencies use Node built-ins, so generation happens under Node — in a build step or a CI job — and the adapter publishes the result to its destination.
+`outputAdapter` changes where documentation is written, not what runs it. `@graphql-markdown/core` and its dependencies use Node built-ins, so generation runs under Node, in a build step or a CI job. The adapter then publishes the result to its destination.
