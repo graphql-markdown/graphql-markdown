@@ -256,6 +256,10 @@ a.menu__link[href$="/docs/troubleshooting"]::before,
 a.menu__link[href$="/docs/reference/telemetry"]::before,
 a.menu__link[href*="/docs/guides/"]::before,
 a.menu__link[href*="/docs/customize/"]::before,
+a.menu__link[href$="/docs/reference/hooks"]::before,
+a.menu__link[href$="/docs/reference/decorators"]::before,
+a.menu__link[href$="/docs/reference/formatter"]::before,
+a.menu__link[href$="/docs/reference/output-adapter"]::before,
 a.menu__link[href$="/docs/reference/jsr"]::before,
 a.menu__link[href$="/api"]::before,
 .sidebar-guides > .menu__list-item-collapsible > .menu__link::before,
@@ -387,22 +391,25 @@ a.menu__link[href$="/docs/guides/upgrade-1-44"]::before {
   -webkit-mask-image: url("/img/docs/icons/upgrade.svg");
 }
 
-a.menu__link[href$="/docs/customize/decorators"]::before {
+a.menu__link[href$="/docs/customize/decorators"]::before,
+a.menu__link[href$="/docs/reference/decorators"]::before {
   mask-image: url("/img/docs/icons/decorators.svg");
   -webkit-mask-image: url("/img/docs/icons/decorators.svg");
 }
 
-a.menu__link[href$="/docs/customize/hooks"]::before {
+a.menu__link[href$="/docs/customize/hooks"]::before,
+a.menu__link[href$="/docs/reference/hooks"]::before {
   mask-image: url("/img/docs/icons/hooks.svg");
   -webkit-mask-image: url("/img/docs/icons/hooks.svg");
 }
 
-a.menu__link[href$="/docs/customize/custom-formatter"]::before {
+a.menu__link[href$="/docs/reference/formatter"]::before {
   mask-image: url("/img/docs/icons/custom-formatter.svg");
   -webkit-mask-image: url("/img/docs/icons/custom-formatter.svg");
 }
 
-a.menu__link[href$="/docs/customize/output-adapter"]::before {
+a.menu__link[href$="/docs/customize/output-adapter"]::before,
+a.menu__link[href$="/docs/reference/output-adapter"]::before {
   mask-image: url("/img/docs/icons/output-adapter.svg");
   -webkit-mask-image: url("/img/docs/icons/output-adapter.svg");
 }

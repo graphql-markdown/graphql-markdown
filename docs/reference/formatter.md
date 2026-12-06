@@ -1,5 +1,5 @@
 ---
-sidebar_position: 40
+sidebar_position: 34
 description: Write a custom MDX formatter module for any documentation framework, or extend a formatter preset. Covers the module contract, the formatMDXDetails delimiter, and lifecycle hooks.
 keywords:
   - custom MDX formatter
@@ -79,4 +79,4 @@ Formatter functions you export override the ones built by the preset's `createMD
 
 ## Lifecycle hooks
 
-Custom MDX modules can also export lifecycle hooks to customize the generation process. See [Hooks](/docs/customize/hooks#available-hooks) for the full reference and examples. See [Link entities in deprecation reasons](/docs/customize/hooks#link-entities-in-deprecation-reasons) for an example combining a formatter override with a hook.
+Custom MDX modules can also export lifecycle hooks to customize the generation process. See the [hooks reference](/docs/reference/hooks#available-hooks) for the full list and [Hooks recipes](/docs/customize/hooks) for examples. See [Link entities in deprecation reasons](/docs/customize/hooks#link-entities-in-deprecation-reasons) for an example combining a formatter override with a hook.

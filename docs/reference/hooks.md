@@ -1,0 +1,100 @@
+---
+sidebar_position: 30
+description: Reference for the GraphQL-Markdown lifecycle hooks. The list of generation and printer hooks, the order they are called in, and the page transform contract.
+keywords:
+  - GraphQL-Markdown hooks
+  - lifecycle events
+  - hook call order
+  - transformRenderedPage
+  - beforeComposePageTypeHook
+---
+
+# Hooks
+
+Hooks run your code at fixed points of the generation. A formatter module exports them by name. This page lists what each hook does and when it runs. For the event types and signatures, see the [events API](/api/category/events). For worked examples, see [Hooks recipes](/docs/customize/hooks).
+
+## Available hooks
+
+GraphQL-Markdown provides lifecycle hooks for customizing the documentation generation process. They fall into generation hooks, a page transform, and printer hooks.
+
+## Generation hooks
+
+| Hook                              | Description                                                                                                                                                                                              |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `afterConfigBuildHook`            | Called once after the final configuration is resolved, before schema loading — can inspect or override resolved options (except `formatter` and `loggerModule`, which are already applied by this point) |
+| `beforeLoadSchemaHook`            | Called before loading the GraphQL schema                                                                                                                                                                 |
+| `afterLoadSchemaHook`             | Called after loading the GraphQL schema                                                                                                                                                                  |
+| `beforeCheckDiffHook`             | Called before checking schema differences                                                                                                                                                                |
+| `afterCheckDiffHook`              | Called after checking schema differences                                                                                                                                                                 |
+| `beforeRenderRootTypesHook`       | Called before rendering root types                                                                                                                                                                       |
+| `afterRenderRootTypesHook`        | Called after rendering root types                                                                                                                                                                        |
+| `beforeRenderHomepageHook`        | Called before rendering the homepage                                                                                                                                                                     |
+| `afterRenderHomepageHook`         | Called after rendering the homepage                                                                                                                                                                      |
+| `beforeRenderTypeEntitiesHook`    | Called before rendering each type or operation page — receives the type in `event.data.type`; call `event.preventDefault()` to skip the page                                                             |
+| `afterRenderTypeEntitiesHook`     | Called after rendering type entities                                                                                                                                                                     |
+| `beforeGenerateIndexMetafileHook` | Called before generating index metafiles                                                                                                                                                                 |
+| `afterGenerateIndexMetafileHook`  | Called after generating index metafiles                                                                                                                                                                  |
+| `afterRenderFilesHook`            | Called once after all pages have been written — receives the full pages collection                                                                                                                       |
+
+## Page transform
+
+A formatter can also export `transformRenderedPage`. It is not an event hook: it rewrites a page in memory, so no hook has to read the page back and write it a second time.
+
+```ts
+type TransformRenderedPageHook = (
+  content: string,
+  context: {
+    filePath: string;
+    outputDir: string;
+    baseURL: string;
+    linkRoot?: string;
+    knownDocPaths?: ReadonlySet<string>;
+  },
+) => string;
+```
+
+| Argument                | Description                                                 |
+| ----------------------- | ----------------------------------------------------------- |
+| `content`               | The page, already prettified when the `pretty` option is on |
+| `context.filePath`      | Path the page is written to                                 |
+| `context.outputDir`     | Root output folder of the generated documentation           |
+| `context.baseURL`       | Base URL of the generated documentation                     |
+| `context.linkRoot`      | Root for documentation links, when configured               |
+| `context.knownDocPaths` | Slugs of the pages rendered so far                          |
+
+It runs on each type and operation page after prettifying and before the single write, and returns the final content of the page. It does not run on the homepage.
+
+## Printer hooks
+
+| Hook                        | Description                                                                             |
+| --------------------------- | --------------------------------------------------------------------------------------- |
+| `beforePrintCodeHook`       | Called before generating code blocks — can modify options or prevent default generation |
+| `afterPrintCodeHook`        | Called after generating code blocks — can modify the generated output                   |
+| `beforePrintTypeHook`       | Called before generating type documentation — can modify options or prevent default     |
+| `afterPrintTypeHook`        | Called after generating type documentation — can modify the generated output            |
+| `beforeComposePageTypeHook` | Called before composing type page sections — can reorder, remove, or inject sections    |
+
+All hooks receive an `event` object with a `data` property containing context-specific information. Printer hooks also have an `output` property that can be modified.
+
+For `beforeComposePageTypeHook`, `event.output` is the ordered list of section keys to render, and `event.data.sections` is the section content map.
+
+## Call order
+
+Generation hooks run in this order for each run. A `before` hook always runs before its matching `after` hook.
+
+1. `afterConfigBuildHook`, once, after the configuration is resolved.
+2. `beforeLoadSchemaHook`, then `afterLoadSchemaHook`.
+3. `beforeCheckDiffHook`, then `afterCheckDiffHook`.
+4. `beforeRenderRootTypesHook`, then `afterRenderRootTypesHook`.
+5. `beforeRenderHomepageHook`, then `afterRenderHomepageHook`.
+6. `beforeRenderTypeEntitiesHook`, then `afterRenderTypeEntitiesHook`.
+7. `beforeGenerateIndexMetafileHook`, then `afterGenerateIndexMetafileHook`.
+8. `afterRenderFilesHook`, once, after all pages are written.
+
+Printer hooks run while a page is rendered, inside step 6. For one type or operation page, `beforeComposePageTypeHook` runs first, then `beforePrintTypeHook` and `beforePrintCodeHook` with their `after` counterparts for each part of the page. The page transform then runs on the finished page, before it is written.
+
+## Semantics
+
+- **Events.** Every hook receives an `event` with a `data` property. Call `event.preventDefault()` in a `before` hook to skip the default action, for example to skip a page.
+- **Failures.** Handler errors are collected rather than raised. The error is logged and the run reports the output as incomplete, but the process still exits `0`.
+- **Overriding a preset.** To change a hook a preset already exports, spread the preset exports and override it (see [Extending a preset](/docs/reference/formatter#extending-a-preset)).

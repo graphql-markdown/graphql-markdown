@@ -49,7 +49,7 @@ module.exports = {
 npm install @graphql-markdown/formatters
 ```
 
-See [custom formatter](/docs/customize/custom-formatter) for the functions a formatter can override.
+See [custom formatter](/docs/reference/formatter) for the functions a formatter can override.
 
 ## GraphQL Config
 
@@ -169,7 +169,7 @@ formatter: local("./lib/page-link.cjs"),
 
 `COPIES_URL` is the full URL where the site serves your generated pages, for example `https://example.com/docs/schema`. Use an absolute URL with the origin: frameworks leave such links alone, whereas several of them rewrite or check links ending in `.md` as links to their own pages.
 
-See [hooks](/docs/customize/hooks) for the other hooks a formatter can export.
+See [hooks](/docs/reference/hooks) for the other hooks a formatter can export.
 
 ## Docusaurus
 

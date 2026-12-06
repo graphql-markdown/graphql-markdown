@@ -57,7 +57,7 @@ To see the output first, browse the [live demos](/docs/try-it) for each framewor
 ### Customize
 
 - [Configuration](/docs/reference/configuration): settings in GraphQL Config, Docusaurus plugin options, or CLI arguments.
-- [Custom formatter](/docs/customize/custom-formatter): render the MDX with your own components.
+- [Custom formatter](/docs/reference/formatter): render the MDX with your own components.
 - [Lifecycle hooks](/docs/customize/hooks): run your own code at each step of the generation, with hooks and events.
 - [Decorators](/docs/customize/decorators): add sections, badges, or text to any node of the schema.
 

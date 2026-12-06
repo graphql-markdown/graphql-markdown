@@ -201,7 +201,7 @@ Some frameworks have dedicated integration packages beyond the basic formatters:
 
 ## Custom formatter
 
-For frameworks not listed above, write your own formatter module. See [Custom formatter](/docs/customize/custom-formatter).
+For frameworks not listed above, write your own formatter module. See [Custom formatter](/docs/reference/formatter).
 
 Examples:
 
