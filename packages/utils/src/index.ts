@@ -8,6 +8,7 @@ export * from "./markdown.ts";
 export * from "./module.ts";
 export * from "./object.ts";
 export * from "./prettier.ts";
+export * from "./staging-adapter.ts";
 export * from "./string.ts";
 export * from "./url.ts";
 export * as pathUrl from "./url.ts";
