@@ -539,10 +539,8 @@ export interface CliOptions {
 export type Options = Omit<
   ConfigOptions,
   "groupByDirective" | "homepage" | "linkRoot" | "pretty" | "rootPath"
-> & {
-  /** Grouping directive, always parsed to the object form by `buildConfig` */
-  groupByDirective?: Maybe<GroupByDirectiveOptions>;
-} & Required<
+> &
+  Required<
     Pick<
       ConfigOptions,
       | "diffMethod"
@@ -576,6 +574,8 @@ export type Options = Omit<
   > & {
     /** @internal Telemetry decision made by buildConfig */
     telemetryContext?: { trigger?: TelemetryTrigger; option?: boolean };
+    /** Grouping directive, always parsed to the object form by `buildConfig` */
+    groupByDirective?: Maybe<GroupByDirectiveOptions>;
   };
 
 /**
