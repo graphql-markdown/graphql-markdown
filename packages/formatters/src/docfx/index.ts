@@ -304,6 +304,9 @@ const rewriteInternalLinks = (
  * Map to track pending write operations for each file.
  * Ensures that concurrent writes to the same file are executed sequentially.
  */
+// Module-level and keyed by file path, not by adapter: it lives for the whole
+// process. That is safe because each queued write settles before the next one
+// starts, but it assumes one run at a time.
 const writeQueue = new Map<string, Promise<void>>();
 
 /**
@@ -402,7 +405,8 @@ const updateToc = async (
 // Tracks directories whose index.md has already been prepended to their toc.yml,
 // so the check runs once per directory rather than once per page. Keyed by
 // destination: two adapters writing the same paths keep their own state, and a
-// run with a fresh adapter starts over. `updateToc` skips an href it already
+// run with a fresh adapter starts over. This assumes one run per adapter
+// instance: reusing one across runs keeps the entries from the earlier run. `updateToc` skips an href it already
 // holds, so a repeated attempt adds nothing.
 const seenDirectories = new WeakMap<OutputAdapter, Set<string>>();
 

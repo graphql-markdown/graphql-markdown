@@ -166,16 +166,22 @@ A pipeline that must not publish incomplete documentation cannot rely on a zero 
 
 ### State is kept per adapter instance, not per run
 
-Two pieces of bookkeeping live as long as the adapter object, not as long as a run:
+Some formatter bookkeeping lives as long as the adapter object, not as long as a run:
 
-- DocFX records which directories it has already given an "Overview" entry, so the check runs once per directory rather than once per page.
-- The first page that cannot be read back is reported once, so a write-only destination does not repeat the same error for every page.
+- DocFX records which directories it has already given an "Overview" entry in `toc.yml`, so the check runs once per directory rather than once per page.
+- DocFX merges new entries into the `toc.yml` already at the destination. It only adds entries, so entries for deleted types stay (see below).
 
 Generating once per process is unaffected. The CLI and every framework plugin work this way.
 
-Calling `generateDocFromSchema` repeatedly in one process with the _same_ adapter object carries that state into later runs. A second run over a directory cleared by [`force`](/docs/reference/settings#force) can leave its `toc.yml` without the "Overview" entry, and a destination that still cannot serve reads stays quiet after the first report.
+Calling `generateDocFromSchema` more than once in one process, such as in a watch script or in tests, carries that state into later runs when the _same_ adapter object is reused. A second run over a directory cleared by [`force`](/docs/reference/settings#force) can leave its `toc.yml` without the "Overview" entry.
 
 To avoid this, construct a new adapter object per run. If the adapter holds an expensive client, keep the client in a shared scope and return a fresh wrapper around it.
+
+With the default filesystem output, the built-in adapter is a single shared instance, so repeated runs in one process share this state. To give each run its own, pass a fresh copy of it: `outputAdapter: { ...fsOutputAdapter }` (from `@graphql-markdown/utils/fs`).
+
+### Deleted types stay in merged navigation files
+
+DocFX's `toc.yml` is merged with what is already on disk and is never pruned. When a type is removed from the schema, its entry stays in `toc.yml` unless you regenerate with [`force`](/docs/reference/settings#force), which empties the output first.
 
 ## Generation still runs under Node
 
