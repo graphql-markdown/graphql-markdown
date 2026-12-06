@@ -19,6 +19,7 @@ import {
   RESTART_EXIT_CODE,
   superviseWatch,
   WATCH_CHILD_ENV,
+  WATCH_RESTART_ENV,
 } from "./supervisor";
 import { assertWatchFlags } from "./watch-flags";
 
@@ -167,7 +168,12 @@ export const runWatchCommand = async (
 ): Promise<void> => {
   assertWatchFlags(cliOptions);
   if (process.env[WATCH_CHILD_ENV] === "1") {
-    await runWatchChild(options, cliOptions, loggerModule, context);
+    // A restarted child is a new process of the same session: its first run reports nothing.
+    const childOptions: CliOptions =
+      process.env[WATCH_RESTART_ENV] === "1"
+        ? { ...cliOptions, telemetry: false }
+        : cliOptions;
+    await runWatchChild(options, childOptions, loggerModule, context);
     return;
   }
   process.exitCode = await superviseWatch();

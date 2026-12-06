@@ -19,6 +19,13 @@ import { createFileWatcher, createScheduler } from "@graphql-markdown/core";
 export const WATCH_CHILD_ENV = "GRAPHQL_MARKDOWN_WATCH_CHILD";
 
 /**
+ * Set to `1` in the environment of every child started after the first one,
+ * whether it follows a restart request or a crash. The child uses it to skip
+ * the telemetry of the first run, which the first child already sent.
+ */
+export const WATCH_RESTART_ENV = "GRAPHQL_MARKDOWN_WATCH_RESTARTED";
+
+/**
  * Exit code of a child asking to be started again. 75 is `EX_TEMPFAIL` from
  * `sysexits.h` ("try again"); no Node.js error uses it.
  */
@@ -69,6 +76,7 @@ export const superviseWatch = async (
     let stopping = false;
     let waiting = false;
     let waiter: { close: () => void } | undefined;
+    let hasSpawned = false;
     // Assigned below: they refer to each other.
     let start: () => void = () => {
       return undefined;
@@ -128,9 +136,15 @@ export const superviseWatch = async (
       waiter?.close();
       waiter = undefined;
       waiting = false;
+      const restarted = hasSpawned;
+      hasSpawned = true;
       const spawned = spawn(execPath, [...execArgv, ...argv.slice(1)], {
         stdio: ["inherit", "inherit", "inherit", "ipc"],
-        env: { ...env, [WATCH_CHILD_ENV]: "1" },
+        env: {
+          ...env,
+          [WATCH_CHILD_ENV]: "1",
+          ...(restarted ? { [WATCH_RESTART_ENV]: "1" } : {}),
+        },
       });
       child = spawned;
       spawned.on("message", (message: unknown) => {

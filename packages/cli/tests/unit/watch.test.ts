@@ -35,6 +35,7 @@ describe("watch mode", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     delete process.env[supervisor.WATCH_CHILD_ENV];
+    delete process.env[supervisor.WATCH_RESTART_ENV];
     process.exitCode = undefined;
     vi.mocked(Logger).mockResolvedValue(undefined as never);
     vi.mocked(core.startWatchSession).mockResolvedValue(handle);
@@ -128,6 +129,24 @@ describe("watch mode", () => {
       expect(supervisor.superviseWatch).not.toHaveBeenCalled();
       expect(core.startWatchSession).toHaveBeenCalledWith(
         expect.objectContaining({ clean: true }),
+      );
+      for (const signal of ["SIGINT", "SIGTERM"] as const) {
+        process.removeAllListeners(signal);
+      }
+      process.removeAllListeners("disconnect");
+    });
+
+    test("runs the first run of a restarted child without telemetry", async () => {
+      process.env[supervisor.WATCH_CHILD_ENV] = "1";
+      process.env[supervisor.WATCH_RESTART_ENV] = "1";
+      const command = getGraphQLMarkdownCli({ id: "docs" });
+
+      await command.parseAsync(["node", "graphql-to-doc:docs", "--watch"]);
+
+      expect(core.startWatchSession).toHaveBeenCalledWith(
+        expect.objectContaining({
+          cliOptions: expect.objectContaining({ telemetry: false }),
+        }),
       );
       for (const signal of ["SIGINT", "SIGTERM"] as const) {
         process.removeAllListeners(signal);

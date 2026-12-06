@@ -9,7 +9,11 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { RESTART_EXIT_CODE, superviseWatch } from "../../src/supervisor";
+import {
+  RESTART_EXIT_CODE,
+  superviseWatch,
+  WATCH_RESTART_ENV,
+} from "../../src/supervisor";
 
 vi.mock("@graphql-markdown/logger", () => {
   return { log: vi.fn(), LogLevel: { warn: "warn" } };
@@ -21,6 +25,7 @@ const CHILD = `
 import { appendFileSync, existsSync, writeFileSync } from "node:fs";
 const [, , log, mode] = process.argv;
 appendFileSync(log, "start " + mode + "\\n");
+appendFileSync(log, "restart-env " + (process.env[${JSON.stringify(WATCH_RESTART_ENV)}] ?? "unset") + "\\n");
 process.send?.({ type: "watch-paths", paths: JSON.parse(process.env.CHILD_PATHS ?? "[]") });
 if (mode === "restart-once" && !existsSync(log + ".restarted")) {
   writeFileSync(log + ".restarted", "");
@@ -39,6 +44,19 @@ if (mode === "restart-once" && !existsSync(log + ".restarted")) {
 
 let dir: string;
 let logFile: string;
+
+const restartEnvs = (): string[] => {
+  return existsSync(logFile)
+    ? readFileSync(logFile, "utf8")
+        .split("\n")
+        .filter((line) => {
+          return line.startsWith("restart-env ");
+        })
+        .map((line) => {
+          return line.slice("restart-env ".length);
+        })
+    : [];
+};
 
 const starts = (): number => {
   return existsSync(logFile)
@@ -88,6 +106,7 @@ describe("superviseWatch", () => {
 
     await expect(done).resolves.toBe(0);
     expect(readFileSync(logFile, "utf8")).toContain("stopped");
+    expect(restartEnvs()).toEqual(["unset", "1"]);
   });
 
   test("exits 0 when the child exits 0 by itself", async () => {
@@ -121,6 +140,7 @@ describe("superviseWatch", () => {
       },
       { timeout: 5000 },
     );
+    expect(restartEnvs()).toEqual(["unset", "1"]);
 
     await new Promise((resolve) => {
       return setTimeout(resolve, 300);
