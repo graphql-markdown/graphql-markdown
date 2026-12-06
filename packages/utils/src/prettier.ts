@@ -18,6 +18,73 @@ interface PrettierModule {
   format: (source: string, options: Record<string, unknown>) => Promise<string>;
 }
 
+let prettierSetup:
+  | Promise<{
+      format: PrettierModule["format"];
+      options: Record<string, unknown>;
+    }>
+  | undefined;
+
+/**
+ * Load prettier and its configuration once, memoized across calls.
+ *
+ * @remarks
+ * On failure the memoized promise is discarded so a later call can retry.
+ *
+ * @returns the `format` function and the resolved configuration options.
+ */
+const loadPrettier = async (): Promise<{
+  format: PrettierModule["format"];
+  options: Record<string, unknown>;
+}> => {
+  if (!prettierSetup) {
+    prettierSetup = (async (): Promise<{
+      format: PrettierModule["format"];
+      options: Record<string, unknown>;
+    }> => {
+      // Resolved into a variable first: tsgo's CJS emit of `import(fn(x))` with
+      // rewriteRelativeImportExtensions leaves `fn` unqualified (ReferenceError).
+      const specifier = runtimeModuleSpecifier(
+        PRETTIER_MODULE,
+        OPTIONAL_DEPENDENCY_RANGES[PRETTIER_MODULE],
+      );
+      const { resolveConfigFile, resolveConfig, format } = (await import(
+        specifier
+      )) as PrettierModule;
+      const file = await resolveConfigFile();
+
+      let options: Record<string, unknown> = {};
+      if (file) {
+        options = (await resolveConfig(file)) ?? {};
+      }
+
+      return { format, options };
+    })();
+    prettierSetup.catch(() => {
+      prettierSetup = undefined;
+    });
+  }
+  return prettierSetup;
+};
+
+/**
+ * Reset the memoized Prettier setup. For tests only.
+ *
+ * @internal
+ */
+export const resetPrettierCache = (): void => {
+  prettierSetup = undefined;
+};
+
+const logPrettierMessage = (message: string): void => {
+  const globalRecord = globalThis as Record<string, unknown>;
+  if ("logger" in globalThis && globalRecord.logger) {
+    (globalRecord.logger as LoggerType)._log(message);
+  } else {
+    globalThis.console.log(message);
+  }
+};
+
 /**
  * Prettify a string using @see [prettier.format](https://prettier.io/docs/en/api#prettierformatsource-options)
  *
@@ -38,32 +105,22 @@ export const prettify = async (
   content: string,
   parser: string,
 ): Promise<string | undefined> => {
+  let setup: Awaited<ReturnType<typeof loadPrettier>>;
   try {
-    // Resolved into a variable first: tsgo's CJS emit of `import(fn(x))` with
-    // rewriteRelativeImportExtensions leaves `fn` unqualified (ReferenceError).
-    const specifier = runtimeModuleSpecifier(
-      PRETTIER_MODULE,
-      OPTIONAL_DEPENDENCY_RANGES[PRETTIER_MODULE],
-    );
-    const { resolveConfigFile, resolveConfig, format } = (await import(
-      specifier
-    )) as PrettierModule;
-    const file = await resolveConfigFile();
-
-    let options: Record<string, unknown> = {};
-    if (file) {
-      options = (await resolveConfig(file)) ?? {};
-    }
-
-    return await format(content, { ...options, parser });
+    setup = await loadPrettier();
   } catch {
-    const message = `Prettier is not found or not configured. Please install it or disable the "pretty" option.`;
-    const globalRecord = globalThis as Record<string, unknown>;
-    if ("logger" in globalThis && globalRecord.logger) {
-      (globalRecord.logger as LoggerType)._log(message);
-    } else {
-      globalThis.console.log(message);
-    }
+    logPrettierMessage(
+      `Prettier is not found or not configured. Please install it or disable the "pretty" option.`,
+    );
+    return undefined;
+  }
+
+  try {
+    return await setup.format(content, { ...setup.options, parser });
+  } catch (error) {
+    logPrettierMessage(
+      `Prettier could not format the content: ${error instanceof Error ? error.message : String(error)}`,
+    );
     return undefined;
   }
 };
