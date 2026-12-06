@@ -251,7 +251,7 @@ export class Renderer {
   private readonly rootLevelPositionManager: CategoryPositionManager;
   private readonly categoryPositionManager: CategoryPositionManager;
   private readonly knownDocPaths = new Set<string>();
-  private readonly indexMetafileDirs = new Set<string>();
+  private readonly indexMetafiles = new Map<string, Promise<void>>();
 
   /**
    * Creates a new Renderer instance.
@@ -299,7 +299,8 @@ export class Renderer {
 
   /**
    * Generates an index metafile for a category directory if MDX support is available.
-   * The metafile is generated once per directory per run; later calls for the same directory are no-ops.
+   * The metafile is generated once per directory per run; later calls for the same directory
+   * wait for the first generation instead of repeating it.
    *
    * @param dirPath - The directory path where the index should be created
    * @param category - The category name
@@ -319,50 +320,14 @@ export class Renderer {
     category: string,
     options?: CategoryMetafileOptions,
   ): Promise<void> {
-    // registered synchronously so concurrent callers are deduplicated
-    if (this.indexMetafileDirs.has(dirPath)) {
-      return;
+    // stored synchronously, before any await, so concurrent callers share the same promise
+    const pending = this.indexMetafiles.get(dirPath);
+    if (pending) {
+      return pending;
     }
-    this.indexMetafileDirs.add(dirPath);
-
-    const defaultOptions: CategoryMetafileOptions = {
-      collapsible: true,
-      collapsed: true,
-    };
-    const finalOptions = options ?? defaultOptions;
-
-    const sidebarPosition =
-      finalOptions.sidebarPosition ??
-      this.categoryPositionManager.getPosition(category);
-
-    const events = getEvents();
-    const event = new GenerateIndexMetafileEvent({
-      dirPath,
-      category,
-      outputAdapter: this.outputAdapter,
-      options: {
-        ...finalOptions,
-        sidebarPosition,
-        index: this.options?.index,
-      },
-    });
-    // emitAsync resolves to an EmitResult, never an array: the previous
-    // Array.isArray() guard was always false, so handler errors went unreported
-    const { errors } = await events.emitAsync(
-      GenerateIndexMetafileEvents.BEFORE_GENERATE,
-      event,
-    );
-    logHandlerErrors(GenerateIndexMetafileEvents.BEFORE_GENERATE, errors);
-
-    const { errors: afterErrors } = await events.emitAsync(
-      GenerateIndexMetafileEvents.AFTER_GENERATE,
-      new GenerateIndexMetafileEvent({
-        dirPath,
-        category,
-        outputAdapter: this.outputAdapter,
-      }),
-    );
-    logHandlerErrors(GenerateIndexMetafileEvents.AFTER_GENERATE, afterErrors);
+    const generation = this.emitIndexMetafile(dirPath, category, options);
+    this.indexMetafiles.set(dirPath, generation);
+    return generation;
   }
 
   /**
@@ -758,6 +723,59 @@ export class Renderer {
         LogLevel.warn,
       );
     }
+  }
+
+  /**
+   * Emits the BEFORE_GENERATE and AFTER_GENERATE events for an index metafile.
+   *
+   * @param dirPath - The directory path where the index should be created
+   * @param category - The category name
+   * @param options - Configuration options for the index
+   * @returns Promise that resolves when both events have been handled
+   */
+  private async emitIndexMetafile(
+    dirPath: string,
+    category: string,
+    options?: CategoryMetafileOptions,
+  ): Promise<void> {
+    const defaultOptions: CategoryMetafileOptions = {
+      collapsible: true,
+      collapsed: true,
+    };
+    const finalOptions = options ?? defaultOptions;
+
+    const sidebarPosition =
+      finalOptions.sidebarPosition ??
+      this.categoryPositionManager.getPosition(category);
+
+    const events = getEvents();
+    const event = new GenerateIndexMetafileEvent({
+      dirPath,
+      category,
+      outputAdapter: this.outputAdapter,
+      options: {
+        ...finalOptions,
+        sidebarPosition,
+        index: this.options?.index,
+      },
+    });
+    // emitAsync resolves to an EmitResult, never an array: the previous
+    // Array.isArray() guard was always false, so handler errors went unreported
+    const { errors } = await events.emitAsync(
+      GenerateIndexMetafileEvents.BEFORE_GENERATE,
+      event,
+    );
+    logHandlerErrors(GenerateIndexMetafileEvents.BEFORE_GENERATE, errors);
+
+    const { errors: afterErrors } = await events.emitAsync(
+      GenerateIndexMetafileEvents.AFTER_GENERATE,
+      new GenerateIndexMetafileEvent({
+        dirPath,
+        category,
+        outputAdapter: this.outputAdapter,
+      }),
+    );
+    logHandlerErrors(GenerateIndexMetafileEvents.AFTER_GENERATE, afterErrors);
   }
 
   /**

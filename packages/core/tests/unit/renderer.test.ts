@@ -2053,7 +2053,7 @@ describe("renderer", () => {
       });
 
       test("generates the index metafile once per directory", async () => {
-        expect.assertions(3);
+        expect.assertions(7);
 
         const mockFn = vi.fn();
         mockGenerateIndexMetafileHook(mockFn);
@@ -2067,10 +2067,48 @@ describe("renderer", () => {
           mdxExtension: "mdx",
         });
 
-        await Promise.all([
-          renderer.generateIndexMetafile("/output/same", "same"),
-          renderer.generateIndexMetafile("/output/same", "same"),
-        ]);
+        const events = getEvents();
+        const originalEmitAsync = events.emitAsync.bind(events);
+        let releaseBeforeGenerate: () => void = () => {};
+        const beforeGenerateGate = new Promise<void>((resolve) => {
+          releaseBeforeGenerate = resolve;
+        });
+        let beforeGenerateCalls = 0;
+        const emitSpy = vi
+          .spyOn(events, "emitAsync")
+          .mockImplementation(async (name: any, event: any) => {
+            if (name === GenerateIndexMetafileEvents.BEFORE_GENERATE) {
+              beforeGenerateCalls += 1;
+              await beforeGenerateGate;
+            }
+            return originalEmitAsync(name, event);
+          });
+
+        let firstDone = false;
+        let secondDone = false;
+        const first = renderer
+          .generateIndexMetafile("/output/same", "same")
+          .then(() => {
+            firstDone = true;
+          });
+        const second = renderer
+          .generateIndexMetafile("/output/same", "same")
+          .then(() => {
+            secondDone = true;
+          });
+
+        // flush pending microtasks while the first BEFORE_GENERATE is still blocked
+        await new Promise((resolve) => {
+          setTimeout(resolve, 0);
+        });
+        expect(secondDone).toBe(false);
+
+        releaseBeforeGenerate();
+        await Promise.all([first, second]);
+        expect(firstDone).toBe(true);
+        expect(secondDone).toBe(true);
+        expect(beforeGenerateCalls).toBe(1);
+        emitSpy.mockRestore();
         expect(mockFn).toHaveBeenCalledTimes(1);
 
         await renderer.generateIndexMetafile("/output/same", "same");
