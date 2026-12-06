@@ -19,6 +19,17 @@ describe("resolveWatchInputs", () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
+  test("marks only globs that reach below their base as recursive", () => {
+    const inputs = resolveWatchInputs({
+      schemaLocation: ["schemas/*.graphql", "schemas/*/x.graphql"],
+    });
+    expect(
+      inputs.globs.map((glob) => {
+        return glob.recursive;
+      }),
+    ).toStrictEqual([false, true]);
+  });
+
   test("classifies schema pointers", () => {
     const inputs = resolveWatchInputs({
       schemaLocation: [
@@ -38,6 +49,7 @@ describe("resolveWatchInputs", () => {
         base: resolve("schemas"),
         pattern: "schemas/**/*.graphql",
         extension: ".graphql",
+        recursive: true,
       },
     ]);
     expect(

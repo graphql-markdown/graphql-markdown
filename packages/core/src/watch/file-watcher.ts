@@ -102,13 +102,20 @@ export const createFileWatcher = ({
     }
   };
 
-  // New directories may appear under a glob base; watch them as they show up.
+  const register = (dir: string, owners: WatchedGlob[]): void => {
+    globDirs.set(dir, [...new Set([...(globDirs.get(dir) ?? []), ...owners])]);
+    add(dir);
+  };
+
+  // Only recursive globs reach into subdirectories, including new ones.
   const addTree = (dir: string, owners: WatchedGlob[]): void => {
+    register(dir, owners);
+    const deep = owners.filter((glob) => {
+      return glob.recursive;
+    });
+    if (deep.length === 0) return;
     for (const path of walk(dir, exclude)) {
-      globDirs.set(path, [
-        ...new Set([...(globDirs.get(path) ?? []), ...owners]),
-      ]);
-      add(path);
+      if (path !== dir) register(path, deep);
     }
   };
 
@@ -121,8 +128,11 @@ export const createFileWatcher = ({
     const matchesGlob = matchingGlobs.some((glob) => {
       return glob.extension === undefined || name.endsWith(glob.extension);
     });
-    if (matchingGlobs.length > 0 && isDirectory(path)) {
-      addTree(path, matchingGlobs);
+    const deepGlobs = matchingGlobs.filter((glob) => {
+      return glob.recursive;
+    });
+    if (deepGlobs.length > 0 && isDirectory(path)) {
+      addTree(path, deepGlobs);
     }
     if (matchesFile || matchesGlob) onChange([path]);
   };

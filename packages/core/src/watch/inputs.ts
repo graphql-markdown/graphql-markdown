@@ -18,6 +18,8 @@ export interface WatchedGlob {
   pattern: string;
   /** File extension the pattern ends with (with dot), when it has one. */
   extension?: string;
+  /** Whether the pattern reaches below its base directory (`**` or a `/`). */
+  recursive: boolean;
 }
 
 export type PolledKind = "git" | "github" | "other" | "url";
@@ -91,7 +93,18 @@ const toGlob = (pointer: string): WatchedGlob => {
     staticPart === "" && pointer.startsWith("/") ? "/" : staticPart || ".",
   );
   const extension = /\.[a-z0-9]+$/i.exec(pointer)?.[0];
-  return { base, pattern: pointer, ...(extension ? { extension } : {}) };
+  const rest = segments.slice(index);
+  const recursive =
+    rest.length > 1 ||
+    rest.some((segment) => {
+      return segment.includes("**");
+    });
+  return {
+    base,
+    pattern: pointer,
+    ...(extension ? { extension } : {}),
+    recursive,
+  };
 };
 
 const pointerKeys = (location: unknown): string[] => {

@@ -79,6 +79,7 @@ describe("createFileWatcher", () => {
           base: join(dir, "schemas"),
           pattern: join(dir, "schemas/**/*.graphql"),
           extension: ".graphql",
+          recursive: true,
         },
       ],
       exclude: ["node_modules"],
@@ -114,6 +115,32 @@ describe("createFileWatcher", () => {
         return seen.includes(deep);
       }),
     ).toBe(true);
+  });
+
+  test("a flat glob ignores subdirectories", async () => {
+    mkdirSync(join(dir, "schemas", "nested"), { recursive: true });
+    const seen = start({
+      files: [],
+      globs: [
+        {
+          base: join(dir, "schemas"),
+          pattern: join(dir, "schemas/*.graphql"),
+          extension: ".graphql",
+          recursive: false,
+        },
+      ],
+      exclude: [],
+    });
+    const nested = join(dir, "schemas", "nested", "n.graphql");
+    let first = 0;
+    expect(
+      await waitFor(() => {
+        writeFileSync(nested, String(first));
+        writeFileSync(join(dir, "schemas", "a.graphql"), String(first++));
+        return seen.includes(join(dir, "schemas", "a.graphql"));
+      }),
+    ).toBe(true);
+    expect(seen).not.toContain(nested);
   });
 
   test("stops reporting after close", async () => {
