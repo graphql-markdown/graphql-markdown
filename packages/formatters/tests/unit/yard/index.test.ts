@@ -5,7 +5,7 @@ import { log } from "@graphql-markdown/logger";
 import {
   afterConfigBuildHook,
   afterRenderFilesHook,
-  afterRenderTypeEntitiesHook,
+  transformRenderedPage,
   createMDXFormatter,
   formatMDXAdmonition,
   formatMDXBadge,
@@ -225,21 +225,15 @@ describe("toYardMarkdown", () => {
   });
 });
 
-describe("afterRenderTypeEntitiesHook", () => {
-  test("rewrites the rendered page through the adapter", async () => {
-    const filePath = "/out/graphql/a.md";
-    const { adapter, files } = createAdapter({
-      [filePath]: "### Fields\n```graphql\nx\n```",
-    });
-    await afterRenderTypeEntitiesHook({
-      data: {
+describe("transformRenderedPage", () => {
+  test("converts the rendered page for kramdown", () => {
+    expect(
+      transformRenderedPage("### Fields\n```graphql\nx\n```", {
         baseURL: "graphql",
-        filePath,
+        filePath: "/out/graphql/a.md",
         outputDir: "/out/graphql",
-        outputAdapter: adapter,
-      },
-    } as never);
-    expect(files[filePath]).toBe("## Fields\n~~~ graphql\nx\n~~~");
+      }),
+    ).toBe("## Fields\n~~~ graphql\nx\n~~~");
   });
 });
 

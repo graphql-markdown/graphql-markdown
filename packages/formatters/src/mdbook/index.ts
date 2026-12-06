@@ -22,7 +22,7 @@ import type {
   MDXString,
   MetaInfo,
   RenderFilesHook,
-  RenderTypeEntitiesHook,
+  TransformRenderedPageHook,
   TypeLink,
 } from "@graphql-markdown/types";
 import {
@@ -40,11 +40,7 @@ import {
   formatMDXPermalink,
   formatMDXSpecifiedByLink,
 } from "../defaults.ts";
-import {
-  createInternalLinksRewriter,
-  rewriteRenderedPage,
-  writeOutput,
-} from "../output.ts";
+import { createInternalLinksRewriter, writeOutput } from "../output.ts";
 
 /**
  * Formats a badge as Markdown bold text — mdBook has no badge component.
@@ -151,10 +147,18 @@ const rewriteInternalLinks = createInternalLinksRewriter(mdxExtension);
  * Converting them to relative paths (e.g. `../../scalars/id.md`) makes links
  * work correctly regardless of where the book is hosted.
  */
-export const afterRenderTypeEntitiesHook: RenderTypeEntitiesHook = async (
-  event,
-): Promise<void> => {
-  await rewriteRenderedPage(event, rewriteInternalLinks);
+export const transformRenderedPage: TransformRenderedPageHook = (
+  content,
+  { filePath, outputDir, baseURL, linkRoot, knownDocPaths },
+) => {
+  return rewriteInternalLinks(
+    content,
+    filePath,
+    outputDir,
+    baseURL,
+    linkRoot,
+    knownDocPaths,
+  );
 };
 
 /**

@@ -1,6 +1,6 @@
 import {
   __default,
-  afterRenderTypeEntitiesHook,
+  transformRenderedPage,
   createMDXFormatter,
   formatMDXAdmonition,
   formatMDXBadge,
@@ -169,74 +169,31 @@ describe("createMDXFormatter", () => {
   });
 });
 
-describe("afterRenderTypeEntitiesHook", () => {
-  const outputAdapter = {
-    writeFile: vi.fn(),
-    readFile: vi.fn(),
-  };
-
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  test("rewrites baseURL absolute links to relative markdown links", async () => {
-    outputAdapter.readFile.mockResolvedValue(
+describe("transformRenderedPage", () => {
+  test("rewrites baseURL absolute links to relative markdown links", () => {
+    const result = transformRenderedPage(
       "See [Book](/graphql/types/objects/book) and [ID](/graphql/types/scalars/id#value)",
-    );
-
-    await afterRenderTypeEntitiesHook({
-      data: {
+      {
         baseURL: "graphql",
         filePath: "/workspace/docs/graphql/operations/queries/book-by-id.md",
         outputDir: "/workspace/docs/graphql",
-        outputAdapter,
       },
-    });
+    );
 
-    expect(outputAdapter.writeFile).toHaveBeenCalledWith(
-      "/workspace/docs/graphql/operations/queries/book-by-id.md",
+    expect(result).toBe(
       "See [Book](../../types/objects/book.md) and [ID](../../types/scalars/id.md#value)",
     );
   });
 
-  test("leaves non-baseURL absolute links unchanged", async () => {
-    outputAdapter.readFile.mockResolvedValue(
-      "See [Site](/other/path) and [Spec](https://example.com)",
-    );
+  test("leaves non-baseURL absolute links unchanged", () => {
+    const content = "See [Site](/other/path) and [Spec](https://example.com)";
 
-    await afterRenderTypeEntitiesHook({
-      data: {
+    expect(
+      transformRenderedPage(content, {
         baseURL: "graphql",
         filePath: "/workspace/docs/graphql/types/objects/book.md",
         outputDir: "/workspace/docs",
-        outputAdapter,
-      },
-    });
-
-    expect(outputAdapter.writeFile).not.toHaveBeenCalled();
-  });
-
-  test("reports the first page that cannot be read back, then stays quiet", async () => {
-    // a write-only destination fails on every page, so it must be reported once
-    // rather than once per page
-    const writeOnly = {
-      writeFile: vi.fn(),
-      readFile: vi.fn().mockResolvedValue(undefined),
-    };
-    const data = {
-      baseURL: "graphql",
-      filePath: "/workspace/docs/graphql/types/objects/book.md",
-      outputDir: "/workspace/docs",
-      outputAdapter: writeOnly,
-    };
-
-    await expect(afterRenderTypeEntitiesHook({ data })).rejects.toThrow(
-      "Cannot read back",
-    );
-
-    await expect(
-      afterRenderTypeEntitiesHook({ data }),
-    ).resolves.toBeUndefined();
-    expect(writeOnly.writeFile).not.toHaveBeenCalled();
+      }),
+    ).toBe(content);
   });
 });

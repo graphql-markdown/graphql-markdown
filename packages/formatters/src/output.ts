@@ -123,67 +123,6 @@ export const writeOutput = async (
 };
 
 /**
- * Rewrites the content of a page a formatter has just rendered.
- *
- * The read-modify-write around an `afterRenderTypeEntities` hook is identical
- * for every preset that post-processes its own output; only the rewriting
- * differs. Presets supply that and nothing else.
- *
- * @param event - The hook event, carrying the page path and its destination
- * @param rewrite - Returns the new content, or the content unchanged to skip
- */
-export const rewriteRenderedPage = async (
-  event: unknown,
-  rewrite: (
-    content: string,
-    filePath: string,
-    outputDir: string,
-    baseURL: string,
-    linkRoot?: string,
-    knownDocPaths?: ReadonlySet<string>,
-  ) => string,
-): Promise<void> => {
-  const {
-    baseURL,
-    filePath,
-    knownDocPaths,
-    linkRoot,
-    outputAdapter,
-    outputDir,
-  } = (
-    event as {
-      data: {
-        baseURL: string;
-        filePath: string;
-        knownDocPaths?: ReadonlySet<string>;
-        linkRoot?: string;
-        outputAdapter?: OutputAdapter;
-        outputDir: string;
-      };
-    }
-  ).data;
-
-  const content = await readOutput(filePath, outputAdapter);
-
-  if (typeof content !== "string") {
-    return;
-  }
-
-  const rewritten = rewrite(
-    content,
-    filePath,
-    outputDir,
-    baseURL,
-    linkRoot,
-    knownDocPaths,
-  );
-
-  if (rewritten !== content) {
-    await writeOutput(filePath, rewritten, outputAdapter);
-  }
-};
-
-/**
  * Creates a lifecycle hook that writes a section `_index.md` file.
  *
  * The file is written on every run with YAML front matter: a `title` line
@@ -226,7 +165,7 @@ export const createSectionIndexHook = (
  * Creates a rewriter turning absolute generated doc links into page-relative ones.
  *
  * @param extension - Page extension to resolve targets with (defaults to `.md`)
- * @returns A rewrite function usable with {@link rewriteRenderedPage}
+ * @returns A rewrite function usable with a `transformRenderedPage` hook
  */
 export const createInternalLinksRewriter = (
   extension?: string,
