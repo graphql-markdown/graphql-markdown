@@ -460,4 +460,95 @@ describe("relation", () => {
       });
     });
   });
+
+  describe("relation index", () => {
+    const sdl = `
+      directive @tag(of: Item) on FIELD_DEFINITION
+      interface Node { id: ID }
+      type Item implements Node { id: ID, owner: Owner }
+      type Owner implements Node { id: ID }
+      union Thing = Item | Owner
+      input ItemInput { item: Item }
+      type Query { item(id: ID, filter: ItemInput): Item, owner: Owner }
+      type Mutation { addItem(input: ItemInput): Item }
+    `;
+
+    const names = (r: Record<string, any[]>) => {
+      return Object.fromEntries(
+        Object.entries(r).map(([k, v]) => {
+          return [
+            k,
+            v.map((i: any) => {
+              return i.name;
+            }),
+          ];
+        }),
+      );
+    };
+
+    test("returns equal but not identical arrays on repeated calls", () => {
+      expect.hasAssertions();
+
+      const schema = buildSchema(sdl);
+      const schemaMap = getSchemaMap(schema);
+      const type = schema.getType("Item");
+
+      const first = getRelationOfReturn(type, schemaMap);
+      const second = getRelationOfReturn(type, schemaMap);
+
+      expect(second).toStrictEqual(first);
+      expect(second.queries).not.toBe(first.queries);
+
+      first.queries!.length = 0;
+
+      expect(second.queries).toHaveLength(1);
+      expect(getRelationOfReturn(type, schemaMap).queries).toHaveLength(1);
+    });
+
+    test("matches expected relations over a mixed schema", () => {
+      expect.hasAssertions();
+
+      const schema = buildSchema(sdl);
+      const schemaMap = getSchemaMap(schema);
+      const item = schema.getType("Item");
+
+      expect(names(getRelationOfReturn(item, schemaMap))).toStrictEqual({
+        queries: ["item"],
+        mutations: ["addItem"],
+        subscriptions: [],
+      });
+      expect(
+        names(getRelationOfReturn(schema.getType("Owner"), schemaMap)),
+      ).toStrictEqual({
+        queries: ["owner"],
+        mutations: [],
+        subscriptions: [],
+      });
+
+      const fieldOfItem = names(getRelationOfField(item, schemaMap));
+
+      expect(fieldOfItem.inputs).toStrictEqual(["ItemInput"]);
+      expect(fieldOfItem.directives).toStrictEqual(["tag"]);
+      expect(fieldOfItem.queries).toStrictEqual([]);
+      expect(fieldOfItem.mutations).toStrictEqual([]);
+
+      const fieldOfInput = names(
+        getRelationOfField(schema.getType("ItemInput"), schemaMap),
+      );
+
+      expect(fieldOfInput.queries).toStrictEqual(["item"]);
+      expect(fieldOfInput.mutations).toStrictEqual(["addItem"]);
+      expect(fieldOfInput.objects).toStrictEqual([]);
+
+      expect(names(getRelationOfUnion(item, schemaMap))).toStrictEqual({
+        unions: ["Thing"],
+      });
+      expect(
+        names(getRelationOfInterface(schema.getType("Node"), schemaMap)),
+      ).toStrictEqual({ objects: ["Item", "Owner"], interfaces: [] });
+      expect(names(getRelationOfImplementation(item, schemaMap))).toStrictEqual(
+        { objects: [], interfaces: [], unions: ["Thing"] },
+      );
+    });
+  });
 });
