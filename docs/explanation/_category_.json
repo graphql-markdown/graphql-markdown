@@ -1,0 +1,9 @@
+{
+  "label": "Explanation",
+  "position": 85,
+  "className": "sidebar-explanation",
+  "link": {
+    "type": "generated-index",
+    "slug": "/category/explanation"
+  }
+}

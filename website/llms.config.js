@@ -24,7 +24,7 @@ const DOC_SECTION_PATTERNS = [
   "intro*",
   "get-started*",
   "try-it*",
-  "how-it-works*",
+  "explanation/**",
   "guides/**",
   "customize/**",
   "reference/**",
