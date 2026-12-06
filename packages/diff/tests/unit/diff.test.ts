@@ -117,13 +117,13 @@ describe("lib", () => {
       test("accepts a private folder owned by the user", async () => {
         expect.assertions(1);
         vi.spyOn(fsp, "lstat").mockResolvedValue(stats());
-        await expect(ensureSafeDir(dir, true)).resolves.toBe(true);
+        await expect(ensureSafeDir(dir, true)).resolves.toBe("safe");
       });
 
       test("never checks an explicit folder", async () => {
         expect.assertions(2);
         const lstat = vi.spyOn(fsp, "lstat");
-        await expect(ensureSafeDir(dir, false)).resolves.toBe(true);
+        await expect(ensureSafeDir(dir, false)).resolves.toBe("safe");
         expect(lstat).not.toHaveBeenCalled();
       });
 
@@ -148,7 +148,7 @@ describe("lib", () => {
       ])("rejects %s", async (_name, over) => {
         expect.assertions(1);
         vi.spyOn(fsp, "lstat").mockResolvedValue(stats(over));
-        await expect(ensureSafeDir(dir, true)).resolves.toBe(false);
+        await expect(ensureSafeDir(dir, true)).resolves.toBe("unsafe");
       });
 
       test("tightens an owned group-writable parent and accepts it", async () => {
@@ -162,7 +162,7 @@ describe("lib", () => {
         vi.spyOn(fsp, "lstat").mockImplementation(async (path) => {
           return stats(loose.has(String(path)) ? { mode: 0o40775 } : {});
         });
-        await expect(ensureSafeDir(dir, true)).resolves.toBe(true);
+        await expect(ensureSafeDir(dir, true)).resolves.toBe("tightened");
         expect(chmod).toHaveBeenCalledWith("/cache/graphql-markdown-1", 0o700);
       });
 
@@ -196,18 +196,66 @@ describe("lib", () => {
         );
       });
 
+      test("inspects the outermost folder first", async () => {
+        expect.assertions(1);
+        const lstat = vi.spyOn(fsp, "lstat").mockResolvedValue(stats());
+        await ensureSafeDir(dir, true);
+        expect(
+          lstat.mock.calls.map(([path]) => {
+            return String(path);
+          }),
+        ).toEqual([
+          "/cache/graphql-markdown-1",
+          "/cache/graphql-markdown-1/diff",
+          dir,
+        ]);
+      });
+
+      test("does not trust the reference of a tightened folder, then trusts it next run", async () => {
+        expect.assertions(4);
+        vol.fromJSON({ [`${dir}/${SCHEMA_HASH_FILE}`]: "planted" });
+        let loose = true;
+        vi.spyOn(fsp, "chmod").mockImplementation(async () => {
+          loose = false;
+        });
+        vi.spyOn(fsp, "lstat").mockImplementation(async () => {
+          return stats(loose ? { mode: 0o40775 } : {});
+        });
+        vi.spyOn(graphql, "printSchema").mockReturnValue("schema");
+        const read = vi.spyOn(fsp, "readFile");
+        const run = async () => {
+          return checkSchemaChanges(
+            new GraphQLSchema({}),
+            dir,
+            CompareMethod.HASH as DiffMethodName,
+            { isDefaultTmpDir: true },
+          );
+        };
+
+        await expect(run()).resolves.toBe(true);
+        expect(read).not.toHaveBeenCalled();
+        await updateSchemaReference(
+          new GraphQLSchema({}),
+          dir,
+          CompareMethod.HASH as DiffMethodName,
+          { isDefaultTmpDir: true },
+        );
+        await expect(run()).resolves.toBe(false);
+        expect(read).toHaveBeenCalledTimes(1);
+      });
+
       test("refuses when chmod throws", async () => {
         expect.assertions(1);
         vi.spyOn(fsp, "lstat").mockResolvedValue(stats({ mode: 0o40775 }));
         vi.spyOn(fsp, "chmod").mockRejectedValue(new Error("EPERM"));
-        await expect(ensureSafeDir(dir, true)).resolves.toBe(false);
+        await expect(ensureSafeDir(dir, true)).resolves.toBe("unsafe");
       });
 
       test("refuses when the folder is still loose after chmod", async () => {
         expect.assertions(1);
         vi.spyOn(fsp, "lstat").mockResolvedValue(stats({ mode: 0o40775 }));
         vi.spyOn(fsp, "chmod").mockResolvedValue(undefined);
-        await expect(ensureSafeDir(dir, true)).resolves.toBe(false);
+        await expect(ensureSafeDir(dir, true)).resolves.toBe("unsafe");
       });
 
       test("rejects a foreign-owned fallback root", async () => {
@@ -219,13 +267,13 @@ describe("lib", () => {
               : {},
           );
         });
-        await expect(ensureSafeDir(dir, true)).resolves.toBe(false);
+        await expect(ensureSafeDir(dir, true)).resolves.toBe("unsafe");
       });
 
       test("rejects when the folder cannot be inspected", async () => {
         expect.assertions(1);
         vi.spyOn(fsp, "lstat").mockRejectedValue(new Error("EACCES"));
-        await expect(ensureSafeDir(dir, true)).resolves.toBe(false);
+        await expect(ensureSafeDir(dir, true)).resolves.toBe("unsafe");
       });
 
       test("reports a changed schema without reading or writing the reference", async () => {

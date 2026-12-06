@@ -108,75 +108,89 @@ const getUnsafeReason = (stats: Stats): string | undefined => {
   return undefined;
 };
 
+/** Outcome of the folder check: usable, usable but its content is not trusted, or not usable. */
+export type DirSafety = "safe" | "tightened" | "unsafe";
+
+interface Inspection {
+  reason?: string;
+  tightened: boolean;
+}
+
 /**
  * Inspects a folder. One we own that is writable by others (it existed before us,
  * as our own folders are created 0o700) is tightened to 0o700 and inspected again.
  * A failing `chmod` rejects, which the caller turns into a refusal.
  *
  * @param dir - The folder to inspect
- * @returns The reason the folder is unsafe, or `undefined`
+ * @returns The reason the folder is unsafe (if any) and whether it had to be tightened
  */
-const inspectDir = async (dir: string): Promise<string | undefined> => {
+const inspectDir = async (dir: string): Promise<Inspection> => {
   const reason = getUnsafeReason(await lstat(dir));
   if (reason !== LOOSE_PERMISSIONS) {
-    return reason;
+    return { reason, tightened: false };
   }
   await chmod(dir, 0o700);
-  return getUnsafeReason(await lstat(dir));
+  return { reason: getUnsafeReason(await lstat(dir)), tightened: true };
 };
 
-/** Default folder layout: `<root>/graphql-markdown[-uid]/diff/<id>`, all three levels are checked. */
-const CHECKED_LEVELS = 3;
-
 /**
- * Checks the folder and its parents up to the per-user root, because another user
- * could pre-create a parent and later swap the folders below it.
+ * Checks the default folder `<root>/graphql-markdown[-uid]/diff/<id>`, from the outermost
+ * level inwards: a folder is inspected (and tightened) only once its parent is trusted, so
+ * nobody else can swap it between `lstat` and `chmod`. The outermost folder sits in the
+ * user cache folder, or in the sticky OS temp folder, where others cannot rename our entries.
  *
  * @param dir - The folder holding the schema reference
- * @returns The first reason found, or `undefined` when every folder is safe
+ * @returns The safety outcome, with the reason when unsafe
  */
-const getUnsafeDirReason = async (dir: string): Promise<string | undefined> => {
-  let current = dir;
-  for (let level = 0; level < CHECKED_LEVELS; level++) {
-    const reason = await inspectDir(current);
-    if (reason !== undefined) {
-      return `"${current}": ${reason}`;
+const checkDirs = async (
+  dir: string,
+): Promise<{ safety: DirSafety; reason?: string }> => {
+  const levels = [dirname(dirname(dir)), dirname(dir), dir];
+  let tightened = false;
+  for (const level of levels) {
+    const inspection = await inspectDir(level);
+    if (inspection.reason !== undefined) {
+      return { safety: "unsafe", reason: `"${level}": ${inspection.reason}` };
     }
-    current = dirname(current);
+    tightened ||= inspection.tightened;
   }
-  return undefined;
+  return { safety: tightened ? "tightened" : "safe" };
 };
 
 /**
  * Creates the folder holding the schema reference (private to the user) and checks it can be trusted.
  * The checks only apply to the default folder: a folder set by the user is used as is.
- * When the check fails a warning is logged and the folder must neither be read nor written.
+ * - `safe`: the folder can be read and written.
+ * - `tightened`: a folder had loose permissions, someone else may have planted content,
+ *   so the existing reference must not be trusted; writing is fine (the atomic write replaces it).
+ * - `unsafe`: a warning is logged and the folder must neither be read nor written.
  *
  * @param dir - The folder holding the schema reference
  * @param isDefaultTmpDir - Whether `dir` is the default folder chosen by core
- * @returns A promise resolving to `true` when the folder can be used
+ * @returns A promise resolving to the safety outcome
  */
 export const ensureSafeDir = async (
   dir: string,
   isDefaultTmpDir: boolean = false,
-): Promise<boolean> => {
+): Promise<DirSafety> => {
   if (!isDefaultTmpDir) {
-    return true;
+    return "safe";
   }
-  let reason: string | undefined;
+  let result: { safety: DirSafety; reason?: string };
   try {
     await mkdir(dir, { recursive: true, mode: 0o700 });
-    reason = await getUnsafeDirReason(dir);
+    result = await checkDirs(dir);
   } catch (error: unknown) {
-    reason = error instanceof Error ? error.message : String(error);
+    const reason = error instanceof Error ? error.message : String(error);
+    result = { safety: "unsafe", reason };
   }
-  if (reason !== undefined) {
+  if (result.safety === "unsafe") {
     log(
-      `The schema reference folder is not used (${reason}). The schema is considered changed.`,
+      `The schema reference folder is not used (${result.reason}). The schema is considered changed.`,
       LogLevel.warn,
     );
   }
-  return reason === undefined;
+  return result.safety;
 };
 
 const removeQuietly = async (file: string): Promise<void> => {
@@ -262,7 +276,7 @@ export const checkSchemaChanges: FunctionCheckSchemaChanges = async (
 ): Promise<boolean> => {
   if (
     usesReference(method) &&
-    !(await ensureSafeDir(outputDir, options?.isDefaultTmpDir))
+    (await ensureSafeDir(outputDir, options?.isDefaultTmpDir)) !== "safe"
   ) {
     return true;
   }
@@ -296,7 +310,7 @@ export const updateSchemaReference: FunctionUpdateSchemaReference = async (
 ): Promise<void> => {
   if (
     !usesReference(method) ||
-    !(await ensureSafeDir(outputDir, options?.isDefaultTmpDir))
+    (await ensureSafeDir(outputDir, options?.isDefaultTmpDir)) === "unsafe"
   ) {
     return;
   }
