@@ -80,6 +80,11 @@ const applySanitizedSection = (
   return result.unknownKeys;
 };
 
+// Durations are rounded to 100 ms so exact timings cannot fingerprint a machine.
+const DURATION_BUCKET_MS = 100;
+// Sanity cap: anything at or above this is not a real graphql major version.
+const MAX_GRAPHQL_MAJOR = 100;
+
 const applyGenerateFields = (
   payload: TelemetryPayload,
   input: PayloadInput,
@@ -93,7 +98,8 @@ const applyGenerateFields = (
     Number.isFinite(durationMs) &&
     durationMs >= 0
   ) {
-    payload.durationMs = Math.round(durationMs / 100) * 100;
+    payload.durationMs =
+      Math.round(durationMs / DURATION_BUCKET_MS) * DURATION_BUCKET_MS;
   }
   if (typeof errorType === "string" && errorType !== "") {
     payload.errorType = errorType;
@@ -128,7 +134,7 @@ export const buildPayload = (input: PayloadInput): TelemetryPayload => {
       typeof major === "number" &&
       Number.isInteger(major) &&
       major >= 0 &&
-      major < 100
+      major < MAX_GRAPHQL_MAJOR
         ? major
         : "unknown",
     os: process.platform,
