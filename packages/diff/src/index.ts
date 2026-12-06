@@ -17,7 +17,10 @@ import type { Stats } from "node:fs";
 import { dirname, join } from "node:path";
 import { createHash } from "node:crypto";
 
+import { lexicographicSortSchema } from "graphql";
+
 import { loadSchema } from "@graphql-tools/load";
+import { printSchemaWithDirectives } from "@graphql-tools/utils";
 import { diff, type Change } from "@graphql-inspector/core";
 import { GraphQLFileLoader } from "@graphql-tools/graphql-file-loader";
 
@@ -30,7 +33,6 @@ import type {
 } from "@graphql-markdown/types";
 
 import { log, LogLevel } from "@graphql-markdown/logger";
-import { printSchema } from "@graphql-markdown/graphql";
 
 import { fileExists, readFile } from "@graphql-markdown/utils";
 
@@ -54,13 +56,26 @@ export enum CompareMethod {
 }
 
 /**
- * Generates a SHA-256 hash for a GraphQL schema.
+ * Prints a schema in a canonical form: types, fields and arguments sorted
+ * alphabetically, applied directives included. Two schemas that differ only by
+ * definition order print the same SDL; a change of applied directive does not.
+ *
+ * @param schema - The GraphQL schema to print
+ * @returns The canonical SDL of the schema
+ */
+export const printCanonicalSchema = (schema: GraphQLSchema): string => {
+  return printSchemaWithDirectives(lexicographicSortSchema(schema));
+};
+
+/**
+ * Generates a SHA-256 hash for a GraphQL schema, from its canonical SDL
+ * (see {@link printCanonicalSchema}).
  *
  * @param schema - The GraphQL schema to generate a hash for
  * @returns A SHA-256 hash string representing the schema
  */
 export const getSchemaHash = (schema: GraphQLSchema): string => {
-  const printedSchema = printSchema(schema);
+  const printedSchema = printCanonicalSchema(schema);
   return createHash("sha256").update(printedSchema).digest("hex");
 };
 
@@ -266,7 +281,6 @@ const checkSchemaDiff = async (
     const schemaDiff = await getDiff(schema, schemaRef);
     return schemaDiff.length > 0;
   }
-  await writeReferenceAtomically(schemaRef, printSchema(schema));
   return true;
 };
 
@@ -280,7 +294,6 @@ const checkSchemaHash = async (
     const hash = await readFile(hashFile, { encoding: "utf8", flag: "r" });
     return hashSchema !== hash;
   }
-  await writeReferenceAtomically(hashFile, hashSchema);
   return true;
 };
 
@@ -351,7 +364,7 @@ export const updateSchemaReference: FunctionUpdateSchemaReference = async (
   if (method.valueOf() === CompareMethod.DIFF.valueOf()) {
     await writeReferenceAtomically(
       join(outputDir, SCHEMA_REF),
-      printSchema(schema),
+      printCanonicalSchema(schema),
     );
     return;
   }
