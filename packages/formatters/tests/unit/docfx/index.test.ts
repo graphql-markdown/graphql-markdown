@@ -377,8 +377,8 @@ describe("afterRenderTypeEntitiesHook", () => {
   });
 
   describe("toc.yml order", () => {
-    // Pages are rendered concurrently, so the hooks of a directory run in
-    // an order that varies from one build to the next.
+    // Pages are rendered concurrently, so the hooks of a directory run
+    // concurrently, in an order that varies from one build to the next.
     const buildToc = async (completionOrder: string[]): Promise<string> => {
       const pages = ["zeta", "alpha", "mid"];
       const store = new Map<string, string>(
@@ -386,26 +386,42 @@ describe("afterRenderTypeEntitiesHook", () => {
           return [`docs/api/types/objects/${page}.md`, `# ${page}\n`];
         }),
       );
+      // Each toc access takes less time than the previous one, so without
+      // serialisation the later pages would read a stale toc and overwrite it.
+      let tocCalls = 0;
+      const tocDelay = async (filePath: string): Promise<void> => {
+        if (filePath.endsWith("objects/toc.yml")) {
+          tocCalls += 1;
+          const delay = Math.max(1, 30 - tocCalls * 3);
+          await new Promise((resolve) => {
+            setTimeout(resolve, delay);
+          });
+        }
+      };
       const outputAdapter = {
         writeFile: vi.fn(async (filePath: string, content: string) => {
+          await tocDelay(filePath);
           store.set(filePath, content);
         }),
         readFile: vi.fn(async (filePath: string) => {
+          await tocDelay(filePath);
           return store.get(filePath);
         }),
       };
 
-      for (const page of completionOrder) {
-        await afterRenderTypeEntitiesHook({
-          data: {
-            baseURL: "api",
-            filePath: `docs/api/types/objects/${page}.md`,
-            name: page.toUpperCase(),
-            outputDir: "docs/api",
-            outputAdapter,
-          },
-        });
-      }
+      await Promise.all(
+        completionOrder.map(async (page) => {
+          return afterRenderTypeEntitiesHook({
+            data: {
+              baseURL: "api",
+              filePath: `docs/api/types/objects/${page}.md`,
+              name: page.toUpperCase(),
+              outputDir: "docs/api",
+              outputAdapter,
+            },
+          });
+        }),
+      );
 
       return store.get("docs/api/types/objects/toc.yml")!;
     };
