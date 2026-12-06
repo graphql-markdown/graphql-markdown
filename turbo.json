@@ -36,7 +36,10 @@
         "tsconfig.scripts.json",
         "packages/tooling-config/eslint/**",
         "packages/tooling-config/prettier/**",
-        "package.json"
+        "package.json",
+        "packages/tooling-config/scripts/**/*.mts",
+        "packages/tooling-config/tsconfig/**",
+        "tsconfig.base.json"
       ]
     },
     "//#ts:check:repo": {
@@ -44,7 +47,9 @@
         ".github/scripts/**/*.mts",
         "tests/ci/**/*.mts",
         "tsconfig.scripts.json",
-        "tsconfig.base.json"
+        "tsconfig.base.json",
+        "packages/tooling-config/scripts/**/*.mts",
+        "packages/tooling-config/tsconfig/**"
       ]
     },
     "//#lint:repo:fix": {
