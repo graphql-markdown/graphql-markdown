@@ -9,7 +9,8 @@ export default function cli({
   id = undefined,
 } = {}) {
   const command = id && id !== "default" ? `${cmd}:${id}` : cmd;
-  const execCommand = `${global["__CLI_COMMAND__"]} ${command} ${args.join(" ")}`.trim();
+  const execCommand =
+    `${global["__CLI_COMMAND__"]} ${command} ${args.join(" ")}`.trim();
 
   return new Promise((resolve) => {
     exec(
