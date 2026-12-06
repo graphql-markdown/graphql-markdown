@@ -41,7 +41,7 @@ getEvents().on(SchemaEvents.AFTER_LOAD, (event) => {
 });
 ```
 
-See the [hooks recipes](https://graphql-markdown.dev/docs/customize/hooks) for the full list of lifecycle events and their payloads.
+See the [hooks recipes](https://graphql-markdown.dev/docs/reference/hooks) for the full list of lifecycle events and their payloads.
 
 ## Documentation
 

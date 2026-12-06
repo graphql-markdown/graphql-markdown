@@ -50,7 +50,7 @@ const isDeprecatedObject = and(
 ## Documentation
 
 - [Configuration Options](https://graphql-markdown.dev/docs/reference/settings)
-- [Decorators](https://graphql-markdown.dev/docs/customize/decorators)
+- [Decorators](https://graphql-markdown.dev/docs/reference/decorators)
 
 ## License
 

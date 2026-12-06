@@ -29,7 +29,7 @@ const page = await Printer.printType("query", queryType, options);
 ## Documentation
 
 - [Configuration Options](https://graphql-markdown.dev/docs/reference/settings)
-- [Decorators](https://graphql-markdown.dev/docs/customize/decorators)
+- [Decorators](https://graphql-markdown.dev/docs/reference/decorators)
 - [Integration with Frameworks](https://graphql-markdown.dev/docs/guides/other-frameworks)
 
 ## License
