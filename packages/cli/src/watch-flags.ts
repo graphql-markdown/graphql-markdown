@@ -46,7 +46,7 @@ export const assertWatchFlags = (cliOptions: CliOptions): void => {
   }
   if (
     watchInterval !== undefined &&
-    !(watchInterval >= MIN_POLL_INTERVAL_SEC)
+    (Number.isNaN(watchInterval) || watchInterval < MIN_POLL_INTERVAL_SEC)
   ) {
     throw new Error(
       `--watch-interval must be at least ${MIN_POLL_INTERVAL_SEC} seconds, got ${watchInterval}.`,

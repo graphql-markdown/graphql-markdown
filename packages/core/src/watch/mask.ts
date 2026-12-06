@@ -20,7 +20,7 @@ export const maskPointer = (pointer: string): string => {
     const url = new URL(pointer);
     if (url.username) url.username = MASK;
     if (url.password) url.password = MASK;
-    for (const key of [...url.searchParams.keys()]) {
+    for (const key of new Set(url.searchParams.keys())) {
       url.searchParams.set(key, MASK);
     }
     return decodeURIComponent(url.toString());

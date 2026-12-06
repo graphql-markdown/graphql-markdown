@@ -59,9 +59,9 @@ export interface WatchRunInfo {
 export interface WatchSessionParams {
   /** Configuration-file options, as given to `buildConfig`. */
   configFileOpts: Maybe<ConfigOptions>;
-  cliOptions?: Maybe<CliOptions>;
+  cliOptions?: CliOptions | null;
   /** Project id. */
-  id?: Maybe<string>;
+  id?: string | null;
   context?: BuildConfigContext;
   loggerModule?: string;
   /** Seconds between two polls of a remote schema. */
