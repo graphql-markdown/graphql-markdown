@@ -277,6 +277,7 @@ const config: Linter.FlatConfig[] = [
     },
     rules: {
       "no-magic-numbers": "off",
+      "@typescript-eslint/no-magic-numbers": "off",
     },
   },
 
