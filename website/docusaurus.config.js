@@ -88,6 +88,10 @@ const config = {
         redirects: [
           { from: "/schema", to: "/docs/guides/docusaurus" },
           {
+            from: "/docs/how-it-works",
+            to: "/docs/explanation/how-it-works",
+          },
+          {
             from: "/docs/category/advanced-settings",
             to: "/docs/category/guides",
           },

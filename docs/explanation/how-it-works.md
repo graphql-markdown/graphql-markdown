@@ -1,5 +1,5 @@
 ---
-sidebar_position: 35
+sidebar_position: 10
 description: Understand how GraphQL-Markdown transforms your GraphQL schema into comprehensive Markdown documentation through parsing, rendering, and output.
 keywords:
   - GraphQL-Markdown architecture
@@ -95,6 +95,24 @@ Notice the cross-link on `Post` and the back-reference under "Returned by" — t
 
 ## Customization
 
-The generation pipeline exposes lifecycle hooks at every stage — before/after schema load, before/after rendering each type, before/after composing each page. See [hook recipes](/docs/customize/hooks) and [decorators](/docs/customize/decorators).
+The pipeline has four extension points. They work at different levels, so the right one depends on what you want to change.
+
+| Extension point                                  | Changes                                                | Reach for it when                                                          |
+| ------------------------------------------------ | ------------------------------------------------------ | -------------------------------------------------------------------------- |
+| [Formatter](/docs/customize/custom-formatter)    | How each piece of a page is printed (MDX, links, tags) | Your framework needs a different syntax, or you want your own components   |
+| [Decorators](/docs/customize/decorators)         | What sections a page contains and where they sit       | You want to add, remove or reorder content on a page                       |
+| [Hooks](/docs/customize/hooks)                   | The pipeline at its lifecycle events                   | You need to run code before or after loading, rendering or composing       |
+| [Output adapter](/docs/customize/output-adapter) | Where the generated files are written                  | You want the pages in an object store, a CMS or memory instead of a folder |
+
+### Which one to choose
+
+Start from the smallest one that does the job.
+
+- If the content is right but the syntax is wrong for your framework, use a formatter. It runs while the text is printed, so it sees one element at a time.
+- If the syntax is right but a page needs another section, use a decorator. It works on the page structure, not on the text.
+- If you need to act on the pipeline itself, such as logging, validating or post-processing, use a hook. Hooks run around each stage and don't change how pages are printed.
+- If only the destination changes, use an output adapter. Everything before the write stays the same.
+
+They combine well. A formatter can print the page for your framework, a decorator can add a section, and an adapter can store the result.
 
 To see the full output in action, browse the [live examples](/examples/default).

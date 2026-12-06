@@ -249,7 +249,8 @@ details[open] .graphql-markdown-details-label-open[hidden] {
 a.menu__link[href$="/docs/intro"]::before,
 a.menu__link[href$="/docs/try-it"]::before,
 a.menu__link[href$="/docs/get-started"]::before,
-a.menu__link[href$="/docs/how-it-works"]::before,
+a.menu__link[href$="/docs/explanation/how-it-works"]::before,
+a.menu__link[href$="/docs/explanation/links-and-urls"]::before,
 a.menu__link[href$="/docs/reference/configuration"]::before,
 a.menu__link[href$="/docs/reference/settings"]::before,
 a.menu__link[href$="/docs/troubleshooting"]::before,
@@ -259,6 +260,7 @@ a.menu__link[href*="/docs/customize/"]::before,
 a.menu__link[href$="/docs/reference/jsr"]::before,
 a.menu__link[href$="/api"]::before,
 .sidebar-guides > .menu__list-item-collapsible > .menu__link::before,
+.sidebar-explanation > .menu__list-item-collapsible > .menu__link::before,
 .sidebar-customize > .menu__list-item-collapsible > .menu__link::before,
 .sidebar-reference > .menu__list-item-collapsible > .menu__link::before {
   content: "";
@@ -297,9 +299,19 @@ a.menu__link[href$="/docs/get-started"]::before {
   -webkit-mask-image: url("/img/docs/icons/get-started.svg");
 }
 
-a.menu__link[href$="/docs/how-it-works"]::before {
+a.menu__link[href$="/docs/explanation/how-it-works"]::before {
   mask-image: url("/img/docs/icons/how-it-works.svg");
   -webkit-mask-image: url("/img/docs/icons/how-it-works.svg");
+}
+
+a.menu__link[href$="/docs/explanation/links-and-urls"]::before {
+  mask-image: url("/img/docs/icons/links-and-urls.svg");
+  -webkit-mask-image: url("/img/docs/icons/links-and-urls.svg");
+}
+
+.sidebar-explanation > .menu__list-item-collapsible > .menu__link::before {
+  mask-image: url("/img/docs/icons/explanation.svg");
+  -webkit-mask-image: url("/img/docs/icons/explanation.svg");
 }
 
 a.menu__link[href$="/docs/reference/configuration"]::before {

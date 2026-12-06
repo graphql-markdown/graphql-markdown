@@ -41,7 +41,7 @@ To see the output first, browse the [live demos](/docs/try-it) for each framewor
 ### Output
 
 - [Standalone API reference site](/docs/guides/nuxt): a Nuxt site with one page per type, or the whole API on a single page.
-- [Cross-linking between types](/docs/how-it-works#output): each page links to the types it uses, with a visual relationship hierarchy.
+- [Cross-linking between types](/docs/explanation/how-it-works#output): each page links to the types it uses, with a visual relationship hierarchy.
 - [Markdown copies](/docs/guides/markdown-copies): a plain Markdown copy of every page, for readers and LLM agents.
 - [Output adapters](/docs/customize/output-adapter): write the docs somewhere other than the filesystem, such as an object store.
 
