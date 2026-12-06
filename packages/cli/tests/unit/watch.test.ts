@@ -135,6 +135,41 @@ describe("watch mode", () => {
       process.removeAllListeners("disconnect");
     });
 
+    test("keeps handling repeated signals while stopping", async () => {
+      process.env[supervisor.WATCH_CHILD_ENV] = "1";
+      const exit = vi.spyOn(process, "exit").mockImplementation(() => {
+        return undefined as never;
+      });
+      const command = getGraphQLMarkdownCli({ id: "docs" });
+
+      for (const signal of ["SIGINT", "SIGTERM"] as const) {
+        handle.close.mockClear();
+        exit.mockClear();
+        await command.parseAsync(["node", "graphql-to-doc:docs", "--watch"]);
+
+        process.emit(signal);
+        process.emit(signal);
+
+        expect(process.listenerCount(signal)).toBeGreaterThan(0);
+        await vi.waitFor(() => {
+          expect(exit).toHaveBeenCalledWith(0);
+        });
+        expect(handle.close).toHaveBeenCalledTimes(1);
+        expect(exit).toHaveBeenCalledTimes(1);
+        expect(
+          exit.mock.calls.every(([code]) => {
+            return code === 0;
+          }),
+        ).toBe(true);
+      }
+
+      exit.mockRestore();
+      for (const signal of ["SIGINT", "SIGTERM"] as const) {
+        process.removeAllListeners(signal);
+      }
+      process.removeAllListeners("disconnect");
+    });
+
     test("rejects --watch-clean without --watch", async () => {
       const command = getGraphQLMarkdownCli({ id: "docs" });
 

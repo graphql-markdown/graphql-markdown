@@ -110,6 +110,8 @@ const runWatchChild = async (
       } catch {
         // a failed start is reported by the caller
       }
+      process.removeAllListeners("SIGINT");
+      process.removeAllListeners("SIGTERM");
       process.exit(code);
     })();
   };
@@ -128,10 +130,11 @@ const runWatchChild = async (
     },
   });
 
-  process.once("SIGINT", () => {
+  // persistent: Ctrl+C reaches the child from both the TTY and the supervisor; later signals are ignored while the run finishes
+  process.on("SIGINT", () => {
     stop(0);
   });
-  process.once("SIGTERM", () => {
+  process.on("SIGTERM", () => {
     stop(0);
   });
   // The supervisor is gone: nobody can restart this process.
