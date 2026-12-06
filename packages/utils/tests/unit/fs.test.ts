@@ -190,6 +190,33 @@ describe("fs", () => {
       );
     });
 
+    test("removeFile() deletes an existing entry", async () => {
+      expect.assertions(2);
+
+      await fsOutputAdapter.removeFile!("/testFolder/testFile");
+
+      expect(
+        await fsOutputAdapter.readFile("/testFolder/testFile"),
+      ).toBeUndefined();
+      expect(await fileExists("/testFolder")).toBeTruthy();
+    });
+
+    test("removeFile() resolves when there is no entry", async () => {
+      expect.assertions(1);
+
+      await expect(
+        fsOutputAdapter.removeFile!("/testFolder/missing"),
+      ).resolves.toBeUndefined();
+    });
+
+    test("removeFile() propagates an error that is not a missing entry", async () => {
+      expect.assertions(1);
+
+      await expect(
+        fsOutputAdapter.removeFile!("/testFolder"),
+      ).rejects.toThrow();
+    });
+
     test("readFile() returns undefined when there is no entry", async () => {
       expect.assertions(1);
 

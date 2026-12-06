@@ -43,6 +43,8 @@ export const memoryOutputAdapter = {
 
 This supports read-back, so every preset works against it.
 
+An adapter can also provide an optional `removeFile(filePath)` that deletes a page it wrote earlier, resolving without error when nothing exists at that path. Watch mode uses it to delete the pages of removed types; without it, stale pages are reported, not deleted.
+
 ## A Cloudflare R2 adapter
 
 [graphql-markdown/demo-astro-r2](https://github.com/graphql-markdown/demo-astro-r2) is a live example: it generates straight into an R2 bucket and builds an Astro/Starlight site that reads the pages back out at build time. It reaches the bucket through Wrangler's R2 binding rather than the S3 API, but the adapter contract is the same.
