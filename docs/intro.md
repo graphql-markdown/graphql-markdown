@@ -22,6 +22,11 @@ GraphQL-Markdown turns a GraphQL schema into API documentation. Regenerate it wh
 There are two ways to use it:
 
 <PathCards>
+<PathCard title="A guided first run" to="/docs/tutorial" cta="Start the tutorial">
+
+New here? Scaffold a Nuxt site, group types with a directive, and add examples, step by step.
+
+</PathCard>
 <PathCard title="A standalone API reference site" to="/docs/get-started#create-a-new-site" cta="Create a site">
 
 Scaffold a complete site in one command with the [Nuxt theme](/docs/guides/nuxt): one page per type, or the whole API on a [single three-column page](/docs/guides/nuxt#single-page-reference). Docusaurus is also available.

@@ -248,6 +248,7 @@ details[open] .graphql-markdown-details-label-open[hidden] {
 /* ── Docs sidebar icons ── */
 a.menu__link[href$="/docs/intro"]::before,
 a.menu__link[href$="/docs/try-it"]::before,
+a.menu__link[href$="/docs/tutorial"]::before,
 a.menu__link[href$="/docs/get-started"]::before,
 a.menu__link[href$="/docs/explanation/how-it-works"]::before,
 a.menu__link[href$="/docs/explanation/links-and-urls"]::before,
@@ -301,6 +302,11 @@ a.menu__link[href$="/docs/try-it"]::before {
 a.menu__link[href$="/docs/get-started"]::before {
   mask-image: url("/img/docs/icons/get-started.svg");
   -webkit-mask-image: url("/img/docs/icons/get-started.svg");
+}
+
+a.menu__link[href$="/docs/tutorial"]::before {
+  mask-image: url("/img/docs/icons/tutorial.svg");
+  -webkit-mask-image: url("/img/docs/icons/tutorial.svg");
 }
 
 a.menu__link[href$="/docs/explanation/how-it-works"]::before {

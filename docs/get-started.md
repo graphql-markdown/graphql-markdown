@@ -1,5 +1,6 @@
 ---
 sidebar_position: 30
+sidebar_label: Install
 description: Create a GraphQL API documentation site with the create-graphql-markdown-docs scaffolder (Nuxt or Docusaurus), or add GraphQL-Markdown to an existing site.
 keywords:
   - GraphQL-Markdown installation
@@ -15,7 +16,9 @@ keywords:
 import Tabs from "@theme/Tabs";
 import TabItem from "@theme/TabItem";
 
-# Getting started
+# Install
+
+New here? Follow the [tutorial](/docs/tutorial).
 
 The fastest way to start is the [`create-graphql-markdown-docs`](https://github.com/graphql-markdown/graphql-markdown/tree/main/packages/create-graphql-markdown-docs) scaffolder, which creates a ready-to-run Nuxt or Docusaurus site, or [adds GraphQL-Markdown to an existing site](#add-to-an-existing-site). Or try it right away with one of our [demos](/docs/try-it).
 

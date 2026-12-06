@@ -22,6 +22,7 @@ const LLMS_KEEP_FRONTMATTER = [
 
 const DOC_SECTION_PATTERNS = [
   "intro*",
+  "tutorial*",
   "get-started*",
   "try-it*",
   "explanation/**",
