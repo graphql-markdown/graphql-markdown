@@ -73,10 +73,15 @@ vi.mock(
     };
   },
 );
-import { log } from "@graphql-markdown/logger";
+import { log, LogLevel } from "@graphql-markdown/logger";
 
 import type { Renderer } from "../../src/renderer";
-import { API_GROUPS, getRenderer, getApiGroupFolder } from "../../src/renderer";
+import {
+  API_GROUPS,
+  getRenderer,
+  getApiGroupFolder,
+  getMaxConcurrentWrites,
+} from "../../src/renderer";
 import {
   ASSET_HOMEPAGE_LOCATION,
   DEFAULT_OPTIONS,
@@ -1529,6 +1534,52 @@ describe("renderer", () => {
       });
     });
 
+    describe("getMaxConcurrentWrites()", () => {
+      afterEach(() => {
+        vi.unstubAllEnvs();
+        vi.mocked(log).mockClear();
+      });
+
+      test("returns the default of 32 when the variable is unset", () => {
+        expect.assertions(2);
+
+        expect(getMaxConcurrentWrites({})).toBe(32);
+        expect(log).not.toHaveBeenCalled();
+      });
+
+      test("returns the configured positive integer", () => {
+        expect.assertions(2);
+
+        expect(
+          getMaxConcurrentWrites({
+            GRAPHQL_MARKDOWN_MAX_CONCURRENT_WRITES: "4",
+          }),
+        ).toBe(4);
+        expect(
+          getMaxConcurrentWrites({
+            GRAPHQL_MARKDOWN_MAX_CONCURRENT_WRITES: " 8 ",
+          }),
+        ).toBe(8);
+      });
+
+      test.each(["0", "-1", "abc", "2.5"])(
+        "returns the default and logs a warning for invalid value %j",
+        (value) => {
+          expect.assertions(2);
+
+          expect(
+            getMaxConcurrentWrites({
+              GRAPHQL_MARKDOWN_MAX_CONCURRENT_WRITES: value,
+            }),
+          ).toBe(32);
+          expect(log).toHaveBeenCalledWith(
+            `Ignoring GRAPHQL_MARKDOWN_MAX_CONCURRENT_WRITES="${value}": expected a positive integer, using 32.`,
+            LogLevel.warn,
+          );
+        },
+      );
+    });
+
     describe("getApiGroupFolder()", () => {
       test.each([[null], [undefined], [false], [{}], [true]])(
         "returns default folders if %s",
@@ -1725,6 +1776,67 @@ describe("renderer", () => {
 
           expect(adapter.writeFile).toHaveBeenCalledTimes(40);
           expect(peak).toBe(32);
+        });
+
+        describe("GRAPHQL_MARKDOWN_MAX_CONCURRENT_WRITES", () => {
+          afterEach(() => {
+            vi.unstubAllEnvs();
+          });
+
+          test("caps the number of pending adapter writes at the configured limit", async () => {
+            expect.assertions(3);
+
+            vi.stubEnv("GRAPHQL_MARKDOWN_MAX_CONCURRENT_WRITES", "2");
+
+            const gates: (() => void)[] = [];
+            let pending = 0;
+            let peak = 0;
+            const adapter = makeAdapter();
+            adapter.writeFile = vi.fn(async () => {
+              pending++;
+              peak = Math.max(peak, pending);
+              return new Promise<void>((resolve) => {
+                gates.push(() => {
+                  pending--;
+                  resolve();
+                });
+              });
+            });
+
+            const renderer = await getRenderer({
+              printer: Printer as unknown as typeof IPrinter,
+              outputDir: "/output",
+              baseURL: "graphql",
+              group: undefined,
+              prettify: false,
+              docOptions: DEFAULT_RENDERER_OPTIONS,
+              mdxExtension: ".mdx",
+              outputAdapter: adapter,
+            });
+
+            const writes = Array.from({ length: 40 }, async (_, i) => {
+              return renderer["writeOutput"](
+                `/output/page-${i}.mdx`,
+                "content",
+              );
+            });
+
+            await new Promise((resolve) => {
+              return setTimeout(resolve, 0);
+            });
+            expect(adapter.writeFile).toHaveBeenCalledTimes(2);
+
+            while (gates.length > 0) {
+              gates.shift()!();
+              await new Promise((resolve) => {
+                return setTimeout(resolve, 0);
+              });
+            }
+            await Promise.all(writes);
+
+            expect(adapter.writeFile).toHaveBeenCalledTimes(40);
+            expect(peak).toBe(2);
+          });
         });
 
         test("prettifies before handing content to the adapter", async () => {
