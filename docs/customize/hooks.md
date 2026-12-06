@@ -11,9 +11,9 @@ keywords:
 
 # Hooks recipes
 
-Use hooks to change the output or add custom processing at specific points of the generation. This page shows examples of the [hooks](/api/category/events). Hooks are part of the [documentation frameworks integration](/docs/guides/other-frameworks) API.
+Use hooks to change the output or add custom processing at specific points of the generation. This page shows recipes built on the [hooks](/api/category/events). Hooks are part of the [documentation frameworks integration](/docs/guides/other-frameworks) API.
 
-See the [hooks reference](/docs/reference/hooks) for the list of hooks, their call order and the page transform contract.
+For the list of hooks, their call order and the page transform contract, see the [hooks reference](/docs/reference/hooks).
 
 ## Using hooks with Docusaurus
 
@@ -443,7 +443,9 @@ With the Nuxt theme, import `@graphql-markdown/nuxt-theme/formatter` instead of 
 
 ## Reorder or hide sections before page composition
 
-Use `beforeComposePageTypeHook` to customize the final section order for each type page. This is the recommended approach for section visibility and ordering.
+Use `beforeComposePageTypeHook` to set the final section order for each type page. It is the recommended way to show, hide, or reorder sections.
+
+This hook hides the `code` section and moves `relations` before `metadata`:
 
 ```js title="custom-mdx.mjs"
 const beforeComposePageTypeHook = async (event) => {
@@ -469,9 +471,9 @@ export { beforeComposePageTypeHook };
 
 ## Skip pages with a hook
 
-Use `beforeRenderTypeEntitiesHook` to skip a page. The hook receives the type in `event.data.type`, and `event.preventDefault()` skips the page.
+Use `beforeRenderTypeEntitiesHook` to skip a page. The hook receives the type in `event.data.type`, and `event.preventDefault()` skips the page. It runs before the page's folder and category files are created, so a category whose pages are all skipped is not created.
 
-The hook runs before the page's folder and category files are created, so a category whose pages are all skipped is not created.
+This hook skips every type that carries an `@internal` directive:
 
 ```js title="custom-mdx.mjs"
 const beforeRenderTypeEntitiesHook = async (event) => {

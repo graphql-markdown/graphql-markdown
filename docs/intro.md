@@ -19,7 +19,7 @@ import { PathCard, PathCards } from "@site/src/components/PathCard";
 
 GraphQL-Markdown turns a GraphQL schema into API documentation. Regenerate it whenever the schema changes, and the docs stay in sync with your API.
 
-There are two ways to use it. New here? Start with the [tutorial](/docs/tutorial).
+Pick one of two paths below. New here? Start with the [tutorial](/docs/tutorial).
 
 <PathCards>
 <PathCard title="A standalone API reference site" to="/docs/get-started#create-a-new-site" cta="Create a site">
