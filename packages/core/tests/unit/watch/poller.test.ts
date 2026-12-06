@@ -1,0 +1,218 @@
+import { buildSchema } from "graphql";
+
+import { createPoller } from "../../../src/watch/poller";
+
+const schemaA = buildSchema("type Query { a: String }");
+const schemaB = buildSchema("type Query { b: String }");
+const hash = (schema: unknown): string => {
+  return String(schema);
+};
+const pointers = [{ kind: "url" as const, pointer: "https://x.test/graphql" }];
+const noJitter = (): number => {
+  return 0.5;
+};
+
+describe("createPoller", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  test("rejects intervals below 20 seconds", () => {
+    expect(() => {
+      return createPoller({
+        pointers,
+        intervalSec: 19,
+        load: vi.fn(),
+        hash,
+        onChange: vi.fn(),
+      });
+    }).toThrow(/at least 20/);
+  });
+
+  test("raises the interval for github pointers and notices once", async () => {
+    const onNotice = vi.fn();
+    const load = vi.fn().mockResolvedValue(schemaA);
+    const poller = createPoller({
+      pointers: [{ kind: "github", pointer: "github:o/r#main:s.graphql" }],
+      intervalSec: 30,
+      load,
+      hash,
+      onChange: vi.fn(),
+      onNotice,
+    });
+    await vi.advanceTimersByTimeAsync(59_000);
+    expect(load).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(onNotice).toHaveBeenCalledTimes(1);
+    poller.close();
+  });
+
+  test("records the first hash and calls onChange only on difference", async () => {
+    const onChange = vi.fn();
+    const load = vi
+      .fn()
+      .mockResolvedValueOnce(schemaA)
+      .mockResolvedValueOnce(schemaA)
+      .mockResolvedValue(schemaB);
+    const poller = createPoller({
+      pointers,
+      intervalSec: 20,
+      load,
+      hash: (s) => {
+        return s === schemaA ? "a" : "b";
+      },
+      onChange,
+    });
+    await vi.advanceTimersByTimeAsync(20_000);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(onChange).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(onChange).toHaveBeenCalledWith(schemaB);
+    poller.close();
+  });
+
+  test("compares the first poll with initialHash", async () => {
+    const onChange = vi.fn();
+    const poller = createPoller({
+      pointers,
+      intervalSec: 20,
+      load: vi.fn().mockResolvedValue(schemaB),
+      hash: (s) => {
+        return s === schemaA ? "a" : "b";
+      },
+      initialHash: "a",
+      onChange,
+    });
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(schemaB);
+    poller.close();
+  });
+
+  test("backs off with jitter, reports transitions once and resets", async () => {
+    const onStateChange = vi.fn();
+    const load = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("HTTP 403 Forbidden"))
+      .mockRejectedValueOnce(new Error("again"))
+      .mockResolvedValue(schemaA);
+    const poller = createPoller({
+      pointers,
+      intervalSec: 20,
+      load,
+      hash,
+      onChange: vi.fn(),
+      onStateChange,
+      random: noJitter,
+    });
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(onStateChange).toHaveBeenCalledWith("down", expect.any(Error), {
+      authHint: true,
+    });
+    // next delay: 20 s * 2 = 40 s
+    await vi.advanceTimersByTimeAsync(39_000);
+    expect(load).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(onStateChange).toHaveBeenCalledTimes(1);
+    // then 20 s * 4 = 80 s
+    await vi.advanceTimersByTimeAsync(80_000);
+    expect(load).toHaveBeenCalledTimes(3);
+    expect(onStateChange).toHaveBeenLastCalledWith("up");
+    // back to the base interval
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(load).toHaveBeenCalledTimes(4);
+    poller.close();
+  });
+
+  test("keeps jitter within 20 percent and caps at 300 seconds", async () => {
+    const load = vi.fn().mockRejectedValue(new Error("down"));
+    const poller = createPoller({
+      pointers,
+      intervalSec: 200,
+      load,
+      hash,
+      onChange: vi.fn(),
+      random: () => {
+        return 1;
+      },
+    });
+    await vi.advanceTimersByTimeAsync(200_000);
+    expect(load).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(299_000);
+    expect(load).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(load).toHaveBeenCalledTimes(2);
+    poller.close();
+  });
+
+  test("honours retryAfterSec", async () => {
+    const load = vi
+      .fn()
+      .mockRejectedValueOnce(
+        Object.assign(new Error("429"), { retryAfterSec: 120 }),
+      )
+      .mockResolvedValue(schemaA);
+    const poller = createPoller({
+      pointers,
+      intervalSec: 20,
+      load,
+      hash,
+      onChange: vi.fn(),
+      random: noJitter,
+    });
+    await vi.advanceTimersByTimeAsync(20_000);
+    await vi.advanceTimersByTimeAsync(119_000);
+    expect(load).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(load).toHaveBeenCalledTimes(2);
+    poller.close();
+  });
+
+  test("times out a hanging load", async () => {
+    const onStateChange = vi.fn();
+    const load = vi.fn(async () => {
+      return new Promise<never>(() => {
+        return undefined;
+      });
+    });
+    const poller = createPoller({
+      pointers,
+      intervalSec: 20,
+      load,
+      hash,
+      onChange: vi.fn(),
+      onStateChange,
+      timeoutMs: 5000,
+    });
+    await vi.advanceTimersByTimeAsync(25_000);
+    expect(onStateChange).toHaveBeenCalledWith("down", expect.any(Error), {
+      authHint: false,
+    });
+    poller.close();
+  });
+
+  test("pause stops ticks and resume restarts them", async () => {
+    const load = vi.fn().mockResolvedValue(schemaA);
+    const poller = createPoller({
+      pointers,
+      intervalSec: 20,
+      load,
+      hash,
+      onChange: vi.fn(),
+    });
+    poller.pause();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(load).not.toHaveBeenCalled();
+    poller.resume();
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(load).toHaveBeenCalledTimes(1);
+    poller.close();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+});

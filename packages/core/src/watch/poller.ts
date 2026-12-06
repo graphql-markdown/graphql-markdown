@@ -1,0 +1,218 @@
+/**
+ * Interval poller for schema pointers that cannot be watched on disk.
+ *
+ * @module watch/poller
+ */
+import type { GraphQLSchema } from "graphql";
+
+import type { PolledPointer } from "./inputs.ts";
+
+const MIN_POLL_INTERVAL_SEC = 20;
+const GITHUB_POLL_INTERVAL_SEC = 60;
+const MAX_BACKOFF_MS = 300_000;
+const JITTER = 0.2;
+
+export type PollerState = "down" | "up";
+
+export interface PollerStateInfo {
+  /** `true` when the failure looks like a 401/403 (credentials or headers). */
+  authHint: boolean;
+}
+
+export interface PollerOptions {
+  pointers: PolledPointer[];
+  intervalSec?: number;
+  /** Loads the schema through the regular pipeline. */
+  load: (signal: AbortSignal) => Promise<GraphQLSchema>;
+  /** Stable hash of a schema (directives included, definition order kept). */
+  hash: (schema: GraphQLSchema) => Promise<string> | string;
+  /**
+   * Hash of the schema the first run generated from. Without it, the first
+   * poll only records a hash, so a change made before that poll goes unseen.
+   */
+  initialHash?: string;
+  onChange: (schema: GraphQLSchema) => void;
+  onStateChange?: (
+    state: PollerState,
+    error?: unknown,
+    info?: PollerStateInfo,
+  ) => void;
+  onNotice?: (message: string) => void;
+  /** Per-load timeout, 10 s by default. */
+  timeoutMs?: number;
+  /** Random source in [0, 1), for jitter. */
+  random?: () => number;
+}
+
+export interface Poller {
+  close: () => void;
+  pause: () => void;
+  resume: () => void;
+}
+
+const AUTH_STATUS = /\b(401|403)\b/;
+
+const errorField = (error: unknown, field: string): unknown => {
+  return error && typeof error === "object"
+    ? (error as Record<string, unknown>)[field]
+    : undefined;
+};
+
+const isAuthError = (error: unknown): boolean => {
+  const status = errorField(error, "status") ?? errorField(error, "statusCode");
+  if (status === 401 || status === 403) return true;
+  const message = error instanceof Error ? error.message : String(error);
+  return AUTH_STATUS.test(message);
+};
+
+const retryAfterMs = (error: unknown): number => {
+  const value = errorField(error, "retryAfterSec");
+  return typeof value === "number" && value > 0 ? value * 1000 : 0;
+};
+
+const effectiveIntervalSec = (
+  intervalSec: number,
+  pointers: PolledPointer[],
+  onNotice?: (message: string) => void,
+): number => {
+  if (intervalSec < MIN_POLL_INTERVAL_SEC) {
+    throw new Error(
+      `Watch interval must be at least ${MIN_POLL_INTERVAL_SEC} seconds, got ${intervalSec}.`,
+    );
+  }
+  const hasGithub = pointers.some(({ kind }) => {
+    return kind === "github";
+  });
+  if (hasGithub && intervalSec < GITHUB_POLL_INTERVAL_SEC) {
+    onNotice?.(
+      `github: pointers are polled at most every ${GITHUB_POLL_INTERVAL_SEC} seconds; raising the interval from ${intervalSec}.`,
+    );
+    return GITHUB_POLL_INTERVAL_SEC;
+  }
+  return intervalSec;
+};
+
+const withTimeout = async <T>(
+  work: (signal: AbortSignal) => Promise<T>,
+  timeoutMs: number,
+): Promise<T> => {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      const error = new Error(`Schema load timed out after ${timeoutMs} ms`);
+      controller.abort(error);
+      reject(error);
+    }, timeoutMs);
+  });
+  try {
+    return await Promise.race([work(controller.signal), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
+/**
+ * Starts polling.
+ *
+ * @param options - Pointers, loader, hash and callbacks.
+ * @returns Handle with `close`, `pause` and `resume`.
+ * @throws When `intervalSec` is below the minimum.
+ */
+export const createPoller = (options: PollerOptions): Poller => {
+  const { load, hash, onChange, onStateChange, timeoutMs = 10_000 } = options;
+  const random = options.random ?? Math.random;
+  const baseMs =
+    effectiveIntervalSec(
+      options.intervalSec ?? 60,
+      options.pointers,
+      options.onNotice,
+    ) * 1000;
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let lastHash: string | undefined = options.initialHash;
+  let failures = 0;
+  let down = false;
+  let loading = false;
+  let paused = false;
+  let closed = false;
+  let tick: () => Promise<void> = async () => {
+    return undefined;
+  };
+
+  const schedule = (delayMs: number): void => {
+    clearTimeout(timer);
+    timer =
+      closed || paused
+        ? undefined
+        : setTimeout(() => {
+            return void tick();
+          }, delayMs);
+  };
+
+  const backoffMs = (error: unknown): number => {
+    const jitter = 1 + (random() * 2 - 1) * JITTER;
+    const delay = Math.min(baseMs * 2 ** failures * jitter, MAX_BACKOFF_MS);
+    return Math.max(delay, retryAfterMs(error));
+  };
+
+  const succeed = async (schema: GraphQLSchema): Promise<void> => {
+    const next = await hash(schema);
+    failures = 0;
+    if (down) {
+      down = false;
+      onStateChange?.("up");
+    }
+    const changed = lastHash !== undefined && lastHash !== next;
+    lastHash = next;
+    if (changed && !closed) onChange(schema);
+  };
+
+  const fail = (error: unknown): number => {
+    failures += 1;
+    if (!down) {
+      down = true;
+      onStateChange?.("down", error, { authHint: isAuthError(error) });
+    }
+    return backoffMs(error);
+  };
+
+  tick = async (): Promise<void> => {
+    timer = undefined;
+    if (closed || paused) return;
+    if (loading) {
+      schedule(baseMs);
+      return;
+    }
+    loading = true;
+    let next = baseMs;
+    try {
+      await succeed(await withTimeout(load, timeoutMs));
+    } catch (error) {
+      next = fail(error);
+    } finally {
+      loading = false;
+    }
+    schedule(next);
+  };
+
+  schedule(baseMs);
+
+  return {
+    close: (): void => {
+      closed = true;
+      clearTimeout(timer);
+      timer = undefined;
+    },
+    pause: (): void => {
+      paused = true;
+      clearTimeout(timer);
+      timer = undefined;
+    },
+    resume: (): void => {
+      if (!paused) return;
+      paused = false;
+      if (!loading) schedule(baseMs);
+    },
+  };
+};
