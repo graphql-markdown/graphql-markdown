@@ -18,10 +18,10 @@ Every generated page links to the types it uses. Those links have to match the U
 
 [`baseURL`](/docs/reference/settings#baseurl) and [`linkRoot`](/docs/reference/settings#linkroot) look alike, but they act on different things.
 
-- `baseURL` decides **where the files go**. It is the folder name under [`rootPath`](/docs/reference/settings#rootpath), so it shapes the file layout on disk.
-- `linkRoot` decides **how the links start**. It is the prefix written in front of every cross-link, so it shapes the text inside the pages.
+- `baseURL` decides **where the files go** and is also part of every link. It is the folder name under [`rootPath`](/docs/reference/settings#rootpath).
+- `linkRoot` decides **how the links start**. It is the prefix written in front of `baseURL` in every cross-link.
 
-The generator can't see your site. It writes files, and it writes links. The two only line up if `linkRoot` matches the URL where your framework serves the folder created by `baseURL`.
+The generator can't see your site. A cross-link is `linkRoot` + `baseURL` + the type's path, so the links only line up if `linkRoot` matches the URL where your framework serves `rootPath`, the parent of the `baseURL` folder.
 
 ## Why they can drift apart
 
