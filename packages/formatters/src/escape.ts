@@ -45,9 +45,10 @@ const HEX_RADIX = 16;
  */
 export const escapeMarkdownURL = (value: string): string => {
   return value.replace(MARKDOWN_URL_UNSAFE_CHARS, (char: string): string => {
-    if (char.charCodeAt(0) > MAX_ASCII_CODE) {
+    const code = char.codePointAt(0) ?? 0;
+    if (code > MAX_ASCII_CODE) {
       return encodeURIComponent(char);
     }
-    return `%${char.charCodeAt(0).toString(HEX_RADIX).toUpperCase().padStart(2, "0")}`;
+    return `%${code.toString(HEX_RADIX).toUpperCase().padStart(2, "0")}`;
   });
 };
