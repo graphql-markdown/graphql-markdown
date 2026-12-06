@@ -1,5 +1,6 @@
 import {
   afterRenderTypeEntitiesHook,
+  transformRenderedPage,
   createMDXFormatter,
   formatMDXAdmonition,
   formatMDXBadge,
@@ -241,6 +242,63 @@ describe("createMDXFormatter", () => {
   });
 });
 
+describe("transformRenderedPage", () => {
+  const outputDir = "/workspace/docs/graphql";
+  const filePath = `${outputDir}/types/scalars/string.md`;
+  const context = { baseURL: "graphql", filePath, outputDir };
+
+  test("rewrites absolute links with linkRoot prefix to relative paths", () => {
+    const result = transformRenderedPage(
+      "---\nuid: types-scalars-string\n---\n\n[Continent](/docs/graphql/types/objects/continent)\n",
+      context,
+    );
+
+    expect(result).not.toContain("](/docs/graphql/");
+    expect(result).toContain("](../objects/continent.md)");
+  });
+
+  test("preserves fragment anchors when rewriting links", () => {
+    const result = transformRenderedPage(
+      "---\nuid: types-scalars-string\n---\n\n[field](/docs/graphql/types/objects/continent#field)\n",
+      context,
+    );
+
+    expect(result).toContain("](../objects/continent.md#field)");
+  });
+
+  test("leaves external URLs unchanged", () => {
+    const result = transformRenderedPage(
+      "---\nuid: types-scalars-string\n---\n\n[Spec](https://spec.example.com/string)\n",
+      context,
+    );
+
+    expect(result).toContain("(https://spec.example.com/string)");
+  });
+
+  test("rewrites links when there is no linkRoot (baseURL-only absolute paths)", () => {
+    const result = transformRenderedPage(
+      "---\nuid: types-scalars-string\n---\n\n[Continent](/graphql/types/objects/continent)\n",
+      context,
+    );
+
+    expect(result).not.toContain("](/graphql/");
+    expect(result).toContain("](../objects/continent.md)");
+  });
+
+  test("rewrites uid to path-derived value", () => {
+    const result = transformRenderedPage(
+      "---\nuid: old-uid\n---\n\n# Continent\n",
+      {
+        ...context,
+        filePath: `${outputDir}/operations/queries/continent.md`,
+      },
+    );
+
+    expect(result).toContain("uid: operations-queries-continent");
+    expect(result).not.toContain("uid: old-uid");
+  });
+});
+
 describe("afterRenderTypeEntitiesHook", () => {
   test("is a function (lifecycle hook contract)", () => {
     expect(typeof afterRenderTypeEntitiesHook).toBe("function");
@@ -289,138 +347,37 @@ describe("afterRenderTypeEntitiesHook", () => {
     );
   });
 
-  test("rewrites absolute links with linkRoot prefix to relative paths", async () => {
-    const { mkdtempSync, mkdirSync, writeFileSync, readFileSync } =
-      await import("node:fs");
-    const { tmpdir } = await import("node:os");
-    const { join: pathJoin } = await import("node:path");
+  test("does not read or write the page itself", async () => {
+    expect.assertions(2);
 
-    const rootDir = mkdtempSync(pathJoin(tmpdir(), "docfx-hook-"));
-    const outputDir = pathJoin(rootDir, "docs", "graphql");
-    const filePath = pathJoin(outputDir, "types", "scalars", "string.md");
-
-    mkdirSync(pathJoin(outputDir, "types", "scalars"), { recursive: true });
-
-    // Link uses /docs/graphql/... (linkRoot="/docs", baseURL="graphql")
-    const content =
-      "---\nuid: types-scalars-string\n---\n\n[Continent](/docs/graphql/types/objects/continent)\n";
-    writeFileSync(filePath, content, "utf-8");
+    const outputAdapter = {
+      writeFile: vi.fn(),
+      readFile: vi.fn(async () => {
+        return undefined;
+      }),
+    };
 
     await afterRenderTypeEntitiesHook({
-      data: { baseURL: "graphql", filePath, name: "String", outputDir },
+      data: {
+        baseURL: "api",
+        filePath: "docs/api/types/objects/book.md",
+        name: "Book",
+        outputDir: "docs/api",
+        outputAdapter,
+      },
     });
 
-    const result = readFileSync(filePath, "utf-8");
-    expect(result).not.toContain("](/docs/graphql/");
-    expect(result).toContain("](../objects/continent.md)");
-  });
-
-  test("preserves fragment anchors when rewriting links", async () => {
-    const { mkdtempSync, mkdirSync, writeFileSync, readFileSync } =
-      await import("node:fs");
-    const { tmpdir } = await import("node:os");
-    const { join: pathJoin } = await import("node:path");
-
-    const rootDir = mkdtempSync(pathJoin(tmpdir(), "docfx-frag-"));
-    const outputDir = pathJoin(rootDir, "docs", "graphql");
-    const filePath = pathJoin(outputDir, "types", "scalars", "string.md");
-
-    mkdirSync(pathJoin(outputDir, "types", "scalars"), { recursive: true });
-
-    const content =
-      "---\nuid: types-scalars-string\n---\n\n[field](/docs/graphql/types/objects/continent#field)\n";
-    writeFileSync(filePath, content, "utf-8");
-
-    await afterRenderTypeEntitiesHook({
-      data: { baseURL: "graphql", filePath, name: "String", outputDir },
-    });
-
-    const result = readFileSync(filePath, "utf-8");
-    expect(result).toContain("](../objects/continent.md#field)");
-  });
-
-  test("leaves external URLs unchanged", async () => {
-    const { mkdtempSync, mkdirSync, writeFileSync, readFileSync } =
-      await import("node:fs");
-    const { tmpdir } = await import("node:os");
-    const { join: pathJoin } = await import("node:path");
-
-    const rootDir = mkdtempSync(pathJoin(tmpdir(), "docfx-ext-"));
-    const outputDir = pathJoin(rootDir, "docs", "graphql");
-    const filePath = pathJoin(outputDir, "types", "scalars", "string.md");
-
-    mkdirSync(pathJoin(outputDir, "types", "scalars"), { recursive: true });
-
-    const content =
-      "---\nuid: types-scalars-string\n---\n\n[Spec](https://spec.example.com/string)\n";
-    writeFileSync(filePath, content, "utf-8");
-
-    await afterRenderTypeEntitiesHook({
-      data: { baseURL: "graphql", filePath, name: "String", outputDir },
-    });
-
-    const result = readFileSync(filePath, "utf-8");
-    expect(result).toContain("(https://spec.example.com/string)");
-  });
-
-  test("rewrites links when there is no linkRoot (baseURL-only absolute paths)", async () => {
-    const { mkdtempSync, mkdirSync, writeFileSync, readFileSync } =
-      await import("node:fs");
-    const { tmpdir } = await import("node:os");
-    const { join: pathJoin } = await import("node:path");
-
-    const rootDir = mkdtempSync(pathJoin(tmpdir(), "docfx-noroot-"));
-    const outputDir = pathJoin(rootDir, "graphql");
-    const filePath = pathJoin(outputDir, "types", "scalars", "string.md");
-
-    mkdirSync(pathJoin(outputDir, "types", "scalars"), { recursive: true });
-
-    const content =
-      "---\nuid: types-scalars-string\n---\n\n[Continent](/graphql/types/objects/continent)\n";
-    writeFileSync(filePath, content, "utf-8");
-
-    await afterRenderTypeEntitiesHook({
-      data: { baseURL: "graphql", filePath, name: "String", outputDir },
-    });
-
-    const result = readFileSync(filePath, "utf-8");
-    expect(result).not.toContain("](/graphql/");
-    expect(result).toContain("](../objects/continent.md)");
-  });
-
-  test("rewrites uid to path-derived value", async () => {
-    const { mkdtempSync, mkdirSync, writeFileSync, readFileSync } =
-      await import("node:fs");
-    const { tmpdir } = await import("node:os");
-    const { join: pathJoin } = await import("node:path");
-
-    const rootDir = mkdtempSync(pathJoin(tmpdir(), "docfx-uid-"));
-    const outputDir = pathJoin(rootDir, "docs", "graphql");
-    const filePath = pathJoin(
-      outputDir,
-      "operations",
-      "queries",
-      "continent.md",
+    expect(outputAdapter.readFile).not.toHaveBeenCalledWith(
+      "docs/api/types/objects/book.md",
     );
-
-    mkdirSync(pathJoin(outputDir, "operations", "queries"), {
-      recursive: true,
-    });
-
-    const content = "---\nuid: old-uid\n---\n\n# Continent\n";
-    writeFileSync(filePath, content, "utf-8");
-
-    await afterRenderTypeEntitiesHook({
-      data: { baseURL: "graphql", filePath, name: "continent", outputDir },
-    });
-
-    const result = readFileSync(filePath, "utf-8");
-    expect(result).toContain("uid: operations-queries-continent");
-    expect(result).not.toContain("uid: old-uid");
+    expect(outputAdapter.writeFile).not.toHaveBeenCalledWith(
+      "docs/api/types/objects/book.md",
+      expect.anything(),
+    );
   });
 
   describe("toc.yml order", () => {
-    // Pages are rendered concurrently, so the hooks of a directory finish in
+    // Pages are rendered concurrently, so the hooks of a directory run in
     // an order that varies from one build to the next.
     const buildToc = async (completionOrder: string[]): Promise<string> => {
       const pages = ["zeta", "alpha", "mid"];
@@ -429,24 +386,17 @@ describe("afterRenderTypeEntitiesHook", () => {
           return [`docs/api/types/objects/${page}.md`, `# ${page}\n`];
         }),
       );
-      const pending = new Map<string, () => void>();
       const outputAdapter = {
         writeFile: vi.fn(async (filePath: string, content: string) => {
           store.set(filePath, content);
         }),
         readFile: vi.fn(async (filePath: string) => {
-          const page = /objects\/(\w+)\.md$/.exec(filePath)?.[1];
-          if (page && pages.includes(page)) {
-            await new Promise<void>((resolve) => {
-              pending.set(page, resolve);
-            });
-          }
           return store.get(filePath);
         }),
       };
 
-      const hooks = pages.map(async (page) => {
-        return afterRenderTypeEntitiesHook({
+      for (const page of completionOrder) {
+        await afterRenderTypeEntitiesHook({
           data: {
             baseURL: "api",
             filePath: `docs/api/types/objects/${page}.md`,
@@ -455,18 +405,7 @@ describe("afterRenderTypeEntitiesHook", () => {
             outputAdapter,
           },
         });
-      });
-
-      for (const page of completionOrder) {
-        await vi.waitFor(() => {
-          expect(pending.has(page)).toBe(true);
-        });
-        pending.get(page)!();
-        await new Promise((resolve) => {
-          setTimeout(resolve, 5);
-        });
       }
-      await Promise.all(hooks);
 
       return store.get("docs/api/types/objects/toc.yml")!;
     };

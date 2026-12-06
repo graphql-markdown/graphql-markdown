@@ -38,7 +38,6 @@ extensions:
 
 - **Starlight Components**: Uses `<Aside>` and `<Badge>` components
 - **MDX Extension**: Generates `.mdx` files with JSX support
-- **Hooks**: Includes `beforeGenerateIndexMetafileHook` and `afterRenderTypeEntitiesHook` for advanced customization
 
 ## Custom Overrides
 
