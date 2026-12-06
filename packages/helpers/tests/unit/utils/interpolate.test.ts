@@ -61,6 +61,34 @@ describe("interpolate", () => {
 
       expect(getObjPath("path", null, "null-fallback")).toBe("null-fallback");
     });
+
+    test("returns fallback for inherited properties", () => {
+      expect.hasAssertions();
+
+      expect(getObjPath("constructor", { a: 1 }, "x")).toBe("x");
+      expect(getObjPath("toString", { a: 1 }, "x")).toBe("x");
+      expect(getObjPath("__proto__", { a: 1 }, "x")).toBe("x");
+    });
+
+    test("resolves nested own properties", () => {
+      expect.hasAssertions();
+
+      expect(getObjPath("a.b", { a: { b: "own" } }, "x")).toBe("own");
+      expect(getObjPath("a.constructor", { a: {} }, "x")).toBe("x");
+    });
+
+    test("resolves array index paths", () => {
+      expect.hasAssertions();
+
+      expect(getObjPath("list.0", { list: ["first"] }, "x")).toBe("first");
+    });
+
+    test("resolves own properties of string values and falls back for inherited ones", () => {
+      expect.hasAssertions();
+
+      expect(getObjPath("name.length", { name: "abc" }, "x")).toBe(3);
+      expect(getObjPath("name.toString", { name: "abc" }, "x")).toBe("x");
+    });
   });
 
   describe("interpolate()", () => {
@@ -146,6 +174,18 @@ describe("interpolate", () => {
       const template = "${ key }";
 
       expect(interpolate(template, values)).toBe("value");
+    });
+
+    test("returns fallback for inherited property in template", () => {
+      expect.hasAssertions();
+
+      expect(interpolate("${constructor}", { a: 1 }, "x")).toBe("x");
+    });
+
+    test("resolves nested own property in template", () => {
+      expect.hasAssertions();
+
+      expect(interpolate("${a.b}", { a: { b: "ok" } })).toBe("ok");
     });
 
     test("handles special characters in values", () => {

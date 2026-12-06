@@ -14,6 +14,9 @@ import { interpolate } from "../utils/interpolate.ts";
  *
  * @returns a custom description based on directive value.
  *
+ * @remarks
+ * The result is raw text. Directive argument values and the directive description come from the schema and are not escaped, so wrap the result with `escapeMDX` from `@graphql-markdown/utils` before rendering it in a page, as shown in the decorators guide.
+ *
  * @example
  * ```js
  * import { GraphQLDirective, GraphQLScalarType } from "graphql";
