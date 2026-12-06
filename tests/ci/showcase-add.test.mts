@@ -25,31 +25,37 @@ import {
   writeAtomic,
 } from "../../packages/tooling-config/scripts/showcase-add.mts";
 
-const entry = (name: string, href = `https://${name}.dev`): ShowcaseEntry => ({
-  name,
-  href,
-  image: name,
-  featured: false,
-});
+const entry = (name: string, href = `https://${name}.dev`): ShowcaseEntry => {
+  return {
+    name,
+    href,
+    image: name,
+    featured: false,
+  };
+};
 
 describe("insertEntry()", () => {
   const entries = [entry("Altium"), entry("cartesi"), entry("Kili")];
 
   test("inserts in case-insensitive name order", () => {
-    const names = insertEntry(entries, entry("Kaizen")).map((s) => s.name);
+    const names = insertEntry(entries, entry("Kaizen")).map((s) => {
+      return s.name;
+    });
     expect(names).toEqual(["Altium", "cartesi", "Kaizen", "Kili"]);
   });
 
   test("keeps the relative order of other entries", () => {
     const unsorted = [entry("FWU BMI Docs"), entry("FUSSY")];
-    const names = insertEntry(unsorted, entry("Altium")).map((s) => s.name);
+    const names = insertEntry(unsorted, entry("Altium")).map((s) => {
+      return s.name;
+    });
     expect(names).toEqual(["Altium", "FWU BMI Docs", "FUSSY"]);
   });
 
   test("detects duplicates across protocol, www, query and hash", () => {
-    expect(() =>
-      insertEntry(entries, entry("Other", "http://www.altium.dev/#x")),
-    ).toThrow("Already in showcase: Altium");
+    expect(() => {
+      return insertEntry(entries, entry("Other", "http://www.altium.dev/#x"));
+    }).toThrow("Already in showcase: Altium");
   });
 
   test("appends after the last entry", () => {
@@ -62,12 +68,12 @@ describe("insertEntry()", () => {
   });
 
   test("rejects a duplicate name or URL", () => {
-    expect(() => insertEntry(entries, entry("kili", "https://x.dev"))).toThrow(
-      "Already in showcase: Kili",
-    );
-    expect(() =>
-      insertEntry(entries, entry("Other", "https://Altium.dev/")),
-    ).toThrow("Already in showcase: Altium");
+    expect(() => {
+      return insertEntry(entries, entry("kili", "https://x.dev"));
+    }).toThrow("Already in showcase: Kili");
+    expect(() => {
+      return insertEntry(entries, entry("Other", "https://Altium.dev/"));
+    }).toThrow("Already in showcase: Altium");
   });
 });
 
@@ -105,9 +111,15 @@ describe("validateUrl()", () => {
   });
 
   test("rejects other protocols and invalid URLs", () => {
-    expect(() => validateUrl("ftp://example.com")).toThrow("https://");
-    expect(() => validateUrl("https:docs.example.com/api")).toThrow("https://");
-    expect(() => validateUrl("not a url")).toThrow();
+    expect(() => {
+      return validateUrl("ftp://example.com");
+    }).toThrow("https://");
+    expect(() => {
+      return validateUrl("https:docs.example.com/api");
+    }).toThrow("https://");
+    expect(() => {
+      return validateUrl("not a url");
+    }).toThrow();
   });
 });
 
@@ -130,7 +142,9 @@ describe("parseOptions()", () => {
 
   test("defaults featured to false and rejects unknown flags", () => {
     expect(parseOptions([]).featured).toBe(false);
-    expect(() => parseOptions(["--nope"])).toThrow();
+    expect(() => {
+      return parseOptions(["--nope"]);
+    }).toThrow();
   });
 });
 
@@ -218,18 +232,18 @@ describe("loadImage()", () => {
   });
 
   test("rejects an HTTP error", async () => {
-    vi.stubGlobal("fetch", async () => new Response("x", { status: 404 }));
+    vi.stubGlobal("fetch", async () => {
+      return new Response("x", { status: 404 });
+    });
     await expect(loadImage("https://x.dev/a.png")).rejects.toThrow(
       "Download failed (404)",
     );
   });
 
   test("rejects an oversized content-length", async () => {
-    vi.stubGlobal(
-      "fetch",
-      async () =>
-        new Response("x", { headers: { "content-length": "99999999" } }),
-    );
+    vi.stubGlobal("fetch", async () => {
+      return new Response("x", { headers: { "content-length": "99999999" } });
+    });
     await expect(loadImage("https://x.dev/a.png")).rejects.toThrow(
       "Image larger than 10 MB",
     );
@@ -239,12 +253,14 @@ describe("loadImage()", () => {
     let pulled = 0;
     const chunk = new Uint8Array(1024 * 1024);
     const body = new ReadableStream<Uint8Array>({
-      pull(controller) {
+      pull(controller): void {
         pulled += 1;
         controller.enqueue(chunk);
       },
     });
-    vi.stubGlobal("fetch", async () => new Response(body));
+    vi.stubGlobal("fetch", async () => {
+      return new Response(body);
+    });
     await expect(loadImage("https://x.dev/a.png")).rejects.toThrow(
       "Image larger than 10 MB",
     );

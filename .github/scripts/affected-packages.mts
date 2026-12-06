@@ -37,14 +37,14 @@ import {
 // test:ci` doesn't exist, failing the job outright rather than skipping it.
 const UNTESTABLE_PACKAGES = new Set(["types", "tooling-config"]);
 
-type PackageMeta = {
+interface PackageMeta {
   dependencies?: Record<string, string>;
   peerDependencies?: Record<string, string>;
-};
+}
 
 type PackagesMap = Record<string, PackageMeta>;
 
-type AffectedOutputs = {
+interface AffectedOutputs {
   code: boolean;
   packages: string[];
   direct_packages: string[];
@@ -57,7 +57,7 @@ type AffectedOutputs = {
   docs: boolean;
   website: boolean;
   docs_only: boolean;
-};
+}
 
 // Anything matching these invalidates the workspace graph the closure below is
 // computed from, so the unit test matrix fails open to every package.
@@ -131,7 +131,7 @@ const matches = (file: string, patterns: RegExp[]): boolean => {
 };
 
 /**
- * Reverse workspace graph: package short name -> short names that depend on it.
+ * Reverse workspace graph: package short name to short names that depend on it.
  */
 const getDependentsMap = (
   packagesMap: PackagesMap,
@@ -218,7 +218,7 @@ const getTouchedPackages = (
   );
 };
 
-type SmokeTarget = "cli" | "docusaurus" | "nuxt" | "migrate";
+type SmokeTarget = "cli" | "docusaurus" | "migrate" | "nuxt";
 
 /**
  * Every smoke scaffold installs every workspace package, so any package change
@@ -321,7 +321,11 @@ const computeAffected = (
     return [...names].sort();
   };
   const testable = (names: Iterable<string>): string[] => {
-    return sort([...names].filter((name) => !UNTESTABLE_PACKAGES.has(name)));
+    return sort(
+      [...names].filter((name) => {
+        return !UNTESTABLE_PACKAGES.has(name);
+      }),
+    );
   };
 
   return {

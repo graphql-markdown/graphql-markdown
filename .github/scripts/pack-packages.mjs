@@ -25,9 +25,8 @@ const repoRoot = resolve(scriptDir, "../../");
 const outDir = resolve(process.cwd(), outDirArg);
 mkdirSync(outDir, { recursive: true });
 
-const { getBuildSequence } = await import(
-  "../../packages/tooling-config/scripts/build-packages.mts"
-);
+const { getBuildSequence } =
+  await import("../../packages/tooling-config/scripts/build-packages.mts");
 
 for (const pkg of getBuildSequence()) {
   const result = spawnSync(
