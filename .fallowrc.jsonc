@@ -320,6 +320,21 @@
     ],
   },
 
+  // Two global classes in nuxt-theme's main.css are applied outside any markup
+  // fallow scans, so the css-dead-surface (`unreferenced-css-class`) finding is
+  // a false positive there. fallow has no per-class ignore, so the rule is
+  // relaxed for that one file only:
+  //   .light                       — set on <html> at runtime by Nuxt's color mode
+  //   .gqlmd-mdx-badge-deprecated  — emitted into generated Markdown/MDX by the
+  //                                  theme formatter (packages/nuxt-theme/formatter.mjs,
+  //                                  `gqlmd-mdx-badge-${suffix}`)
+  "overrides": [
+    {
+      "files": ["packages/nuxt-theme/app/assets/css/main.css"],
+      "rules": { "css-dead-surface": "off" },
+    },
+  ],
+
   "rules": {
     // unlisted-dependencies: tooling-config's ESLint/TypeDoc plugins are used
     //   transitively across all packages but listed only in tooling-config.
