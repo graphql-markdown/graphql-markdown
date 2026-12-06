@@ -72,6 +72,9 @@ Every flag below works with `npx docusaurus graphql-to-doc` (Docusaurus plugin) 
 | `--groupByDirective <expr>` | [`groupByDirective`](#groupbydirective)                  | Group by directive: `@dir(field\|=fallback)` |
 | `--pretty`                  | [`pretty`](#pretty)                                      | Format output with Prettier                  |
 | `--formatter <pkg>`         | [`formatter`](#formatter)                                | Formatter package name or path               |
+| `-w, --watch`               | [`--watch`](#--watch)                                    | Regenerate when the schema changes           |
+| `--watch-interval <sec>`    | [`--watch-interval`](#--watch-interval)                  | Seconds between polls of a remote schema     |
+| `--watch-clean`             | [`--watch-clean`](#--watch-clean)                        | Empty the output folder on the first run     |
 | `--config`                  | [`--config`](#--config)                                  | Print resolved config (debug)                |
 | `--no-telemetry`            | [`telemetry`](#telemetry)                                | Disable anonymous usage telemetry            |
 
@@ -624,6 +627,32 @@ Enables or disables [anonymous usage telemetry](/docs/reference/telemetry). Set 
 | Setting     | CLI flag         | Default |
 | ----------- | ---------------- | ------- |
 | `telemetry` | `--no-telemetry` | _on_    |
+
+### `--watch`
+
+Generates the documentation, then regenerates it each time the schema changes. For development only: it is not meant for CI or production builds. There is no matching setting, so the flag cannot be put in a configuration file. It cannot be combined with `--config`.
+
+| Setting | CLI flag      | Default |
+| :------ | :------------ | :------ |
+|         | `-w, --watch` | `false` |
+
+See [Watch mode](/docs/guides/watch-mode) for what is watched, how remote schemas are polled and when the process restarts itself.
+
+### `--watch-interval`
+
+Seconds between two polls of a remote schema (URL, `git:`, `github:` or custom loader pointers). Requires `--watch`. The minimum is 20 seconds, a lower value throws. `github:` pointers are polled at most once a minute: a lower value is raised to 60 for them, with a notice.
+
+| Setting | CLI flag                     | Default |
+| :------ | :--------------------------- | :------ |
+|         | `--watch-interval <seconds>` | `60`    |
+
+### `--watch-clean`
+
+Empties the output folder before the first run of the watch session, as [`force`](#force) does for that run only. Use it to remove pages left over from before the session. Requires `--watch`.
+
+| Setting | CLI flag        | Default |
+| :------ | :-------------- | :------ |
+|         | `--watch-clean` | `false` |
 
 ### `--config`
 

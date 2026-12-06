@@ -124,6 +124,9 @@ export const CLI_RULES: Readonly<Record<keyof CliOptions, Rule>> = {
   only: string,
   tmp: path,
   telemetry: scalar,
+  watch: scalar,
+  watchClean: scalar,
+  watchInterval: scalar,
 };
 
 /** Masks a string by its shape: url, path or generic string. */

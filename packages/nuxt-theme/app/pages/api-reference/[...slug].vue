@@ -1,4 +1,3 @@
-<!-- fallow-ignore-file complexity -->
 <template>
   <main
     v-if="page"
@@ -12,13 +11,7 @@
          view uses `overflow-x-clip` instead. -->
     <section
       class="api-document max-w-none p-8 lg:px-16 lg:py-20"
-      :class="[
-        {
-          'border-r border-default': !isLandingPage,
-          'overflow-y-auto': !(isLandingPage && isFlat),
-        },
-        { 'overflow-x-clip': isLandingPage && isFlat },
-      ]"
+      :class="sectionClasses"
     >
       <UBreadcrumb
         :items="breadcrumbs"
@@ -34,41 +27,18 @@
         class="mb-8"
       >
         <template #description>
-          <ContentRenderer
-            v-if="deprecationReason"
-            :value="deprecationReason.document"
-            tag="span"
-          />
+          <ContentRenderer :value="deprecationReason.document" tag="span" />
         </template>
       </UAlert>
 
-      <template v-if="isLandingPage">
-        <template v-if="isFlat">
-          <header
-            v-if="landingDocument || landingTitle"
-            class="api-landing-intro mb-16"
-          >
-            <h1 v-if="landingTitle">{{ landingTitle }}</h1>
-            <ContentRenderer
-              v-if="landingDocument"
-              :value="landingDocument"
-              class="markdown-text-body markdown-lead"
-            />
-          </header>
-          <ApiSinglePageSection
-            v-for="bucket in buckets"
-            :key="bucket.id"
-            :bucket="bucket"
-          />
-        </template>
-        <ApiNamespaceLanding
-          v-else
-          :title="landingTitle || 'Schema Documentation'"
-          description="Browse the API by operation or schema type."
-          :document="landingDocument"
-          :items="overviewGroups"
-        />
-      </template>
+      <ApiLandingContent
+        v-if="isLandingPage"
+        :is-flat="isFlat"
+        :landing-document="landingDocument"
+        :landing-title="landingTitle"
+        :buckets="buckets"
+        :overview-groups="overviewGroups"
+      />
       <ApiDocumentContent v-else :document="document" />
     </section>
 
@@ -121,6 +91,15 @@ const {
   definitionCard,
   exampleCards,
 } = await useApiReferencePage();
+
+// The flat single-page view is the only one where this column is not a
+// bordered scroll container (see the comment on the `<section>`).
+const isFlatLanding = computed(() => isLandingPage.value && isFlat.value);
+const sectionClasses = computed(() => ({
+  "border-r border-default": !isLandingPage.value,
+  "overflow-y-auto": !isFlatLanding.value,
+  "overflow-x-clip": isFlatLanding.value,
+}));
 </script>
 
 <style>

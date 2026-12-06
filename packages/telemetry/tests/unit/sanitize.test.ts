@@ -227,6 +227,18 @@ describe("sanitizeConfig masking table", () => {
     });
   });
 
+  test("cli rules keep the watch flags as plain scalars", () => {
+    expect(
+      sanitizeConfig(
+        { watch: true, watchInterval: 30, watchClean: true },
+        CLI_RULES,
+      ),
+    ).toEqual({
+      value: { watch: true, watchInterval: 30, watchClean: true },
+      unknownKeys: 0,
+    });
+  });
+
   test("allowlist exposes enums and mask tokens as plain data", () => {
     expect(JSON.parse(JSON.stringify(ALLOWLIST))).toMatchObject({
       maskTokens: [...MASK_TOKENS],

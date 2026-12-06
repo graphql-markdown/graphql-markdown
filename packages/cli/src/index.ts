@@ -17,9 +17,20 @@ import type {
 // @ts-expect-error TS1378
 import { Command } from "commander";
 
-import { generateDocFromSchema, buildConfig } from "@graphql-markdown/core";
+import {
+  DEFAULT_POLL_INTERVAL_SEC,
+  generateDocFromSchema,
+  buildConfig,
+} from "@graphql-markdown/core";
 import type { BuildConfigContext } from "@graphql-markdown/core";
 import Logger from "@graphql-markdown/logger";
+
+import { runWatchCommand } from "./watch";
+import { assertWatchFlags, parseWatchInterval } from "./watch-flags";
+
+export { watchGraphQLMarkdown } from "./watch";
+export type { WatchHandle, WatchHooks } from "./watch";
+export type { WatchRunInfo } from "@graphql-markdown/core";
 
 const COMMAND = "graphql-to-doc" as const;
 const DESCRIPTION = "Generate GraphQL Schema Documentation" as const;
@@ -62,6 +73,10 @@ export const runGraphQLMarkdown = async (
   loggerModule?: string,
   context?: RunContext,
 ): Promise<Awaited<ReturnType<typeof buildConfig>>> => {
+  assertWatchFlags(cliOptions ?? {});
+  if (cliOptions?.watch === true) {
+    throw new Error("Use watchGraphQLMarkdown to run in watch mode.");
+  }
   await Logger(loggerModule);
   const config = await buildConfig(options, cliOptions, options.id, context);
 
@@ -153,6 +168,19 @@ export const getGraphQLMarkdownCli = (
     )
     .option("--pretty", "Prettify generated files")
     .option("--config", "Print configuration (for debugging)")
+    .option(
+      "-w, --watch",
+      "Regenerate when the schema changes (development only)",
+    )
+    .option(
+      "--watch-interval <seconds>",
+      `Seconds between two polls of a remote schema (default: ${DEFAULT_POLL_INTERVAL_SEC}, requires --watch)`,
+      parseWatchInterval,
+    )
+    .option(
+      "--watch-clean",
+      "Empty the output folder on the first run (requires --watch)",
+    )
     .option("--no-telemetry", "Disable anonymous usage telemetry");
 
   if (typeof customFormatter === "string") {
@@ -167,10 +195,15 @@ export const getGraphQLMarkdownCli = (
     if (cliOptions.telemetry !== false) {
       delete cliOptions.telemetry;
     }
-    await runGraphQLMarkdown(options, cliOptions, loggerModule, {
+    const runContext = {
       ...context,
       defaults: { ...context?.defaults, formatter: customFormatter },
-    });
+    };
+    if (cliOptions.watch === true) {
+      await runWatchCommand(options, cliOptions, loggerModule, runContext);
+      return;
+    }
+    await runGraphQLMarkdown(options, cliOptions, loggerModule, runContext);
   });
 
   // When used as a subcommand of an older commander version (e.g. Docusaurus

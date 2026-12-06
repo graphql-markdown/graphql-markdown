@@ -56,6 +56,12 @@ const hasLogMethod = (
 };
 
 /**
+ * Property names, in priority order, under which a module may nest its logger
+ * (default export first, then named `logger` export).
+ */
+const NESTED_LOGGER_KEYS = ["default", "logger"] as const;
+
+/**
  * Resolve a logger instance from a module export.
  *
  * @remarks
@@ -74,29 +80,17 @@ const resolveLoggerInstance = (
     return instance as LoggerType["instance"];
   }
 
-  if (
-    typeof instance === "object" &&
-    instance !== null &&
-    "default" in instance
-  ) {
-    const nestedDefault = (instance as { default?: unknown }).default;
-    if (hasLogMethod(nestedDefault, LogLevel.info)) {
-      return nestedDefault as LoggerType["instance"];
-    }
+  if (typeof instance !== "object" || instance === null) {
+    return undefined;
   }
 
-  if (
-    typeof instance === "object" &&
-    instance !== null &&
-    "logger" in instance
-  ) {
-    const nestedLogger = (instance as { logger?: unknown }).logger;
-    if (hasLogMethod(nestedLogger, LogLevel.info)) {
-      return nestedLogger as LoggerType["instance"];
-    }
-  }
+  const nested = NESTED_LOGGER_KEYS.map((key) => {
+    return (instance as Record<string, unknown>)[key];
+  }).find((candidate) => {
+    return hasLogMethod(candidate, LogLevel.info);
+  });
 
-  return undefined;
+  return nested as LoggerType["instance"] | undefined;
 };
 
 /**

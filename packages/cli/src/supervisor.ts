@@ -1,0 +1,160 @@
+/**
+ * Thin parent process for `--watch`.
+ *
+ * The parent re-runs the same command as a child, which runs the watch loop.
+ * Inputs that cannot be reloaded in-process (JS config, formatter modules...)
+ * make the child exit with {@link RESTART_EXIT_CODE}; the parent then starts a
+ * new child. When the child crashes, the parent watches the paths the child
+ * reported and starts it again on the next change, so a broken config never
+ * causes a crash loop.
+ *
+ * @module supervisor
+ */
+import { spawn as nodeSpawn, type ChildProcess } from "node:child_process";
+
+import { log, LogLevel } from "@graphql-markdown/logger";
+import { createFileWatcher, createScheduler } from "@graphql-markdown/core";
+
+/** Set to `1` in the environment of the child process that runs the watch loop. */
+export const WATCH_CHILD_ENV = "GRAPHQL_MARKDOWN_WATCH_CHILD";
+
+/**
+ * Exit code of a child asking to be started again. 75 is `EX_TEMPFAIL` from
+ * `sysexits.h` ("try again"); no Node.js error uses it.
+ */
+export const RESTART_EXIT_CODE = 75;
+
+/** Message the child sends with the local paths a restart depends on. */
+interface WatchPathsMessage {
+  type: "watch-paths";
+  paths: string[];
+}
+
+/** Options of {@link superviseWatch}; the defaults re-run the current process. */
+export interface SupervisorOptions {
+  execPath?: string;
+  execArgv?: string[];
+  /** Full `process.argv`: the first entry (the executable) is dropped. */
+  argv?: string[];
+  env?: NodeJS.ProcessEnv;
+  spawn?: typeof nodeSpawn;
+}
+
+const isWatchPaths = (message: unknown): message is WatchPathsMessage => {
+  const candidate = message as Partial<WatchPathsMessage> | null;
+  return candidate?.type === "watch-paths" && Array.isArray(candidate.paths);
+};
+
+/**
+ * Runs the current command as a supervised child and keeps it alive across
+ * restart requests and crashes, until a signal asks it to stop.
+ *
+ * @param options - Process to re-run; defaults to the current one.
+ * @returns The exit code of the parent: 0 after a stop, else the child's.
+ */
+export const superviseWatch = async (
+  options: SupervisorOptions = {},
+): Promise<number> => {
+  const {
+    execPath = process.execPath,
+    execArgv = process.execArgv,
+    argv = process.argv,
+    env = process.env,
+    spawn = nodeSpawn,
+  } = options;
+
+  return new Promise<number>((resolve) => {
+    let child: ChildProcess | undefined;
+    let paths: string[] = [];
+    let stopping = false;
+    let waiting = false;
+    let waiter: { close: () => void } | undefined;
+    // Assigned below: they refer to each other.
+    let start: () => void = () => {
+      return undefined;
+    };
+    let onSignal: (signal: NodeJS.Signals) => void = () => {
+      return undefined;
+    };
+
+    const scheduler = createScheduler({
+      run: () => {
+        if (waiting && !stopping) start();
+      },
+    });
+
+    const finish = (code: number): void => {
+      waiter?.close();
+      void scheduler.close();
+      process.off("SIGINT", onSignal);
+      process.off("SIGTERM", onSignal);
+      resolve(code);
+    };
+
+    const waitForChange = (code: number): void => {
+      if (paths.length === 0) {
+        finish(code);
+        return;
+      }
+      log(
+        `The watch process stopped (exit code ${code}). Waiting for a change in ${paths.join(", ")} to start it again.`,
+        LogLevel.warn,
+      );
+      waiting = true;
+      waiter = createFileWatcher({
+        files: paths.map((path) => {
+          return { path };
+        }),
+        globs: [],
+        exclude: [],
+        onChange: () => {
+          scheduler.trigger("change");
+        },
+      });
+    };
+
+    const onExit = (code: number | null): void => {
+      child = undefined;
+      if (stopping || code === 0) {
+        finish(0);
+      } else if (code === RESTART_EXIT_CODE) {
+        start();
+      } else {
+        waitForChange(code ?? 1);
+      }
+    };
+
+    start = (): void => {
+      waiter?.close();
+      waiter = undefined;
+      waiting = false;
+      const spawned = spawn(execPath, [...execArgv, ...argv.slice(1)], {
+        stdio: ["inherit", "inherit", "inherit", "ipc"],
+        env: { ...env, [WATCH_CHILD_ENV]: "1" },
+      });
+      child = spawned;
+      spawned.on("message", (message: unknown) => {
+        if (isWatchPaths(message)) paths = message.paths;
+      });
+      spawned.on("error", (error) => {
+        log(`Cannot start the watch process: ${error.message}`, "error");
+        child = undefined;
+        finish(1);
+      });
+      spawned.on("exit", onExit);
+    };
+
+    onSignal = (signal): void => {
+      stopping = true;
+      if (child) {
+        child.kill(signal);
+      } else {
+        finish(0);
+      }
+    };
+
+    process.on("SIGINT", onSignal);
+    process.on("SIGTERM", onSignal);
+    start();
+  });
+};

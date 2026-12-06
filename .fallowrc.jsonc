@@ -55,13 +55,12 @@
 
   // website/ is a Docusaurus app outside the packages/* workspace —
   // its CSS-module exports and @docusaurus/* imports produce noise.
-  // dist/ is build output. __data__/ holds test fixtures. The scaffolder templates
+  // __data__/ holds test fixtures. The scaffolder templates
   // declare their dependencies in each template's own package.json (mirrors knip).
   // The CLI unit tests contain large inline snapshots that inflate function-size findings.
   "ignorePatterns": [
     "website/**",
     "packages/cli/tests/unit/index.test.ts",
-    "**/dist/**",
     "**/__data__/**",
     "packages/create-graphql-markdown-docs/templates/**",
   ],
@@ -319,6 +318,21 @@
       "packages/nuxt-theme/tests/fixture*/**",
     ],
   },
+
+  // Two global classes in nuxt-theme's main.css are applied outside any markup
+  // fallow scans, so the css-dead-surface (`unreferenced-css-class`) finding is
+  // a false positive there. fallow has no per-class ignore, so the rule is
+  // relaxed for that one file only:
+  //   .light                       — set on <html> at runtime by Nuxt's color mode
+  //   .gqlmd-mdx-badge-deprecated  — emitted into generated Markdown/MDX by the
+  //                                  theme formatter (packages/nuxt-theme/formatter.mjs,
+  //                                  `gqlmd-mdx-badge-${suffix}`)
+  "overrides": [
+    {
+      "files": ["packages/nuxt-theme/app/assets/css/main.css"],
+      "rules": { "css-dead-surface": "off" },
+    },
+  ],
 
   "rules": {
     // unlisted-dependencies: tooling-config's ESLint/TypeDoc plugins are used

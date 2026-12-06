@@ -319,6 +319,29 @@ describe("renderer", () => {
         );
       });
 
+      test("logs the stringified value when a non-Error is thrown", async () => {
+        expect.assertions(2);
+
+        vi.spyOn(Printer, "printType").mockImplementationOnce(() => {
+          throw "plain failure";
+        });
+
+        const logSpy = vi.mocked(log);
+        logSpy.mockClear();
+
+        const meta = await rendererInstance.renderTypeEntities(
+          "test",
+          "FooBar",
+          "TestType",
+        );
+
+        expect(meta).toBeUndefined();
+        expect(logSpy).toHaveBeenCalledWith(
+          `An error occurred while processing "FooBar": plain failure`,
+          "warn",
+        );
+      });
+
       test("return undefined and logs warning if file path is invalid", async () => {
         expect.assertions(2);
 
@@ -1423,6 +1446,32 @@ describe("renderer", () => {
         expect(dirPath).toBe(
           `/output/deprecated/${group}/${root.toLowerCase()}`,
         );
+      });
+
+      test("falls back to an empty group name when the group entry is undefined", async () => {
+        expect.assertions(2);
+
+        const [type, name, root] = [{}, "Foo", "Baz"];
+
+        const spy = vi.spyOn(rendererInstance, "generateIndexMetafile");
+        replaceProperty(rendererInstance, "options", {
+          deprecated: "default",
+          frontMatter: undefined,
+          hierarchy: { [TypeHierarchy.ENTITY]: {} },
+        });
+        replaceProperty(rendererInstance, "group", {
+          [root]: { [name]: undefined },
+        });
+        vi.spyOn(GraphQL, "isDeprecated").mockReturnValueOnce(false);
+
+        const dirPath = await rendererInstance.generateCategoryMetafileType(
+          type,
+          name,
+          root as SchemaEntity,
+        );
+
+        expect(spy).toHaveBeenCalledTimes(2);
+        expect(dirPath).toMatch(/\/baz$/);
       });
 
       test("generate api _category_.yml file", async () => {

@@ -62,6 +62,58 @@ import {
   createLimiter,
 } from "./rendererHelpers.ts";
 
+// Regex patterns to parse page metadata from file paths
+// Matches: path/to/category/page-name.md(x) or path\to\category\page-name.md(x)
+// Only allows alphanumeric and hyphens in category and page names
+// NOSONAR - pattern is safe, hyphen in character class doesn't cause backtracking
+const PAGE_REGEX = /(?<category>[a-z0-9-]+)[\\/]+(?<pageId>[a-z0-9-]+)\.mdx?$/i; // NOSONAR
+const PAGE_REGEX_FLAT = /(?<pageId>[a-z0-9-]+)\.mdx?$/i; // NOSONAR
+
+/** Category reported for every page under flat hierarchy, which has no folders. */
+const FLAT_PAGE_CATEGORY = "schema";
+
+/**
+ * Builds the file name (without extension) of a rendered entity page.
+ *
+ * Flat hierarchy has no folders to keep same-named entities of different
+ * kinds apart (a `type User` and a `Query.user` field both slugify to
+ * "user") — prefixing with `entity` (the `SchemaEntity` root type this
+ * came from, e.g. "objects" vs "queries") keeps every flat filename
+ * unique the same way the folder structure already does for "api"/
+ * "entity" hierarchy. `link.ts`'s `toLink` builds the matching prefix for
+ * cross-references under flat hierarchy — the two must stay in sync.
+ *
+ * @param name - The name of the type entity
+ * @param prefix - Entity kind to prefix the file name with (flat hierarchy only)
+ * @returns The page file name
+ */
+const getEntityFileName = (name: string, prefix?: SchemaEntity): string => {
+  return prefix ? `${prefix}-${slugify(name)}` : slugify(name);
+};
+
+/**
+ * Derives the sidebar category of a rendered page from its relative path.
+ *
+ * @param pagePath - Page path relative to the output directory
+ * @param pageRegex - Page path pattern for the active hierarchy
+ * @returns The category, or `undefined` if the path is not a valid page path
+ */
+const getRenderedPageCategory = (
+  pagePath: string,
+  pageRegex: RegExp,
+): string | undefined => {
+  const page = pageRegex.exec(pagePath);
+
+  if (!page?.groups) {
+    return undefined;
+  }
+
+  // Strip numeric prefix from category if it was applied when categorySort is enabled
+  return pageRegex === PAGE_REGEX_FLAT
+    ? FLAT_PAGE_CATEGORY
+    : startCase(stripNumericPrefix(page.groups.category));
+};
+
 /**
  * Configuration options for category metafiles in the documentation.
  * These options control the appearance and behavior of category sections in the sidebar.
@@ -400,49 +452,21 @@ export class Renderer {
     }
 
     // Deprecated gets highest priority - at ROOT level before even custom groups
-    if (this.options?.deprecated === "group" && isDeprecated(type)) {
-      const formattedDeprecated = this.formatCategoryFolderName(
-        DEPRECATED,
-        true,
-      );
-      dirPath = join(dirPath, formattedDeprecated);
-      await this.generateIndexMetafile(dirPath, DEPRECATED, {
-        sidebarPosition: SidebarPosition.LAST,
-        styleClass: CATEGORY_STYLE_CLASS.DEPRECATED,
-      });
-    }
+    dirPath = await this.generateDeprecatedCategory(type, dirPath);
 
     // Custom groups come after deprecated but before hierarchy levels
-    if (
-      this.group &&
-      rootTypeName in this.group &&
-      name in this.group[rootTypeName]!
-    ) {
-      const rootGroup = this.group[rootTypeName]![name] ?? "";
-      // Custom groups are always at ROOT level (they come after deprecated in hierarchy priority)
-      const formattedRootGroup = this.formatCategoryFolderName(rootGroup, true);
-      dirPath = join(dirPath, formattedRootGroup);
-      await this.generateIndexMetafile(dirPath, rootGroup);
-    }
+    dirPath = await this.generateCustomGroupCategory(
+      name,
+      rootTypeName,
+      dirPath,
+    );
 
     const useApiGroup = isHierarchy(this.options, TypeHierarchy.API)
       ? this.options.hierarchy[TypeHierarchy.API]
       : !isHierarchy(this.options, TypeHierarchy.ENTITY);
 
     if (useApiGroup) {
-      const typeCat = getApiGroupFolder(type, useApiGroup);
-      // API groups are root-level if no custom groups exist, nested if custom groups exist
-      const isApiGroupRootLevel = !this.group;
-      const formattedTypeCat = this.formatCategoryFolderName(
-        typeCat,
-        isApiGroupRootLevel,
-      );
-      dirPath = join(dirPath, formattedTypeCat);
-      await this.generateIndexMetafile(dirPath, typeCat, {
-        collapsible: false,
-        collapsed: false,
-        styleClass: CATEGORY_STYLE_CLASS.API,
-      });
+      dirPath = await this.generateApiGroupCategory(type, useApiGroup, dirPath);
     }
 
     // Entity categories are:
@@ -517,119 +541,39 @@ export class Renderer {
       throw new Error("Output directory is empty or not specified");
     }
 
-    // Regex patterns to parse page metadata from file paths
-    // Matches: path/to/category/page-name.md(x) or path\to\category\page-name.md(x)
-    // Only allows alphanumeric and hyphens in category and page names
-    // NOSONAR - pattern is safe, hyphen in character class doesn't cause backtracking
-    const PageRegex =
-      /(?<category>[a-z0-9-]+)[\\/]+(?<pageId>[a-z0-9-]+)\.mdx?$/i; // NOSONAR
-    const PageRegexFlat = /(?<pageId>[a-z0-9-]+)\.mdx?$/i; // NOSONAR
-
     const isFlat = isHierarchy(this.options, TypeHierarchy.FLAT);
 
-    // Flat hierarchy has no folders to keep same-named entities of different
-    // kinds apart (a `type User` and a `Query.user` field both slugify to
-    // "user") — prefixing with `entity` (the `SchemaEntity` root type this
-    // came from, e.g. "objects" vs "queries") keeps every flat filename
-    // unique the same way the folder structure already does for "api"/
-    // "entity" hierarchy. `link.ts`'s `toLink` builds the matching prefix for
-    // cross-references under flat hierarchy — the two must stay in sync.
-    const fileName =
-      isFlat && entity ? `${entity}-${slugify(name)}` : slugify(name);
+    const fileName = getEntityFileName(name, isFlat ? entity : undefined);
     const filePath = join(
       normalize(dirPath),
       `${fileName}${this.mdxExtension}`,
     );
 
-    let content: Maybe<MDXString>;
-    try {
-      const printOptions = {
-        ...this.options,
-        formatCategoryFolderName: (categoryName: string): string => {
-          // Resolve root-level category names first. Group names can be stored in
-          // their original case in pre-collected categories, while link generation
-          // may provide slugified lowercase variants.
-          const rootCategory = this.rootLevelPositionManager.isRegistered(
-            categoryName,
-          )
-            ? categoryName
-            : startCase(categoryName);
-
-          if (this.rootLevelPositionManager.isRegistered(rootCategory)) {
-            return this.formatCategoryFolderName(rootCategory, true);
-          }
-
-          // Nested categories can also be registered in either raw or start-cased
-          // forms depending on hierarchy inputs.
-          if (this.categoryPositionManager.isRegistered(categoryName)) {
-            return this.formatCategoryFolderName(categoryName, false);
-          }
-
-          const nestedCategory = startCase(categoryName);
-          if (this.categoryPositionManager.isRegistered(nestedCategory)) {
-            return this.formatCategoryFolderName(nestedCategory, false);
-          }
-
-          // Unknown categories should not receive synthetic numeric prefixes.
-          return slugify(categoryName);
-        },
-        ...(operationNamespaceParts === undefined
-          ? {}
-          : { operationNamespaceParts }),
-        ...(entity === undefined ? {} : { entity }),
-      };
-      content = await this.printer.printType(fileName, type, printOptions);
-      if (typeof content !== "string" || content === "") {
-        log(
-          `No content generated for "${name}" - printType returned empty`,
-          LogLevel.warn,
-        );
-        return undefined;
-      }
-    } catch (error) {
-      log(
-        `An error occurred while processing "${name}": ${error instanceof Error ? error.message : String(error)}`,
-        LogLevel.warn,
-      );
+    const content = await this.printTypePage(
+      fileName,
+      name,
+      type,
+      operationNamespaceParts,
+      entity,
+    );
+    if (content === undefined) {
       return undefined;
     }
 
-    const transform = this.transformRenderedPage;
-    await this.writeOutput(
-      filePath,
-      content,
-      transform &&
-        ((text: string): string => {
-          return transform(text, {
-            filePath,
-            outputDir: this.outputDir,
-            baseURL: this.baseURL,
-            ...(this.linkRoot !== undefined && { linkRoot: this.linkRoot }),
-            knownDocPaths: this.knownDocPaths,
-          });
-        }),
+    await this.writeOutput(filePath, content, this.getPageTransform(filePath));
+
+    const category = getRenderedPageCategory(
+      relative(this.outputDir, filePath),
+      isFlat ? PAGE_REGEX_FLAT : PAGE_REGEX,
     );
 
-    const pagePath = relative(this.outputDir, filePath);
-
-    const page = isFlat
-      ? PageRegexFlat.exec(pagePath)
-      : PageRegex.exec(pagePath);
-
-    if (!page?.groups) {
+    if (category === undefined) {
       log(
         `An error occurred while processing file ${filePath} for type "${type}"`,
         LogLevel.warn,
       );
       return undefined;
     }
-
-    // Strip numeric prefix from category if it was applied when categorySort is enabled
-    const extractedCategory = isFlat
-      ? page.groups.pageId
-      : stripNumericPrefix(page.groups.category);
-
-    const category = isFlat ? "schema" : startCase(extractedCategory);
 
     const { errors } = await getEvents().emitAsync(
       RenderTypeEntitiesEvents.AFTER_RENDER,
@@ -781,6 +725,203 @@ export class Renderer {
         LogLevel.warn,
       );
     }
+  }
+
+  /**
+   * Generates the root-level `deprecated` category folder when deprecated
+   * types are grouped and `type` is deprecated.
+   *
+   * @param type - The schema entity type
+   * @param dirPath - The current directory path
+   * @returns The directory path, extended with the deprecated folder if applicable
+   */
+  private async generateDeprecatedCategory(
+    type: unknown,
+    dirPath: string,
+  ): Promise<string> {
+    if (this.options?.deprecated !== "group" || !isDeprecated(type)) {
+      return dirPath;
+    }
+
+    const deprecatedDirPath = join(
+      dirPath,
+      this.formatCategoryFolderName(DEPRECATED, true),
+    );
+    await this.generateIndexMetafile(deprecatedDirPath, DEPRECATED, {
+      sidebarPosition: SidebarPosition.LAST,
+      styleClass: CATEGORY_STYLE_CLASS.DEPRECATED,
+    });
+    return deprecatedDirPath;
+  }
+
+  /**
+   * Generates the root-level custom group category folder when the entity
+   * is assigned to a group.
+   *
+   * @param name - The name of the schema entity
+   * @param rootTypeName - The root type name this entity belongs to
+   * @param dirPath - The current directory path
+   * @returns The directory path, extended with the group folder if applicable
+   */
+  private async generateCustomGroupCategory(
+    name: string,
+    rootTypeName: SchemaEntity,
+    dirPath: string,
+  ): Promise<string> {
+    if (
+      !this.group ||
+      !(rootTypeName in this.group) ||
+      !(name in this.group[rootTypeName]!)
+    ) {
+      return dirPath;
+    }
+
+    const rootGroup = this.group[rootTypeName]![name] ?? "";
+    // Custom groups are always at ROOT level (they come after deprecated in hierarchy priority)
+    const groupDirPath = join(
+      dirPath,
+      this.formatCategoryFolderName(rootGroup, true),
+    );
+    await this.generateIndexMetafile(groupDirPath, rootGroup);
+    return groupDirPath;
+  }
+
+  /**
+   * Generates the API group category folder (operations or types).
+   *
+   * @param type - The schema entity type
+   * @param useApiGroup - The API group option resolved from the hierarchy
+   * @param dirPath - The current directory path
+   * @returns The directory path extended with the API group folder
+   */
+  private async generateApiGroupCategory(
+    type: unknown,
+    useApiGroup: Parameters<typeof getApiGroupFolder>[1],
+    dirPath: string,
+  ): Promise<string> {
+    const typeCat = getApiGroupFolder(type, useApiGroup);
+    // API groups are root-level if no custom groups exist, nested if custom groups exist
+    const apiDirPath = join(
+      dirPath,
+      this.formatCategoryFolderName(typeCat, !this.group),
+    );
+    await this.generateIndexMetafile(apiDirPath, typeCat, {
+      collapsible: false,
+      collapsed: false,
+      styleClass: CATEGORY_STYLE_CLASS.API,
+    });
+    return apiDirPath;
+  }
+
+  /**
+   * Resolves the folder name of a category requested by the printer when
+   * building links, honouring the registered position prefixes.
+   *
+   * @param categoryName - The raw or slugified category name
+   * @returns The formatted category folder name
+   */
+  private resolvePrintedCategoryFolder(categoryName: string): string {
+    // Resolve root-level category names first. Group names can be stored in
+    // their original case in pre-collected categories, while link generation
+    // may provide slugified lowercase variants.
+    const rootCategory = this.rootLevelPositionManager.isRegistered(
+      categoryName,
+    )
+      ? categoryName
+      : startCase(categoryName);
+
+    if (this.rootLevelPositionManager.isRegistered(rootCategory)) {
+      return this.formatCategoryFolderName(rootCategory, true);
+    }
+
+    // Nested categories can also be registered in either raw or start-cased
+    // forms depending on hierarchy inputs.
+    if (this.categoryPositionManager.isRegistered(categoryName)) {
+      return this.formatCategoryFolderName(categoryName, false);
+    }
+
+    const nestedCategory = startCase(categoryName);
+    if (this.categoryPositionManager.isRegistered(nestedCategory)) {
+      return this.formatCategoryFolderName(nestedCategory, false);
+    }
+
+    // Unknown categories should not receive synthetic numeric prefixes.
+    return slugify(categoryName);
+  }
+
+  /**
+   * Prints a type page, logging a warning and returning `undefined` when the
+   * printer fails or produces no content.
+   *
+   * @param fileName - The page file name, without extension
+   * @param name - The name of the type entity
+   * @param type - The type entity to print
+   * @param operationNamespaceParts - The namespace parts for a namespaced operation
+   * @param entity - The schema entity kind being rendered
+   * @returns The printed content, or `undefined` if nothing was generated
+   */
+  private async printTypePage(
+    fileName: string,
+    name: string,
+    type: unknown,
+    operationNamespaceParts?: string[],
+    entity?: SchemaEntity,
+  ): Promise<MDXString | undefined> {
+    try {
+      const printOptions = {
+        ...this.options,
+        formatCategoryFolderName: (categoryName: string): string => {
+          return this.resolvePrintedCategoryFolder(categoryName);
+        },
+        ...(operationNamespaceParts === undefined
+          ? {}
+          : { operationNamespaceParts }),
+        ...(entity === undefined ? {} : { entity }),
+      };
+      const content = await this.printer.printType(
+        fileName,
+        type,
+        printOptions,
+      );
+      if (typeof content !== "string" || content === "") {
+        log(
+          `No content generated for "${name}" - printType returned empty`,
+          LogLevel.warn,
+        );
+        return undefined;
+      }
+      return content;
+    } catch (error) {
+      log(
+        `An error occurred while processing "${name}": ${error instanceof Error ? error.message : String(error)}`,
+        LogLevel.warn,
+      );
+      return undefined;
+    }
+  }
+
+  /**
+   * Builds the optional rewrite applied to a rendered page before it is written.
+   *
+   * @param filePath - Absolute path of the page
+   * @returns The page transform bound to `filePath`, or `undefined` when none is configured
+   */
+  private getPageTransform(
+    filePath: string,
+  ): ((text: string) => string) | undefined {
+    const transform = this.transformRenderedPage;
+    if (!transform) {
+      return undefined;
+    }
+    return (text: string): string => {
+      return transform(text, {
+        filePath,
+        outputDir: this.outputDir,
+        baseURL: this.baseURL,
+        ...(this.linkRoot !== undefined && { linkRoot: this.linkRoot }),
+        knownDocPaths: this.knownDocPaths,
+      });
+    };
   }
 
   /**
