@@ -103,10 +103,7 @@ module.exports = async function createConfigAsync() {
 
 const configExportString = PLUGIN_PLACEHOLDER_ENTRIES.reduce(
   (output, [placeholder, filename]) =>
-    output.replace(
-      `"@${placeholder}@"`,
-      createPluginImportString(filename),
-    ),
+    output.replace(`"@${placeholder}@"`, createPluginImportString(filename)),
   configExportTemplate,
 );
 

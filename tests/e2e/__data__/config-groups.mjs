@@ -5,10 +5,7 @@ import {
   getTypeDirectiveValues,
   hasDirectiveNamed,
 } from "@graphql-markdown/graphql";
-import {
-  directiveDescriptor,
-  directiveTag,
-} from "@graphql-markdown/helpers";
+import { directiveDescriptor, directiveTag } from "@graphql-markdown/helpers";
 import { escapeMDX } from "@graphql-markdown/utils";
 
 /** @type {string} */
@@ -92,10 +89,7 @@ export const options = {
         if (!directive) {
           return undefined;
         }
-        const { value, multipliers } = getTypeDirectiveValues(
-          directive,
-          type,
-        );
+        const { value, multipliers } = getTypeDirectiveValues(directive, type);
         const multiplierDescription = multipliers
           ? ` per ${multipliers.map((v) => `\`${v}\``).join(", ")}`
           : "";

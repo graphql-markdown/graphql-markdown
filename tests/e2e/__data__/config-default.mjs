@@ -22,8 +22,5 @@ export const options = {
       pagination_prev: null,
     },
   },
-  metatags: [
-    { name: "robots", content: "noindex" },
-    { charset: "utf-8" },
-  ],
+  metatags: [{ name: "robots", content: "noindex" }, { charset: "utf-8" }],
 };

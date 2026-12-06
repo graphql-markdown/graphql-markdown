@@ -28,19 +28,21 @@ const writeJson = (path: string, value: unknown): void => {
   writeFileSync(path, JSON.stringify(value, null, 2) + "\n");
 };
 
-const template = (name: string): string =>
-  join(
+const template = (name: string): string => {
+  return join(
     root,
     "packages/create-graphql-markdown-docs/templates",
     name,
     "package.json",
   );
+};
 
-const markdown = (): string =>
-  join(
+const markdown = (): string => {
+  return join(
     root,
     "packages/create-graphql-markdown-docs/lib/frameworks/markdown.mjs",
   );
+};
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "template-ranges-"));
@@ -74,8 +76,12 @@ beforeEach(() => {
       updateInternalDependents: "always",
     },
   });
-  vi.spyOn(console, "log").mockImplementation(() => undefined);
-  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  vi.spyOn(console, "log").mockImplementation(() => {
+    return undefined;
+  });
+  vi.spyOn(console, "error").mockImplementation(() => {
+    return undefined;
+  });
 });
 
 const changeset = (name: string, pkg: string, type = "patch"): void => {
@@ -85,16 +91,18 @@ const changeset = (name: string, pkg: string, type = "patch"): void => {
   );
 };
 
-const syncChangeset = (): string =>
-  join(root, ".changeset/sync-template-ranges.md");
+const syncChangeset = (): string => {
+  return join(root, ".changeset/sync-template-ranges.md");
+};
 
-const scaffolderVersion = (): string =>
-  JSON.parse(
+const scaffolderVersion = (): string => {
+  return JSON.parse(
     readFileSync(
       join(root, "packages/create-graphql-markdown-docs/package.json"),
       "utf8",
     ),
   ).version;
+};
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -128,8 +136,9 @@ describe("rewriteRanges()", () => {
 
 describe("rewriteRanges() specifiers", () => {
   const versions = new Map([["@graphql-markdown/cli", "1.2.2"]]);
-  const entry = (range: string): string =>
-    `{\n  "dependencies": {\n    "@graphql-markdown/cli": "${range}"\n  }\n}\n`;
+  const entry = (range: string): string => {
+    return `{\n  "dependencies": {\n    "@graphql-markdown/cli": "${range}"\n  }\n}\n`;
+  };
 
   test("rewrites every occurrence of the same package", () => {
     const source = `{\n  "dependencies": {\n    "@graphql-markdown/cli": "^1.0.0"\n  },\n  "devDependencies": {\n    "@graphql-markdown/cli": "^1.1.0"\n  }\n}\n`;
@@ -188,14 +197,18 @@ describe("run()", () => {
     const before = readFileSync(template("a"), "utf8");
     expect(run(root, "check")).toBe(1);
     expect(readFileSync(template("a"), "utf8")).toBe(before);
-    expect(() => readFileSync(syncChangeset())).toThrow();
+    expect(() => {
+      return readFileSync(syncChangeset());
+    }).toThrow();
   });
 
   test("--apply rewrites ranges without writing a changeset", () => {
     expect(run(root, "apply")).toBe(0);
     const pkg = JSON.parse(readFileSync(template("a"), "utf8"));
     expect(pkg.dependencies["@graphql-markdown/formatters"]).toBe("^1.3.0");
-    expect(() => readFileSync(syncChangeset())).toThrow();
+    expect(() => {
+      return readFileSync(syncChangeset());
+    }).toThrow();
     expect(run(root, "check")).toBe(0);
   });
 });
@@ -235,12 +248,16 @@ describe("run() --plan", () => {
     });
     writeFileSync(markdown(), 'export const FORMATTERS_RANGE = "^1.3.0";\n');
     expect(run(root, "plan")).toBe(0);
-    expect(() => readFileSync(syncChangeset())).toThrow();
+    expect(() => {
+      return readFileSync(syncChangeset());
+    }).toThrow();
   });
 
   test("fails when no changeset is pending", () => {
     expect(run(root, "plan")).toBe(1);
-    expect(() => readFileSync(syncChangeset())).toThrow();
+    expect(() => {
+      return readFileSync(syncChangeset());
+    }).toThrow();
   });
 });
 

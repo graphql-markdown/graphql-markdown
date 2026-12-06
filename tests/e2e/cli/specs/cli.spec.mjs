@@ -5,8 +5,9 @@ import cli from "../../helpers/cli.mjs";
 
 const rootDir = global["__ROOT_DIR__"];
 
-const { projects: pluginConfigs } = (await import(`${rootDir}/graphql.config.mjs`))
-  .default;
+const { projects: pluginConfigs } = (
+  await import(`${rootDir}/graphql.config.mjs`)
+).default;
 
 const docsDirs = {};
 const messagesGenerated = {};
