@@ -88,16 +88,19 @@ export const getTypeFromSchema = <T>(
 
   const typeMap = schema.getTypeMap();
 
-  return Object.keys(typeMap)
+  const keys = Object.keys(typeMap)
     .filter((key) => {
       return excludeListRegExp.test(key);
     })
     .filter((key) => {
       return instanceOf(typeMap[key], type as never);
-    })
-    .reduce((res, key) => {
-      return { ...res, [key]: typeMap[key] };
-    }, {});
+    });
+
+  return Object.fromEntries(
+    keys.map((key) => {
+      return [key, typeMap[key]];
+    }),
+  ) as Record<string, T>;
 };
 
 /**

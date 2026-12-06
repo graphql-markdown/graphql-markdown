@@ -56,12 +56,10 @@ export const printCodeBlock = (
   language: string = GRAPHQL,
 ): string => {
   const char = MARKDOWN_CODE_SNIPPET[0]!;
-  const longestRun = Math.max(
-    0,
-    ...(code.match(new RegExp(`${char}+`, "g")) ?? []).map((run) => {
-      return run.length;
-    }),
-  );
+  let longestRun = 0;
+  for (const [run] of code.matchAll(new RegExp(`${char}+`, "g"))) {
+    longestRun = Math.max(longestRun, run.length);
+  }
   const fence = char.repeat(Math.max(3, longestRun + 1));
   return `${MARKDOWN_EOL}${fence}${language}${MARKDOWN_EOL}${code}${MARKDOWN_EOL}${fence}${MARKDOWN_EOL}`;
 };
