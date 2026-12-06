@@ -79,6 +79,10 @@ One event is sent for each distinct configuration, at most once per process. The
 | `target`, `mode`            | `create_scaffold` and `create_wire` events only: the framework preset and the scaffolder mode.                                                                                                                                                                               |
 | `from`                      | `create_scaffold` and `create_wire` events only: the tool given to `--from` (`spectaql` or `magidoc`). Not sent without `--from`.                                                                                                                                            |
 
+### Watch mode
+
+With [`--watch`](/docs/reference/settings#--watch), one `config` event and one `generate` event are sent for the whole session, for the first run. Later runs and remote polls send nothing. The `cli` field then carries `watch`, `watchInterval` and `watchClean`, as plain booleans and number.
+
 ### Generate event
 
 When generation ends, one `generate` event is sent per run, with the same header fields (no `config`, `cli` or `loader`):
