@@ -1037,6 +1037,52 @@ describe("config", () => {
     });
   });
 
+  describe("groupByDirective in configuration", () => {
+    const parsed = { directive: "doc", field: "category", fallback: "Common" };
+
+    test("parses the string form from the config file", async () => {
+      expect.assertions(1);
+
+      const config = await buildConfig(
+        { groupByDirective: "@doc(category|=Common)" },
+        {},
+      );
+
+      expect(config.groupByDirective).toStrictEqual(parsed);
+    });
+
+    test("throws on an invalid string in the config file", async () => {
+      expect.assertions(1);
+
+      await expect(
+        buildConfig({ groupByDirective: "@doc(category|=)" }, {}),
+      ).rejects.toThrow('Invalid "@doc(category|=)"');
+    });
+
+    test("keeps the object form from the config file", async () => {
+      expect.assertions(1);
+
+      const config = await buildConfig({ groupByDirective: parsed }, {});
+
+      expect(config.groupByDirective).toStrictEqual(parsed);
+    });
+
+    test("CLI overrides the config file", async () => {
+      expect.assertions(1);
+
+      const config = await buildConfig(
+        { groupByDirective: "@doc(category|=Common)" },
+        { groupByDirective: "@tag(name|=Other)" },
+      );
+
+      expect(config.groupByDirective).toStrictEqual({
+        directive: "tag",
+        field: "name",
+        fallback: "Other",
+      });
+    });
+  });
+
   describe("parseGroupByOption()", () => {
     test("returns object with groupBy config", () => {
       expect.assertions(3);
