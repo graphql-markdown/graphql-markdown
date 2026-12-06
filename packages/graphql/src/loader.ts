@@ -50,13 +50,18 @@ export const loadSchema = async (
   options: LoadSchemaConfig,
 ): Promise<GraphQLSchema> => {
   let rootTypes: Partial<Record<OperationTypeNode, string>> | undefined;
+  let loadOptions: LoadSchemaConfig = options;
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
   if (options !== null && "rootTypes" in options) {
-    rootTypes = options.rootTypes;
-    delete options.rootTypes;
+    const { rootTypes: rt, ...rest } = options;
+    rootTypes = rt;
+    loadOptions = rest;
   }
 
-  const schema: GraphQLSchema = await asyncLoadSchema(schemaLocation, options);
+  const schema: GraphQLSchema = await asyncLoadSchema(
+    schemaLocation,
+    loadOptions,
+  );
 
   if (!rootTypes) {
     return schema;

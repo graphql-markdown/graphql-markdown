@@ -45,6 +45,39 @@ describe("loader", () => {
       expect(testSchema.getMutationType()).toBeUndefined();
       expect(testSchema.getSubscriptionType()).toBeUndefined();
     });
+
+    test("does not mutate the caller options and strips rootTypes before loading", async () => {
+      expect.hasAssertions();
+
+      const loadSpy = vi.fn().mockResolvedValue(schema);
+      vi.doMock("@graphql-tools/load", () => {
+        return { loadSchema: loadSpy };
+      });
+      vi.resetModules();
+
+      try {
+        const { loadSchema: isolatedLoadSchema } =
+          await import("../../src/loader");
+        const options = {
+          loaders: [new GraphQLFileLoader()],
+          rootTypes: { query: "Root" },
+        };
+
+        await isolatedLoadSchema(SCHEMA_CUSTOM_ROOT_FILE, options);
+
+        expect(options).toHaveProperty("rootTypes", { query: "Root" });
+        expect(loadSpy).toHaveBeenCalledTimes(1);
+        const receivedOptions = loadSpy.mock.calls[0][1] as Record<
+          string,
+          unknown
+        >;
+        expect(receivedOptions).not.toHaveProperty("rootTypes");
+        expect(receivedOptions).toHaveProperty("loaders");
+      } finally {
+        vi.doUnmock("@graphql-tools/load");
+        vi.resetModules();
+      }
+    });
   });
 
   describe("getDocumentLoaders()", () => {
