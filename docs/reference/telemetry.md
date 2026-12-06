@@ -81,7 +81,7 @@ One event is sent for each distinct configuration, at most once per process. The
 
 ### Watch mode
 
-With [`--watch`](/docs/reference/settings#--watch), one `config` event and one `generate` event are sent for the whole session, for the first run. Later runs and remote polls send nothing. The `cli` field then carries `watch`, `watchInterval` and `watchClean`, as plain booleans and number.
+With [`--watch`](/docs/reference/settings#--watch), one `config` event and one `generate` event are sent for the first run only. Later runs, remote polls and restarts of the watch process (after a configuration change or a crash) send nothing. The `cli` field then carries `watch`, `watchInterval` and `watchClean`, as plain booleans and number.
 
 ### Generate event
 
