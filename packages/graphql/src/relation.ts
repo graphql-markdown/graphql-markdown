@@ -87,7 +87,9 @@ const addToIndex = <T>(
     record = {};
     index.set(target, record);
   }
-  (record[relation] ??= []).push(item);
+  const items = record[relation] ?? [];
+  items.push(item);
+  record[relation] = items;
 };
 
 const buildRelationIndex = <T>(
