@@ -197,6 +197,9 @@ jobs:
       - name: Scaffold, install packed packages and generate
         run: .github/scripts/e2e/smoke-nuxt.sh "$PROJECT_DIR" "$PKG_DIR"
 
+      - name: Replay the tutorial's directives and regenerate
+        run: .github/scripts/e2e/smoke-nuxt-tutorial.sh "$PROJECT_DIR"
+
   smoke-migrate:
     name: Smoke Tests on --from ${{ matrix.tool }}
     runs-on: ubuntu-latest
