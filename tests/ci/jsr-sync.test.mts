@@ -115,13 +115,17 @@ describe("syncVersionConstant()", () => {
 
 describe("resolveOptionalRange()", () => {
   const versions = new Map([["@graphql-markdown/diff", "1.2.3"]]);
-  const resolve = (name: string, spec: string) =>
-    resolveOptionalRange(
+  const resolve = (
+    name: string,
+    spec: string,
+  ): ReturnType<typeof resolveOptionalRange> => {
+    return resolveOptionalRange(
       name,
       { dependencies: { [name]: spec } },
       root,
       versions,
     );
+  };
 
   test("resolves workspace specs to the workspace version", () => {
     for (const spec of ["workspace:*", "workspace:^", "workspace:~"]) {
