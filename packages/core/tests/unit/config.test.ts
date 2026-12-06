@@ -53,12 +53,23 @@ vi.mock(
 );
 
 vi.mock("@graphql-markdown/utils");
+import * as utils from "@graphql-markdown/utils";
 
 vi.mock("../../src/graphql-config");
 
 describe("config", () => {
   beforeAll(() => {
     Object.assign(globalThis, { logger: globalThis.console });
+  });
+
+  beforeEach(async () => {
+    // utils is auto-mocked, the default folder resolution is the real one
+    const actual = await vi.importActual<typeof utils>(
+      "@graphql-markdown/utils",
+    );
+    vi.mocked(utils.getDefaultDiffDir).mockImplementation(
+      actual.getDefaultDiffDir,
+    );
   });
 
   afterEach(() => {
@@ -416,7 +427,8 @@ describe("config", () => {
           },
           schemaLocation: DEFAULT_OPTIONS.schema,
           skipDocDirective: DEFAULT_OPTIONS.skipDocDirective,
-          tmpDir: expect.stringMatching(/.+@graphql-markdown\/docusaurus$/), //NOSONAR
+          isDefaultTmpDir: true,
+          tmpDir: expect.stringContaining("graphql-markdown"),
         }),
       );
     });
@@ -491,6 +503,7 @@ describe("config", () => {
         schemaLocation: configFileOpts.schema,
         skipDocDirective: ["noDoc"],
         telemetryContext: { option: undefined, trigger: undefined },
+        isDefaultTmpDir: false,
         tmpDir: configFileOpts.tmpDir,
       });
     });
@@ -562,6 +575,7 @@ describe("config", () => {
         prettify: cliOpts.pretty,
         schemaLocation: cliOpts.schema,
         telemetryContext: { option: undefined, trigger: undefined },
+        isDefaultTmpDir: false,
         tmpDir: cliOpts.tmp,
         docOptions: {
           categorySort: DEFAULT_OPTIONS.docOptions!.categorySort,
@@ -641,6 +655,7 @@ describe("config", () => {
         prettify: DEFAULT_OPTIONS.pretty,
         schemaLocation: configFileOpts.schema,
         telemetryContext: { option: undefined, trigger: undefined },
+        isDefaultTmpDir: false,
         tmpDir: configFileOpts.tmpDir,
         docOptions: {
           categorySort: DEFAULT_OPTIONS.docOptions!.categorySort,
@@ -704,7 +719,52 @@ describe("config", () => {
         schemaLocation: cliOpts.schema,
         skipDocDirective: DEFAULT_OPTIONS.skipDocDirective,
         telemetryContext: { option: undefined, trigger: undefined },
-        tmpDir: DEFAULT_OPTIONS.tmpDir,
+        isDefaultTmpDir: true,
+        tmpDir: expect.stringContaining("graphql-markdown"),
+      });
+    });
+
+    describe("default tmpDir", () => {
+      test("is the same for the same outputDir from any cwd", async () => {
+        expect.hasAssertions();
+
+        const options = { rootPath: "/abs/docs", baseURL: "api" };
+        const first = await buildConfig({ ...options, loaders: {} });
+        vi.spyOn(process, "cwd").mockReturnValue("/elsewhere");
+        const second = await buildConfig({ ...options, loaders: {} });
+
+        expect(second.tmpDir).toBe(first.tmpDir);
+        expect(first.isDefaultTmpDir).toBe(true);
+      });
+
+      test("differs for a different outputDir", async () => {
+        expect.hasAssertions();
+
+        const first = await buildConfig({ rootPath: "/abs/a", loaders: {} });
+        const second = await buildConfig({ rootPath: "/abs/b", loaders: {} });
+
+        expect(second.tmpDir).not.toBe(first.tmpDir);
+      });
+
+      test("is overridden by the config setting", async () => {
+        expect.hasAssertions();
+
+        const config = await buildConfig({ tmpDir: "/custom", loaders: {} });
+
+        expect(config.tmpDir).toBe("/custom");
+        expect(config.isDefaultTmpDir).toBe(false);
+      });
+
+      test("is overridden by the CLI flag", async () => {
+        expect.hasAssertions();
+
+        const config = await buildConfig(
+          { tmpDir: "/custom", loaders: {} },
+          { tmp: "/cli" },
+        );
+
+        expect(config.tmpDir).toBe("/cli");
+        expect(config.isDefaultTmpDir).toBe(false);
       });
     });
 
@@ -743,7 +803,8 @@ describe("config", () => {
         schemaLocation: DEFAULT_OPTIONS.schema,
         skipDocDirective: DEFAULT_OPTIONS.skipDocDirective,
         telemetryContext: { option: undefined, trigger: undefined },
-        tmpDir: DEFAULT_OPTIONS.tmpDir,
+        isDefaultTmpDir: true,
+        tmpDir: expect.stringContaining("graphql-markdown"),
       });
     });
 
@@ -786,7 +847,8 @@ describe("config", () => {
         schemaLocation: DEFAULT_OPTIONS.schema,
         skipDocDirective: DEFAULT_OPTIONS.skipDocDirective,
         telemetryContext: { option: undefined, trigger: undefined },
-        tmpDir: DEFAULT_OPTIONS.tmpDir,
+        isDefaultTmpDir: true,
+        tmpDir: expect.stringContaining("graphql-markdown"),
       });
     });
 

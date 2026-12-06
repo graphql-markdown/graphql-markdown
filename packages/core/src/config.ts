@@ -17,7 +17,6 @@
  */
 
 import { join } from "node:path";
-import { tmpdir } from "node:os";
 
 import { deepmerge } from "@fastify/deepmerge";
 
@@ -41,6 +40,7 @@ import type {
   TypeHierarchyValueType,
 } from "@graphql-markdown/types";
 
+import { getDefaultDiffDir } from "@graphql-markdown/utils";
 import { RESERVED_SECTION_NAMES as PrinterReservedSectionNames } from "@graphql-markdown/printer-legacy";
 
 import { loadConfiguration } from "./graphql-config.ts";
@@ -266,9 +266,6 @@ export const DEFAULT_HIERARCHY: { api: Record<string, never> } = {
   [TypeHierarchy.API]: {},
 };
 
-/** Memoised OS temp path, resolved on the first read of `DEFAULT_OPTIONS.tmpDir`. */
-let defaultTmpDir: string | undefined;
-
 /**
  * Default configuration options used when no user options are provided.
  * These values serve as fallbacks for any missing configuration.
@@ -292,6 +289,7 @@ export const DEFAULT_OPTIONS: Readonly<
         | "outputAdapter"
         | "printTypeOptions"
         | "telemetry"
+        | "tmpDir"
       >
     >
 > & {
@@ -333,14 +331,6 @@ export const DEFAULT_OPTIONS: Readonly<
   },
   rootPath: "./docs" as const,
   schema: "./schema.graphql",
-  // Lazy: as a plain property this ran `tmpdir()` at module load, so merely
-  // importing the config module touched the OS temp path even for runs that
-  // never diff. The getter defers it to the point a default is actually needed,
-  // and memoises it since a single build reads it more than once.
-  get tmpDir(): string {
-    defaultTmpDir ??= join(tmpdir(), PACKAGE_NAME);
-    return defaultTmpDir;
-  },
   skipDocDirective: [] as DirectiveName[],
   onlyDocDirective: [] as DirectiveName[],
 } as const;
@@ -1028,7 +1018,7 @@ interface BuildConfigOptions extends Record<string, unknown> {
   prettify: boolean;
   rootPath: string;
   schemaLocation: Pointer;
-  tmpDir: string;
+  tmpDir?: string;
 }
 
 export const buildConfig = async (
@@ -1085,7 +1075,7 @@ export const buildConfig = async (
     prettify,
     rootPath,
     schemaLocation,
-    tmpDir,
+    tmpDir: customTmpDir,
   } = new OptionBuilder<BuildConfigOptions>()
     .addDefault(DEFAULT_OPTIONS.baseURL, "baseURL")
     .addFromConfig(config.baseURL, "baseURL")
@@ -1105,10 +1095,14 @@ export const buildConfig = async (
     .addDefault(DEFAULT_OPTIONS.schema, "schemaLocation")
     .addFromConfig(config.schema, "schemaLocation")
     .addFromCli(cliOpts.schema, "schemaLocation")
-    .addDefault(DEFAULT_OPTIONS.tmpDir, "tmpDir")
     .addFromConfig(config.tmpDir, "tmpDir")
     .addFromCli(cliOpts.tmp, "tmpDir")
     .build() as BuildConfigOptions;
+
+  const outputDir = join(rootPath, baseURL);
+  // The default depends on the output folder, so it is resolved once that is known.
+  const isDefaultTmpDir = customTmpDir === undefined;
+  const tmpDir = customTmpDir ?? getDefaultDiffDir(outputDir);
 
   const printTypeOptions = getPrintTypeOptions(
     cliOpts,
@@ -1143,12 +1137,13 @@ export const buildConfig = async (
     metatags: config.metatags ?? DEFAULT_OPTIONS.metatags,
     onlyDocDirective,
     outputAdapter,
-    outputDir: join(rootPath, baseURL),
+    outputDir,
     prettify,
     printTypeOptions,
     schemaLocation,
     skipDocDirective,
     telemetryContext: resolveTelemetryContext(telemetryReport),
     tmpDir,
+    isDefaultTmpDir,
   };
 };

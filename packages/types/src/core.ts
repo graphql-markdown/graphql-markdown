@@ -534,6 +534,8 @@ export type Options = Omit<
       schemaLocation: Pointer;
       /** Temporary directory */
       tmpDir: string;
+      /** `true` when `tmpDir` is the default folder, not set by the user */
+      isDefaultTmpDir?: boolean;
       /** Directives to skip */
       skipDocDirective: DirectiveName[];
     }
