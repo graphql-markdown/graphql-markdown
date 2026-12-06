@@ -271,7 +271,7 @@ const hasFenceCloser = (
 const INLINE_LINK_DESTINATION =
   /\][ \t]*(?:\n[ \t]*)?\([ \t]*(?:\n[ \t]*)?<?([^\s)]*)/g;
 const LINK_REFERENCE_DEFINITION =
-  /^( {0,3}\[[^\]\n]+)\]:[ \t]*(?:\n[ \t]*)?<?([^\s]*)/gm;
+  /\][ \t]*(?:\n[ \t]*)?:[ \t]*(?:\n[ \t]*)?<?([^\s]*)/g;
 const HTTP_URL = /^https?:\/\//i;
 const OBFUSCATION_CHARS = /[&\\]/;
 
@@ -296,6 +296,18 @@ const isSafeLinkDestination = (destination: string): boolean => {
   return separator !== -1 && separator < colon;
 };
 
+/** Escapes each unescaped `]` matched by `pattern` whose destination is unsafe. */
+const neutralizeDestinations = (text: string, pattern: RegExp): string => {
+  return text.replaceAll(
+    pattern,
+    (match: string, destination: string, offset: number) => {
+      const keep =
+        isBackslashEscaped(text, offset) || isSafeLinkDestination(destination);
+      return keep ? match : `\\${match}`;
+    },
+  );
+};
+
 /**
  * Escapes the `]` closing the text of links, images and reference
  * definitions whose destination is not safe (see {@link isSafeLinkDestination}),
@@ -305,22 +317,9 @@ const isSafeLinkDestination = (destination: string): boolean => {
  * acceptable, consistent with the policy of {@link escapeMDX}.
  */
 const neutralizeUnsafeLinks = (text: string): string => {
-  const inline = text.replaceAll(
-    INLINE_LINK_DESTINATION,
-    (match: string, destination: string, offset: number) => {
-      const keep =
-        isBackslashEscaped(text, offset) || isSafeLinkDestination(destination);
-      return keep ? match : `\\${match}`;
-    },
-  );
-  return inline.replaceAll(
+  return neutralizeDestinations(
+    neutralizeDestinations(text, INLINE_LINK_DESTINATION),
     LINK_REFERENCE_DEFINITION,
-    (match: string, prefix: string, destination: string) => {
-      const keep =
-        isBackslashEscaped(prefix, prefix.length) ||
-        isSafeLinkDestination(destination);
-      return keep ? match : `${prefix}\\${match.slice(prefix.length)}`;
-    },
   );
 };
 

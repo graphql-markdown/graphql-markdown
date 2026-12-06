@@ -171,6 +171,12 @@ describe("string", () => {
       ["[x](\njavascript:a)", "[x\\](\njavascript:a)"],
       ["[x]\n(javascript:a)", "[x\\]\n(javascript:a)"],
       ["[a]: javascript:a", "[a\\]: javascript:a"],
+      ["> [a]: javascript:x", "&#x003E; [a\\]: javascript:x"],
+      ["- [a]: javascript:x", "- [a\\]: javascript:x"],
+      ["1. [a]: javascript:x", "1. [a\\]: javascript:x"],
+      ["[a\nb]: javascript:x", "[a\nb\\]: javascript:x"],
+      ["[a\\]b]: javascript:x", "[a\\]b\\]: javascript:x"],
+      ["[a]:\njavascript:x", "[a\\]:\njavascript:x"],
       ["[a](javascript:a) [b](/ok)", "[a\\](javascript:a) [b](/ok)"],
     ])("neutralises %j", (value, expected) => {
       expect(escapeMDX(value)).toBe(expected);
@@ -178,6 +184,7 @@ describe("string", () => {
 
     test.each([
       "[x](http://a.b)",
+      "[a]: /docs",
       "[x](https://a.b)",
       "[x](HTTPS://a.b)",
       "[x](./a)",
@@ -187,6 +194,10 @@ describe("string", () => {
       "[x](/path:with:colons)",
     ])("keeps safe link %j", (value) => {
       expect(escapeMDX(value)).toBe(value);
+    });
+
+    test("keeps a safe definition in a blockquote", () => {
+      expect(escapeMDX("> [a]: https://x")).toBe("&#x003E; [a]: https://x");
     });
 
     test("leaves an already escaped bracket alone", () => {
