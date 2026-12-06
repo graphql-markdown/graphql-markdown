@@ -13,7 +13,7 @@
 
 import { access, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { join, basename } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 
@@ -52,8 +52,49 @@ async function runStep(
   }
 }
 
+/**
+ * Resolve with how the child process ended: spawned and exited, or failed to spawn.
+ * @param {import("node:child_process").ChildProcess} child
+ * @returns {Promise<SpawnResult>}
+ */
+export async function waitForProcess(child) {
+  return Promise.race([
+    once(child, "exit").then(
+      ([exitCode, signal]) =>
+        /** @type {SpawnExit} */ ({ type: "exit", exitCode, signal }),
+    ),
+    once(child, "error").then(
+      ([err]) => /** @type {SpawnError} */ ({ type: "error", err }),
+    ),
+  ]);
+}
+
+/**
+ * Throw a descriptive error unless the TypeDoc process exited cleanly.
+ * @param {SpawnResult} result
+ */
+export function assertTypeDocSucceeded(result) {
+  if (result.type === "error") {
+    throw new Error(
+      `unable to spawn bun typedoc process: ${asError(result.err).message}`,
+    );
+  }
+
+  if (result.signal !== null) {
+    throw new Error(
+      `bun x typedoc terminated by signal ${String(result.signal)}`,
+    );
+  }
+
+  if (result.exitCode !== 0) {
+    throw new Error(
+      `bun x typedoc exited with non-zero code ${String(result.exitCode)}`,
+    );
+  }
+}
+
 /** Run TypeDoc through Bun using the shared API configuration. */
-async function generateTypeDoc() {
+export async function generateTypeDoc() {
   const typedocArgs = [
     "x",
     "typedoc",
@@ -67,34 +108,7 @@ async function generateTypeDoc() {
   ];
   const typedoc = spawn("bun", typedocArgs, { stdio: "inherit" });
 
-  /** @type {SpawnResult} */
-  const result = await Promise.race([
-    once(typedoc, "exit").then(
-      ([exitCode, signal]) =>
-        /** @type {SpawnExit} */ ({ type: "exit", exitCode, signal }),
-    ),
-    once(typedoc, "error").then(
-      ([err]) => /** @type {SpawnError} */ ({ type: "error", err }),
-    ),
-  ]);
-
-  if (result.type === "error") {
-    throw new Error(
-      `unable to spawn bun typedoc process: ${asError(result.err).message}`,
-    );
-  }
-
-  if (result.exitCode !== 0 || result.signal !== null) {
-    if (result.signal !== null) {
-      throw new Error(
-        `bun x typedoc terminated by signal ${String(result.signal)}`,
-      );
-    }
-
-    throw new Error(
-      `bun x typedoc exited with non-zero code ${String(result.exitCode)}`,
-    );
-  }
+  assertTypeDocSucceeded(await waitForProcess(typedoc));
 }
 
 /**
@@ -119,10 +133,23 @@ async function ensureRootIndexFile() {
 }
 
 /**
+ * Whether a file is a generated helper page that sits in a nested folder.
+ * The root-level ones are kept: generated.md becomes the root index.
+ */
+export function isRemovableGeneratedFile(
+  /** @type {string} */ name,
+  /** @type {number} */ depth,
+) {
+  return (
+    depth >= GENERATED_FILES_DEPTH && GENERATED_FILES_TO_REMOVE.includes(name)
+  );
+}
+
+/**
  * Delete generated helper pages from nested folders only.
  * Equivalent of deleting generated.md/modules.md under api/<package>/ and deeper directories.
  */
-async function removeGeneratedFiles(
+export async function removeGeneratedFiles(
   /** @type {string} */ dir = API_DIR,
   /** @type {number} */ depth = 0,
 ) {
@@ -130,19 +157,23 @@ async function removeGeneratedFiles(
     const fullPath = join(dir, entry.name);
     if (entry.isDirectory()) {
       await removeGeneratedFiles(fullPath, depth + 1);
-      continue;
-    }
-    if (
-      depth >= GENERATED_FILES_DEPTH &&
-      GENERATED_FILES_TO_REMOVE.includes(entry.name)
-    ) {
+    } else if (isRemovableGeneratedFile(entry.name, depth)) {
       await rm(fullPath, { force: true });
     }
   }
 }
 
+/** Sidebar label of a category folder; first-level folders carry the workspace scope. */
+export function categoryLabel(
+  /** @type {string} */ fullPath,
+  /** @type {number} */ depth,
+) {
+  const prefix = depth === 1 ? `${WORKSPACE}/` : "";
+  return `${prefix}${basename(fullPath)}`;
+}
+
 /** Create _category_.json files recursively up to maxDepth for generated indexes. */
-async function createCategoryFiles(
+export async function createCategoryFiles(
   /** @type {string} */ dir,
   /** @type {number} */ depth,
   /** @type {number} */ maxDepth,
@@ -151,11 +182,10 @@ async function createCategoryFiles(
   for (const entry of await readdir(dir, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue;
     const fullPath = join(dir, entry.name);
-    const prefix = depth === 1 ? `${WORKSPACE}/` : "";
     await writeFile(
       join(fullPath, "_category_.json"),
       JSON.stringify({
-        label: `${prefix}${basename(fullPath)}`,
+        label: categoryLabel(fullPath, depth),
         link: { type: "generated-index" },
       }),
     );
@@ -200,8 +230,11 @@ async function main() {
   await runStep("flatten workspace directory", flattenWorkspaceDirectory);
 }
 
-await main().catch((err) => {
-  const message = asError(err).message;
-  console.error(`[docs:api] ${message}`);
-  process.exitCode = 1;
-});
+// Only run when executed directly, so the steps can be imported by tests.
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+  await main().catch((err) => {
+    const message = asError(err).message;
+    console.error(`[docs:api] ${message}`);
+    process.exitCode = 1;
+  });
+}
