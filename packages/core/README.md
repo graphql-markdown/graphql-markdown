@@ -7,7 +7,9 @@
 [![Coverage](https://sonarcloud.io/api/project_badges/measure?project=graphql-markdown_core&metric=coverage)](https://sonarcloud.io/summary/new_code?id=graphql-markdown_core)
 [![Mutation Score](https://img.shields.io/endpoint?label=mutation%20score&style=flat&url=https%3A%2F%2Fbadge-api.stryker-mutator.io%2Fgithub.com%2Fgraphql-markdown%2Fgraphql-markdown%2Fmain%3Fmodule%3Dcore)](https://dashboard.stryker-mutator.io/reports/github.com/graphql-markdown/graphql-markdown/main?module=core)
 
-Core engine for generating **Markdown documentation** from a **GraphQL schema**. It orchestrates schema loading, diffing, rendering, and the event lifecycle used by [`@graphql-markdown/cli`](https://www.npmjs.com/package/@graphql-markdown/cli) and [`@graphql-markdown/docusaurus`](https://www.npmjs.com/package/@graphql-markdown/docusaurus). Most users should install one of those packages instead of depending on `core` directly.
+Core engine that generates **Markdown documentation** from a **GraphQL schema**. It runs schema loading, diffing, rendering, and the event lifecycle for [`@graphql-markdown/cli`](https://www.npmjs.com/package/@graphql-markdown/cli) and [`@graphql-markdown/docusaurus`](https://www.npmjs.com/package/@graphql-markdown/docusaurus).
+
+Most users should install one of those packages instead of depending on `core` directly.
 
 ## Installation
 
@@ -16,6 +18,8 @@ npm install @graphql-markdown/core
 ```
 
 ## Usage
+
+Build a configuration, then generate the documentation from it:
 
 ```ts
 import { buildConfig, generateDocFromSchema } from "@graphql-markdown/core";
@@ -31,7 +35,7 @@ await generateDocFromSchema(config);
 
 ### Event system
 
-`core` exposes a cancellable event emitter so that formatters, printers, and custom scripts can hook into schema loading, diff checks, and rendering:
+`core` exposes a cancellable event emitter. Formatters, printers, and custom scripts use it to hook into schema loading, diff checks, and rendering. This example logs each loaded schema:
 
 ```ts
 import { getEvents, SchemaEvents } from "@graphql-markdown/core";
@@ -41,12 +45,12 @@ getEvents().on(SchemaEvents.AFTER_LOAD, (event) => {
 });
 ```
 
-See the [hooks recipes](https://graphql-markdown.dev/docs/reference/hooks) for the full list of lifecycle events and their payloads.
+For the full list of lifecycle events and their payloads, see the [hooks reference](https://graphql-markdown.dev/docs/reference/hooks).
 
 ## Documentation
 
-- [Configuration Options](https://graphql-markdown.dev/docs/reference/settings)
-- [Hooks Recipes](https://graphql-markdown.dev/docs/customize/hooks)
+- [Settings reference](https://graphql-markdown.dev/docs/reference/settings)
+- [Hooks recipes](https://graphql-markdown.dev/docs/customize/hooks)
 
 ## License
 

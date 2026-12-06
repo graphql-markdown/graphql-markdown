@@ -7,7 +7,7 @@
 [![Coverage](https://sonarcloud.io/api/project_badges/measure?project=graphql-markdown_helpers&metric=coverage)](https://sonarcloud.io/summary/new_code?id=graphql-markdown_helpers)
 [![Mutation Score](https://img.shields.io/endpoint?label=mutation%20score&style=flat&url=https%3A%2F%2Fbadge-api.stryker-mutator.io%2Fgithub.com%2Fgraphql-markdown%2Fgraphql-markdown%2Fmain%3Fmodule%3Dhelpers)](https://dashboard.stryker-mutator.io/reports/github.com/graphql-markdown/graphql-markdown/main?module=helpers)
 
-Reusable helpers for customizing GraphQL-Markdown output: rendering custom descriptions and badges from schema directives, wiring directive-based decorators, and shared Markdown-formatting utilities used by formatter presets.
+Reusable helpers to customize GraphQL-Markdown output. They render descriptions and badges from schema directives, wire up directive-based decorators, and provide the Markdown-formatting utilities that formatter presets share.
 
 ## Installation
 
@@ -19,6 +19,8 @@ npm install @graphql-markdown/helpers
 
 ### Directive-based decorators
 
+Wrap a `render` callback that only needs a directive's definition:
+
 ```ts
 import { withDirective } from "@graphql-markdown/helpers";
 
@@ -28,6 +30,8 @@ const decorator = withDirective("deprecated", (directive, options, context) => {
 ```
 
 ### Directive description helper
+
+Render a description from a directive's arguments:
 
 ```js
 import { directiveDescriptor } from "@graphql-markdown/helpers";
@@ -42,6 +46,8 @@ export default (directive, type) =>
 
 ### Directive badge helper
 
+Render a badge from a directive:
+
 ```js
 import { directiveTag } from "@graphql-markdown/helpers";
 
@@ -51,7 +57,7 @@ export default (directive, type) =>
 
 ## Documentation
 
-- [Decorators](https://graphql-markdown.dev/docs/reference/decorators)
+- [Decorators reference](https://graphql-markdown.dev/docs/reference/decorators)
 
 ## License
 

@@ -4,7 +4,9 @@
 [![JSR](https://jsr.io/badges/@graphql-markdown/types)](https://jsr.io/@graphql-markdown/types)
 [![GitHub License](https://img.shields.io/github/license/graphql-markdown/graphql-markdown?style=flat)](https://raw.githubusercontent.com/graphql-markdown/graphql-markdown/main/LICENSE)
 
-Shared TypeScript type definitions used across the `@graphql-markdown` packages (`cli`, `core`, `graphql`, `helpers`, `logger`, `printer-legacy`, `telemetry`, `utils`, and the events and formatter contracts). This is a types-only package with no runtime code, useful when building custom formatters, decorators, or event handlers that need to type-check against the internal contracts.
+Shared TypeScript type definitions for the `@graphql-markdown` packages (`cli`, `core`, `graphql`, `helpers`, `logger`, `printer-legacy`, `telemetry`, `utils`, and the events and formatter contracts).
+
+This package has types only and no runtime code. Use it to type-check custom formatters, decorators, or event handlers against the internal contracts.
 
 ## Installation
 
@@ -13,6 +15,8 @@ npm install --save-dev @graphql-markdown/types
 ```
 
 ## Usage
+
+Import the types you need with `import type`:
 
 ```ts
 import type { PrintTypeOptions, GraphQLSchema } from "@graphql-markdown/types";
@@ -24,8 +28,8 @@ const printType = (schema: GraphQLSchema, options: PrintTypeOptions) => {
 
 ## Documentation
 
-- [Custom Formatters](https://graphql-markdown.dev/docs/reference/formatter)
-- [Decorators](https://graphql-markdown.dev/docs/reference/decorators)
+- [Formatter reference](https://graphql-markdown.dev/docs/reference/formatter)
+- [Decorators reference](https://graphql-markdown.dev/docs/reference/decorators)
 
 ## License
 
