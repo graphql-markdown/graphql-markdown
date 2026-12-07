@@ -110,7 +110,7 @@ Point `--schema` (or the equivalent prompt) at any of the following — the CLI 
 
 `github:` sources call the GitHub API and need a token: set the `GITHUB_TOKEN` environment variable before generating the docs (the scaffolded config reads it).
 
-A local SDL/JSON file is copied into the scaffolded project's `schema/` directory; a remote source is referenced as-is, with no local file to copy. For Nuxt, `generate-docs.ts` is rewritten to match and `nuxt.config.ts`'s `watch` entry points at the local file (or is removed for a remote source); for Docusaurus, `.graphqlrc` is rewritten. Local code-first schemas are referenced in place rather than copied, so their imports keep working.
+A local SDL/JSON file is copied into the scaffolded project's `schema/` directory; a remote source is referenced as-is, with no local file to copy. For Nuxt, `generate-docs.ts` is rewritten to match; for Docusaurus, `.graphqlrc` is rewritten. Local code-first schemas are referenced in place rather than copied, so their imports keep working.
 
 ## Non-interactive mode
 

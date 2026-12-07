@@ -358,46 +358,42 @@ describe("create-graphql-markdown-docs CLI", () => {
         readFileSync(join(projectDir, "package.json"), "utf-8"),
       );
       expect(pkgJson.dependencies["@graphql-tools/url-loader"]).toBeDefined();
-
-      // A remote schema source has no local file to watch — the template's
-      // `watch` entry (and its now-unused fileURLToPath import) must be
-      // dropped, not left pointing at a path that no longer means anything.
-      const nuxtConfig = readFileSync(
-        join(projectDir, "nuxt.config.ts"),
-        "utf-8",
-      );
-      expect(nuxtConfig).not.toContain("watch:");
-      expect(nuxtConfig).not.toContain("fileURLToPath");
     });
 
-    it("points nuxt.config.ts's watch entry at a renamed local schema file", () => {
+    it("scaffolds nuxt.config.ts without a schema watch entry for local and remote sources", () => {
       const schemaSrc = join(testDir, "custom.graphql");
       writeFileSync(schemaSrc, "type Query { hello: String }");
 
-      const projectDir = join(testDir, "renamed-schema");
-      const result = spawnSync(
-        "node",
-        [
-          cliPath,
-          "--yes",
-          "--dir",
-          projectDir,
-          "--schema",
-          schemaSrc,
-          "--no-install",
-          "--no-git",
-        ],
-        { cwd: packageRoot, encoding: "utf-8" },
-      );
+      const sources = {
+        local: schemaSrc,
+        remote: "https://api.example.com/graphql",
+      };
+      for (const [name, schema] of Object.entries(sources)) {
+        const projectDir = join(testDir, `no-watch-${name}`);
+        const result = spawnSync(
+          "node",
+          [
+            cliPath,
+            "--yes",
+            "--dir",
+            projectDir,
+            "--schema",
+            schema,
+            "--no-install",
+            "--no-git",
+          ],
+          { cwd: packageRoot, encoding: "utf-8" },
+        );
 
-      expect(result.status).toBe(0);
+        expect(result.status).toBe(0);
 
-      const nuxtConfig = readFileSync(
-        join(projectDir, "nuxt.config.ts"),
-        "utf-8",
-      );
-      expect(nuxtConfig).toContain("./schema/schema.graphql");
-      expect(nuxtConfig).not.toContain("example.graphql");
+        const nuxtConfig = readFileSync(
+          join(projectDir, "nuxt.config.ts"),
+          "utf-8",
+        );
+        expect(nuxtConfig).not.toContain("watch:");
+        expect(nuxtConfig).not.toContain("fileURLToPath");
+      }
     });
 
     it("detects a local JSON introspection file and adds @graphql-tools/json-file-loader", () => {
