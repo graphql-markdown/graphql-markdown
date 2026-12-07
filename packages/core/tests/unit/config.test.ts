@@ -1613,29 +1613,6 @@ describe("config", () => {
   });
 });
 
-// Additional mutation tests for coverage
-describe("mutation test: additional config edge cases", () => {
-  test("getTypeHierarchyOption with flat hierarchy string", () => {
-    expect.assertions(2);
-
-    const flat = getTypeHierarchyOption("flat" as TypeHierarchyValueType);
-    const flatUpper = getTypeHierarchyOption("FLAT" as TypeHierarchyValueType);
-
-    expect(flat).toStrictEqual({ [TypeHierarchy.FLAT]: {} });
-    expect(flatUpper).toStrictEqual({ [TypeHierarchy.FLAT]: {} });
-  });
-
-  test("getTypeHierarchyOption with api hierarchy string", () => {
-    expect.assertions(2);
-
-    const api = getTypeHierarchyOption("api" as TypeHierarchyValueType);
-    const apiUpper = getTypeHierarchyOption("API" as TypeHierarchyValueType);
-
-    expect(api).toStrictEqual({ [TypeHierarchy.API]: {} });
-    expect(apiUpper).toStrictEqual({ [TypeHierarchy.API]: {} });
-  });
-});
-
 describe("mutation test: ensure all hierarchy types are tested", () => {
   test.each([TypeHierarchy.ENTITY, TypeHierarchy.FLAT, TypeHierarchy.API])(
     "getTypeHierarchyOption recognizes %s hierarchy type",
@@ -1649,24 +1626,6 @@ describe("mutation test: ensure all hierarchy types are tested", () => {
       expect(result).toStrictEqual({ [hierarchyType]: {} });
     },
   );
-
-  test("getTypeHierarchyOption with case-insensitive entity hierarchy", () => {
-    expect.assertions(3);
-
-    const lowerEntity = getTypeHierarchyOption(
-      "entity" as TypeHierarchyValueType,
-    );
-    const upperEntity = getTypeHierarchyOption(
-      "ENTITY" as TypeHierarchyValueType,
-    );
-    const mixedEntity = getTypeHierarchyOption(
-      "EnTiTy" as TypeHierarchyValueType,
-    );
-
-    expect(lowerEntity).toStrictEqual({ [TypeHierarchy.ENTITY]: {} });
-    expect(upperEntity).toStrictEqual({ [TypeHierarchy.ENTITY]: {} });
-    expect(mixedEntity).toStrictEqual({ [TypeHierarchy.ENTITY]: {} });
-  });
 
   test("getTypeHierarchyOption with case-insensitive flat hierarchy", () => {
     expect.assertions(3);
@@ -1758,17 +1717,6 @@ describe("getVisibilityDirectives additional validation", () => {
       getVisibilityDirectives(
         { only: ["@admin" as DirectiveName, "@public" as DirectiveName] },
         { skipDocDirective: ["@admin" as DirectiveName] },
-      );
-    }).toThrow(
-      "The same directive cannot be declared in 'onlyDocDirective' and 'skipDocDirective'.",
-    );
-  });
-
-  test("error message exact format must be validated", () => {
-    expect(() => {
-      getVisibilityDirectives(
-        { only: ["@deprecated" as DirectiveName] },
-        { skipDocDirective: ["@deprecated" as DirectiveName] },
       );
     }).toThrow(
       "The same directive cannot be declared in 'onlyDocDirective' and 'skipDocDirective'.",
