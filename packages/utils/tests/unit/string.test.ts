@@ -414,10 +414,10 @@ describe("string", () => {
   });
 
   describe("kebabCase()", () => {
-    test("returns a kebabCase version", () => {
+    test("slugify is an alias of kebabCase", () => {
       expect.hasAssertions();
 
-      expect(kebabCase("the quick Brown Fox")).toBe("the-quick-brown-fox");
+      expect(slugify).toBe(kebabCase);
     });
   });
 
