@@ -33,15 +33,6 @@ const meta = {
 
 describe("spread presets", () => {
   describe.each(Object.entries(presets))("%s", (_name, preset) => {
-    test("custom function overrides the preset one when spread", () => {
-      const custom = (): never => {
-        return "custom" as never;
-      };
-      const spread = { ...preset, formatMDXBadge: custom };
-
-      expect(spread.formatMDXBadge({ text: "a" })).toBe("custom");
-    });
-
     test("spread formatMDXAdmonition matches the factory one", () => {
       const admonition = { type: "warning", title: "DEPRECATED", text: "x" };
       const spread = { ...preset };

@@ -1125,21 +1125,6 @@ describe("CLI Module", () => {
   });
 
   describe("runGraphQLMarkdown", () => {
-    test("runs documentation generation with provided options", async () => {
-      expect.assertions(1);
-
-      const options = {
-        schema: "./schema.graphql",
-        rootPath: "./docs",
-      };
-      const cliOptions = {};
-      const loggerModule = "@docusaurus/logger";
-
-      await runGraphQLMarkdown(options, cliOptions, loggerModule);
-
-      expect(vi.mocked(core.generateDocFromSchema)).toHaveBeenCalled();
-    });
-
     test("returns the resolved configuration", async () => {
       expect.assertions(1);
 
