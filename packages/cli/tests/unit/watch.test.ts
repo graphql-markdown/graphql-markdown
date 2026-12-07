@@ -68,6 +68,19 @@ describe("watch mode", () => {
       );
     });
 
+    test("forwards the context watch paths to the session", async () => {
+      await watchGraphQLMarkdown({ id: "docs" }, {}, "logger", {
+        trigger: "docusaurus",
+        watchPaths: ["/site/docusaurus.config.ts"],
+      });
+
+      expect(core.startWatchSession).toHaveBeenCalledWith(
+        expect.objectContaining({
+          watchPaths: ["/site/docusaurus.config.ts"],
+        }),
+      );
+    });
+
     test("rejects --config before starting", async () => {
       await expect(
         watchGraphQLMarkdown({ id: "docs" }, { config: true }),

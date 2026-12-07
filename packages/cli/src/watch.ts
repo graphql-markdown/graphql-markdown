@@ -23,6 +23,14 @@ import {
 } from "./supervisor";
 import { assertWatchFlags } from "./watch-flags";
 
+/**
+ * Internal context set by GraphQL-Markdown entry points.
+ */
+export type RunContext = BuildConfigContext & {
+  /** @internal Extra restart-class paths for watch mode (e.g. a framework config file). */
+  watchPaths?: string[];
+};
+
 /** Handle on a running watch session. */
 export type WatchHandle = WatchSession;
 
@@ -72,7 +80,7 @@ export const watchGraphQLMarkdown = async (
   options: GraphQLMarkdownCliOptions,
   cliOptions?: CliOptions,
   loggerModule?: string,
-  context?: BuildConfigContext,
+  context?: RunContext,
   hooks: WatchHooks = {},
 ): Promise<WatchHandle> => {
   const watchOptions: CliOptions = { ...cliOptions, watch: true };
@@ -83,6 +91,7 @@ export const watchGraphQLMarkdown = async (
     cliOptions: watchOptions,
     id: options.id,
     context,
+    watchPaths: context?.watchPaths,
     loggerModule,
     intervalSec: watchOptions.watchInterval,
     clean: watchOptions.watchClean,
@@ -94,7 +103,7 @@ const runWatchChild = async (
   options: GraphQLMarkdownCliOptions,
   cliOptions: CliOptions,
   loggerModule?: string,
-  context?: BuildConfigContext,
+  context?: RunContext,
 ): Promise<void> => {
   const controller = new AbortController();
   let started: Promise<WatchHandle> | undefined;
@@ -164,7 +173,7 @@ export const runWatchCommand = async (
   options: GraphQLMarkdownCliOptions,
   cliOptions: CliOptions,
   loggerModule?: string,
-  context?: BuildConfigContext,
+  context?: RunContext,
 ): Promise<void> => {
   assertWatchFlags(cliOptions);
   if (process.env[WATCH_CHILD_ENV] === "1") {

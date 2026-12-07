@@ -1,8 +1,10 @@
+import { resolve } from "node:path";
 import type { OutputAdapter } from "@graphql-markdown/types";
 
 import type * as PollerModule from "../../../src/watch/poller";
 import type * as LoggerModule from "@graphql-markdown/logger";
 
+import { getConfigFilepath } from "../../../src/graphql-config";
 import { startWatchSession } from "../../../src/watch/session";
 import type { WatchSessionParams } from "../../../src/watch/session";
 
@@ -495,6 +497,51 @@ describe("startWatchSession", () => {
 
     expect(onWatchPaths).toHaveBeenCalledWith(["/p/.graphqlrc.yml"]);
     await session.close();
+  });
+
+  test("reports the absolute extra watch paths with the config file", async () => {
+    const onWatchPaths = vi.fn();
+    const session = await start({
+      onWatchPaths,
+      watchPaths: ["site/docusaurus.config.ts"],
+    });
+
+    expect(onWatchPaths).toHaveBeenCalledWith([
+      "/p/.graphqlrc.yml",
+      resolve("site/docusaurus.config.ts"),
+    ]);
+    await session.close();
+  });
+
+  test("reports only the absolute extra watch paths when there is no config file", async () => {
+    vi.mocked(getConfigFilepath).mockReturnValue(undefined as never);
+    try {
+      const onWatchPaths = vi.fn();
+      const session = await start({
+        onWatchPaths,
+        watchPaths: ["site/docusaurus.config.ts"],
+      });
+
+      expect(onWatchPaths.mock.calls[0][0]).toStrictEqual([
+        resolve("site/docusaurus.config.ts"),
+      ]);
+      await session.close();
+    } finally {
+      vi.mocked(getConfigFilepath).mockReturnValue("/p/.graphqlrc.yml");
+    }
+  });
+
+  test("skips the startup report when there is neither a config file nor watch paths", async () => {
+    vi.mocked(getConfigFilepath).mockReturnValue(undefined as never);
+    try {
+      const onWatchPaths = vi.fn();
+      const session = await start({ onWatchPaths });
+
+      expect(onWatchPaths).toHaveBeenCalledTimes(1);
+      await session.close();
+    } finally {
+      vi.mocked(getConfigFilepath).mockReturnValue("/p/.graphqlrc.yml");
+    }
   });
 
   test("stops when the signal aborts", async () => {
