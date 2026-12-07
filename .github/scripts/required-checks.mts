@@ -13,9 +13,10 @@
 // to name the gate jobs, and adding/removing a matrix entry never requires
 // touching it again.
 //
-// Non-CI checks (contexts with an `integration_id`, e.g. GitHub Apps like
-// GitGuardian/CodeQL/Aikido) are read from the live ruleset and preserved;
-// only the CI-owned contexts (no `integration_id`) are replaced.
+// Checks whose context is not in CI_CHECKS (e.g. GitHub Apps like
+// GitGuardian/CodeQL/Aikido) are read from the live ruleset and kept untouched.
+// Checks listed in CI_CHECKS keep their existing `integration_id` pin (e.g. a
+// gate pinned to the GitHub Actions app); unpinned ones are added without one.
 //
 // Usage:
 //   node .github/scripts/required-checks.mts             # print the list
@@ -63,9 +64,9 @@ const putRuleset = (ruleset: Ruleset): void => {
 };
 
 /**
- * The live ruleset merged with `CI_CHECKS`. Third-party app checks always
- * carry an `integration_id`; CI-owned checks never do, so that field alone
- * tells the two apart without needing to name every app check by hand.
+ * The live ruleset merged with `CI_CHECKS`. Checks not listed in `CI_CHECKS`
+ * are kept untouched. Checks listed in `CI_CHECKS` keep their existing pin
+ * (their `integration_id`, if any); missing ones are added unpinned.
  */
 const computeMerge = (): Merge => {
   const ruleset = fetchRuleset();
@@ -73,24 +74,18 @@ const computeMerge = (): Merge => {
     return r.type === "required_status_checks";
   });
   const existing = rule?.parameters?.required_status_checks ?? [];
-  // A CI check may itself be pinned to the GitHub Actions app (it then has an
-  // `integration_id` too), so CI contexts never count as app checks.
   const appChecks = existing.filter((c) => {
-    return (
-      typeof c.integration_id === "number" && !CI_CHECKS.includes(c.context)
-    );
+    return !CI_CHECKS.includes(c.context);
   });
   // Reuse a CI check's live entry so its app pin survives the update.
-  const merged = [
-    ...appChecks,
-    ...CI_CHECKS.map((context) => {
-      return (
-        existing.find((c) => {
-          return c.context === context;
-        }) ?? { context }
-      );
-    }),
-  ];
+  const ciEntries = CI_CHECKS.map((context) => {
+    return (
+      existing.find((c) => {
+        return c.context === context;
+      }) ?? { context }
+    );
+  });
+  const merged = [...appChecks, ...ciEntries];
 
   return { ruleset, appChecks, merged };
 };
