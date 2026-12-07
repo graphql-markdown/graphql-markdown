@@ -16,7 +16,6 @@ import type { ResolvedDecorator } from "../../src/decorator";
 import {
   getDecoratorsOrder,
   getExampleSectionDefinition,
-  getSchemaEntity,
   printDecorator,
   printDecorators,
 } from "../../src/decorator";
@@ -75,28 +74,6 @@ describe("decorator", () => {
         .join("\n");
     },
   };
-
-  describe("getSchemaEntity()", () => {
-    test("prefers the entity kind set by the caller", () => {
-      expect.assertions(1);
-
-      expect(getSchemaEntity(type, { ...options, entity: "mutations" })).toBe(
-        "mutations",
-      );
-    });
-
-    test("derives the entity kind from the type", () => {
-      expect.assertions(1);
-
-      expect(getSchemaEntity(type, options)).toBe("objects");
-    });
-
-    test("returns undefined if the kind cannot be determined", () => {
-      expect.assertions(1);
-
-      expect(getSchemaEntity({ name: "NotAType" }, options)).toBeUndefined();
-    });
-  });
 
   describe("getExampleSectionDefinition()", () => {
     const exampleSchema = buildSchema(`
