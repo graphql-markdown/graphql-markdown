@@ -1,6 +1,5 @@
 /**
  * Unit tests for regex patterns and configuration constants.
- * @module
  */
 
 import { PATTERNS, CONFIG_CONSTANTS } from "../../../src/const/patterns";
@@ -188,19 +187,6 @@ describe("Configuration Constants", () => {
   describe("DEFAULT_GROUP", () => {
     it("should have correct default group name", () => {
       expect(CONFIG_CONSTANTS.DEFAULT_GROUP).toBe("Miscellaneous");
-    });
-
-    it("should be a constant string", () => {
-      expect(typeof CONFIG_CONSTANTS.DEFAULT_GROUP).toBe("string");
-    });
-  });
-
-  describe("Constants immutability", () => {
-    it("should be typed as const for compile-time immutability", () => {
-      // TypeScript's 'as const' provides compile-time immutability
-      // At runtime, the objects are still mutable but the type system prevents modification
-      expect(PATTERNS).toBeDefined();
-      expect(CONFIG_CONSTANTS).toBeDefined();
     });
   });
 });

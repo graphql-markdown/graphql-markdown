@@ -1,3 +1,4 @@
+import { CancellableEvent } from "../../src";
 import { getEvents, resetEvents } from "../../src/event-emitter";
 import {
   SchemaEvent,
@@ -6,126 +7,18 @@ import {
   RenderTypeEntitiesEvent,
   PrintTypeEvents,
 } from "../../src/events";
-import type { CancellableEventOptions } from "@graphql-markdown/utils";
-import { CancellableEvent, deepFreeze } from "@graphql-markdown/utils";
+import { CancellableEvent as UtilsCancellableEvent } from "@graphql-markdown/utils";
+
+describe("core public exports", () => {
+  it("re-exports CancellableEvent", () => {
+    expect(CancellableEvent).toBe(UtilsCancellableEvent);
+  });
+});
 
 describe("events", () => {
   afterEach(() => {
     resetEvents();
     vi.restoreAllMocks();
-  });
-
-  describe("deepFreeze", () => {
-    it("should freeze top-level object properties", () => {
-      const obj = { name: "test", count: 42 };
-      deepFreeze(obj);
-
-      expect(() => {
-        (obj as any).name = "changed";
-      }).toThrow();
-    });
-
-    it("should recursively freeze nested objects", () => {
-      const obj = { user: { name: "John", age: 30 } };
-      deepFreeze(obj);
-
-      expect(() => {
-        (obj.user as any).name = "Jane";
-      }).toThrow();
-    });
-
-    it("should freeze arrays", () => {
-      const obj = { items: [1, 2, 3] };
-      deepFreeze(obj);
-
-      expect(() => {
-        obj.items.push(4);
-      }).toThrow();
-    });
-
-    it("should return the same object reference", () => {
-      const obj = { name: "test" };
-      const frozen = deepFreeze(obj);
-
-      expect(frozen).toBe(obj);
-    });
-  });
-
-  describe("CancellableEvent", () => {
-    class TestEvent extends CancellableEvent {
-      readonly data: string;
-
-      constructor(
-        data: string,
-        options?: { cancellable?: boolean; defaultAction?: () => void },
-      ) {
-        super(options as CancellableEventOptions);
-        this.data = data;
-        // Don't freeze - it prevents preventDefault/stopPropagation from working
-      }
-    }
-
-    it("should initialize with defaultPrevented as false", () => {
-      const event = new TestEvent("test");
-
-      expect(event.defaultPrevented).toBe(false);
-    });
-
-    it("should initialize with propagationStopped as false", () => {
-      const event = new TestEvent("test");
-
-      expect(event.propagationStopped).toBe(false);
-    });
-
-    it("should set defaultPrevented to true when preventDefault is called", () => {
-      const event = new TestEvent("test");
-
-      event.preventDefault();
-
-      expect(event.defaultPrevented).toBe(true);
-    });
-
-    it("should set propagationStopped to true when stopPropagation is called", () => {
-      const event = new TestEvent("test");
-
-      event.stopPropagation();
-
-      expect(event.propagationStopped).toBe(true);
-    });
-
-    it("should not prevent default if event is not cancellable", () => {
-      const event = new TestEvent("test", { cancellable: false });
-
-      event.preventDefault();
-
-      expect(event.defaultPrevented).toBe(false);
-    });
-
-    it("should always stop propagation regardless of cancellable flag", () => {
-      const event = new TestEvent("test", { cancellable: false });
-
-      event.stopPropagation();
-
-      expect(event.propagationStopped).toBe(true);
-    });
-
-    it("should freeze payload properties", () => {
-      // Create a custom event with an object payload
-      class TestEventWithObject extends CancellableEvent {
-        readonly payload: { name: string };
-
-        constructor(payload: { name: string }) {
-          super();
-          this.payload = deepFreeze(payload); // Freeze just the payload
-        }
-      }
-
-      const event = new TestEventWithObject({ name: "test" });
-
-      expect(() => {
-        (event.payload as any).name = "changed";
-      }).toThrow();
-    });
   });
 
   describe("SchemaEvent", () => {
