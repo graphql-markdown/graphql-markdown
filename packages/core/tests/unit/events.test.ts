@@ -1,3 +1,4 @@
+import { CancellableEvent } from "../../src";
 import { getEvents, resetEvents } from "../../src/event-emitter";
 import {
   SchemaEvent,
@@ -6,6 +7,13 @@ import {
   RenderTypeEntitiesEvent,
   PrintTypeEvents,
 } from "../../src/events";
+import { CancellableEvent as UtilsCancellableEvent } from "@graphql-markdown/utils";
+
+describe("core public exports", () => {
+  it("re-exports CancellableEvent", () => {
+    expect(CancellableEvent).toBe(UtilsCancellableEvent);
+  });
+});
 
 describe("events", () => {
   afterEach(() => {
