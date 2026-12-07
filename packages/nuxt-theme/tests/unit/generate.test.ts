@@ -415,6 +415,57 @@ describe("createGenerateDocs().watch", () => {
     expect(close).toHaveBeenCalledTimes(1);
   });
 
+  it("waits for the first run's homepage rename before resolving", async () => {
+    let finishRename: () => void = () => {};
+    rename.mockImplementationOnce(async () => {
+      await new Promise<void>((done) => {
+        finishRename = done;
+      });
+    });
+    watchGraphQLMarkdown.mockImplementationOnce(async (...args: unknown[]) => {
+      (args[4] as any).onAfterRun(runInfo);
+      return { close: async () => {} };
+    });
+    let resolved = false;
+    const pending = createGenerateDocs({
+      schema: "./schema.graphql",
+      homepage: "./docs/intro.md",
+    })
+      .watch()
+      .then(() => {
+        resolved = true;
+      });
+
+    await vi.waitFor(() => {
+      return expect(rename).toHaveBeenCalledTimes(1);
+    });
+    await Promise.resolve();
+    expect(resolved).toBe(false);
+
+    finishRename();
+    await pending;
+    expect(resolved).toBe(true);
+  });
+
+  it("closes the session and rejects when the first run's rename fails", async () => {
+    const close = vi.fn(async () => {});
+    rename.mockRejectedValueOnce(
+      Object.assign(new Error("denied"), { code: "EACCES" }),
+    );
+    watchGraphQLMarkdown.mockImplementationOnce(async (...args: unknown[]) => {
+      (args[4] as any).onAfterRun(runInfo);
+      return { close };
+    });
+
+    await expect(
+      createGenerateDocs({
+        schema: "./schema.graphql",
+        homepage: "./docs/intro.md",
+      }).watch(),
+    ).rejects.toThrow("GraphQL Markdown generation failed");
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
   it("wraps a first-run failure", async () => {
     watchGraphQLMarkdown.mockRejectedValueOnce(new Error("boom"));
 

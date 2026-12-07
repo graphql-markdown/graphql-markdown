@@ -1,12 +1,36 @@
-import { resolve } from "node:path";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { defineNuxtModule, useNuxt } from "@nuxt/kit";
 import { createJiti } from "jiti";
 
-/** Marks that this process already started a watch session (Nuxt restarted). */
-const WATCH_STARTED_KEY = Symbol.for(
-  "@graphql-markdown/nuxt-theme/watch-started",
-);
+/** Marker file, in the build dir, recording which Nuxt CLI ran a watch session. */
+const WATCH_SESSION_MARKER = "gqlmd-watch-session";
+
+/**
+ * Tells whether this Nuxt CLI process already started a watch session, then
+ * records it. `nuxt dev` serves from a forked child and a hard restart forks a
+ * new one, so process memory (globals) is lost; the CLI parent (`ppid`) is
+ * stable across forks, and the build dir survives them. Any file error counts
+ * as "not restarted".
+ */
+const markWatchSession = async (buildDir: string): Promise<boolean> => {
+  const marker = join(buildDir, WATCH_SESSION_MARKER);
+  const session = String(process.ppid);
+  let restarted: boolean;
+  try {
+    restarted = (await readFile(marker, "utf8")) === session;
+  } catch {
+    restarted = false;
+  }
+  try {
+    await mkdir(buildDir, { recursive: true });
+    await writeFile(marker, session);
+  } catch {
+    // Telemetry suppression is best-effort: never fail the dev server.
+  }
+  return restarted;
+};
 
 /**
  * Generates GraphQL API documentation before \@nuxt/content indexes the
@@ -97,9 +121,7 @@ export default defineNuxtModule<{ entry?: string; watch?: boolean }>({
       options.watch !== false &&
       typeof generate.watch === "function"
     ) {
-      const globals = globalThis as Record<symbol, unknown>;
-      const restarted = globals[WATCH_STARTED_KEY] === true;
-      globals[WATCH_STARTED_KEY] = true;
+      const restarted = await markWatchSession(nuxt.options.buildDir);
       const handle = await generate.watch({
         restarted,
         onRestartRequired: () => {

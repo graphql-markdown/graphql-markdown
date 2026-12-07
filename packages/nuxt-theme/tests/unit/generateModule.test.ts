@@ -1,17 +1,20 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import {
+  mkdtempSync,
+  mkdirSync,
+  writeFileSync,
+  rmSync,
+  readFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-
-const WATCH_STARTED_KEY = Symbol.for(
-  "@graphql-markdown/nuxt-theme/watch-started",
-);
 
 const hooks = vi.hoisted(() => {
   return {
     nuxt: {
       options: {
         rootDir: "",
+        buildDir: "",
         watch: [] as string[],
         dev: false,
         _prepare: false,
@@ -45,12 +48,12 @@ describe("generate module", () => {
   beforeEach(() => {
     root = mkdtempSync(join(tmpdir(), "generate-module-"));
     hooks.nuxt.options.rootDir = root;
+    hooks.nuxt.options.buildDir = join(root, ".nuxt");
     hooks.nuxt.options.watch = [];
     hooks.nuxt.options.dev = false;
     hooks.nuxt.options._prepare = false;
     hooks.nuxt.hook.mockClear();
     hooks.nuxt.callHook.mockClear();
-    delete (globalThis as Record<symbol, unknown>)[WATCH_STARTED_KEY];
     (globalThis as Record<string, unknown>).__watchCalls = [];
     (globalThis as Record<string, unknown>).__generateCalls = 0;
   });
@@ -190,7 +193,7 @@ describe("generate module", () => {
       expect((globalThis as Record<string, unknown>).__generateCalls).toBe(1);
     });
 
-    it("passes restarted: true to a second setup in the same process", async () => {
+    it("passes restarted: true to a second setup under the same CLI parent", async () => {
       writeWatchEntry("twice.mjs");
 
       await mod.setup({ entry: "./twice.mjs", watch: true });
@@ -201,6 +204,36 @@ describe("generate module", () => {
           return call.restarted;
         }),
       ).toEqual([false, true]);
+    });
+
+    it("treats a marker from another CLI parent as not restarted", async () => {
+      writeWatchEntry("other.mjs");
+      mkdirSync(hooks.nuxt.options.buildDir, { recursive: true });
+      writeFileSync(
+        join(hooks.nuxt.options.buildDir, "gqlmd-watch-session"),
+        String(process.ppid + 1),
+      );
+
+      await mod.setup({ entry: "./other.mjs", watch: true });
+
+      expect(watchCalls()[0]!.restarted).toBe(false);
+      expect(
+        readFileSync(
+          join(hooks.nuxt.options.buildDir, "gqlmd-watch-session"),
+          "utf8",
+        ),
+      ).toBe(String(process.ppid));
+    });
+
+    it("never throws when the marker cannot be written", async () => {
+      writeWatchEntry("nowrite.mjs");
+      // A file where the build dir should be: mkdir/write fail.
+      hooks.nuxt.options.buildDir = join(root, "entry-file");
+      writeFileSync(hooks.nuxt.options.buildDir, "");
+
+      await mod.setup({ entry: "./nowrite.mjs", watch: true });
+
+      expect(watchCalls()[0]!.restarted).toBe(false);
     });
   });
 });

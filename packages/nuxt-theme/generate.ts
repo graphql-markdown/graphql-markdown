@@ -153,8 +153,11 @@ export const createGenerateDocs = (
   const watch = async (
     hooks: GenerateDocsWatchHooks = {},
   ): Promise<GenerateDocsWatchHandle> => {
+    // The first run's post-run step, awaited before watch() resolves so the
+    // homepage is renamed before Nuxt Content indexes the folder.
+    const firstRun: { post?: Promise<void> } = {};
     try {
-      return await watchGraphQLMarkdown(
+      const handle = await watchGraphQLMarkdown(
         options,
         hooks.restarted === true ? { telemetry: false } : {},
         import.meta.resolve("consola"),
@@ -164,7 +167,17 @@ export const createGenerateDocs = (
           onAfterRun: (info) => {
             const { outputDir } = info;
             if (info.written === 0 || outputDir === undefined) return;
-            finishRun(outputDir).catch((error: unknown) => {
+            const post = finishRun(outputDir);
+            if (firstRun.post === undefined) {
+              firstRun.post = post;
+              // Handled by the await below; avoids an unhandled rejection
+              // if the run settles before watch() reaches it.
+              post.catch(() => {
+                return undefined;
+              });
+              return;
+            }
+            post.catch((error: unknown) => {
               logger.error(
                 `Post-run step failed: ${error instanceof Error ? error.message : String(error)}`,
               );
@@ -172,6 +185,13 @@ export const createGenerateDocs = (
           },
         },
       );
+      try {
+        await firstRun.post;
+      } catch (error) {
+        await handle.close();
+        throw error;
+      }
+      return handle;
     } catch (error) {
       logger.error("Generation failed");
       throw new Error("GraphQL Markdown generation failed", { cause: error });
@@ -191,7 +211,11 @@ export const combineGenerateDocs = (
   ...generators: GenerateDocs[]
 ): GenerateDocs => {
   const generate = async (): Promise<void> => {
-    for (const generator of generators) await generator();
+    await generators.reduce<Promise<void>>(async (previous, generator) => {
+      return previous.then(async () => {
+        return generator();
+      });
+    }, Promise.resolve());
   };
 
   const watch = async (
@@ -199,9 +223,11 @@ export const combineGenerateDocs = (
   ): Promise<GenerateDocsWatchHandle> => {
     const handles: GenerateDocsWatchHandle[] = [];
     try {
-      for (const generator of generators) {
-        handles.push(await generator.watch(hooks));
-      }
+      await generators.reduce<Promise<void>>(async (previous, generator) => {
+        return previous.then(async () => {
+          handles.push(await generator.watch(hooks));
+        });
+      }, Promise.resolve());
     } catch (error) {
       await Promise.allSettled(
         handles.map(async (handle) => {
