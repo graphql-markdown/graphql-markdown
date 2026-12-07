@@ -320,6 +320,7 @@ describe("graphql-config", () => {
         await expect(
           CoreGraphQLConfig.loadConfiguration(value),
         ).resolves.toBeUndefined();
+        expect(GraphQLConfig.loadConfig).not.toHaveBeenCalled();
       },
     );
 
@@ -469,6 +470,7 @@ describe("config", () => {
       );
 
       expect(result).toBeUndefined();
+      expect(GraphQLConfig.loadConfig).not.toHaveBeenCalled();
     });
 
     test("returns undefined when id is boolean value", async () => {
@@ -481,6 +483,7 @@ describe("config", () => {
       );
 
       expect(result).toBeUndefined();
+      expect(GraphQLConfig.loadConfig).not.toHaveBeenCalled();
     });
 
     test("returns undefined when id is empty string", async () => {

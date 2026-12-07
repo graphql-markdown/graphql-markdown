@@ -200,8 +200,9 @@ describe("diff", () => {
       );
 
       test("does nothing if diffModule is not a string", async () => {
-        expect.assertions(1);
+        expect.assertions(2);
 
+        const warnSpy = vi.spyOn(console, "warn");
         const spy = vi.spyOn(diff, "updateSchemaReference");
 
         await updateSchemaReference(
@@ -212,6 +213,7 @@ describe("diff", () => {
         );
 
         expect(spy).not.toHaveBeenCalled();
+        expect(warnSpy).not.toHaveBeenCalled();
       });
 
       test("returns silently if the module has no updateSchemaReference export", async () => {

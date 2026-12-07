@@ -110,7 +110,12 @@ describe("superviseWatch", () => {
   });
 
   test("exits 0 when the child exits 0 by itself", async () => {
-    await expect(supervise("exit")).resolves.toBe(0);
+    // With a watch path, a missing `code === 0` exit would hang on the watcher.
+    const watched = join(dir, "config.yml");
+    writeFileSync(watched, "a");
+
+    await expect(supervise("exit", [watched])).resolves.toBe(0);
+    expect(starts()).toBe(1);
   });
 
   test("returns the exit code of a crash when no path can bring it back", async () => {

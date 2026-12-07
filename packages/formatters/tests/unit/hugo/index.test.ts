@@ -80,8 +80,20 @@ describe("mdxExtension", () => {
 });
 
 describe("beforeGenerateIndexMetafileHook", () => {
-  test("is exported", () => {
-    expect(beforeGenerateIndexMetafileHook).toBeDefined();
+  test("writes _index.md with the Hugo Book front matter through the output adapter", async () => {
+    const outputAdapter = {
+      writeFile: vi.fn(),
+      readFile: vi.fn(),
+      mkdir: vi.fn(),
+    };
+    await beforeGenerateIndexMetafileHook({
+      data: { dirPath: "/out/api", category: "my-types", outputAdapter },
+    } as never);
+
+    expect(outputAdapter.writeFile).toHaveBeenCalledWith(
+      "/out/api/_index.md",
+      '---\ntitle: "My Types"\ntype: docs\nbookCollapseSection: true\n---\n\n# My Types\n\n',
+    );
   });
 });
 
