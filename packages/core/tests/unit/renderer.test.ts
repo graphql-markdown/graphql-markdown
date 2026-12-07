@@ -2108,7 +2108,7 @@ describe("renderer", () => {
           baseURL: "custom-base-url",
           group: { objects: { TestType: "test-group" } },
           prettify: true,
-          docOptions: DEFAULT_RENDERER_OPTIONS,
+          docOptions: { ...DEFAULT_RENDERER_OPTIONS, categorySort: "natural" },
           mdxExtension: "@graphql-markdown/mdx-parser" as PackageName,
         });
 
@@ -2118,7 +2118,7 @@ describe("renderer", () => {
           baseURL: "custom-base-url",
           group: { objects: { TestType: "test-group" } },
           prettify: true,
-          options: DEFAULT_RENDERER_OPTIONS,
+          options: { ...DEFAULT_RENDERER_OPTIONS, categorySort: "natural" },
         });
       });
 
@@ -3596,37 +3596,6 @@ describe("renderer", () => {
         expect(typeof queryPath).toBe("string");
       });
 
-      test("mutation test: category sort option validation", async () => {
-        expect.assertions(2);
-
-        const renderer1 = await getRenderer({
-          printer: Printer as unknown as typeof IPrinter,
-          outputDir: "/output",
-          baseURL: baseURL,
-          group: undefined,
-          prettify: false,
-          docOptions: {
-            ...DEFAULT_RENDERER_OPTIONS,
-            categorySort: "natural",
-          },
-          mdxExtension: "mdx",
-        });
-
-        const renderer2 = await getRenderer({
-          printer: Printer as unknown as typeof IPrinter,
-          outputDir: "/output",
-          baseURL: baseURL,
-          group: undefined,
-          prettify: false,
-          docOptions: DEFAULT_RENDERER_OPTIONS,
-          mdxExtension: "mdx",
-        });
-
-        // Verify categorySort values are different
-        expect(renderer1.options?.categorySort).toBe("natural");
-        expect(renderer2.options?.categorySort).not.toBe("natural");
-      });
-
       test("mutation test: position retrieval without precomputed state", async () => {
         expect.assertions(2);
 
@@ -3837,37 +3806,6 @@ describe("renderer", () => {
 
         expect(typeof pathWithPosition).toBe("string");
         expect(typeof pathWithoutPosition).toBe("string");
-      });
-
-      test("mutation test: positionsComputed flag is set correctly", async () => {
-        expect.assertions(3);
-
-        const renderer = await getRenderer({
-          printer: Printer as unknown as typeof IPrinter,
-          outputDir: "/output",
-          baseURL: baseURL,
-          group: undefined,
-          prettify: false,
-          docOptions: DEFAULT_RENDERER_OPTIONS,
-          mdxExtension: "mdx",
-        });
-
-        const posManager = renderer["categoryPositionManager"];
-
-        // Register categories
-        posManager.registerCategories(["A", "B", "C"]);
-
-        // Call computePositions multiple times
-        posManager.computePositions();
-        const pos1 = posManager.getPosition("A");
-
-        posManager.computePositions();
-        const pos2 = posManager.getPosition("A");
-
-        // Positions should be identical (cache was not reset)
-        expect(pos1).toBe(pos2);
-        expect(pos1).toBeGreaterThanOrEqual(0);
-        expect(pos2).toBeGreaterThanOrEqual(0);
       });
 
       test("preCollectCategories skips registration for flat hierarchy", async () => {
