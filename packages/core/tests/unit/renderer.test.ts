@@ -1474,6 +1474,51 @@ describe("renderer", () => {
         expect(dirPath).toMatch(/\/baz$/);
       });
 
+      test("forwards the category position as sidebarPosition with default collapse options", async () => {
+        expect.assertions(3);
+
+        const expectedPosition = 42;
+        const mockGenerateIndexMetafile = vi.fn();
+        mockGenerateIndexMetafileHook(mockGenerateIndexMetafile);
+        replaceProperty(rendererInstance, "mdxModuleIndexFileSupport", true);
+        replaceProperty(rendererInstance, "categoryPositionManager", {
+          getPosition: vi.fn().mockReturnValue(expectedPosition),
+        });
+
+        await rendererInstance.generateCategoryMetafileType(
+          {},
+          "Foo",
+          "objects",
+        );
+
+        // API hierarchy emits two calls: the API group first, then the entity category
+        const calledOptions = mockGenerateIndexMetafile.mock.calls[1][2];
+        expect(calledOptions.sidebarPosition).toBe(expectedPosition);
+        expect(calledOptions.collapsible).toBe(true);
+        expect(calledOptions.collapsed).toBe(true);
+      });
+
+      test("forwards an explicit index option from the renderer options", async () => {
+        expect.assertions(1);
+
+        const mockGenerateIndexMetafile = vi.fn();
+        mockGenerateIndexMetafileHook(mockGenerateIndexMetafile);
+        replaceProperty(rendererInstance, "mdxModuleIndexFileSupport", true);
+        replaceProperty(rendererInstance, "options", {
+          ...DEFAULT_RENDERER_OPTIONS,
+          index: false,
+          hierarchy: { [TypeHierarchy.ENTITY]: {} },
+        });
+
+        await rendererInstance.generateCategoryMetafileType(
+          {},
+          "Test",
+          "objects",
+        );
+
+        expect(mockGenerateIndexMetafile.mock.calls[0][2].index).toBe(false);
+      });
+
       test("generate api _category_.yml file", async () => {
         expect.assertions(3);
 

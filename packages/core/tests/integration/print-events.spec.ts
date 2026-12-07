@@ -35,10 +35,6 @@ describe("Print Events Integration", () => {
 
       // Verify the handler was registered
       const listeners = events.listeners(PrintTypeEvents.AFTER_PRINT_TYPE);
-      console.log(
-        "Registered listeners for print:afterPrintType:",
-        listeners.length,
-      );
       expect(listeners.length).toBe(1);
 
       // Create a mock event similar to what Printer would create
@@ -62,11 +58,9 @@ describe("Print Events Integration", () => {
       await events.emitAsync(PrintTypeEvents.AFTER_PRINT_TYPE, mockEvent);
 
       // Verify the hook was called
-      console.log("Hook calls:", hookCalled);
       expect(hookCalled).toContain("afterPrintTypeHook called");
 
       // Verify the output was modified
-      console.log("Event output:", mockEvent.output);
       expect(mockEvent.output).toBe("AFTER PRINT TYPE HOOK");
     });
 
@@ -115,8 +109,6 @@ describe("Print Events Integration", () => {
       await events.emitAsync(PrintTypeEvents.BEFORE_PRINT_CODE, mockEvent);
       await events.emitAsync(PrintTypeEvents.AFTER_PRINT_CODE, mockEvent);
       await events.emitAsync(PrintTypeEvents.AFTER_PRINT_TYPE, mockEvent);
-
-      console.log("Event order:", eventOrder);
 
       // Verify event order
       expect(eventOrder).toEqual([

@@ -95,7 +95,7 @@ describe("common", () => {
       `);
     });
 
-    test("returns the default text if noText is not a string", () => {
+    test("returns the custom noText if description is undefined", () => {
       expect.hasAssertions();
 
       const type = new GraphQLDirective({
@@ -103,12 +103,16 @@ describe("common", () => {
         locations: [],
         description: undefined,
       });
-      const description = printDescription(type, DEFAULT_OPTIONS);
+      const description = printDescription(
+        type,
+        DEFAULT_OPTIONS,
+        "Not documented",
+      );
 
       expect(description).toMatchInlineSnapshot(`
         "
 
-        No description"
+        Not documented"
       `);
     });
 
