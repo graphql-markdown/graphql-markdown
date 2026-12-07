@@ -27,7 +27,7 @@ Features:
 new CancellableEventEmitter(options?): CancellableEventEmitter;
 ```
 
-Defined in: node\_modules/.bun/@types+node@26.6.6/node\_modules/@types/node/events.d.ts:54
+Defined in: node\_modules/.bun/@types+node@26.6.11/node\_modules/@types/node/events.d.ts:54
 
 ###### Parameters
 

@@ -147,7 +147,7 @@ Defined in: [packages/core/src/config.ts:68](https://github.com/graphql-markdown
 const ASSET_HOMEPAGE_LOCATION: unique symbol;
 ```
 
-Defined in: [packages/core/src/config.ts:123](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/config.ts#L123)
+Defined in: [packages/core/src/config.ts:260](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/config.ts#L260)
 
 Sentinel selecting the built-in (inlined) homepage template.
 It is never a filesystem path and is never read from disk.
@@ -160,7 +160,7 @@ It is never a filesystem path and is never read from disk.
 const DEFAULT_HIERARCHY: object;
 ```
 
-Defined in: [packages/core/src/config.ts:131](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/config.ts#L131)
+Defined in: [packages/core/src/config.ts:268](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/config.ts#L268)
 
 Default hierarchy configuration using the API hierarchy type.
 
@@ -193,13 +193,14 @@ const DEFAULT_OPTIONS: Readonly<
         | "outputAdapter"
         | "printTypeOptions"
         | "telemetry"
+        | "tmpDir"
       >
     >
 > &
   object;
 ```
 
-Defined in: [packages/core/src/config.ts:145](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/config.ts#L145)
+Defined in: [packages/core/src/config.ts:279](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/config.ts#L279)
 
 Default configuration options used when no user options are provided.
 These values serve as fallbacks for any missing configuration.
@@ -215,9 +216,9 @@ homepage: typeof ASSET_HOMEPAGE_LOCATION;
 ##### printTypeOptions
 
 ```ts
-printTypeOptions: Required<
+printTypeOptions: (Required<
   Omit<ConfigPrintTypeOptions, "exampleSection" | "hierarchy">
-> & object;
+>) & object;
 ```
 
 ###### Type Declaration
@@ -258,11 +259,52 @@ Documentation website URL for reference in error messages and help text.
 const PACKAGE_NAME: "@graphql-markdown/docusaurus";
 ```
 
-Defined in: [packages/core/src/config.ts:117](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/config.ts#L117)
+Defined in: [packages/core/src/config.ts:254](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/config.ts#L254)
 
 Default package name used for temporary directory creation and identification.
 
 ## Functions
+
+### assertSupportedOptions()
+
+```ts
+function assertSupportedOptions(config): void;
+```
+
+Defined in: [packages/core/src/config.ts:223](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/config.ts#L223)
+
+Throws when a configuration contains a top-level key that is not a supported setting.
+
+#### Parameters
+
+##### config
+
+`unknown`
+
+the merged configuration object to check.
+
+#### Returns
+
+`void`
+
+#### Throws
+
+Error naming every unsupported setting, with a suggestion for likely typos, and the docs page listing supported ones.
+
+#### Example
+
+```typescript
+assertSupportedOptions({ mdxParser: "./parser.js" });
+// Error: Unsupported setting "mdxParser". See ...
+
+assertSupportedOptions({ foo: 1, mdxParser: "./parser.js" });
+// Error: Unsupported settings "foo", "mdxParser". See ...
+
+assertSupportedOptions({ fromatter: "nuxt" });
+// Error: Unsupported setting "fromatter" (did you mean "formatter"?). See ...
+```
+
+---
 
 ### buildConfig()
 
@@ -270,7 +312,7 @@ Default package name used for temporary directory creation and identification.
 function buildConfig(configFileOpts, cliOpts?, id?, context?): Promise<Options>;
 ```
 
-Defined in: [packages/core/src/config.ts:900](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/config.ts#L900)
+Defined in: [packages/core/src/config.ts:1027](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/config.ts#L1027)
 
 #### Parameters
 
@@ -302,7 +344,7 @@ Defined in: [packages/core/src/config.ts:900](https://github.com/graphql-markdow
 function getDecoratorsOption(decorators): Maybe<Decorators>;
 ```
 
-Defined in: [packages/core/src/config.ts:720](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/config.ts#L720)
+Defined in: [packages/core/src/config.ts:847](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/config.ts#L847)
 
 Validates the top-level `decorators` option.
 
@@ -352,7 +394,7 @@ getDecoratorsOption({
 function getDiffMethod(diff): TypeDiffMethod;
 ```
 
-Defined in: [packages/core/src/config.ts:398](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/config.ts#L398)
+Defined in: [packages/core/src/config.ts:525](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/config.ts#L525)
 
 #### Parameters
 
@@ -372,7 +414,7 @@ Defined in: [packages/core/src/config.ts:398](https://github.com/graphql-markdow
 function getDocDirective(name): DirectiveName;
 ```
 
-Defined in: [packages/core/src/config.ts:231](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/config.ts#L231)
+Defined in: [packages/core/src/config.ts:358](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/config.ts#L358)
 
 Retrieves a directive name from a string by parsing and validating the format.
 Directive names should be prefixed with '@' (e.g., '@example').
@@ -413,7 +455,7 @@ getDocDirective("example"); // Error: Invalid "example"
 function getDocOptions(cliOpts?, configOptions?): Required<ConfigDocOptions>;
 ```
 
-Defined in: [packages/core/src/config.ts:452](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/config.ts#L452)
+Defined in: [packages/core/src/config.ts:579](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/config.ts#L579)
 
 #### Parameters
 
@@ -437,7 +479,7 @@ Defined in: [packages/core/src/config.ts:452](https://github.com/graphql-markdow
 function getForcedDiffMethod(): TypeDiffMethod;
 ```
 
-Defined in: [packages/core/src/config.ts:389](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/config.ts#L389)
+Defined in: [packages/core/src/config.ts:516](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/config.ts#L516)
 
 Returns FORCE as the diff method.
 This function is used when documentation should be forcefully regenerated.
@@ -467,7 +509,7 @@ console.log(method); // "FORCE"
 function getOnlyDocDirectives(cliOpts, configFileOpts): DirectiveName[];
 ```
 
-Defined in: [packages/core/src/config.ts:262](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/config.ts#L262)
+Defined in: [packages/core/src/config.ts:389](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/config.ts#L389)
 
 Retrieves the list of "only" directives from CLI and config options.
 These directives specify which schema elements should be included in the documentation.
@@ -514,7 +556,7 @@ console.log(onlyDirectives); // ["example", "internal", "auth"]
 function getSkipDocDirectives(cliOpts, configFileOpts): DirectiveName[];
 ```
 
-Defined in: [packages/core/src/config.ts:297](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/config.ts#L297)
+Defined in: [packages/core/src/config.ts:424](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/config.ts#L424)
 
 Retrieves the list of "skip" directives from CLI and config options.
 These directives specify which schema elements should be excluded from the documentation.
@@ -566,7 +608,7 @@ function getTypeHierarchyOption(
 ): Maybe<Partial<Record<TypeHierarchyValueType, TypeHierarchyTypeOptions>>>;
 ```
 
-Defined in: [packages/core/src/config.ts:507](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/config.ts#L507)
+Defined in: [packages/core/src/config.ts:634](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/config.ts#L634)
 
 Resolves the type hierarchy configuration by merging CLI and config file options.
 Validates that CLI and config don't specify conflicting hierarchy types.
@@ -625,7 +667,7 @@ getTypeHierarchyOption("api", { entity: {} });
 function getVisibilityDirectives(cliOpts, configFileOpts): object;
 ```
 
-Defined in: [packages/core/src/config.ts:351](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/config.ts#L351)
+Defined in: [packages/core/src/config.ts:478](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/config.ts#L478)
 
 Combines and validates visibility directives (only and skip) from both CLI and config sources.
 Ensures that no directive appears in both "only" and "skip" lists simultaneously.
@@ -698,7 +740,7 @@ function parseDeprecatedDocOptions(
 ): Record<string, never>;
 ```
 
-Defined in: [packages/core/src/config.ts:403](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/config.ts#L403)
+Defined in: [packages/core/src/config.ts:530](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/config.ts#L530)
 
 #### Parameters
 
@@ -725,7 +767,7 @@ function parseDeprecatedPrintTypeOptions(
 ): Record<string, never>;
 ```
 
-Defined in: [packages/core/src/config.ts:552](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/config.ts#L552)
+Defined in: [packages/core/src/config.ts:679](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/config.ts#L679)
 
 #### Parameters
 
@@ -749,7 +791,7 @@ Defined in: [packages/core/src/config.ts:552](https://github.com/graphql-markdow
 function parseGroupByOption(groupOptions): Maybe<GroupByDirectiveOptions>;
 ```
 
-Defined in: [packages/core/src/config.ts:810](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/config.ts#L810)
+Defined in: [packages/core/src/config.ts:937](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/config.ts#L937)
 
 Parses and validates the groupByDirective option string format.
 The format should be @directive(field|=fallback) where:
@@ -805,7 +847,7 @@ function parseHomepageOption(
 ): Maybe<string | typeof ASSET_HOMEPAGE_LOCATION>;
 ```
 
-Defined in: [packages/core/src/config.ts:831](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/config.ts#L831)
+Defined in: [packages/core/src/config.ts:958](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/config.ts#L958)
 
 #### Parameters
 
