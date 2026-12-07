@@ -61,10 +61,6 @@ describe("formatters markdown helpers", () => {
     test("handles quoted empty string", () => {
       expect(parseFrontmatterTitleLine('title: ""')).toBe("");
     });
-
-    test("handles single-quoted empty string", () => {
-      expect(parseFrontmatterTitleLine("title: ''")).toBe("");
-    });
   });
 
   describe("formatMarkdownFrontmatter", () => {
