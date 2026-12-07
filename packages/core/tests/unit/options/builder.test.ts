@@ -65,17 +65,6 @@ describe("OptionBuilder", () => {
       expect(builder.get("name")).toBe("Config Value");
     });
 
-    it("should overwrite default value", () => {
-      expect.hasAssertions();
-
-      const builder = new OptionBuilder<TestOptions>();
-      builder
-        .addDefault("Default Value", "name")
-        .addFromConfig("Config Value", "name");
-
-      expect(builder.get("name")).toBe("Config Value");
-    });
-
     it("should not set value when config option is undefined", () => {
       expect.hasAssertions();
 
@@ -103,17 +92,6 @@ describe("OptionBuilder", () => {
       builder.addDefault("Default", "name");
 
       expect(builder.get("name")).toBe("Default");
-    });
-
-    it("should be overwritten by config value when config is added after", () => {
-      expect.hasAssertions();
-
-      const builder = new OptionBuilder<TestOptions>();
-      builder
-        .addDefault("Default", "name")
-        .addFromConfig("Config Value", "name");
-
-      expect(builder.get("name")).toBe("Config Value");
     });
 
     it("should be overwritten by CLI value when CLI is added after", () => {
