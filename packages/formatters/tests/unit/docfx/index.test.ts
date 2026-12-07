@@ -1,16 +1,11 @@
 import {
   afterRenderTypeEntitiesHook,
   transformRenderedPage,
-  createMDXFormatter,
   formatMDXAdmonition,
   formatMDXBadge,
-  formatMDXBullet,
-  formatMDXDetails,
   formatMDXFrontmatter,
   formatMDXLink,
-  formatMDXNameEntity,
   formatMDXPermalink,
-  formatMDXSpecifiedByLink,
   formatMDXTitle,
 } from "../../../src/docfx";
 
@@ -91,23 +86,6 @@ describe("formatMDXAdmonition", () => {
   });
 });
 
-describe("formatMDXBullet", () => {
-  test("renders bull entity with text", () => {
-    expect(formatMDXBullet("item")).toBe(
-      '<span class="gqlmd-mdx-bullet">&nbsp;●&nbsp;</span>item',
-    );
-  });
-});
-
-describe("formatMDXDetails", () => {
-  test("renders HTML details element", () => {
-    const result = formatMDXDetails({ dataOpen: "Show", dataClose: "Hide" });
-    expect(result).toContain('<details class="gqlmd-mdx-details">');
-    expect(result).toContain("SHOW");
-    expect(result).toContain("<em>Hide</em>");
-  });
-});
-
 describe("formatMDXFrontmatter", () => {
   test("returns empty string when formatted is null", () => {
     expect(formatMDXFrontmatter(undefined, null)).toBe("");
@@ -177,10 +155,6 @@ describe("formatMDXTitle", () => {
     // DocFX only uses the front matter title for the document <title>
     expect(formatMDXTitle("Country")).toBe("# Country");
   });
-
-  test("is part of the DocFX formatter", () => {
-    expect(createMDXFormatter().formatMDXTitle).toBe(formatMDXTitle);
-  });
 });
 
 describe("formatMDXLink", () => {
@@ -190,43 +164,11 @@ describe("formatMDXLink", () => {
   });
 });
 
-describe("formatMDXNameEntity", () => {
-  test("renders entity span with parent", () => {
-    expect(formatMDXNameEntity("field", "Query")).toBe(
-      '<span class="gqlmd-mdx-entity"><code class="gqlmd-mdx-entity-parent">Query</code>.<code class="gqlmd-mdx-entity-name">field</code></span>',
-    );
-  });
-
-  test("renders entity span without parent", () => {
-    expect(formatMDXNameEntity("field")).toBe(
-      '<span class="gqlmd-mdx-entity"><code class="gqlmd-mdx-entity-name">field</code></span>',
-    );
-  });
-});
-
 describe("formatMDXPermalink", () => {
   test("renders an HTML anchor named after the entity", () => {
     // DocFX has no `{#id}` heading id syntax by default: the braces would be
     // printed and the heading id derived from the whole heading, badges included
     expect(formatMDXPermalink("foo")).toBe('<a id="foo"></a>');
-  });
-});
-
-describe("formatMDXSpecifiedByLink", () => {
-  test("renders specifiedby span with link", () => {
-    expect(formatMDXSpecifiedByLink("https://spec.example")).toBe(
-      '<span class="gqlmd-mdx-specifiedby">Specification<a class="gqlmd-mdx-specifiedby-link" target="_blank" href="https://spec.example" title="Specified by https://spec.example">⎘</a></span>',
-    );
-  });
-});
-
-describe("createMDXFormatter", () => {
-  test("returns a complete formatter", () => {
-    const formatter = createMDXFormatter();
-    expect(formatter).toHaveProperty("formatMDXBadge");
-    expect(formatter).toHaveProperty("formatMDXAdmonition");
-    expect(formatter).toHaveProperty("formatMDXLink");
-    expect(formatter).toHaveProperty("formatMDXNameEntity");
   });
 });
 

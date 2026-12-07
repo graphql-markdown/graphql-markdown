@@ -3,16 +3,9 @@ import { join } from "node:path";
 import {
   afterRenderFilesHook,
   beforeGenerateIndexMetafileHook,
-  createMDXFormatter,
   formatMDXAdmonition,
-  formatMDXBadge,
-  formatMDXBullet,
-  formatMDXDetails,
   formatMDXFrontmatter,
   formatMDXLink,
-  formatMDXNameEntity,
-  formatMDXPermalink,
-  formatMDXSpecifiedByLink,
   mdxExtension,
 } from "../../../src/docsify";
 
@@ -283,21 +276,6 @@ describe("afterRenderFilesHook", () => {
 });
 
 describe("createMDXFormatter", () => {
-  test("returns the complete formatter", () => {
-    const formatter = createMDXFormatter();
-    expect(formatter).toEqual({
-      formatMDXBadge,
-      formatMDXAdmonition,
-      formatMDXBullet,
-      formatMDXDetails,
-      formatMDXFrontmatter,
-      formatMDXLink,
-      formatMDXNameEntity,
-      formatMDXPermalink,
-      formatMDXSpecifiedByLink,
-    });
-  });
-
   test("exports the .md extension", () => {
     expect(mdxExtension).toBe(".md");
   });

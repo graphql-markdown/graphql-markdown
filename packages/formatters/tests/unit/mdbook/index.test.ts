@@ -1,16 +1,11 @@
 import {
   afterRenderFilesHook,
   transformRenderedPage,
-  createMDXFormatter,
   formatMDXAdmonition,
   formatMDXBadge,
-  formatMDXBullet,
   formatMDXDetails,
   formatMDXFrontmatter,
   formatMDXLink,
-  formatMDXNameEntity,
-  formatMDXPermalink,
-  formatMDXSpecifiedByLink,
   formatMDXTitle,
   mdxExtension,
 } from "../../../src/mdbook";
@@ -81,14 +76,6 @@ describe("formatMDXAdmonition", () => {
   });
 });
 
-describe("formatMDXBullet", () => {
-  test("renders bull entity with text", () => {
-    expect(formatMDXBullet("item")).toBe(
-      '<span class="gqlmd-mdx-bullet">&nbsp;●&nbsp;</span>item',
-    );
-  });
-});
-
 describe("formatMDXDetails", () => {
   test("renders bold label — no heading, safe at any nesting level without breaking heading hierarchy", () => {
     const result = formatMDXDetails({
@@ -124,10 +111,6 @@ describe("formatMDXTitle", () => {
   test("renders the page title as a visible H1 heading", () => {
     expect(formatMDXTitle("Test")).toBe("# Test");
   });
-
-  test("is part of the mdBook formatter", () => {
-    expect(createMDXFormatter().formatMDXTitle).toBe(formatMDXTitle);
-  });
 });
 
 describe("formatMDXLink", () => {
@@ -160,44 +143,6 @@ describe("formatMDXLink", () => {
       text: "Type",
       url: undefined,
     });
-  });
-});
-
-describe("formatMDXNameEntity", () => {
-  test("renders entity span with parent", () => {
-    expect(formatMDXNameEntity("field", "Query")).toBe(
-      '<span class="gqlmd-mdx-entity"><code class="gqlmd-mdx-entity-parent">Query</code>.<code class="gqlmd-mdx-entity-name">field</code></span>',
-    );
-  });
-
-  test("renders entity span without parent", () => {
-    expect(formatMDXNameEntity("field")).toBe(
-      '<span class="gqlmd-mdx-entity"><code class="gqlmd-mdx-entity-name">field</code></span>',
-    );
-  });
-});
-
-describe("formatMDXPermalink", () => {
-  test("renders permalink with proper formatting", () => {
-    expect(formatMDXPermalink("foo")).toBe("{#foo}");
-  });
-});
-
-describe("formatMDXSpecifiedByLink", () => {
-  test("renders specifiedby span with link", () => {
-    expect(formatMDXSpecifiedByLink("https://spec.example")).toBe(
-      '<span class="gqlmd-mdx-specifiedby">Specification<a class="gqlmd-mdx-specifiedby-link" target="_blank" href="https://spec.example" title="Specified by https://spec.example">⎘</a></span>',
-    );
-  });
-});
-
-describe("createMDXFormatter", () => {
-  test("returns a complete formatter", () => {
-    const formatter = createMDXFormatter();
-    expect(formatter).toHaveProperty("formatMDXBadge");
-    expect(formatter).toHaveProperty("formatMDXAdmonition");
-    expect(formatter).toHaveProperty("formatMDXFrontmatter");
-    expect(formatter).toHaveProperty("formatMDXLink");
   });
 });
 

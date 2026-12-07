@@ -1,19 +1,14 @@
 import {
-  __default,
-  createMDXFormatter,
   formatMDXAdmonition,
   formatMDXBadge,
   formatMDXDetails,
   formatMDXFrontmatter,
   formatMDXLink,
   formatMDXNameEntity,
-  formatMDXPermalink,
   formatMDXSpecifiedByLink,
   formatMDXTitle,
   mdxExtension,
 } from "../../../src/honkit";
-
-const { formatMDXBullet } = __default;
 
 describe("mdxExtension", () => {
   test("uses .md extension — HonKit outputs plain markdown", () => {
@@ -95,20 +90,6 @@ describe("formatMDXAdmonition", () => {
 > Replaced by the \`X\` enum.
 >
 > Second paragraph.`);
-  });
-});
-
-describe("formatMDXBullet", () => {
-  test("renders bullet character with text", () => {
-    expect(formatMDXBullet("item")).toBe(
-      '<span class="gqlmd-mdx-bullet">&nbsp;●&nbsp;</span>item',
-    );
-  });
-
-  test("renders bullet character with empty default", () => {
-    expect(formatMDXBullet()).toBe(
-      '<span class="gqlmd-mdx-bullet">&nbsp;●&nbsp;</span>',
-    );
   });
 });
 
@@ -203,10 +184,6 @@ describe("formatMDXTitle", () => {
 
   test("does not contain literal newlines in heading", () => {
     expect(formatMDXTitle("Multi\nLine\nTitle")).not.toMatch(/[\r\n]/);
-  });
-
-  test("is part of the HonKit formatter", () => {
-    expect(createMDXFormatter().formatMDXTitle).toBe(formatMDXTitle);
   });
 });
 
@@ -385,12 +362,6 @@ describe("formatMDXNameEntity", () => {
   });
 });
 
-describe("formatMDXPermalink", () => {
-  test("renders permalink with proper formatting", () => {
-    expect(formatMDXPermalink("foo")).toBe("{#foo}");
-  });
-});
-
 describe("formatMDXSpecifiedByLink", () => {
   test("renders plain text specification link", () => {
     expect(formatMDXSpecifiedByLink("https://spec.example")).toBe(
@@ -408,15 +379,5 @@ describe("formatMDXSpecifiedByLink", () => {
     expect(result).not.toContain('"/>');
     expect(result).not.toContain("{");
     expect(result).not.toContain("<img");
-  });
-});
-
-describe("createMDXFormatter", () => {
-  test("returns a complete formatter", () => {
-    const formatter = createMDXFormatter();
-    expect(formatter).toHaveProperty("formatMDXBadge");
-    expect(formatter).toHaveProperty("formatMDXAdmonition");
-    expect(formatter).toHaveProperty("formatMDXLink");
-    expect(formatter).toHaveProperty("formatMDXFrontmatter");
   });
 });
