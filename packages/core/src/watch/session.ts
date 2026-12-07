@@ -4,6 +4,7 @@
  *
  * @module watch/session
  */
+import { resolve } from "node:path";
 import type { GraphQLSchema } from "graphql";
 
 import { log, LogLevel } from "@graphql-markdown/logger";
@@ -307,7 +308,13 @@ export const startWatchSession = async (
     restartRequested: new Set(),
   };
   const configFilepath = await readConfigFilepath(params.id);
-  if (configFilepath) params.onWatchPaths?.([configFilepath]);
+  const earlyPaths = [
+    ...(configFilepath ? [configFilepath] : []),
+    ...(params.watchPaths ?? []).map((path) => {
+      return resolve(path);
+    }),
+  ];
+  if (earlyPaths.length > 0) params.onWatchPaths?.(earlyPaths);
 
   const generate = async (
     config: Options,

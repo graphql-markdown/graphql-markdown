@@ -22,11 +22,11 @@ With Docusaurus, run `npx docusaurus graphql-to-doc --watch` in one terminal and
 
 ## What triggers a run
 
-| Input                                                                                                                          | How it is detected         | What happens                             |
-| ------------------------------------------------------------------------------------------------------------------------------ | -------------------------- | ---------------------------------------- |
-| Local schema files and glob patterns, the `homepage` file, a YAML or JSON [GraphQL Config](/docs/reference/configuration) file | File changes               | The documentation is regenerated         |
-| `http(s)://`, `github:`, `git:` and custom loader pointers                                                                     | [Polling](#remote-schemas) | The documentation is regenerated         |
-| A JavaScript or TypeScript config file, a local formatter or loader module, a code-first schema module                         | File changes               | The command [restarts itself](#restarts) |
+| Input                                                                                                                                                      | How it is detected         | What happens                             |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- | ---------------------------------------- |
+| Local schema files and glob patterns, the `homepage` file, a YAML or JSON [GraphQL Config](/docs/reference/configuration) file                             | File changes               | The documentation is regenerated         |
+| `http(s)://`, `github:`, `git:` and custom loader pointers                                                                                                 | [Polling](#remote-schemas) | The documentation is regenerated         |
+| A JavaScript or TypeScript config file, a local formatter or loader module, a code-first schema module, the Docusaurus site config (`docusaurus.config.*`) | File changes               | The command [restarts itself](#restarts) |
 
 A save is debounced (200 ms), so one save gives one run. A run that finds the schema and the settings unchanged is skipped.
 

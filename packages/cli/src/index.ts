@@ -22,10 +22,10 @@ import {
   generateDocFromSchema,
   buildConfig,
 } from "@graphql-markdown/core";
-import type { BuildConfigContext } from "@graphql-markdown/core";
 import Logger from "@graphql-markdown/logger";
 
 import { runWatchCommand } from "./watch";
+import type { RunContext } from "./watch";
 import { assertWatchFlags, parseWatchInterval } from "./watch-flags";
 
 export { watchGraphQLMarkdown } from "./watch";
@@ -43,10 +43,7 @@ const DEFAULT_ID = "default" as const;
  */
 export type GraphQLMarkdownCliType = Command;
 
-/**
- * Internal context set by GraphQL-Markdown entry points.
- */
-export type RunContext = BuildConfigContext;
+export type { RunContext };
 
 /**
  * Runs the GraphQL Markdown CLI to generate documentation from a GraphQL schema.
