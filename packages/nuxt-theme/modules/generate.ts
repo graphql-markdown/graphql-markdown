@@ -1,7 +1,52 @@
-import { resolve } from "node:path";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { defineNuxtModule, useNuxt } from "@nuxt/kit";
 import { createJiti } from "jiti";
+
+/** Marker file, in the build dir, recording which Nuxt CLI ran a watch session. */
+const WATCH_SESSION_MARKER = "gqlmd-watch-session";
+
+/** Global flag, set once a watch session starts in a non-forked process. */
+const WATCH_STARTED_FLAG = Symbol.for(
+  "@graphql-markdown/nuxt-theme/watch-started",
+);
+
+/**
+ * Tells whether a watch session already started, then records it.
+ *
+ * Forked (`nuxt dev`, default): the dev server runs in a forked child and a hard
+ * restart forks a new one, so globals are lost. The CLI parent (`ppid`) is
+ * stable across forks and the build dir survives them, so a marker file keyed by
+ * `ppid` is used. Any file error counts as "not restarted".
+ *
+ * Not forked (`nuxt dev --no-fork`): restarts happen in the same process, so
+ * `ppid` is the shell and cannot tell a restart from a fresh launch. An
+ * in-memory flag on globalThis is used instead, and the marker file is untouched.
+ */
+const markWatchSession = async (buildDir: string): Promise<boolean> => {
+  if (typeof process.send !== "function") {
+    const state = globalThis as Record<symbol, unknown>;
+    const restarted = state[WATCH_STARTED_FLAG] === true;
+    state[WATCH_STARTED_FLAG] = true;
+    return restarted;
+  }
+  const marker = join(buildDir, WATCH_SESSION_MARKER);
+  const session = String(process.ppid);
+  let restarted: boolean;
+  try {
+    restarted = (await readFile(marker, "utf8")) === session;
+  } catch {
+    restarted = false;
+  }
+  try {
+    await mkdir(buildDir, { recursive: true });
+    await writeFile(marker, session);
+  } catch {
+    // Telemetry suppression is best-effort: never fail the dev server.
+  }
+  return restarted;
+};
 
 /**
  * Generates GraphQL API documentation before \@nuxt/content indexes the
@@ -47,20 +92,23 @@ import { createJiti } from "jiti";
  * custom path via `nuxt.config.ts`'s `gqlmdGenerate.entry` option) with a
  * `generate()` function. This module invokes it at the right time in the
  * lifecycle.
+ *
+ * In `nuxt dev`, when the export has a `watch()` method (as the generators of
+ * `createGenerateDocs` and `combineGenerateDocs` do), the docs are generated
+ * and then regenerated in-process whenever the schema changes, without
+ * restarting Nuxt. Changes that cannot reload in-process (a JS/TS config,
+ * formatter or loader module) restart Nuxt. Set `gqlmdGenerate.watch` to
+ * `false` to generate once instead.
  */
-export default defineNuxtModule<{ entry?: string }>({
+export default defineNuxtModule<{ entry?: string; watch?: boolean }>({
   meta: { name: "gqlmd-generate", configKey: "gqlmdGenerate" },
-  defaults: { entry: "./generate-docs.ts" },
+  defaults: { entry: "./generate-docs.ts", watch: true },
   async setup(options) {
     const nuxt = useNuxt();
     const entryPath = resolve(nuxt.options.rootDir, options.entry!);
 
     // Editing generate-docs.ts itself restarts the dev server and
-    // regenerates. This module has no way to know which schema file(s) the
-    // consumer's generate-docs.ts points at, so it cannot watch those too —
-    // a consumer whose workflow depends on schema-file-triggered restarts
-    // still needs their own `watch` entry for it, same as before this
-    // module existed.
+    // regenerates. In dev the schema is watched by the generator itself.
     nuxt.options.watch.push(entryPath);
 
     // Load the entry through a jiti instance with its module cache disabled.
@@ -74,9 +122,33 @@ export default defineNuxtModule<{ entry?: string }>({
       fsCache: false,
       interopDefault: true,
     });
-    const { generate } = await jiti.import<{ generate: () => Promise<void> }>(
-      pathToFileURL(entryPath).href,
-    );
+    const { generate } = await jiti.import<{
+      generate: (() => Promise<void>) & {
+        watch?: (hooks: {
+          restarted: boolean;
+          onRestartRequired: () => void;
+        }) => Promise<{ close: () => Promise<void> }>;
+      };
+    }>(pathToFileURL(entryPath).href);
+
+    if (
+      nuxt.options.dev &&
+      !nuxt.options._prepare &&
+      options.watch !== false &&
+      typeof generate.watch === "function"
+    ) {
+      const restarted = await markWatchSession(nuxt.options.buildDir);
+      const handle = await generate.watch({
+        restarted,
+        onRestartRequired: () => {
+          void nuxt.callHook("restart", { hard: true });
+        },
+      });
+      nuxt.hook("close", async () => {
+        return handle.close();
+      });
+      return;
+    }
     await generate();
   },
 });

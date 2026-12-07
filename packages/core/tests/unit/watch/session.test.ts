@@ -183,7 +183,12 @@ describe("startWatchSession", () => {
     expect(options.outputAdapter).not.toBe(target);
     expect([...target.files.keys()].sort()).toStrictEqual(pagesOnRun);
     expect(onAfterRun).toHaveBeenCalledWith(
-      expect.objectContaining({ reasons: ["initial"], pages: 2, written: 2 }),
+      expect.objectContaining({
+        reasons: ["initial"],
+        pages: 2,
+        written: 2,
+        outputDir: "/p/docs",
+      }),
     );
     await session.close();
   });

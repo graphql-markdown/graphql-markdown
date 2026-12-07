@@ -5,8 +5,15 @@ const runGraphQLMarkdown = vi.fn(async (..._args: unknown[]) => {
   return { outputDir: join("./content", "api-reference") };
 });
 
+const watchGraphQLMarkdown = vi.fn(async (..._args: unknown[]) => {
+  return { close: async () => {} };
+});
+
 vi.mock("@graphql-markdown/cli", () => {
   return {
+    watchGraphQLMarkdown: async (...args: unknown[]) => {
+      return watchGraphQLMarkdown(...args);
+    },
     runGraphQLMarkdown: async (...args: unknown[]) => {
       return runGraphQLMarkdown(...args);
     },
@@ -31,12 +38,14 @@ vi.mock("@nuxt/kit", () => {
   };
 });
 
-const { createGenerateDocs } = await import("../../generate");
+const { createGenerateDocs, combineGenerateDocs } =
+  await import("../../generate");
 
 describe("createGenerateDocs", () => {
   beforeEach(() => {
     runGraphQLMarkdown.mockClear();
     rename.mockClear();
+    watchGraphQLMarkdown.mockClear();
   });
 
   it("passes the nuxt telemetry trigger", async () => {
@@ -311,5 +320,217 @@ describe("createGenerateDocs", () => {
 
     const [options] = runGraphQLMarkdown.mock.calls[0]!;
     expect(options.baseURL).toBe("custom-root");
+  });
+});
+
+const runInfo = {
+  reasons: [],
+  skipped: false,
+  pages: 1,
+  written: 1,
+  removed: 0,
+  outputDir: join("./content", "api-reference"),
+};
+
+describe("createGenerateDocs().watch", () => {
+  beforeEach(() => {
+    watchGraphQLMarkdown.mockClear();
+    rename.mockClear();
+  });
+
+  it("forwards options, context and consola to the watch engine", async () => {
+    const onRestartRequired = vi.fn();
+    await createGenerateDocs({ schema: "./schema.graphql" }).watch({
+      onRestartRequired,
+    });
+
+    const [options, cliOptions, logger, context, hooks] = watchGraphQLMarkdown
+      .mock.calls[0]! as any[];
+    expect(options).toEqual({ schema: "./schema.graphql", linkRoot: "/" });
+    expect(cliOptions).toEqual({});
+    expect(logger).toEqual(expect.any(String));
+    expect(context).toMatchObject({ trigger: "nuxt" });
+    expect(context.defaults.rootPath).toBe("./content");
+    expect(hooks.onRestartRequired).toBe(onRestartRequired);
+  });
+
+  it("disables telemetry when restarted", async () => {
+    await createGenerateDocs({ schema: "./schema.graphql" }).watch({
+      restarted: true,
+    });
+
+    expect(watchGraphQLMarkdown.mock.calls[0]![1]).toEqual({
+      telemetry: false,
+    });
+  });
+
+  it("renames the homepage after a run that wrote pages", async () => {
+    await createGenerateDocs({
+      schema: "./schema.graphql",
+      homepage: "./docs/intro.md",
+    }).watch();
+    const { onAfterRun } = watchGraphQLMarkdown.mock.calls[0]![4] as any;
+
+    onAfterRun({ ...runInfo, written: 0 });
+    await vi.waitFor(() => {
+      return expect(rename).not.toHaveBeenCalled();
+    });
+
+    onAfterRun(runInfo);
+    await vi.waitFor(() => {
+      return expect(rename).toHaveBeenCalledTimes(1);
+    });
+    expect(rename).toHaveBeenCalledWith(
+      join("./content", "api-reference", "intro.md"),
+      join("./content", "api-reference", "generated.md"),
+    );
+  });
+
+  it("logs, and does not throw, when the rename fails after a run", async () => {
+    rename.mockRejectedValueOnce(
+      Object.assign(new Error("denied"), { code: "EACCES" }),
+    );
+    await createGenerateDocs({
+      schema: "./schema.graphql",
+      homepage: "./docs/intro.md",
+    }).watch();
+    const { onAfterRun } = watchGraphQLMarkdown.mock.calls[0]![4] as any;
+
+    expect(() => {
+      return onAfterRun(runInfo);
+    }).not.toThrow();
+    await vi.waitFor(() => {
+      return expect(rename).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("delegates close() to the watch session", async () => {
+    const close = vi.fn(async () => {});
+    watchGraphQLMarkdown.mockResolvedValueOnce({ close });
+    const handle = await createGenerateDocs({
+      schema: "./schema.graphql",
+    }).watch();
+
+    await handle.close();
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits for the first run's homepage rename before resolving", async () => {
+    let finishRename: () => void = () => {};
+    rename.mockImplementationOnce(async () => {
+      await new Promise<void>((done) => {
+        finishRename = done;
+      });
+    });
+    watchGraphQLMarkdown.mockImplementationOnce(async (...args: unknown[]) => {
+      (args[4] as any).onAfterRun(runInfo);
+      return { close: async () => {} };
+    });
+    let resolved = false;
+    const pending = createGenerateDocs({
+      schema: "./schema.graphql",
+      homepage: "./docs/intro.md",
+    })
+      .watch()
+      .then(() => {
+        resolved = true;
+      });
+
+    await vi.waitFor(() => {
+      return expect(rename).toHaveBeenCalledTimes(1);
+    });
+    await Promise.resolve();
+    expect(resolved).toBe(false);
+
+    finishRename();
+    await pending;
+    expect(resolved).toBe(true);
+  });
+
+  it("closes the session and rejects when the first run's rename fails", async () => {
+    const close = vi.fn(async () => {});
+    rename.mockRejectedValueOnce(
+      Object.assign(new Error("denied"), { code: "EACCES" }),
+    );
+    watchGraphQLMarkdown.mockImplementationOnce(async (...args: unknown[]) => {
+      (args[4] as any).onAfterRun(runInfo);
+      return { close };
+    });
+
+    await expect(
+      createGenerateDocs({
+        schema: "./schema.graphql",
+        homepage: "./docs/intro.md",
+      }).watch(),
+    ).rejects.toThrow("GraphQL Markdown generation failed");
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it("wraps a first-run failure", async () => {
+    watchGraphQLMarkdown.mockRejectedValueOnce(new Error("boom"));
+
+    await expect(
+      createGenerateDocs({ schema: "./schema.graphql" }).watch(),
+    ).rejects.toThrow("GraphQL Markdown generation failed");
+  });
+});
+
+describe("combineGenerateDocs", () => {
+  const makeGenerator = (name: string, order: string[]) => {
+    const close = vi.fn(async () => {
+      order.push(`close ${name}`);
+    });
+    const generate = Object.assign(
+      async () => {
+        order.push(`run ${name}`);
+      },
+      {
+        watch: vi.fn(async () => {
+          order.push(`watch ${name}`);
+          return { close };
+        }),
+      },
+    );
+    return { generate, close };
+  };
+
+  it("runs each generator in order", async () => {
+    const order: string[] = [];
+    const a = makeGenerator("a", order);
+    const b = makeGenerator("b", order);
+
+    await combineGenerateDocs(a.generate, b.generate)();
+
+    expect(order).toEqual(["run a", "run b"]);
+  });
+
+  it("watches in order and closes all", async () => {
+    const order: string[] = [];
+    const a = makeGenerator("a", order);
+    const b = makeGenerator("b", order);
+    const hooks = { restarted: true };
+
+    const handle = await combineGenerateDocs(a.generate, b.generate).watch(
+      hooks,
+    );
+    expect(a.generate.watch).toHaveBeenCalledWith(hooks);
+    expect(order).toEqual(["watch a", "watch b"]);
+
+    await handle.close();
+    expect(a.close).toHaveBeenCalledTimes(1);
+    expect(b.close).toHaveBeenCalledTimes(1);
+  });
+
+  it("closes the started ones and rethrows when a later one fails", async () => {
+    const order: string[] = [];
+    const a = makeGenerator("a", order);
+    const b = makeGenerator("b", order);
+    b.generate.watch.mockRejectedValueOnce(new Error("boom"));
+
+    await expect(
+      combineGenerateDocs(a.generate, b.generate).watch(),
+    ).rejects.toThrow("boom");
+    expect(a.close).toHaveBeenCalledTimes(1);
+    expect(b.close).not.toHaveBeenCalled();
   });
 });

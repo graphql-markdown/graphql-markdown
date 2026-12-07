@@ -56,6 +56,8 @@ export interface WatchRunInfo {
   written: number;
   /** Stale files removed from the output. */
   removed: number;
+  /** Output folder of the run's resolved config; absent when the config failed to build. */
+  outputDir?: string;
   /** Error that made the run fail; the previous output is kept. */
   error?: unknown;
 }
@@ -338,6 +340,7 @@ export const startWatchSession = async (
       pages: outcome.pages,
       written: 0,
       removed: 0,
+      outputDir: config.outputDir,
     };
     // Never prune after a failed load, a run without pages or an empty schema.
     if (outcome.noSchema) throw new Error("Cannot load the GraphQL schema.");
@@ -394,7 +397,14 @@ export const startWatchSession = async (
     };
     if (!first && isUnchanged(state.last, snapshot)) {
       log("No schema or configuration change: nothing to regenerate.");
-      return { reasons, skipped: true, pages: 0, written: 0, removed: 0 };
+      return {
+        reasons,
+        skipped: true,
+        pages: 0,
+        written: 0,
+        removed: 0,
+        outputDir: config.outputDir,
+      };
     }
     const info = await generate(config, schema, snapshot, reasons);
     if (first) bind(config, inputs);
