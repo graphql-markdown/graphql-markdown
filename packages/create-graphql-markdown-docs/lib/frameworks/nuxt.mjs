@@ -1,20 +1,13 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import {
-  EXAMPLE_SCHEMA_REF,
-  defaultSchemaLine,
-  isRemoteSchemaSource,
-} from "../schema.mjs";
+import { defaultSchemaLine, isRemoteSchemaSource } from "../schema.mjs";
 import { envReferenceName } from "../migrate/env-reference.mjs";
 import { findIndentedLine } from "../rewrites/lines.mjs";
 
 /**
  * Rewrite app.config.ts with custom title and/or color overrides.
  */
-// The `watch` array must close with "],\n"; the whole closing text is removed.
-const WATCH_ENTRY_END = "],\n";
-
 export function writeAppConfig(tempDir, titleOverride, colorOverride) {
   if (!titleOverride && !colorOverride) {
     return; // No changes needed
@@ -138,80 +131,6 @@ export function writeGenerateDocs(tempDir, schemaRef, loader) {
 }
 
 /**
- * Removes the layer's `watch: [...]` block (and its leading comment) using
- * linear string scanning, replacing it with a single newline. Returns the
- * input unchanged when the block isn't found.
- */
-export function removeWatchBlock(content) {
-  const marker = "// The layer's gqlmd-generate module";
-  const markerIdx = content.indexOf(marker);
-  if (markerIdx === -1) return content;
-  const watchIdx = content.indexOf("watch: [", markerIdx);
-  if (watchIdx === -1) return content;
-  const lineStart = content.lastIndexOf("\n", watchIdx);
-  if (lineStart < markerIdx || content.slice(lineStart + 1, watchIdx).trim()) {
-    return content;
-  }
-  const closeIdx = content.indexOf("]", watchIdx);
-  if (closeIdx === -1 || !content.startsWith(WATCH_ENTRY_END, closeIdx)) {
-    return content;
-  }
-  let start = markerIdx;
-  while (start > 0 && /\s/.test(content[start - 1])) start--;
-  return `${content.slice(0, start)}\n${content.slice(closeIdx + WATCH_ENTRY_END.length)}`;
-}
-
-/**
- * Rewrite nuxt.config.ts's `watch` entry and/or schema filename to match the resolved schema.
- */
-export function writeNuxtConfig(tempDir, schemaRef, isRemoteSource) {
-  const nuxtConfigPath = path.join(tempDir, "nuxt.config.ts");
-  const originalContent = fs.readFileSync(nuxtConfigPath, "utf-8");
-
-  let updated = originalContent;
-
-  if (isRemoteSource) {
-    // A remote schema source (URL/git/github) has no local file to watch at all —
-    // dev-server restarts on schema change simply aren't available for those,
-    // so the entry is dropped rather than left pointing at a path that no longer
-    // means anything.
-    const beforeWatchRemoval = updated;
-    updated = removeWatchBlock(updated);
-
-    if (updated === beforeWatchRemoval) {
-      throw new Error(
-        `Expected to find and replace the watch block in ${nuxtConfigPath}, but nothing matched — the template may have changed. Update the CLI's rewrite logic.`,
-      );
-    }
-
-    const beforeImportRemoval = updated;
-    updated = updated.replace(
-      'import { fileURLToPath } from "node:url";\n\n',
-      "",
-    );
-
-    if (updated === beforeImportRemoval) {
-      throw new Error(
-        `Expected to find and replace the fileURLToPath import in ${nuxtConfigPath}, but nothing matched — the template may have changed. Update the CLI's rewrite logic.`,
-      );
-    }
-  } else {
-    // Local schema: replace the example filename with the actual one.
-    // Only validate if we expect a change (schemaRef differs from the default).
-    const beforeSchemaReplace = updated;
-    updated = updated.replace(EXAMPLE_SCHEMA_REF, () => schemaRef);
-
-    if (schemaRef !== EXAMPLE_SCHEMA_REF && updated === beforeSchemaReplace) {
-      throw new Error(
-        `Expected to find and replace "${EXAMPLE_SCHEMA_REF}" in ${nuxtConfigPath}, but nothing matched — the template may have changed. Update the CLI's rewrite logic.`,
-      );
-    }
-  }
-
-  fs.writeFileSync(nuxtConfigPath, updated);
-}
-
-/**
  * Rewrite README.md's schema section to document the actual schema source.
  */
 export function writeReadme(tempDir, schemaPath, schemaRef, loader) {
@@ -228,7 +147,7 @@ export function writeReadme(tempDir, schemaPath, schemaRef, loader) {
     : "";
   const replacement = isRemoteSchemaSource(schemaRef)
     ? `### Your GraphQL Schema\n\nThis project reads its schema from \`${schemaRef}\` via ${loader.package} (${loader.className}) — configured in \`generate-docs.ts\`. There is no local schema file to edit; point \`generate-docs.ts\`'s \`schema\` option at a different source to change it.\n${githubNote}`
-    : `### Your GraphQL Schema\n\nYour schema lives at \`${schemaRef}\`. To point at a different file, update both \`generate-docs.ts\`'s \`schema\` option and \`nuxt.config.ts\`'s \`watch\` entry.\n`;
+    : `### Your GraphQL Schema\n\nYour schema lives at \`${schemaRef}\`. To point at a different file, update \`generate-docs.ts\`'s \`schema\` option.\n`;
 
   const updated = originalContent.replace(schemaSectionRe, () => replacement);
 
@@ -285,7 +204,6 @@ export const nuxt = {
     apply(tempDir, { schemaRef, schemaPath, loader, title, color }) {
       writeAppConfig(tempDir, title, color);
       writeGenerateDocs(tempDir, schemaRef, loader);
-      writeNuxtConfig(tempDir, schemaRef, isRemoteSchemaSource(schemaRef));
       // README.md is independent of package.json, so running it here (before
       // the shared writePackageJson) is equivalent to running it after.
       writeReadme(tempDir, schemaPath, schemaRef, loader);

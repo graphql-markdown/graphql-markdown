@@ -54,10 +54,8 @@ import { writeDocusaurusConfig } from "../../lib/frameworks/docusaurus.mjs";
 import { writeGraphqlrc } from "../../lib/rewrites/graphqlrc.mjs";
 import { findIndentedLine } from "../../lib/rewrites/lines.mjs";
 import {
-  removeWatchBlock,
   writeAppConfig,
   writeGenerateDocs,
-  writeNuxtConfig,
   writeReadme,
 } from "../../lib/frameworks/nuxt.mjs";
 import {
@@ -324,15 +322,13 @@ describe("write* helpers (nuxt)", () => {
     );
   });
 
-  it("writeGenerateDocs/writeNuxtConfig/writeReadme: escape quotes and $ patterns in schemaRef", () => {
+  it("writeGenerateDocs/writeReadme: escape quotes and $ patterns in schemaRef", () => {
     const ref = "https://x/it's$&$'$$";
     const dir = stage("nuxt");
     writeGenerateDocs(dir, ref, detectLoader(ref));
     expect(read(dir, "generate-docs.ts")).toContain(
       "schema: 'https://x/it\\'s$&$\\'$$',",
     );
-    writeNuxtConfig(dir, "./s$&.graphql", false);
-    expect(read(dir, "nuxt.config.ts")).toContain("./s$&.graphql");
     writeReadme(dir, ref, ref, detectLoader(ref));
     expect(read(dir, "README.md")).toContain(`\`${ref}\``);
   });
@@ -346,42 +342,6 @@ describe("write* helpers (nuxt)", () => {
     );
     writeReadme(dir, ref, ref, detectLoader(ref));
     expect(read(dir, "README.md")).toContain("GITHUB_TOKEN");
-  });
-
-  it("removeWatchBlock: removes block, is linear on adversarial input", () => {
-    const src =
-      "a: 1,\n  // The layer's gqlmd-generate module\n  // more\n  watch: [x, y],\n  b: 2,\n";
-    expect(removeWatchBlock(src)).toBe("a: 1,\n  b: 2,\n");
-    expect(removeWatchBlock("nothing")).toBe("nothing");
-    const evil = `// The layer's gqlmd-generate module${"\n ".repeat(50000)}`;
-    const start = Date.now();
-    expect(removeWatchBlock(evil)).toBe(evil);
-    expect(Date.now() - start).toBeLessThan(1000);
-  });
-
-  it("writeNuxtConfig: local, remote, throws", () => {
-    const dir = stage("nuxt");
-    const file = path.join(dir, "nuxt.config.ts");
-    const original = read(file);
-    writeNuxtConfig(dir, "./schema/schema.json", false);
-    expect(read(file)).toContain("./schema/schema.json");
-    fs.writeFileSync(file, original);
-    writeNuxtConfig(dir, "https://x", true);
-    expect(read(file)).not.toContain("fileURLToPath");
-    expect(() => {
-      return writeNuxtConfig(dir, "https://x", true);
-    }).toThrow(/watch block/);
-    fs.writeFileSync(file, "nothing");
-    expect(() => {
-      return writeNuxtConfig(dir, "./other.gql", false);
-    }).toThrow(/example.graphql/);
-    fs.writeFileSync(
-      file,
-      original.replace('import { fileURLToPath } from "node:url";\n\n', ""),
-    );
-    expect(() => {
-      return writeNuxtConfig(dir, "https://x", true);
-    }).toThrow(/fileURLToPath/);
   });
 
   it("writePackageJson", () => {
