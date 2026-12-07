@@ -1466,19 +1466,21 @@ describe("generator", () => {
     });
 
     test("returns undefined when mdxParser is null", async () => {
-      expect.assertions(1);
+      expect.assertions(2);
 
       const result = await loadMDXModule(null);
 
       expect(result).toBeUndefined();
+      expect(console.warn).not.toHaveBeenCalled();
     });
 
     test("returns undefined when mdxParser is undefined", async () => {
-      expect.assertions(1);
+      expect.assertions(2);
 
       const result = await loadMDXModule(undefined);
 
       expect(result).toBeUndefined();
+      expect(console.warn).not.toHaveBeenCalled();
     });
 
     test("logs warning and returns undefined on import error", async () => {
@@ -1916,37 +1918,26 @@ describe("generator", () => {
       expect(result).toBe(true);
     });
 
-    test("does not log when no changes detected (the generator logs it)", async () => {
-      expect.assertions(1);
+    // The "no changes" row is the #3829 regression guard: the generator logs
+    // it, checkSchemaDifferences must not log a second time.
+    test.each([true, false])(
+      "does not log (the generator logs it) when hasChanges is %s",
+      async (changed) => {
+        expect.assertions(1);
 
-      vi.spyOn(CoreDiff, "hasChanges").mockResolvedValueOnce(false);
-      const infoSpy = vi.spyOn(console, "info");
+        vi.spyOn(CoreDiff, "hasChanges").mockResolvedValueOnce(changed);
+        const infoSpy = vi.spyOn(console, "info");
 
-      await checkSchemaDifferences(
-        mockSchema,
-        schemaLocation,
-        "FORCE" as DiffMethod,
-        tmpDir,
-      );
+        await checkSchemaDifferences(
+          mockSchema,
+          schemaLocation,
+          "FORCE" as DiffMethod,
+          tmpDir,
+        );
 
-      expect(infoSpy).not.toHaveBeenCalled();
-    });
-
-    test("does not log when changes detected", async () => {
-      expect.assertions(1);
-
-      vi.spyOn(CoreDiff, "hasChanges").mockResolvedValueOnce(true);
-      const infoSpy = vi.spyOn(console, "info");
-
-      await checkSchemaDifferences(
-        mockSchema,
-        schemaLocation,
-        "FORCE" as DiffMethod,
-        tmpDir,
-      );
-
-      expect(infoSpy).not.toHaveBeenCalled();
-    });
+        expect(infoSpy).not.toHaveBeenCalled();
+      },
+    );
 
     test("passes correct parameters to hasChanges", async () => {
       expect.assertions(1);

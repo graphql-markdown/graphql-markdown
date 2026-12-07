@@ -15,7 +15,7 @@ import {
 
 describe("mdxDeclaration", () => {
   test("defines Bullet component", () => {
-    expect(mdxDeclaration).toContain("Bullet");
+    expect(mdxDeclaration).toContain("export const Bullet");
   });
 });
 

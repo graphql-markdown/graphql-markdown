@@ -208,10 +208,6 @@ describe("mdxExtension", () => {
 });
 
 describe("afterRenderFilesHook", () => {
-  test("is a function (lifecycle hook contract)", () => {
-    expect(typeof afterRenderFilesHook).toBe("function");
-  });
-
   test("writes SUMMARY.md with grouped and sorted pages", async () => {
     const { mkdtempSync, readFileSync } = await import("node:fs");
     const { tmpdir } = await import("node:os");
@@ -673,10 +669,6 @@ describe("transformRenderedPage", () => {
     filePath: "/workspace/docs/graphql/types/objects/country.md",
     outputDir: "/workspace/docs/graphql",
   };
-
-  test("is a function (formatter export contract)", () => {
-    expect(typeof transformRenderedPage).toBe("function");
-  });
 
   test("rewrites absolute internal links to relative paths", () => {
     const result = transformRenderedPage(

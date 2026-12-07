@@ -19,11 +19,12 @@ import { DEFAULT_OPTIONS } from "../../src/const/options";
 import { printDecorator, printSlotDecorators } from "../../src/decorator";
 import { Printer } from "../../src/printer";
 
-// Every code sample in docs/advanced/decorators.md is reproduced here
+// Every code sample in docs/customize/decorators.md and
+// docs/reference/decorators.md is reproduced here
 // verbatim (module-level `require`s become the imports above) and checked
 // against its documented output, so the doc can't silently drift from the
 // actual decorators pipeline.
-describe("docs/advanced/decorators.md examples", () => {
+describe("docs/customize/decorators.md and docs/reference/decorators.md examples", () => {
   describe("Usage", () => {
     const schema = buildSchema(`
       directive @httpResponse(

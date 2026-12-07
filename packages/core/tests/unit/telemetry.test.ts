@@ -187,5 +187,6 @@ describe("reportGeneration", () => {
     await expect(
       reportGeneration({ telemetry, pages: 1, durationMs: 1 }),
     ).resolves.toBeUndefined();
+    expect(track).toHaveBeenCalledTimes(1);
   });
 });

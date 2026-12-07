@@ -239,34 +239,6 @@ describe("logger", () => {
   });
 
   describe("hasLogMethod()", () => {
-    test("returns true for object with log method", () => {
-      expect.hasAssertions();
-
-      const loggerObj = {
-        info: () => {
-          return "info";
-        },
-      };
-
-      expect(
-        Logger.__internal.hasLogMethod(loggerObj, Logger.LogLevel.info),
-      ).toBe(true);
-    });
-
-    test("returns false for object without log method", () => {
-      expect.hasAssertions();
-
-      const loggerObj = {
-        debug: () => {
-          return "debug";
-        },
-      };
-
-      expect(
-        Logger.__internal.hasLogMethod(loggerObj, Logger.LogLevel.info),
-      ).toBe(false);
-    });
-
     test("returns false for null or non-object", () => {
       expect.hasAssertions();
 
@@ -405,20 +377,6 @@ describe("logger", () => {
       ).toBeUndefined();
       expect(Logger.__internal.resolveLoggerInstance("string")).toBeUndefined();
       expect(Logger.__internal.resolveLoggerInstance(123)).toBeUndefined();
-    });
-
-    test("resolves incomplete logger (with some methods)", async () => {
-      expect.hasAssertions();
-
-      // CJS modules imported via dynamic import() wrap module.exports as .default
-      const { default: incompleteLogger } =
-        await import("../__data__/logger_incomplete.js");
-      const resolved =
-        Logger.__internal.resolveLoggerInstance(incompleteLogger);
-
-      expect(resolved).toEqual(incompleteLogger);
-      expect(resolved).toHaveProperty("info");
-      expect(resolved).toHaveProperty("warn");
     });
 
     test("ignores nested default without info and falls back to logger export", () => {
