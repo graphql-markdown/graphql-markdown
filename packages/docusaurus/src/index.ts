@@ -52,12 +52,12 @@ const assertCommanderCompatibleCommand: (
  * Docusaurus plugin wrapper that registers the GraphQL-Markdown
  * `graphql-to-doc` command on the local CLI.
  *
- * @param _ - Load context (unused).
+ * @param context - Load context (provides the site config path watched in watch mode).
  * @param options - GraphQL-Markdown CLI options plus Docusaurus plugin options.
  * @returns A configured Docusaurus plugin instance.
  */
 export default async function pluginGraphQLDocGenerator(
-  _: LoadContext,
+  context: LoadContext,
   options: GraphQLMarkdownCliOptions & Partial<PluginOptions>,
 ): Promise<Plugin> {
   await Logger(LOGGER_MODULE);
@@ -85,7 +85,10 @@ export default async function pluginGraphQLDocGenerator(
         },
         LOGGER_MODULE,
         options.formatter ?? MDX_PACKAGE,
-        { trigger: "docusaurus" },
+        {
+          trigger: "docusaurus",
+          watchPaths: context.siteConfigPath ? [context.siteConfigPath] : [],
+        },
       );
       assertCommanderCompatibleCommand(command);
       cli.addCommand(

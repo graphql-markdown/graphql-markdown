@@ -68,7 +68,36 @@ describe("pluginGraphQLDocGenerator", () => {
         }),
         "@docusaurus/logger",
         "@graphql-markdown/docusaurus/mdx",
-        { trigger: "docusaurus" },
+        expect.objectContaining({ trigger: "docusaurus" }),
+      );
+    });
+
+    test("passes the site config path as a watch path", async () => {
+      const siteConfigPath = "/site/docusaurus.config.ts";
+      const plugin = await pluginGraphQLDocGenerator(
+        { siteConfigPath } as LoadContext,
+        mockOptions,
+      );
+      plugin.extendCli!(mockCli);
+      expect(getGraphQLMarkdownCli).toHaveBeenCalledWith(
+        expect.anything(),
+        "@docusaurus/logger",
+        "@graphql-markdown/docusaurus/mdx",
+        { trigger: "docusaurus", watchPaths: [siteConfigPath] },
+      );
+    });
+
+    test("passes no watch path when the site config path is missing", async () => {
+      const plugin = await pluginGraphQLDocGenerator(
+        {} as LoadContext,
+        mockOptions,
+      );
+      plugin.extendCli!(mockCli);
+      expect(getGraphQLMarkdownCli).toHaveBeenCalledWith(
+        expect.anything(),
+        "@docusaurus/logger",
+        "@graphql-markdown/docusaurus/mdx",
+        { trigger: "docusaurus", watchPaths: [] },
       );
     });
 
@@ -95,7 +124,7 @@ describe("pluginGraphQLDocGenerator", () => {
         }),
         "@docusaurus/logger",
         "@graphql-markdown/docusaurus/mdx",
-        { trigger: "docusaurus" },
+        expect.objectContaining({ trigger: "docusaurus" }),
       );
     });
 
@@ -122,7 +151,7 @@ describe("pluginGraphQLDocGenerator", () => {
         }),
         "@docusaurus/logger",
         "@graphql-markdown/docusaurus/mdx",
-        { trigger: "docusaurus" },
+        expect.objectContaining({ trigger: "docusaurus" }),
       );
     });
 

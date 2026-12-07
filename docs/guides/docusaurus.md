@@ -196,6 +196,43 @@ bun run docusaurus graphql-to-doc
 
 The `npm run docusaurus graphql-to-doc` command generates MDX files locally from your GraphQL schema. The possible command flags are documented in [settings](/docs/reference/settings).
 
+### Regenerate on schema changes
+
+Run the watch command in one terminal, next to `docusaurus start` in another:
+
+<Tabs groupId="package-manager" queryString>
+<TabItem value="npm" label="npm" default>
+
+```shell
+npm run docusaurus graphql-to-doc --watch
+```
+
+</TabItem>
+<TabItem value="pnpm" label="pnpm">
+
+```shell
+pnpm docusaurus graphql-to-doc --watch
+```
+
+</TabItem>
+<TabItem value="yarn" label="yarn">
+
+```shell
+yarn docusaurus graphql-to-doc --watch
+```
+
+</TabItem>
+<TabItem value="bun" label="bun">
+
+```shell
+bun run docusaurus graphql-to-doc --watch
+```
+
+</TabItem>
+</Tabs>
+
+Editing `docusaurus.config.js` or `docusaurus.config.ts` restarts the watch command by itself. See [Watch mode](/docs/guides/watch-mode) for the details.
+
 ## Using hooks with Docusaurus
 
 When using Docusaurus, you can extend the default MDX module to add custom hooks while keeping all the built-in formatters:
