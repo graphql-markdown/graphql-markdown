@@ -13,8 +13,9 @@
 // to name the gate jobs, and adding/removing a matrix entry never requires
 // touching it again.
 //
-// Checks whose context is not in CI_CHECKS (e.g. GitHub Apps like
-// GitGuardian/CodeQL/Aikido) are read from the live ruleset and kept untouched.
+// Pinned checks whose context is not in CI_CHECKS (e.g. GitHub Apps like
+// GitGuardian/CodeQL/Aikido) are read from the live ruleset and kept. Unpinned
+// non-CI checks are dropped, including stale checks removed from CI_CHECKS.
 // Checks listed in CI_CHECKS keep their existing `integration_id` pin (e.g. a
 // gate pinned to the GitHub Actions app); unpinned ones are added without one.
 //
@@ -64,9 +65,10 @@ const putRuleset = (ruleset: Ruleset): void => {
 };
 
 /**
- * The live ruleset merged with `CI_CHECKS`. Checks not listed in `CI_CHECKS`
- * are kept untouched. Checks listed in `CI_CHECKS` keep their existing pin
- * (their `integration_id`, if any); missing ones are added unpinned.
+ * The live ruleset merged with `CI_CHECKS`. Pinned checks not listed in
+ * `CI_CHECKS` are kept; unpinned non-CI checks are dropped. Checks listed in
+ * `CI_CHECKS` keep their existing pin (their `integration_id`, if any); missing
+ * ones are added unpinned.
  */
 const computeMerge = (): Merge => {
   const ruleset = fetchRuleset();
@@ -75,7 +77,9 @@ const computeMerge = (): Merge => {
   });
   const existing = rule?.parameters?.required_status_checks ?? [];
   const appChecks = existing.filter((c) => {
-    return !CI_CHECKS.includes(c.context);
+    return (
+      typeof c.integration_id === "number" && !CI_CHECKS.includes(c.context)
+    );
   });
   // Reuse a CI check's live entry so its app pin survives the update.
   const ciEntries = CI_CHECKS.map((context) => {
