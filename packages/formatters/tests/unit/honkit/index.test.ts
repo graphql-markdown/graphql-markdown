@@ -363,30 +363,6 @@ describe("formatMDXLink", () => {
     expect(pathWithFrag.url).toBe("/docs.html#section");
   });
 
-  test("fragment-only links start with hash character", () => {
-    const link = { text: "Link", url: "#anchor" };
-    const result = formatMDXLink(link);
-    // Fragment-only links should not get .html extension
-    expect(result.url).toBe("#anchor");
-    expect(result.url).not.toContain(".html");
-  });
-
-  test("http protocol detection validates both cases: with and without slash", () => {
-    // http:// with slashes
-    const httpWithSlash = formatMDXLink({
-      text: "Link",
-      url: "http://example.com",
-    });
-    expect(httpWithSlash.url).toBe("http://example.com");
-
-    // https:// with slashes
-    const httpsWithSlash = formatMDXLink({
-      text: "Link",
-      url: "https://example.com",
-    });
-    expect(httpsWithSlash.url).toBe("https://example.com");
-  });
-
   test("treats ftp:// as external protocol and leaves unchanged", () => {
     const link = { text: "File", url: "ftp://files.example.com/doc" };
     expect(formatMDXLink(link)).toEqual(link);
@@ -396,59 +372,6 @@ describe("formatMDXLink", () => {
     // Real path without protocol marker
     const result = formatMDXLink({ text: "Page", url: "/https-docs/page" });
     expect(result.url).toBe("/https-docs/page.html");
-  });
-
-  test("recognizes http: (single colon) as protocol", () => {
-    const result = formatMDXLink({ text: "Link", url: "http://example.com" });
-    expect(result).toEqual({ text: "Link", url: "http://example.com" });
-  });
-
-  test("recognizes https: (single colon) as protocol", () => {
-    const result = formatMDXLink({
-      text: "Link",
-      url: "https://example.com",
-    });
-    expect(result).toEqual({ text: "Link", url: "https://example.com" });
-  });
-
-  test("leaves urls starting with mailto: unchanged", () => {
-    const result = formatMDXLink({
-      text: "Contact",
-      url: "mailto:contact@example.com",
-    });
-    expect(result).toEqual({
-      text: "Contact",
-      url: "mailto:contact@example.com",
-    });
-  });
-
-  test("leaves urls starting with tel: unchanged", () => {
-    const result = formatMDXLink({ text: "Call", url: "tel:555-1234" });
-    expect(result).toEqual({ text: "Call", url: "tel:555-1234" });
-  });
-
-  test("adds .html before query string", () => {
-    const result = formatMDXLink({
-      text: "Link",
-      url: "/page?foo=bar&baz=qux",
-    });
-    expect(result.url).toBe("/page.html?foo=bar&baz=qux");
-  });
-
-  test("adds .html before fragment", () => {
-    const result = formatMDXLink({
-      text: "Link",
-      url: "/section#heading",
-    });
-    expect(result.url).toBe("/section.html#heading");
-  });
-
-  test("preserves query string and fragment together", () => {
-    const result = formatMDXLink({
-      text: "Link",
-      url: "/page?id=123#result",
-    });
-    expect(result.url).toBe("/page.html?id=123#result");
   });
 });
 

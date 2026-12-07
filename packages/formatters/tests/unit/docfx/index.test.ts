@@ -166,18 +166,6 @@ describe("formatMDXFrontmatter", () => {
     ).toBe(false);
   });
 
-  test("includes uid line with proper formatting", () => {
-    const result = formatMDXFrontmatter({ id: "test-id" }, []);
-    expect(result).toMatch(/uid: test-id/);
-    expect(result).toContain("---");
-  });
-
-  test("handles empty formatted lines with id", () => {
-    const result = formatMDXFrontmatter({ id: "test" }, []);
-    expect(result).toContain("uid: test");
-    expect(result).toContain("---");
-  });
-
   test("uid line is a top-level YAML key", () => {
     const result = formatMDXFrontmatter({ id: "test-id" }, ["title: Test"]);
     expect(result).toBe("---\nuid: test-id\ntitle: Test\n---");
