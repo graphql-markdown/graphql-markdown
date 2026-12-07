@@ -7,14 +7,30 @@ import { createJiti } from "jiti";
 /** Marker file, in the build dir, recording which Nuxt CLI ran a watch session. */
 const WATCH_SESSION_MARKER = "gqlmd-watch-session";
 
+/** Global flag, set once a watch session starts in a non-forked process. */
+const WATCH_STARTED_FLAG = Symbol.for(
+  "@graphql-markdown/nuxt-theme/watch-started",
+);
+
 /**
- * Tells whether this Nuxt CLI process already started a watch session, then
- * records it. `nuxt dev` serves from a forked child and a hard restart forks a
- * new one, so process memory (globals) is lost; the CLI parent (`ppid`) is
- * stable across forks, and the build dir survives them. Any file error counts
- * as "not restarted".
+ * Tells whether a watch session already started, then records it.
+ *
+ * Forked (`nuxt dev`, default): the dev server runs in a forked child and a hard
+ * restart forks a new one, so globals are lost. The CLI parent (`ppid`) is
+ * stable across forks and the build dir survives them, so a marker file keyed by
+ * `ppid` is used. Any file error counts as "not restarted".
+ *
+ * Not forked (`nuxt dev --no-fork`): restarts happen in the same process, so
+ * `ppid` is the shell and cannot tell a restart from a fresh launch. An
+ * in-memory flag on globalThis is used instead, and the marker file is untouched.
  */
 const markWatchSession = async (buildDir: string): Promise<boolean> => {
+  if (typeof process.send !== "function") {
+    const state = globalThis as Record<symbol, unknown>;
+    const restarted = state[WATCH_STARTED_FLAG] === true;
+    state[WATCH_STARTED_FLAG] = true;
+    return restarted;
+  }
   const marker = join(buildDir, WATCH_SESSION_MARKER);
   const session = String(process.ppid);
   let restarted: boolean;

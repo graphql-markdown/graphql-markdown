@@ -5,6 +5,7 @@ import {
   writeFileSync,
   rmSync,
   readFileSync,
+  existsSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -36,6 +37,10 @@ vi.mock("@nuxt/kit", () => {
   };
 });
 
+const WATCH_STARTED_FLAG = Symbol.for(
+  "@graphql-markdown/nuxt-theme/watch-started",
+);
+
 const mod = (await import("../../modules/generate")).default as unknown as {
   meta: { name: string; configKey: string };
   defaults: { entry: string };
@@ -56,6 +61,7 @@ describe("generate module", () => {
     hooks.nuxt.callHook.mockClear();
     (globalThis as Record<string, unknown>).__watchCalls = [];
     (globalThis as Record<string, unknown>).__generateCalls = 0;
+    delete (globalThis as Record<symbol, unknown>)[WATCH_STARTED_FLAG];
   });
 
   afterEach(() => {
@@ -132,8 +138,47 @@ describe("generate module", () => {
       }[];
     };
 
+    const processWithSend = process as unknown as { send?: unknown };
+    let originalSend: unknown;
+
     beforeEach(() => {
       hooks.nuxt.options.dev = true;
+      // Forked (Nuxt CLI child) by default: the marker-file path.
+      originalSend = processWithSend.send;
+      processWithSend.send = vi.fn();
+    });
+
+    afterEach(() => {
+      processWithSend.send = originalSend;
+    });
+
+    describe("without fork (--no-fork)", () => {
+      beforeEach(() => {
+        processWithSend.send = undefined;
+      });
+
+      it("reports the first start as not restarted and the second as restarted", async () => {
+        writeWatchEntry("nofork.mjs");
+
+        await mod.setup({ entry: "./nofork.mjs", watch: true });
+        await mod.setup({ entry: "./nofork.mjs", watch: true });
+
+        expect(
+          watchCalls().map((call) => {
+            return call.restarted;
+          }),
+        ).toEqual([false, true]);
+      });
+
+      it("does not write the marker file", async () => {
+        writeWatchEntry("nomarker.mjs");
+
+        await mod.setup({ entry: "./nomarker.mjs", watch: true });
+
+        expect(
+          existsSync(join(hooks.nuxt.options.buildDir, "gqlmd-watch-session")),
+        ).toBe(false);
+      });
     });
 
     it("uses watch, registers the close hook and restarts Nuxt when required", async () => {
