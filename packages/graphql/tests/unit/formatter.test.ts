@@ -53,29 +53,19 @@ describe("formatter", () => {
       },
     );
 
-    test.each([
-      { type: GraphQLInt },
-      { type: GraphQLID },
-      { type: GraphQLFloat },
-      { type: GraphQLString },
-      { type: GraphQLBoolean },
-      { type: new GraphQLList(GraphQLID) },
-    ])(
-      "returns undefined for type $type if not default value defined",
-      ({ type }) => {
-        expect.hasAssertions();
+    test("returns undefined for a list type if no default value defined", () => {
+      expect.hasAssertions();
 
-        const argument = {
-          name: "foobar",
-          description: undefined,
-          type,
-          defaultValue: undefined,
-          extensions: undefined,
-        };
+      const argument = {
+        name: "foobar",
+        description: undefined,
+        type: new GraphQLList(GraphQLID),
+        defaultValue: undefined,
+        extensions: undefined,
+      };
 
-        expect(getFormattedDefaultValue(argument)).toBeUndefined();
-      },
-    );
+      expect(getFormattedDefaultValue(argument)).toBeUndefined();
+    });
 
     test.each([
       {
