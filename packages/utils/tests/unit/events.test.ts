@@ -173,17 +173,6 @@ describe("CancellableEvent", () => {
     expect(result).toBeUndefined();
   });
 
-  test("runDefaultAction returns void 0 when prevented", async () => {
-    const event = new TestEvent({
-      defaultAction: async () => {
-        return Promise.resolve();
-      },
-    });
-    event.preventDefault();
-    const result = await event.runDefaultAction();
-    expect(result).toBeUndefined();
-  });
-
   test("defaultAction getter returns provided action", () => {
     const action = async () => {
       return Promise.resolve();

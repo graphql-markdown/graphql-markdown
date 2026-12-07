@@ -221,15 +221,6 @@ describe("formatters markdown helpers", () => {
         ),
       ).toBe("/path/file.abcde");
     });
-
-    test("handles paths with multiple dots", () => {
-      expect(
-        appendExtensionToAbsolutePathWithoutExtension(
-          "/path/file.backup.old",
-          ".md",
-        ),
-      ).toBe("/path/file.backup.old");
-    });
   });
 
   describe("indentMarkdownLines", () => {

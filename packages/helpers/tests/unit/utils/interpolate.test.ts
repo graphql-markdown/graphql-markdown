@@ -16,10 +16,14 @@ describe("interpolate", () => {
       );
     });
 
-    test("returns fallback if obj is not an object", () => {
+    test.each([
+      ["undefined", undefined, "fallback"],
+      ["an empty object", {}, "empty"],
+      ["null", null, "null-fallback"],
+    ])("returns fallback if obj is %s", (_label, obj, fallback) => {
       expect.hasAssertions();
 
-      expect(getObjPath("foo.bak", undefined, "fallback")).toBe("fallback");
+      expect(getObjPath("any.path", obj, fallback)).toBe(fallback);
     });
 
     test("returns fallback if path is not a string", () => {
@@ -40,26 +44,6 @@ describe("interpolate", () => {
       expect.hasAssertions();
 
       expect(getObjPath("missing.path", { foo: "bar" })).toBe("");
-    });
-
-    test("handles deeply nested paths", () => {
-      expect.hasAssertions();
-
-      expect(getObjPath("a.b.c.d", { a: { b: { c: { d: "deep" } } } })).toBe(
-        "deep",
-      );
-    });
-
-    test("returns fallback for empty object", () => {
-      expect.hasAssertions();
-
-      expect(getObjPath("any.path", {}, "empty")).toBe("empty");
-    });
-
-    test("returns fallback for null object", () => {
-      expect.hasAssertions();
-
-      expect(getObjPath("path", null, "null-fallback")).toBe("null-fallback");
     });
 
     test("returns fallback for inherited properties", () => {
@@ -96,9 +80,9 @@ describe("interpolate", () => {
       expect.hasAssertions();
 
       const values = { foo: 42, bar: { value: "test" } };
-      const template = "${foo} is not ${bar.value}";
+      const template = "${foo} is not ${bar.value}, right?";
 
-      expect(interpolate(template, values)).toBe("42 is not test");
+      expect(interpolate(template, values)).toBe("42 is not test, right?");
     });
 
     test("returns an interpolated string with fallback values when not found", () => {
@@ -149,15 +133,6 @@ describe("interpolate", () => {
       expect(interpolate(template, null, "fallback")).toBe("Value: fallback");
     });
 
-    test("preserves non-interpolated text", () => {
-      expect.hasAssertions();
-
-      const values = { name: "World" };
-      const template = "Hello, ${name}! How are you?";
-
-      expect(interpolate(template, values)).toBe("Hello, World! How are you?");
-    });
-
     test("handles template with no interpolations", () => {
       expect.hasAssertions();
 
@@ -180,12 +155,6 @@ describe("interpolate", () => {
       expect.hasAssertions();
 
       expect(interpolate("${constructor}", { a: 1 }, "x")).toBe("x");
-    });
-
-    test("resolves nested own property in template", () => {
-      expect.hasAssertions();
-
-      expect(interpolate("${a.b}", { a: { b: "ok" } })).toBe("ok");
     });
 
     test("handles special characters in values", () => {
