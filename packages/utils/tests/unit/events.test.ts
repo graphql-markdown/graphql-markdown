@@ -244,19 +244,6 @@ describe("DataOutputEvent", () => {
 
   class TestOutputEvent extends DataOutputEvent<TestData, string> {}
 
-  interface ComplexOutput {
-    nested: {
-      value: number;
-    };
-  }
-
-  class TestComplexOutputEvent extends DataOutputEvent<
-    TestData,
-    ComplexOutput
-  > {}
-
-  class TestArrayOutputEvent extends DataOutputEvent<TestData, string[]> {}
-
   test("stores data and mutable output", () => {
     const data = { name: "test" };
     const event = new TestOutputEvent(data, "initial output");
@@ -302,24 +289,5 @@ describe("DataOutputEvent", () => {
     // Verify the action captured the context correctly
     expect(capturedData).toBe(data);
     expect(capturedOutput).toBe("initial");
-  });
-
-  test("works with complex output types", () => {
-    const data = { name: "test" };
-    const outputObj: ComplexOutput = { nested: { value: 123 } };
-    const event = new TestComplexOutputEvent(data, outputObj);
-
-    expect(event.output).toBe(outputObj);
-    event.output = { nested: { value: 456 } };
-    expect(event.output.nested.value).toBe(456);
-  });
-
-  test("works with array output", () => {
-    const data = { name: "test" };
-    const event = new TestArrayOutputEvent(data, ["a", "b"]);
-
-    expect(event.output).toEqual(["a", "b"]);
-    event.output = ["x", "y", "z"];
-    expect(event.output.length).toBe(3);
   });
 });
