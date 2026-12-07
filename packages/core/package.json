@@ -72,7 +72,7 @@
     "test:watch": "vitest --watch"
   },
   "dependencies": {
-    "@fastify/deepmerge": "^3.2.4",
+    "@fastify/deepmerge": "^4.0.0",
     "@graphql-markdown/graphql": "workspace:^",
     "@graphql-markdown/logger": "workspace:^",
     "@graphql-markdown/printer-legacy": "workspace:^",
