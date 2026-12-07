@@ -6,6 +6,56 @@ This module contains the main functionality for generating markdown documentatio
 from GraphQL schemas. It handles schema loading, processing, and markdown generation
 through appropriate printers and renderers.
 
+## Interfaces
+
+### GenerationOutcome
+
+Defined in: [packages/core/src/generator.ts:381](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/generator.ts#L381)
+
+Facts about a generation run, collected for telemetry and returned to the caller.
+
+#### Properties
+
+##### noSchema
+
+```ts
+noSchema: boolean;
+```
+
+Defined in: [packages/core/src/generator.ts:385](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/generator.ts#L385)
+
+`true` when the schema could not be loaded.
+
+##### pages
+
+```ts
+pages: number;
+```
+
+Defined in: [packages/core/src/generator.ts:383](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/generator.ts#L383)
+
+Number of pages generated.
+
+##### postError?
+
+```ts
+postError?: unknown;
+```
+
+Defined in: [packages/core/src/generator.ts:387](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/generator.ts#L387)
+
+First post-processing error reported by a render hook, if any.
+
+##### skipped
+
+```ts
+skipped: boolean;
+```
+
+Defined in: [packages/core/src/generator.ts:389](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/generator.ts#L389)
+
+`true` when generation was skipped because the schema is unchanged and the output already exists.
+
 ## Functions
 
 ### checkSchemaDifferences()
@@ -16,10 +66,11 @@ function checkSchemaDifferences(
   schemaLocation,
   diffMethod,
   tmpDir,
+  isDefaultTmpDir?,
 ): Promise<boolean>;
 ```
 
-Defined in: [packages/core/src/generator.ts:277](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/generator.ts#L277)
+Defined in: [packages/core/src/generator.ts:291](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/generator.ts#L291)
 
 Checks if there are differences in the GraphQL schema compared to a previous version.
 
@@ -33,7 +84,7 @@ The GraphQL schema to check for differences.
 
 ##### schemaLocation
 
-`string`
+`SchemaLocation`
 
 The location/path of the schema file for logging purposes.
 
@@ -48,6 +99,12 @@ The method to use for detecting differences. If set to `NONE`, changes detection
 `string`
 
 The temporary directory path used for storing and comparing schema versions.
+
+##### isDefaultTmpDir?
+
+`boolean` = `false`
+
+Whether `tmpDir` is the default folder, which the diff module then checks.
 
 #### Returns
 
@@ -65,10 +122,10 @@ When no changes are detected, a log message is generated indicating that the sch
 ### generateDocFromSchema()
 
 ```ts
-function generateDocFromSchema(options): Promise<void>;
+function generateDocFromSchema(options): Promise<GenerationOutcome>;
 ```
 
-Defined in: [packages/core/src/generator.ts:611](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/generator.ts#L611)
+Defined in: [packages/core/src/generator.ts:697](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/generator.ts#L697)
 
 Main entry point for generating Markdown documentation from a GraphQL schema.
 
@@ -90,9 +147,9 @@ Complete configuration for the documentation generation
 
 #### Returns
 
-`Promise`&lt;`void`&gt;
+`Promise`&lt;[`GenerationOutcome`](#generationoutcome)&gt;
 
-Promise that resolves when documentation is fully generated
+Promise that resolves with the outcome of the run once documentation is fully generated
 
 ---
 
@@ -105,7 +162,7 @@ function getFormatterFromMDXModule(
 ): Partial<Formatter> | undefined;
 ```
 
-Defined in: [packages/core/src/generator.ts:181](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/generator.ts#L181)
+Defined in: [packages/core/src/generator.ts:189](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/generator.ts#L189)
 
 **`Internal`**
 
@@ -144,7 +201,7 @@ A partial Formatter with the found functions, or undefined if none found
 function getMDXModuleProperty<T>(mdxModule, propertyName): T | undefined;
 ```
 
-Defined in: [packages/core/src/generator.ts:144](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/generator.ts#L144)
+Defined in: [packages/core/src/generator.ts:152](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/generator.ts#L152)
 
 **`Internal`**
 
@@ -189,7 +246,7 @@ function loadGraphqlSchema(
 ): Promise<Maybe<GraphQLSchema>>;
 ```
 
-Defined in: [packages/core/src/generator.ts:245](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/generator.ts#L245)
+Defined in: [packages/core/src/generator.ts:258](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/generator.ts#L258)
 
 **`Internal`**
 
@@ -199,7 +256,7 @@ Loads a GraphQL schema from the specified location using configured document loa
 
 ##### schemaLocation
 
-`string`
+`SchemaLocation`
 
 The location/path of the GraphQL schema to load (e.g., file path, URL, or glob pattern).
 
@@ -213,20 +270,19 @@ Optional loader configuration for customizing how the schema is loaded.
 
 `Promise`&lt;`Maybe`&lt;`GraphQLSchema`&gt;&gt;
 
-A promise that resolves to the loaded GraphQL schema, or undefined if:
-
-- The loaders cannot be initialized
-- An error occurs during schema loading
+A promise that resolves to the loaded GraphQL schema, or undefined when
+the loaders cannot be initialized. Errors raised while loading the schema are
+not caught: they reject the promise.
 
 ---
 
 ### loadMDXModule()
 
 ```ts
-function loadMDXModule(mdxParser): Promise<unknown>;
+function loadMDXModule(formatter): Promise<unknown>;
 ```
 
-Defined in: [packages/core/src/generator.ts:97](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/generator.ts#L97)
+Defined in: [packages/core/src/generator.ts:105](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/generator.ts#L105)
 
 **`Internal`**
 
@@ -234,11 +290,12 @@ Asynchronously loads an MDX module dynamically.
 
 #### Parameters
 
-##### mdxParser
+##### formatter
 
 `Maybe`&lt;`string` \| `PackageName`&gt;
 
-The MDX parser package name or path to import. Can be null or undefined.
+The formatter package name or path to import. Can be null or undefined.
+A relative path is resolved from the current working directory.
 
 #### Returns
 
@@ -246,7 +303,7 @@ The MDX parser package name or path to import. Can be null or undefined.
 
 A promise that resolves to the imported module, or undefined if:
 
-- The mdxParser parameter is null or undefined
+- The formatter parameter is null or undefined
 - An error occurs during import (logs a warning and returns undefined)
 
 ---
@@ -261,7 +318,7 @@ function resolveSkipAndOnlyDirectives(
 ): GraphQLDirective[][];
 ```
 
-Defined in: [packages/core/src/generator.ts:309](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/generator.ts#L309)
+Defined in: [packages/core/src/generator.ts:327](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/generator.ts#L327)
 
 Resolves and retrieves GraphQL directive objects from the schema based on their names.
 

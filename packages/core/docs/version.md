@@ -5,7 +5,7 @@
 ### VERSION
 
 ```ts
-const VERSION: string = "1.27.0";
+const VERSION: string = "1.28.3";
 ```
 
 Defined in: [packages/core/src/version.ts:5](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/version.ts#L5)

@@ -15,7 +15,7 @@ Event emitted before/after loading a GraphQL schema.
 - `DataEvent`&lt;\{
   `rootTypes?`: `SchemaMap`;
   `schema?`: `GraphQLSchema` \| `null`;
-  `schemaLocation?`: `string`;
+  `schemaLocation?`: `string`[] \| `string`;
   \}&gt;
 
 #### Constructors
@@ -42,7 +42,7 @@ Defined in: [packages/core/src/events/schema-load.ts:21](https://github.com/grap
 
 ###### schemaLocation?
 
-`string`
+`string` \| `string`[]
 
 ###### options?
 
@@ -54,7 +54,7 @@ Defined in: [packages/core/src/events/schema-load.ts:21](https://github.com/grap
 
 ###### Overrides
 
-DataEvent\<\{ schemaLocation?: string; schema?: GraphQLSchema \| null; rootTypes?: SchemaMap; \}\>.constructor
+DataEvent\<\{ schemaLocation?: string\[\] \| string; schema?: GraphQLSchema \| null; rootTypes?: SchemaMap; \}\>.constructor
 
 #### Properties
 
@@ -83,7 +83,7 @@ schema?: GraphQLSchema | null;
 ###### schemaLocation?
 
 ```ts
-schemaLocation?: string;
+schemaLocation?: string | string[];
 ```
 
 ###### Inherited from
