@@ -1,18 +1,16 @@
 import {
   __default,
   transformRenderedPage,
-  createMDXFormatter,
   formatMDXAdmonition,
   formatMDXBadge,
   formatMDXDetails,
   formatMDXFrontmatter,
   formatMDXNameEntity,
-  formatMDXPermalink,
   formatMDXSpecifiedByLink,
   mdxExtension,
 } from "../../../src/mkdocs";
 
-const { formatMDXBullet, formatMDXLink } = __default;
+const { formatMDXLink } = __default;
 
 describe("formatMDXBadge", () => {
   test("renders inline mark tag", () => {
@@ -54,20 +52,6 @@ describe("formatMDXAdmonition", () => {
       null,
     );
     expect(result).toContain("!!! tip\n");
-  });
-});
-
-describe("formatMDXBullet", () => {
-  test("renders bull entity with text", () => {
-    expect(formatMDXBullet("item")).toBe(
-      '<span class="gqlmd-mdx-bullet">&nbsp;●&nbsp;</span>item',
-    );
-  });
-
-  test("renders bull entity with empty default", () => {
-    expect(formatMDXBullet()).toBe(
-      '<span class="gqlmd-mdx-bullet">&nbsp;●&nbsp;</span>',
-    );
   });
 });
 
@@ -129,12 +113,6 @@ describe("formatMDXNameEntity", () => {
   });
 });
 
-describe("formatMDXPermalink", () => {
-  test("renders permalink with proper formatting", () => {
-    expect(formatMDXPermalink("foo")).toBe("{#foo}");
-  });
-});
-
 describe("formatMDXSpecifiedByLink", () => {
   test("renders markdown link", () => {
     expect(formatMDXSpecifiedByLink("https://spec.example")).toBe(
@@ -152,20 +130,6 @@ describe("formatMDXSpecifiedByLink", () => {
     expect(result).not.toContain('"/>');
     expect(result).not.toContain("{");
     expect(result).not.toContain("<img");
-  });
-});
-
-describe("createMDXFormatter", () => {
-  test("returns a complete formatter", () => {
-    const formatter = createMDXFormatter();
-    expect(formatter).toHaveProperty("formatMDXBadge");
-    expect(formatter).toHaveProperty("formatMDXAdmonition");
-    expect(formatter).toHaveProperty("formatMDXBullet");
-    expect(formatter).toHaveProperty("formatMDXDetails");
-    expect(formatter).toHaveProperty("formatMDXFrontmatter");
-    expect(formatter).toHaveProperty("formatMDXLink");
-    expect(formatter).toHaveProperty("formatMDXNameEntity");
-    expect(formatter).toHaveProperty("formatMDXSpecifiedByLink");
   });
 });
 

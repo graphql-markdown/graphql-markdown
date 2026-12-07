@@ -4,16 +4,10 @@ import { join } from "node:path";
 
 import {
   transformRenderedPage,
-  createMDXFormatter,
   formatMDXAdmonition,
   formatMDXBadge,
-  formatMDXBullet,
   formatMDXDetails,
-  formatMDXFrontmatter,
   formatMDXLink,
-  formatMDXNameEntity,
-  formatMDXPermalink,
-  formatMDXSpecifiedByLink,
   mdxExtension,
 } from "../../../src/mdx";
 
@@ -64,24 +58,6 @@ describe("formatMDXDetails", () => {
   });
 });
 
-describe("formatMDXFrontmatter", () => {
-  test("keeps YAML front matter", () => {
-    expect(formatMDXFrontmatter(undefined, ["id: test", "title: Test"])).toBe(
-      "---\nid: test\ntitle: Test\n---",
-    );
-  });
-
-  test("returns empty string without lines", () => {
-    expect(formatMDXFrontmatter(undefined, undefined)).toBe("");
-  });
-});
-
-describe("formatMDXPermalink", () => {
-  test("escapes braces so the permalink is valid MDX", () => {
-    expect(formatMDXPermalink("foo")).toBe(String.raw`\{#foo\}`);
-  });
-});
-
 describe("formatMDXLink", () => {
   test("appends .mdx to extensionless absolute paths", () => {
     expect(formatMDXLink({ text: "Type", url: "/schema/type" })).toEqual({
@@ -98,46 +74,6 @@ describe("formatMDXLink", () => {
   test("returns link unchanged when URL is null", () => {
     const link = { text: "Type", url: null };
     expect(formatMDXLink(link)).toEqual(link);
-  });
-});
-
-describe("shared helpers", () => {
-  test("formatMDXBullet", () => {
-    expect(formatMDXBullet("item")).toContain("item");
-  });
-
-  test("formatMDXNameEntity", () => {
-    expect(formatMDXNameEntity("field", "Query")).toContain("field");
-  });
-
-  test("formatMDXSpecifiedByLink", () => {
-    expect(formatMDXSpecifiedByLink("https://spec.example")).toContain(
-      'href="https://spec.example"',
-    );
-  });
-
-  test("encodes an injected URL so it cannot break out of the attributes", () => {
-    const result = formatMDXSpecifiedByLink(
-      'https://example.com/spec"/>{globalThis.P=1}<img src=x onerror="alert(1)',
-    );
-    expect(result).toBe(
-      '<span class="gqlmd-mdx-specifiedby">Specification<a class="gqlmd-mdx-specifiedby-link" target="_blank" href="https://example.com/spec&quot;/&gt;&#123;globalThis.P=1&#125;&lt;img src=x onerror=&quot;alert(1)" title="Specified by https://example.com/spec&quot;/&gt;&#123;globalThis.P=1&#125;&lt;img src=x onerror=&quot;alert(1)">⎘</a></span>',
-    );
-    expect(result.match(/<a /g)).toHaveLength(1);
-    expect(result).not.toContain('"/>');
-    expect(result).not.toContain("{");
-    expect(result).not.toContain("<img");
-  });
-});
-
-describe("createMDXFormatter", () => {
-  test("returns a complete formatter without mdxDeclaration", () => {
-    const formatter = createMDXFormatter();
-    expect(formatter).toHaveProperty("formatMDXBadge");
-    expect(formatter).toHaveProperty("formatMDXAdmonition");
-    expect(formatter).toHaveProperty("formatMDXFrontmatter");
-    expect(formatter).toHaveProperty("formatMDXLink");
-    expect(formatter).not.toHaveProperty("mdxDeclaration");
   });
 });
 

@@ -5,9 +5,12 @@ import {
   formatMDXBadge,
   formatMDXBullet,
   formatMDXDetails,
+  formatMDXEscapedPermalink,
   formatMDXFrontmatter,
+  formatMDXFrontmatterTitleOnly,
   formatMDXLink,
   formatMDXNameEntity,
+  formatMDXPermalink,
   formatMDXSpecifiedByLink,
 } from "../../src/defaults";
 
@@ -91,18 +94,16 @@ describe("formatMDXBullet", () => {
 });
 
 describe("formatMDXDetails", () => {
-  test("formats a details element", () => {
-    const result = formatMDXDetails({ dataOpen: "show", dataClose: "hide" });
+  const details = formatMDXDetails({ dataOpen: "Show", dataClose: "Hide" });
 
-    expect(result).toContain("gqlmd-mdx-details");
-    expect(result).toContain("gqlmd-mdx-details-summary");
-    expect(result).toContain("SHOW");
-    expect(result).toContain("<em>hide</em>");
+  test("formats a details element", () => {
+    expect(details).toBe(
+      '\n\n<details class="gqlmd-mdx-details">\n<summary class="gqlmd-mdx-details-summary"><span class="gqlmd-mdx-details-summary-open">SHOW</span></summary>\n\n\r\n\n<em>Hide</em>\n</details>\n\n',
+    );
   });
 
   test("includes a \\r delimiter between open and close parts", () => {
-    const result = formatMDXDetails({ dataOpen: "show", dataClose: "hide" });
-    const parts = result.split("\r");
+    const parts = details.split("\r");
 
     expect(parts).toHaveLength(2);
     expect(parts[0]).toContain("</summary>");
@@ -119,15 +120,25 @@ describe("formatMDXFrontmatter", () => {
     expect(formatMDXFrontmatter(undefined, null)).toBe("");
   });
 
-  test("formats frontmatter with content", () => {
-    const result = formatMDXFrontmatter(undefined, [
-      "title: Test",
-      "id: test-id",
-    ]);
+  test("wraps the lines with --- delimiters", () => {
+    expect(
+      formatMDXFrontmatter(undefined, ["title: Test", "id: test-id"]),
+    ).toBe("---\ntitle: Test\nid: test-id\n---");
+  });
+});
 
-    expect(result).toContain("---");
-    expect(result).toContain("title: Test");
-    expect(result).toContain("id: test-id");
+describe("formatMDXFrontmatterTitleOnly", () => {
+  test("renders the title as a heading", () => {
+    expect(formatMDXFrontmatterTitleOnly(["title: T"])).toBe("# T");
+  });
+
+  test("appends an end-of-line when requested", () => {
+    expect(formatMDXFrontmatterTitleOnly(["title: T"], true)).toBe("# T\n");
+  });
+
+  test("returns empty string without a title", () => {
+    expect(formatMDXFrontmatterTitleOnly(["id: x"])).toBe("");
+    expect(formatMDXFrontmatterTitleOnly(null)).toBe("");
   });
 });
 
@@ -160,12 +171,36 @@ describe("formatMDXNameEntity", () => {
 
 describe("formatMDXSpecifiedByLink", () => {
   test("formats a specified by link", () => {
-    const result = formatMDXSpecifiedByLink("https://example.com/spec");
+    expect(formatMDXSpecifiedByLink("https://example.com/spec")).toBe(
+      '<span class="gqlmd-mdx-specifiedby">Specification<a class="gqlmd-mdx-specifiedby-link" target="_blank" href="https://example.com/spec" title="Specified by https://example.com/spec">⎘</a></span>',
+    );
+  });
 
-    expect(result).toContain("gqlmd-mdx-specifiedby");
-    expect(result).toContain("gqlmd-mdx-specifiedby-link");
-    expect(result).toContain('href="https://example.com/spec"');
-    expect(result).toContain('title="Specified by https://example.com/spec"');
-    expect(result).toContain("Specification");
+  test("escapes HTML attribute characters in the URL", () => {
+    expect(formatMDXSpecifiedByLink('https://a.b/?q="x"&y=1')).toBe(
+      '<span class="gqlmd-mdx-specifiedby">Specification<a class="gqlmd-mdx-specifiedby-link" target="_blank" href="https://a.b/?q=&quot;x&quot;&amp;y=1" title="Specified by https://a.b/?q=&quot;x&quot;&amp;y=1">⎘</a></span>',
+    );
+  });
+
+  test("encodes an injected URL so it cannot break out of the attributes", () => {
+    const result = formatMDXSpecifiedByLink(
+      'https://example.com/spec"/>{globalThis.P=1}<img src=x onerror="alert(1)',
+    );
+
+    expect(result).toBe(
+      '<span class="gqlmd-mdx-specifiedby">Specification<a class="gqlmd-mdx-specifiedby-link" target="_blank" href="https://example.com/spec&quot;/&gt;&#123;globalThis.P=1&#125;&lt;img src=x onerror=&quot;alert(1)" title="Specified by https://example.com/spec&quot;/&gt;&#123;globalThis.P=1&#125;&lt;img src=x onerror=&quot;alert(1)">⎘</a></span>',
+    );
+  });
+});
+
+describe("formatMDXPermalink", () => {
+  test("formats the classic {#id} syntax", () => {
+    expect(formatMDXPermalink("foo")).toBe("{#foo}");
+  });
+});
+
+describe("formatMDXEscapedPermalink", () => {
+  test("escapes the braces to stay valid MDX", () => {
+    expect(formatMDXEscapedPermalink("foo")).toBe(String.raw`\{#foo\}`);
   });
 });
