@@ -15,6 +15,7 @@ export default {
     "typedoc-docusaurus-theme",
     `${projectRoot}/packages/tooling-config/typedoc/custom-frontmatter.mjs`,
     `${projectRoot}/packages/tooling-config/typedoc/no-media-plugin.mjs`,
+    `${projectRoot}/packages/tooling-config/typedoc/no-external-sources-plugin.mjs`,
   ],
   prettierConfigFile: `${projectRoot}/packages/tooling-config/prettier/index.mjs`,
   entryPoints: [`${projectRoot}/packages/*`],

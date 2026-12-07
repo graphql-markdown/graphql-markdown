@@ -40,6 +40,7 @@ export const createPackageTypedocConfig = (overrides = {}) => {
     plugin: [
       "typedoc-plugin-markdown",
       "../tooling-config/typedoc/no-media-plugin.mjs",
+      "../tooling-config/typedoc/no-external-sources-plugin.mjs",
     ],
     prettierConfigFile: "../tooling-config/prettier/index.mjs",
     entryPoints: ["./src"],
