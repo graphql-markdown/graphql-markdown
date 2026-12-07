@@ -3,6 +3,11 @@ import { pathToFileURL } from "node:url";
 import { defineNuxtModule, useNuxt } from "@nuxt/kit";
 import { createJiti } from "jiti";
 
+/** Marks that this process already started a watch session (Nuxt restarted). */
+const WATCH_STARTED_KEY = Symbol.for(
+  "@graphql-markdown/nuxt-theme/watch-started",
+);
+
 /**
  * Generates GraphQL API documentation before \@nuxt/content indexes the
  * content directory.
@@ -47,20 +52,23 @@ import { createJiti } from "jiti";
  * custom path via `nuxt.config.ts`'s `gqlmdGenerate.entry` option) with a
  * `generate()` function. This module invokes it at the right time in the
  * lifecycle.
+ *
+ * In `nuxt dev`, when the export has a `watch()` method (as the generators of
+ * `createGenerateDocs` and `combineGenerateDocs` do), the docs are generated
+ * and then regenerated in-process whenever the schema changes, without
+ * restarting Nuxt. Changes that cannot reload in-process (a JS/TS config,
+ * formatter or loader module) restart Nuxt. Set `gqlmdGenerate.watch` to
+ * `false` to generate once instead.
  */
-export default defineNuxtModule<{ entry?: string }>({
+export default defineNuxtModule<{ entry?: string; watch?: boolean }>({
   meta: { name: "gqlmd-generate", configKey: "gqlmdGenerate" },
-  defaults: { entry: "./generate-docs.ts" },
+  defaults: { entry: "./generate-docs.ts", watch: true },
   async setup(options) {
     const nuxt = useNuxt();
     const entryPath = resolve(nuxt.options.rootDir, options.entry!);
 
     // Editing generate-docs.ts itself restarts the dev server and
-    // regenerates. This module has no way to know which schema file(s) the
-    // consumer's generate-docs.ts points at, so it cannot watch those too —
-    // a consumer whose workflow depends on schema-file-triggered restarts
-    // still needs their own `watch` entry for it, same as before this
-    // module existed.
+    // regenerates. In dev the schema is watched by the generator itself.
     nuxt.options.watch.push(entryPath);
 
     // Load the entry through a jiti instance with its module cache disabled.
@@ -74,9 +82,35 @@ export default defineNuxtModule<{ entry?: string }>({
       fsCache: false,
       interopDefault: true,
     });
-    const { generate } = await jiti.import<{ generate: () => Promise<void> }>(
-      pathToFileURL(entryPath).href,
-    );
+    const { generate } = await jiti.import<{
+      generate: (() => Promise<void>) & {
+        watch?: (hooks: {
+          restarted: boolean;
+          onRestartRequired: () => void;
+        }) => Promise<{ close: () => Promise<void> }>;
+      };
+    }>(pathToFileURL(entryPath).href);
+
+    if (
+      nuxt.options.dev &&
+      !nuxt.options._prepare &&
+      options.watch !== false &&
+      typeof generate.watch === "function"
+    ) {
+      const globals = globalThis as Record<symbol, unknown>;
+      const restarted = globals[WATCH_STARTED_KEY] === true;
+      globals[WATCH_STARTED_KEY] = true;
+      const handle = await generate.watch({
+        restarted,
+        onRestartRequired: () => {
+          void nuxt.callHook("restart", { hard: true });
+        },
+      });
+      nuxt.hook("close", async () => {
+        return handle.close();
+      });
+      return;
+    }
     await generate();
   },
 });

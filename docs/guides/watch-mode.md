@@ -18,7 +18,7 @@ keywords:
 npx gqlmd graphql-to-doc --watch
 ```
 
-With Docusaurus, run `npx docusaurus graphql-to-doc --watch` in one terminal and `npx docusaurus start` in another. Press `Ctrl+C` to stop: the run in progress finishes first, and the command exits with code 0.
+With Docusaurus, run `npx docusaurus graphql-to-doc --watch` in one terminal and `npx docusaurus start` in another. Press `Ctrl+C` to stop: the run in progress finishes first, and the command exits with code 0. With the Nuxt theme, `nuxt dev` watches the schema by itself, see [Reload on schema changes](/docs/guides/nuxt#reload-on-schema-changes).
 
 ## What triggers a run
 

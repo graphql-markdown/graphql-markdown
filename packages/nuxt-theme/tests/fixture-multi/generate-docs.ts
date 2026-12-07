@@ -1,4 +1,7 @@
-import { createGenerateDocs } from "@graphql-markdown/nuxt-theme/generate";
+import {
+  combineGenerateDocs,
+  createGenerateDocs,
+} from "@graphql-markdown/nuxt-theme/generate";
 
 const generateA = createGenerateDocs({
   schema: "../fixture/schema/fixture.graphql",
@@ -9,7 +12,4 @@ const generateB = createGenerateDocs({
   baseURL: "api-reference/schema-b",
 });
 
-export const generate = async () => {
-  await generateA();
-  await generateB();
-};
+export const generate = combineGenerateDocs(generateA, generateB);

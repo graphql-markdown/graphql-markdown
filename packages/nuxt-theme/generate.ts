@@ -4,7 +4,10 @@ import { basename, join } from "node:path";
 
 import { useLogger } from "@nuxt/kit";
 
-import { runGraphQLMarkdown } from "@graphql-markdown/cli";
+import {
+  runGraphQLMarkdown,
+  watchGraphQLMarkdown,
+} from "@graphql-markdown/cli";
 import type { RunContext } from "@graphql-markdown/cli";
 import {
   DEFAULT_BASE_URL,
@@ -20,6 +23,24 @@ type GraphQLMarkdownOptions = Parameters<typeof runGraphQLMarkdown>[0];
 
 /** Options the theme sets itself; users cannot override them via `createGenerateDocs`. */
 type ThemeControlledKeys = "linkRoot";
+
+/** Hooks of {@link GenerateDocs.watch}. */
+export interface GenerateDocsWatchHooks {
+  /** Called when an input that cannot reload in-process changed. */
+  onRestartRequired?: (paths: string[]) => void;
+  /** The process already ran a watch session (Nuxt restarted): no telemetry. */
+  restarted?: boolean;
+}
+
+/** Handle on a running watch session. */
+export interface GenerateDocsWatchHandle {
+  close: () => Promise<void>;
+}
+
+/** Generates the docs once; `watch` regenerates them when the schema changes. */
+export type GenerateDocs = (() => Promise<void>) & {
+  watch: (hooks?: GenerateDocsWatchHooks) => Promise<GenerateDocsWatchHandle>;
+};
 
 /** Default loaders: GraphQL file loader. */
 const DEFAULT_LOADERS = {
@@ -71,7 +92,7 @@ export const createGenerateDocs = (
     loaders?: NonNullable<GraphQLMarkdownOptions["loaders"]>;
     homepage?: string | false;
   },
-): (() => Promise<void>) => {
+): GenerateDocs => {
   const logger = useLogger("gqlmd-generate");
 
   // The theme's own defaults: applied by GraphQL-Markdown below GraphQL Config
@@ -88,7 +109,32 @@ export const createGenerateDocs = (
   // options are forwarded as-is; only the theme-controlled `linkRoot` wins.
   const options: GraphQLMarkdownOptions = { ...userOptions, linkRoot: "/" };
 
-  return async () => {
+  // Renames a custom homepage to the name the theme expects, then logs.
+  const finishRun = async (outputDir: string): Promise<void> => {
+    // The theme finds the landing doc by name, so a custom template keeps
+    // working whatever it's called: GraphQL-Markdown copies it under its own
+    // file name, which is renamed (overwriting) to the expected one.
+    if (
+      typeof userOptions.homepage === "string" &&
+      basename(userOptions.homepage) !== `${LANDING_DOC_NAME}.md`
+    ) {
+      try {
+        await rename(
+          join(outputDir, basename(userOptions.homepage)),
+          join(outputDir, `${LANDING_DOC_NAME}.md`),
+        );
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+        logger.warn(
+          `Homepage ${userOptions.homepage} was not rendered; skipping rename`,
+        );
+      }
+    }
+
+    logger.info(`GraphQL Markdown generated in ${outputDir}`);
+  };
+
+  const generate = async (): Promise<void> => {
     try {
       // The resolved config, so a rootPath/baseURL set in GraphQL Config is used
       const { outputDir } = await runGraphQLMarkdown(
@@ -97,31 +143,83 @@ export const createGenerateDocs = (
         import.meta.resolve("consola"),
         { trigger: "nuxt", defaults },
       );
-
-      // The theme finds the landing doc by name, so a custom template keeps
-      // working whatever it's called: GraphQL-Markdown copies it under its own
-      // file name, which is renamed (overwriting) to the expected one.
-      if (
-        typeof userOptions.homepage === "string" &&
-        basename(userOptions.homepage) !== `${LANDING_DOC_NAME}.md`
-      ) {
-        try {
-          await rename(
-            join(outputDir, basename(userOptions.homepage)),
-            join(outputDir, `${LANDING_DOC_NAME}.md`),
-          );
-        } catch (error) {
-          if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-          logger.warn(
-            `Homepage ${userOptions.homepage} was not rendered; skipping rename`,
-          );
-        }
-      }
-
-      logger.info(`GraphQL Markdown generated in ${outputDir}`);
+      await finishRun(outputDir);
     } catch (error) {
       logger.error("Generation failed");
       throw new Error("GraphQL Markdown generation failed", { cause: error });
     }
   };
+
+  const watch = async (
+    hooks: GenerateDocsWatchHooks = {},
+  ): Promise<GenerateDocsWatchHandle> => {
+    try {
+      return await watchGraphQLMarkdown(
+        options,
+        hooks.restarted === true ? { telemetry: false } : {},
+        import.meta.resolve("consola"),
+        { trigger: "nuxt", defaults },
+        {
+          onRestartRequired: hooks.onRestartRequired,
+          onAfterRun: (info) => {
+            const { outputDir } = info;
+            if (info.written === 0 || outputDir === undefined) return;
+            finishRun(outputDir).catch((error: unknown) => {
+              logger.error(
+                `Post-run step failed: ${error instanceof Error ? error.message : String(error)}`,
+              );
+            });
+          },
+        },
+      );
+    } catch (error) {
+      logger.error("Generation failed");
+      throw new Error("GraphQL Markdown generation failed", { cause: error });
+    }
+  };
+
+  return Object.assign(generate, { watch });
+};
+
+/**
+ * Combines several generators (one per schema) into one.
+ *
+ * @param generators - Generators made with {@link createGenerateDocs}.
+ * @returns A generator running (or watching) each of them in sequence.
+ */
+export const combineGenerateDocs = (
+  ...generators: GenerateDocs[]
+): GenerateDocs => {
+  const generate = async (): Promise<void> => {
+    for (const generator of generators) await generator();
+  };
+
+  const watch = async (
+    hooks?: GenerateDocsWatchHooks,
+  ): Promise<GenerateDocsWatchHandle> => {
+    const handles: GenerateDocsWatchHandle[] = [];
+    try {
+      for (const generator of generators) {
+        handles.push(await generator.watch(hooks));
+      }
+    } catch (error) {
+      await Promise.allSettled(
+        handles.map(async (handle) => {
+          return handle.close();
+        }),
+      );
+      throw error;
+    }
+    return {
+      close: async (): Promise<void> => {
+        await Promise.all(
+          handles.map(async (handle) => {
+            return handle.close();
+          }),
+        );
+      },
+    };
+  };
+
+  return Object.assign(generate, { watch });
 };

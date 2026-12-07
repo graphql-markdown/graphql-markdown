@@ -150,7 +150,10 @@ Two or more schemas can share one site as distinct, fully isolated sections — 
 
 ```ts
 // generate-docs.ts
-import { createGenerateDocs } from "@graphql-markdown/nuxt-theme/generate";
+import {
+  combineGenerateDocs,
+  createGenerateDocs,
+} from "@graphql-markdown/nuxt-theme/generate";
 
 const generateBilling = createGenerateDocs({
   schema: "./schema/billing.graphql",
@@ -161,11 +164,10 @@ const generateInventory = createGenerateDocs({
   baseURL: "api-reference/inventory",
 });
 
-export const generate = async () => {
-  await generateBilling();
-  await generateInventory();
-};
+export const generate = combineGenerateDocs(generateBilling, generateInventory);
 ```
+
+In `nuxt dev`, generation watches the schemas and regenerates the pages on change, without restarting Nuxt. `combineGenerateDocs` makes each schema watched. Set `gqlmdGenerate: { watch: false }` in `nuxt.config.ts` to generate once instead.
 
 `content.config.ts` needs no changes — its glob (`api-reference/**/*.md`) already matches any nesting depth, so one collection covers every schema. Navigation, search, and the landing page all derive their structure from however deep each generated page's path actually is under `gqlmd.baseURL`, so `billing` and `inventory` render as separate top-level sections with their own section/group levels underneath, not merged or collapsed.
 
