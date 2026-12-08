@@ -169,7 +169,7 @@
         "@graphql-markdown/tooling-config": "workspace:^",
       },
       "peerDependencies": {
-        "@graphql-markdown/core": "^1.29.0",
+        "@graphql-markdown/core": "workspace:^",
       },
       "optionalPeers": [
         "@graphql-markdown/core",
