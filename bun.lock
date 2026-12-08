@@ -168,6 +168,12 @@
       "devDependencies": {
         "@graphql-markdown/tooling-config": "workspace:^",
       },
+      "peerDependencies": {
+        "@graphql-markdown/core": "^1.29.0",
+      },
+      "optionalPeers": [
+        "@graphql-markdown/core",
+      ],
     },
     "packages/graphql": {
       "name": "@graphql-markdown/graphql",
