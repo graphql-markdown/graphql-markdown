@@ -71,16 +71,19 @@ The default folder is checked before use: it must be a real folder, owned by the
 
 ## Fix invalid `groupByDirective` strings
 
-The string form of [`groupByDirective`](/docs/reference/settings#groupbydirective), `@directive(field|=fallback)`, is now accepted everywhere: in the command line, in configuration files and in framework options. Before, config files and framework options only took the object form.
+The object form of [`groupByDirective`](/docs/reference/settings#groupbydirective) works as before, so a configuration that uses it needs no change:
 
-```diff title=".graphqlrc.js"
- "graphql-markdown": {
--  groupByDirective: { directive: "doc", field: "category", fallback: "Common" },
-+  groupByDirective: "@doc(category|=Common)",
- },
+```js title=".graphqlrc.js"
+groupByDirective: { directive: "doc", field: "category", fallback: "Common" },
 ```
 
-A string that does not match the format now stops generation with an error. Earlier releases ignored it, so the documentation was generated without groups:
+The string form, `@directive(field|=fallback)`, was only read from the command line. Configuration files and framework options ignored it. It is now accepted there too, as an alternative to the object form:
+
+```js title=".graphqlrc.js"
+groupByDirective: "@doc(category|=Common)",
+```
+
+Because the string is now read from configuration files, a string that does not match the format stops generation with an error. Earlier releases ignored it, so the documentation was generated without groups:
 
 ```text
 Error: Invalid "doc(category)"
