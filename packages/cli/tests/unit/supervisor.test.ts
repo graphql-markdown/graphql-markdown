@@ -20,7 +20,9 @@ vi.mock("@graphql-markdown/logger", () => {
 });
 
 // A tiny real child: reports its paths, then restarts, crashes, exits or stays
-// alive depending on the mode given in argv.
+// alive depending on the mode given in argv. A child that stays alive logs
+// "ready" once its signal handlers are installed: a signal sent before that
+// would kill it without logging "stopped".
 const CHILD = `
 import { appendFileSync, existsSync, writeFileSync } from "node:fs";
 const [, , log, mode] = process.argv;
@@ -38,6 +40,7 @@ if (mode === "restart-once" && !existsSync(log + ".restarted")) {
   const stop = () => { appendFileSync(log, "stopped\\n"); process.exit(0); };
   process.on("SIGINT", stop);
   process.on("SIGTERM", stop);
+  appendFileSync(log, "ready\\n");
   setInterval(() => {}, 1000);
 }
 `;
@@ -58,14 +61,22 @@ const restartEnvs = (): string[] => {
     : [];
 };
 
-const starts = (): number => {
+const countLines = (prefix: string): number => {
   return existsSync(logFile)
     ? readFileSync(logFile, "utf8")
         .split("\n")
         .filter((line) => {
-          return line.startsWith("start ");
+          return line.startsWith(prefix);
         }).length
     : 0;
+};
+
+const starts = (): number => {
+  return countLines("start ");
+};
+
+const readyChildren = (): number => {
+  return countLines("ready");
 };
 
 const supervise = async (
@@ -99,6 +110,7 @@ describe("superviseWatch", () => {
     await vi.waitFor(
       () => {
         expect(starts()).toBe(2);
+        expect(readyChildren()).toBe(1);
       },
       { timeout: 5000 },
     );
@@ -158,7 +170,7 @@ describe("superviseWatch", () => {
     const done = supervise("stay");
     await vi.waitFor(
       () => {
-        expect(starts()).toBe(1);
+        expect(readyChildren()).toBe(1);
       },
       { timeout: 5000 },
     );
