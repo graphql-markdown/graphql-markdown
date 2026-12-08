@@ -396,12 +396,15 @@ export const importKey = (specifier: string): string => {
 const literalText = (node: ts.Node | undefined): string | undefined =>
   node && ts.isStringLiteralLike(node) ? node.text : undefined;
 
+// `import("x")` or a plain `require("x")` call.
 const isDynamicImport = (node: ts.Node): node is ts.CallExpression =>
   ts.isCallExpression(node) &&
-  node.expression.kind === ts.SyntaxKind.ImportKeyword;
+  (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
+    (ts.isIdentifier(node.expression) && node.expression.text === "require"));
 
 // Module specifier a node imports, if any: static imports and re-exports,
-// `import x = require("y")`, dynamic `import("y")` and `import("y").T` types.
+// `import x = require("y")`, `require("y")`, dynamic `import("y")` and
+// `import("y").T` types.
 const importedSpecifier = (node: ts.Node): string | undefined => {
   if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
     return literalText(node.moduleSpecifier);

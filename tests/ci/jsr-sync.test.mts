@@ -212,12 +212,17 @@ describe("bareImportKeys()", () => {
     expect(bareImportKeys(source)).toEqual(["pkg-y"]);
   });
 
-  test("collects require-style imports and import types", () => {
+  test("collects require calls, import-equals and import types", () => {
     const source = [
       'import fs = require("pkg-r");',
       'type T = import("@scope/t/sub").T;',
+      'const q = require("pkg-q");',
     ].join("\n");
-    expect(bareImportKeys(source).sort()).toEqual(["@scope/t", "pkg-r"]);
+    expect(bareImportKeys(source).sort()).toEqual([
+      "@scope/t",
+      "pkg-q",
+      "pkg-r",
+    ]);
   });
 });
 
