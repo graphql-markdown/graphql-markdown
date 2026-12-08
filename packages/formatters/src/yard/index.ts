@@ -27,7 +27,6 @@ import type {
   AdmonitionType,
   Badge,
   CollapsibleOption,
-  Formatter,
   FrontMatterOptions,
   Maybe,
   MDXString,
@@ -52,6 +51,7 @@ import {
   formatMDXSpecifiedByLink,
 } from "../defaults.ts";
 import { writeOutput } from "../output.ts";
+import type { RewritingFormatter } from "../output.ts";
 
 /** File extension used for generated pages. */
 export const mdxExtension = ".md" as const;
@@ -327,9 +327,11 @@ export const afterConfigBuildHook = (event: unknown): void => {
 /**
  * Creates a YARD formatter.
  * @param _meta - Unused metadata parameter
- * @returns A complete {@link Formatter} implementation for YARD output
+ * @returns A complete {@link RewritingFormatter} implementation for YARD output
  */
-export const createMDXFormatter = (_meta?: Maybe<MetaInfo>): Formatter => {
+export const createMDXFormatter = (
+  _meta?: Maybe<MetaInfo>,
+): RewritingFormatter => {
   return {
     formatMDXBadge,
     formatMDXAdmonition,
@@ -340,6 +342,7 @@ export const createMDXFormatter = (_meta?: Maybe<MetaInfo>): Formatter => {
     formatMDXNameEntity,
     formatMDXPermalink,
     formatMDXSpecifiedByLink,
+    transformRenderedPage,
     formatMDXTitle,
   };
 };

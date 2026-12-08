@@ -12,8 +12,10 @@
 import { join } from "node:path";
 
 import type {
+  Formatter,
   GenerateIndexMetafileHook,
   Maybe,
+  MDXSupportType,
   OutputAdapter,
 } from "@graphql-markdown/types";
 import {
@@ -23,6 +25,14 @@ import {
   startCase,
   toRelativeGeneratedDocLink,
 } from "@graphql-markdown/utils";
+
+/**
+ * A preset formatter that also rewrites its pages: `createMDXFormatter()`
+ * returns the preset's `transformRenderedPage`, so a custom formatter
+ * spreading it keeps the rewriting.
+ */
+export type RewritingFormatter = Formatter &
+  Pick<MDXSupportType, "transformRenderedPage">;
 
 /**
  * Resolves the destination a hook must use, falling back to the filesystem.

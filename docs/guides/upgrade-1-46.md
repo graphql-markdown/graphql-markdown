@@ -46,7 +46,7 @@ The schema reference used by `diffMethod` is saved in [`tmpDir`](/docs/reference
 | macOS   | `~/Library/Caches/graphql-markdown/diff/<id>`                                           |
 | Windows | `%LOCALAPPDATA%\graphql-markdown\diff\<id>`                                             |
 
-`<id>` is the first 16 characters of the SHA-256 hash of the resolved output folder, so it is stable from one run to the next.
+`<id>` is the first 16 characters of the SHA-256 hash of the resolved output folder, so it stays the same as long as the output folder's absolute path does. A CI runner that checks out to a different path each time gets a new `<id>`, and nothing is skipped: set `tmpDir` there.
 
 A CI cache of the old path is now empty. Earlier releases never skipped generation, so this changes nothing until you rely on `diffMethod` in CI. To skip unchanged schemas there, cache both the reference folder and the generated pages: an empty output folder always regenerates. The simplest setup is to set `tmpDir` to a folder in the workspace:
 
@@ -74,6 +74,8 @@ A CI cache of the old path is now empty. Earlier releases never skipped generati
 
 The default folder is checked before use: it must be a real folder, owned by the current user, and not writable by others. If the check fails, a warning is logged and the schema is treated as changed. A folder of yours that others can write to is first restricted to your user, and its saved reference is cleared. A folder you set with `tmpDir` is used as is, without these checks.
 
+In a container without a writable home folder, or running as a user that does not own it, the default folder fails the check: a warning is logged on each run and nothing is skipped. Set `tmpDir` to a writable folder there.
+
 ## `groupByDirective` strings in configuration files
 
 This only affects projects that set [`groupByDirective`](/docs/reference/settings#groupbydirective) as a string, such as `"@doc(category|=Common)"`, in a configuration file or in framework options. The object form, and the string on the command line, work as before.
@@ -99,22 +101,41 @@ In schema descriptions, only `http` and `https` URLs and links without a scheme 
  """
 ```
 
+## Nuxt regenerates the pages in `nuxt dev`
+
+With the Nuxt theme, `nuxt dev` now regenerates the pages in-process when the schema changes ([reload on schema changes](/docs/guides/nuxt#reload-on-schema-changes)). For an existing project:
+
+- A remote schema is polled every 60 seconds while `nuxt dev` runs. Check the endpoint's rate limits and the token you use.
+- Each run writes its pages through an in-memory stage, then saves only the changed ones. A formatter hook that reads or writes pages directly on disk sees missing or stale pages: use `event.data.outputAdapter` instead.
+- If `nuxt.config.ts` still lists the schema in `watch` (as earlier scaffolded projects did), a schema change both restarts Nuxt and regenerates the pages. Remove that entry.
+- `diffMethod` never skips a run in `nuxt dev`.
+
+To keep the previous behaviour, turn it off:
+
+```ts title="nuxt.config.ts"
+export default defineNuxtConfig({
+  gqlmdGenerate: { watch: false },
+});
+```
+
 ## Formatter presets rewrite pages in memory
 
 The `mdx`, `mkdocs`, `mdbook` and `yard` presets of `@graphql-markdown/formatters` no longer export `afterRenderTypeEntitiesHook`. They export `transformRenderedPage` instead. The `docfx` preset still exports `afterRenderTypeEntitiesHook`, but it only maintains `toc.yml` and no longer rewrites pages.
 
-A custom formatter that re-exports one of these hooks by name must export `transformRenderedPage` instead. A formatter that uses `export *` from the preset picks up the new export without any change.
+A custom formatter that imports or re-exports one of these hooks by name now fails to load: export `transformRenderedPage` instead. A formatter that calls the hook behind a check, such as `preset.afterRenderTypeEntitiesHook?.(event)`, does not fail, but the call now does nothing. It still rewrites pages if its default export spreads the preset's `createMDXFormatter()`, which now includes `transformRenderedPage`; otherwise export it yourself. A formatter that uses `export *` from the preset picks up the new export without any change.
 
 ```diff title="custom-formatter.js"
 -export { afterRenderTypeEntitiesHook } from "@graphql-markdown/formatters/mkdocs";
 +export { transformRenderedPage } from "@graphql-markdown/formatters/mkdocs";
 ```
 
-`transformRenderedPage(content, context)` receives the page content and a context with `filePath`, `outputDir`, `baseURL`, and optionally `linkRoot` and `knownDocPaths`. It returns the final content of the page. It runs on each type and operation page after prettifying and before the page is written, so no hook has to read the page back from disk. See [page transform](/docs/reference/hooks#page-transform) for the full signature, and [extending a preset](/docs/reference/formatter#extending-a-preset) for how to override preset exports.
+`@graphql-markdown/formatters` 1.5 needs `@graphql-markdown/core` 1.29 or later (`@graphql-markdown/cli` 1.4, `@graphql-markdown/docusaurus` 1.40): upgrade them together. With an older core, the presets stop rewriting pages and no error is shown.
+
+`transformRenderedPage(content, context)` receives the page content and a context with `filePath`, `outputDir`, `baseURL`, and optionally `linkRoot` and `knownDocPaths`. It returns the final content of the page. It runs on each type and operation page after prettifying and before the page is written, so no hook has to read the page back from disk. See [page transform](/docs/reference/hooks#page-transform) for the full signature, and [extending a preset](/docs/reference/formatter#extending-a-preset) for how to override preset exports. An error thrown by `transformRenderedPage` stops the generation; errors in the preset hooks it replaces were only logged.
 
 ## API changes
 
-The regular expressions below were removed from `PATTERNS` in `jsr:@graphql-markdown/core/const/patterns`, which is exported on JSR only. If you use one of them, keep the import for the keys that remain and define the removed ones in your own code:
+The regular expressions below were removed from `PATTERNS` in `@graphql-markdown/core/const/patterns` (`jsr:@graphql-markdown/core/const/patterns` on JSR). If you use one of them, keep the import for the keys that remain and define the removed ones in your own code:
 
 | Removed key               | Old regular expression    |
 | ------------------------- | ------------------------- |
@@ -133,5 +154,7 @@ The regular expressions below were removed from `PATTERNS` in `jsr:@graphql-mark
 - const prefix = PATTERNS.NUMERIC_PREFIX;
 + const prefix = NUMERIC_PREFIX;
 ```
+
+When `diffMethod` skips a run, only the schema load and diff hooks run: the render hooks (`afterRenderRootTypesHook`, `afterRenderFilesHook`, …) don't. A hook that maintains files outside the output folder on every run should not rely on running each time.
 
 If you call `checkSchemaChanges` from `@graphql-markdown/diff` yourself, it no longer saves the reference when none exists: it reports a change. Call `updateSchemaReference` after a successful generation to save it.

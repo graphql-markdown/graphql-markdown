@@ -1,7 +1,10 @@
 import { describe, expect, test } from "vitest";
 
 import {
+  bareImportKeys,
   expectedImports,
+  importCoverage,
+  importKey,
   resolveOptionalRange,
   resolveRange,
   rewriteOptionalRanges,
@@ -160,5 +163,65 @@ describe("rewriteOptionalRanges()", () => {
     ).toBe(
       `// header\nexport const R = {\n  "a/b": "^1.1.0",\n  prettier: "^3.8.3",\n};\n`,
     );
+  });
+});
+
+describe("importKey()", () => {
+  test.each([
+    ["pkg", "pkg"],
+    ["pkg/sub", "pkg"],
+    ["@scope/pkg", "@scope/pkg"],
+    ["@scope/pkg/sub/deep", "@scope/pkg"],
+  ])("%s -> %s", (specifier, key) => {
+    expect(importKey(specifier)).toBe(key);
+  });
+});
+
+describe("bareImportKeys()", () => {
+  test("collects bare, subpath, type-only and dynamic imports", () => {
+    const source = [
+      'import { a } from "pkg-a";',
+      'import type { B } from "@scope/b/sub";',
+      'const c = await import("pkg-c");',
+      'import { d } from "./local";',
+      'import { e } from "node:fs";',
+    ].join("\n");
+    expect(bareImportKeys(source).sort()).toEqual([
+      "@scope/b",
+      "pkg-a",
+      "pkg-c",
+    ]);
+  });
+
+  test("ignores comments and string contents", () => {
+    const source =
+      '// import x from "in-comment";\nconst s = `import y from "in-string"`;';
+    expect(bareImportKeys(source)).toEqual([]);
+  });
+});
+
+describe("importCoverage()", () => {
+  const used = new Map([
+    ["pkg-a", "src/a.ts"],
+    ["@scope/b", "src/b.ts"],
+  ]);
+
+  test("reports nothing when keys match, including `key/` entries", () => {
+    const imports = { "pkg-a": "x", "@scope/b": "x", "@scope/b/": "x" };
+    expect(importCoverage("diff", used, imports)).toEqual([]);
+  });
+
+  test("reports missing keys with the using file", () => {
+    expect(importCoverage("diff", used, { "pkg-a": "x" })).toEqual([
+      'diff: missing import "@scope/b" (used in src/b.ts)',
+    ]);
+  });
+
+  test("reports unused keys", () => {
+    const imports = { "pkg-a": "x", "@scope/b": "x", old: "x", "old/": "x" };
+    expect(importCoverage("diff", used, imports)).toEqual([
+      'diff: unused import "old"',
+      'diff: unused import "old/"',
+    ]);
   });
 });
