@@ -125,8 +125,12 @@ The regular expressions below were removed from `PATTERNS` in `jsr:@graphql-mark
 | `NUMERIC_PREFIX`          | `/^\d{2}-/`               |
 
 ```diff
-- const prefix = PATTERNS.NUMERIC_PREFIX;
+  import { PATTERNS } from "jsr:@graphql-markdown/core/const/patterns";
+
 + const NUMERIC_PREFIX = /^\d{2}-/;
++
+  const group = PATTERNS.GROUP_BY_DIRECTIVE;
+- const prefix = PATTERNS.NUMERIC_PREFIX;
 + const prefix = NUMERIC_PREFIX;
 ```
 
