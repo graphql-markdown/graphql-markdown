@@ -25,7 +25,7 @@ workflows:
     '.github/workflows/linter.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-node@v7.2.0'
-        - 'fallow-rs/fallow@v3.53.0'
+        - 'fallow-rs/fallow@v3.54.0'
         - 'oven-sh/setup-bun@v2.2.0'
     '.github/workflows/mutation.yml':
         - 'actions/cache@v6.1.0'
@@ -106,17 +106,17 @@ dependencies:
         uses:
             - 'actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7'
             - 'actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd'
-    'fallow-rs/fallow@v3.53.0':
-        ref: 'v3.53.0'
-        commit: 'sha1-b4b9ebb937498e1b0505466fb99ddb388750915b'
+    'fallow-rs/fallow@v3.54.0':
+        ref: 'v3.54.0'
+        commit: 'sha1-f682a1c0fcd9f1d30638998cbadbc3ab33d439e0'
         owner_id: 269229952
         repo_id: 1184090452
         uses:
             - 'actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9'
-            - 'github/codeql-action@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea'
-    'github/codeql-action@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea':
-        ref: 'v4.39.4'
-        commit: 'sha1-1bd86f2fdb4b86187fa4059f16f31a3202acc9ea'
+            - 'github/codeql-action@915412ff23e8b7659517e607487dbeae018f2934'
+    'github/codeql-action@915412ff23e8b7659517e607487dbeae018f2934':
+        ref: 'v4.39.5'
+        commit: 'sha1-915412ff23e8b7659517e607487dbeae018f2934'
         owner_id: 9919
         repo_id: 259445878
     'github/codeql-action@v4.39.5':
