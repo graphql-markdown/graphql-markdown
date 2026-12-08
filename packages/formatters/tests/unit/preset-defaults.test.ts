@@ -46,6 +46,7 @@ const BASE_KEYS = [
 ];
 
 const TITLE = ["formatMDXTitle"];
+const TRANSFORM = ["transformRenderedPage"];
 
 const defaultsTable = defaults as unknown as FnTable;
 const hugoTable = hugo as unknown as FnTable;
@@ -66,7 +67,7 @@ const cases: Record<string, PresetCase> = {
       "formatMDXLink",
       "formatMDXPermalink",
     ],
-    optionalKeys: TITLE,
+    optionalKeys: [...TITLE, ...TRANSFORM],
   },
   docsify: {
     preset: docsify,
@@ -156,7 +157,7 @@ const cases: Record<string, PresetCase> = {
       "formatMDXFrontmatter",
       "formatMDXLink",
     ],
-    optionalKeys: TITLE,
+    optionalKeys: [...TITLE, ...TRANSFORM],
   },
   mdx: {
     preset: mdx,
@@ -168,6 +169,7 @@ const cases: Record<string, PresetCase> = {
       "formatMDXSpecifiedByLink",
     ],
     overrides: ["formatMDXAdmonition", "formatMDXDetails", "formatMDXLink"],
+    optionalKeys: TRANSFORM,
   },
   mkdocs: {
     preset: mkdocs,
@@ -181,6 +183,7 @@ const cases: Record<string, PresetCase> = {
       "formatMDXNameEntity",
       "formatMDXSpecifiedByLink",
     ],
+    optionalKeys: TRANSFORM,
   },
   starlight: {
     preset: starlight,
@@ -224,7 +227,7 @@ const cases: Record<string, PresetCase> = {
       "formatMDXFrontmatter",
       "formatMDXLink",
     ],
-    optionalKeys: TITLE,
+    optionalKeys: [...TITLE, ...TRANSFORM],
   },
   zola: {
     preset: zola,
@@ -321,6 +324,19 @@ describe("preset shared defaults", () => {
       expect(classified.sort()).toEqual([...BASE_KEYS].sort());
     },
   );
+});
+
+describe("createMDXFormatter page transform", () => {
+  test.each(
+    Object.entries(cases).filter(([, c]) => {
+      return c.optionalKeys?.includes(TRANSFORM[0]);
+    }),
+  )("%s factory keeps the preset transformRenderedPage", (_name, c) => {
+    expect(c.preset.transformRenderedPage).toBeTypeOf("function");
+    expect(
+      (c.preset.createMDXFormatter() as Formatter).transformRenderedPage,
+    ).toBe(c.preset.transformRenderedPage);
+  });
 });
 
 describe("createMDXFormatter keys", () => {

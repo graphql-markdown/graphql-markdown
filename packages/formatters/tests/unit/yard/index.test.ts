@@ -342,6 +342,7 @@ describe("createMDXFormatter", () => {
       formatMDXPermalink,
       formatMDXSpecifiedByLink,
       formatMDXTitle,
+      transformRenderedPage,
     });
   });
 });
