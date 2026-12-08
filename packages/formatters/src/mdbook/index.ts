@@ -177,6 +177,7 @@ export const createMDXFormatter = (_meta?: Maybe<MetaInfo>): Formatter => {
     formatMDXNameEntity,
     formatMDXPermalink,
     formatMDXSpecifiedByLink,
+    transformRenderedPage,
     formatMDXTitle,
   };
 };

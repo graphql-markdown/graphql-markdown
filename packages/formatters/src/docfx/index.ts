@@ -177,26 +177,6 @@ export {
 } from "../defaults.ts";
 
 /**
- * Creates a DocFX formatter.
- * @param _meta - Unused metadata parameter
- * @returns A complete {@link Formatter} implementation for DocFX output
- */
-export const createMDXFormatter = (_meta?: Maybe<MetaInfo>): Formatter => {
-  return {
-    formatMDXBadge,
-    formatMDXAdmonition,
-    formatMDXBullet,
-    formatMDXDetails,
-    formatMDXFrontmatter,
-    formatMDXLink,
-    formatMDXNameEntity,
-    formatMDXPermalink,
-    formatMDXSpecifiedByLink,
-    formatMDXTitle,
-  };
-};
-
-/**
  * The file extension used for MDX files in DocFX output.
  */
 export const mdxExtension = ".md" as const;
@@ -524,6 +504,27 @@ export const transformRenderedPage: TransformRenderedPageHook = (
     baseURL,
     knownDocPaths,
   );
+};
+
+/**
+ * Creates a DocFX formatter.
+ * @param _meta - Unused metadata parameter
+ * @returns A complete {@link Formatter} implementation for DocFX output
+ */
+export const createMDXFormatter = (_meta?: Maybe<MetaInfo>): Formatter => {
+  return {
+    formatMDXBadge,
+    formatMDXAdmonition,
+    formatMDXBullet,
+    formatMDXDetails,
+    formatMDXFrontmatter,
+    formatMDXLink,
+    formatMDXNameEntity,
+    formatMDXPermalink,
+    formatMDXSpecifiedByLink,
+    transformRenderedPage,
+    formatMDXTitle,
+  };
 };
 
 /**
