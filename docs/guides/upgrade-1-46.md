@@ -14,7 +14,7 @@ keywords:
 
 # Upgrade to 1.46
 
-GraphQL-Markdown 1.46 changes when generation runs for projects that set `diffMethod`, moves the default `tmpDir`, and removes a few exports and hooks. Most projects need no change. Check your `diffMethod` and CI cache settings, any custom formatter that re-exports a preset hook, and any code that imports `PATTERNS` from the JSR package.
+GraphQL-Markdown 1.46 changes when generation runs for projects that set `diffMethod`, moves the default `tmpDir`, and removes a few exports and hooks. Most projects need no change. Check this guide if you use `diffMethod`, set `groupByDirective` as a string in a configuration file, link to `mailto:` or other non-web URLs in schema descriptions, re-export a formatter preset's hook, or import `PATTERNS` from the JSR package.
 
 ## Regenerate with `--force` after a settings change
 
@@ -24,18 +24,19 @@ With [`diffMethod`](/docs/reference/settings#diffmethod) set to `SCHEMA-DIFF` or
 No changes detected in schema "./schema.graphql": documentation not regenerated. Use --force to regenerate.
 ```
 
-The comparison only looks at the schema. After a change to a setting that affects the output, such as `formatter`, `hierarchy` or `groupByDirective`, the schema is unchanged and nothing is regenerated. Run the generation once with [`--force`](/docs/reference/settings#force):
+The comparison only looks at the schema. After a change to a setting that affects the output, such as `formatter`, `hierarchy` or `groupByDirective`, the schema is unchanged and nothing is regenerated. Run the generation once with [`--force`](/docs/reference/settings#force), which empties the output folder and regenerates it:
 
-```diff
-- npx docusaurus graphql-to-doc
-+ npx docusaurus graphql-to-doc --force
+```shell
+npx docusaurus graphql-to-doc --force
 ```
+
+Keep your usual command as it is: with `--force` in a script, `diffMethod` never skips anything.
 
 Generation always runs with `diffMethod: "FORCE"` or `"NONE"` (the default), with `--force`, and with a custom [`outputAdapter`](/docs/customize/output-adapter). It also runs when the output folder is empty or missing, or when no schema reference was saved yet.
 
-The saved reference now includes the applied directives, so the reference saved by an earlier release no longer matches. The first run after upgrading regenerates the documentation, then saves a new reference.
+The saved reference now includes applied directives. With `SCHEMA-HASH`, or with the default `tmpDir` (which moved, see below), the first run after upgrading regenerates the documentation. With `SCHEMA-DIFF` and your own `tmpDir`, an unchanged schema can still be skipped, and the pages keep the output of the previous release. Run once with `--force` after upgrading, and after any future GraphQL-Markdown upgrade, so the pages pick up the changes of the new release.
 
-## Update CI caches for the new `tmpDir` default
+## The default `tmpDir` moved
 
 The schema reference used by `diffMethod` is saved in [`tmpDir`](/docs/reference/settings#tmpdir). The default moved from the shared OS temp folder (`/tmp/@graphql-markdown/docusaurus` on Linux) to a per-user cache folder, with one subfolder per output folder:
 
@@ -45,7 +46,9 @@ The schema reference used by `diffMethod` is saved in [`tmpDir`](/docs/reference
 | macOS   | `~/Library/Caches/graphql-markdown/diff/<id>`                                           |
 | Windows | `%LOCALAPPDATA%\graphql-markdown\diff\<id>`                                             |
 
-`<id>` is the first 16 characters of the SHA-256 hash of the resolved output folder, so it is stable from one run to the next. Because the location changed, a CI job that cached the old path finds no reference, and generation runs on every build. The simplest fix is to set `tmpDir` to a folder in the workspace and cache that folder:
+`<id>` is the first 16 characters of the SHA-256 hash of the resolved output folder, so it is stable from one run to the next.
+
+A CI cache of the old path is now empty. Earlier releases never skipped generation, so this changes nothing until you rely on `diffMethod` in CI. To skip unchanged schemas there, cache both the reference folder and the generated pages: an empty output folder always regenerates. The simplest setup is to set `tmpDir` to a folder in the workspace:
 
 ```diff title=".graphqlrc.js"
  module.exports = {
@@ -63,17 +66,19 @@ The schema reference used by `diffMethod` is saved in [`tmpDir`](/docs/reference
        - uses: actions/cache@v4
          with:
 -          path: /tmp/@graphql-markdown/docusaurus
-+          path: .cache/graphql-markdown
++          path: |
++            .cache/graphql-markdown
++            docs/api
            key: graphql-markdown-${{ hashFiles('schema.graphql') }}
 ```
 
-The default folder is checked before use: it must be a real folder, owned by the current user, and not writable by others. If the check fails, a warning is logged and the schema is treated as changed. A folder you set with `tmpDir` is used as is, without this check.
+The default folder is checked before use: it must be a real folder, owned by the current user, and not writable by others. If the check fails, a warning is logged and the schema is treated as changed. A folder of yours that others can write to is first restricted to your user, and its saved reference is cleared. A folder you set with `tmpDir` is used as is, without these checks.
 
 ## `groupByDirective` strings in configuration files
 
 This only affects projects that set [`groupByDirective`](/docs/reference/settings#groupbydirective) as a string, such as `"@doc(category|=Common)"`, in a configuration file or in framework options. The object form, and the string on the command line, work as before.
 
-Earlier releases ignored that string, so the documentation was generated without groups. 1.46 applies it: pages move into one folder per category, so their URLs change. Check the links that point to these pages, or remove the setting to keep the previous layout.
+Earlier releases ignored that string, so the documentation was generated without groups. 1.46 applies it: pages move into one folder per category, so their URLs change. The pages at the old location are not deleted: run once with [`--force`](/docs/reference/settings#force) to empty the output folder and regenerate it (see [changing grouping on an existing output](/docs/guides/group-by-directive#changing-grouping-on-an-existing-output)). Check the links that point to these pages, or remove the setting to keep the previous layout.
 
 A string that does not match the `@directive(field|=fallback)` format now stops generation with an error:
 
@@ -85,7 +90,7 @@ See [documentation categories](/docs/guides/group-by-directive) for the format.
 
 ## Links in descriptions
 
-In schema descriptions, only `http` and `https` URLs and relative paths become links. A link with any other scheme, such as `mailto:`, `javascript:` or `data:`, is rendered as plain text. Update the description if you need a working link, for example by using an `https` URL.
+In schema descriptions, only `http` and `https` URLs and links without a scheme (relative or absolute paths, `#anchors`) become links. A link with any other scheme, such as `mailto:`, `javascript:` or `data:`, is rendered as plain text. Update the description if you need a working link, for example by using an `https` URL.
 
 ```diff title="schema.graphql"
  """
@@ -107,9 +112,9 @@ A custom formatter that re-exports one of these hooks by name must export `trans
 
 `transformRenderedPage(content, context)` receives the page content and a context with `filePath`, `outputDir`, `baseURL`, and optionally `linkRoot` and `knownDocPaths`. It returns the final content of the page. It runs on each type and operation page after prettifying and before the page is written, so no hook has to read the page back from disk. See [page transform](/docs/reference/hooks#page-transform) for the full signature, and [extending a preset](/docs/reference/formatter#extending-a-preset) for how to override preset exports.
 
-## Removed TypeScript exports
+## API changes
 
-The regular expressions below were removed from `PATTERNS` in `@graphql-markdown/core/const/patterns`, which is exported on JSR only. If you import one of them, define the regular expression in your own code:
+The regular expressions below were removed from `PATTERNS` in `jsr:@graphql-markdown/core/const/patterns`, which is exported on JSR only. If you use one of them, keep the import for the keys that remain and define the removed ones in your own code:
 
 | Removed key               | Old regular expression    |
 | ------------------------- | ------------------------- |
@@ -120,6 +125,13 @@ The regular expressions below were removed from `PATTERNS` in `@graphql-markdown
 | `NUMERIC_PREFIX`          | `/^\d{2}-/`               |
 
 ```diff
-- import { PATTERNS } from "@graphql-markdown/core/const/patterns";
+  import { PATTERNS } from "jsr:@graphql-markdown/core/const/patterns";
+
 + const NUMERIC_PREFIX = /^\d{2}-/;
++
+  const group = PATTERNS.GROUP_BY_DIRECTIVE;
+- const prefix = PATTERNS.NUMERIC_PREFIX;
++ const prefix = NUMERIC_PREFIX;
 ```
+
+If you call `checkSchemaChanges` from `@graphql-markdown/diff` yourself, it no longer saves the reference when none exists: it reports a change. Call `updateSchemaReference` after a successful generation to save it.
