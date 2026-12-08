@@ -11,9 +11,7 @@
   "imports": {
     "@graphql-markdown/graphql": "jsr:@graphql-markdown/graphql@^1.4.2",
     "@graphql-markdown/types": "jsr:@graphql-markdown/types@^1.19.1",
-    "@graphql-markdown/utils": "jsr:@graphql-markdown/utils@^1.14.6",
-    "graphql": "npm:graphql@^17.0.0",
-    "graphql/": "npm:/graphql@^17.0.0/"
+    "@graphql-markdown/utils": "jsr:@graphql-markdown/utils@^1.14.6"
   },
   "publish": {
     "include": ["src", "README.md", "LICENSE*"],
