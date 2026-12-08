@@ -280,27 +280,98 @@ const hasFenceCloser = (
 const INLINE_LINK_DESTINATION = /\](?=\s*\(\s*<?([^\s)]*))/g;
 const LINK_REFERENCE_DEFINITION = /\](?=\s*:\s*<?(\S*))/g;
 const HTTP_URL = /^https?:\/\//i;
-const OBFUSCATION_CHARS = /[&\\]/;
+// Characters browsers strip or reject inside a URL scheme: C0 controls and
+// space (up to 0x20), DEL and C1 controls (0x7F to 0x9F).
+const LAST_C0_OR_SPACE_CODE = 0x20;
+const FIRST_DEL_OR_C1_CODE = 0x7f;
+const LAST_C1_CODE = 0x9f;
+const MAX_CODE_POINT = 0x10_ff_ff;
+const SCHEME_SEPARATOR = /[/?#]/;
+const BACKSLASH_ESCAPE = /\\([!-/:-@[-`{-~])/g;
+const NUMERIC_CHAR_REFERENCE = /&#(?:x([0-9a-f]+)|(\d+));?/gi;
+const NAMED_CHAR_REFERENCE = /&(colon|tab|newline|amp);/gi;
+const DECIMAL_RADIX = 10;
+const HEXADECIMAL_RADIX = 16;
+// Code point standing for references that cannot be decoded; a control
+// character, so the destination is rejected.
+const INVALID_CODE_POINT_REPLACEMENT = "\u0000";
+// Named character references decoded when checking a destination: the ones
+// able to hide or break a scheme (`:`, tab, newline) and `&` itself. Other
+// named references cannot produce scheme characters, so they are left as is.
+const NAMED_CHAR_REFERENCES: Record<string, string> = {
+  colon: ":",
+  tab: "\t",
+  newline: "\n",
+  amp: "&",
+};
+
+const hasSchemeBreakingChar = (text: string): boolean => {
+  return [...text].some((char) => {
+    const code = char.codePointAt(0) ?? 0;
+    return (
+      code <= LAST_C0_OR_SPACE_CODE ||
+      (code >= FIRST_DEL_OR_C1_CODE && code <= LAST_C1_CODE)
+    );
+  });
+};
+
+const decodeCodePoint = (digits: string, radix: number): string => {
+  const codePoint = Number.parseInt(digits, radix);
+  return codePoint > 0 && codePoint <= MAX_CODE_POINT
+    ? String.fromCodePoint(codePoint)
+    : INVALID_CODE_POINT_REPLACEMENT;
+};
+
+/**
+ * Decodes, once, the HTML character references and Markdown backslash escapes
+ * of a link destination, as a renderer does before the browser sees the URL.
+ * Handles numeric (decimal and hexadecimal) references and the named ones in
+ * {@link NAMED_CHAR_REFERENCES}.
+ */
+const decodeLinkDestination = (destination: string): string => {
+  return destination
+    .replaceAll(
+      NUMERIC_CHAR_REFERENCE,
+      (_match: string, hex?: string, decimal?: string) => {
+        return hex === undefined
+          ? decodeCodePoint(decimal ?? "", DECIMAL_RADIX)
+          : decodeCodePoint(hex, HEXADECIMAL_RADIX);
+      },
+    )
+    .replaceAll(NAMED_CHAR_REFERENCE, (_match: string, name: string) => {
+      return NAMED_CHAR_REFERENCES[name.toLowerCase()];
+    })
+    .replaceAll(BACKSLASH_ESCAPE, "$1");
+};
+
+const hasScheme = (url: string): boolean => {
+  const colon = url.indexOf(":");
+  if (colon === -1) {
+    return false;
+  }
+  const separator = url.search(SCHEME_SEPARATOR);
+  return separator === -1 || separator > colon;
+};
 
 /**
  * Tells whether a link destination can be kept as a link: `http(s)` URLs, or
  * destinations without a scheme (relative paths, `/abs`, `#anchor`, `?q`).
- * Destinations with `&` or `\` are rejected unless `http(s)`, since entities
- * and escapes can hide a scheme (`jav&#x61;script:`, `javascript\:`).
+ *
+ * The destination is decoded first (see {@link decodeLinkDestination}), so
+ * `&` in a query string is fine but entities and escapes hiding a scheme
+ * (`javascript&#58;`, `&#106;avascript:`, `javascript\:`) are not. Control
+ * characters, whitespace and leftover backslashes are rejected as browsers
+ * ignore them inside schemes (`java\script:`, `java&Tab;script:`).
  */
 const isSafeLinkDestination = (destination: string): boolean => {
   if (HTTP_URL.test(destination)) {
     return true;
   }
-  if (OBFUSCATION_CHARS.test(destination)) {
+  const decoded = decodeLinkDestination(destination);
+  if (hasSchemeBreakingChar(decoded) || decoded.includes("\\")) {
     return false;
   }
-  const colon = destination.indexOf(":");
-  if (colon === -1) {
-    return true;
-  }
-  const separator = destination.search(/[/?#]/);
-  return separator !== -1 && separator < colon;
+  return HTTP_URL.test(decoded) || !hasScheme(decoded);
 };
 
 /** Escapes each unescaped `]` matched by `pattern` whose destination is unsafe. */
@@ -321,7 +392,10 @@ const neutralizeDestinations = (text: string, pattern: RegExp): string => {
  * so that Markdown renders them as literal text instead of a link.
  *
  * Runs on the whole text, code included: over-escaping inside code is
- * acceptable, consistent with the policy of {@link escapeMDX}.
+ * acceptable, consistent with the policy of {@link escapeMDX}. Telling code
+ * apart here would need the exact fence and span rules of every renderer
+ * (MDX closes indented fences and list items early), and a mismatch would
+ * leave an unsafe link live.
  */
 const neutralizeUnsafeLinks = (text: string): string => {
   return neutralizeDestinations(
@@ -556,7 +630,6 @@ export const kebabCase = (str: Maybe<string>): string => {
  *
  * @see kebabCase
  */
-/** @alias */
 export const slugify: typeof kebabCase = kebabCase;
 
 /**

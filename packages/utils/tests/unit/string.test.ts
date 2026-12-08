@@ -200,6 +200,38 @@ describe("string", () => {
       expect(escapeMDX(value)).toBe(value);
     });
 
+    test.each([
+      "[x](/search?q=1&page=2)",
+      "[x](/search?q=1&amp;page=2)",
+      "[x](/a?u=http://b.c&v=1)",
+    ])("keeps scheme-less link with query %j", (value) => {
+      expect(escapeMDX(value)).toBe(value);
+    });
+
+    test.each([
+      "[x](javascript&#58;alert(1))",
+      "[x](javascript&colon;alert(1))",
+      "[x](javascript&#x3a;alert(1))",
+      "[x](&#106;avascript:alert(1))",
+      "[x](java&Tab;script:alert(1))",
+      "[x](java&NewLine;script:alert(1))",
+      "[x](java\\script:alert(1))",
+    ])("keeps unsafe obfuscated link as text %j", (value) => {
+      expect(escapeMDX(value)).toContain("[x\\](");
+    });
+
+    // Code is not told apart from text: MDX closes some fences earlier than
+    // CommonMark (indented closer, list item), so a link that only looks like
+    // code to a simpler parser must still be neutralized.
+    test.each([
+      "x\n```\n    ```\n[a](javascript:x)\n```",
+      "- x\n  ```\n[a](javascript:x)\n```",
+      "```\n[a](javascript:x)",
+      "`x\n[a](javascript:x)",
+    ])("neutralizes an unsafe link that looks like code %j", (value) => {
+      expect(escapeMDX(value)).toContain(String.raw`[a\](javascript:x)`);
+    });
+
     test("keeps a safe definition in a blockquote", () => {
       expect(escapeMDX("> [a]: https://x")).toBe("&#x003E; [a]: https://x");
     });
