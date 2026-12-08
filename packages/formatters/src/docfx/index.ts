@@ -13,7 +13,6 @@ import { dirname, join, basename, relative } from "node:path";
 import type {
   AdmonitionType,
   Badge,
-  Formatter,
   FrontMatterOptions,
   Maybe,
   OutputAdapter,
@@ -39,6 +38,7 @@ import {
   formatMDXSpecifiedByLink,
 } from "../defaults.ts";
 import { readOptionalOutput, writeOutput } from "../output.ts";
+import type { RewritingFormatter } from "../output.ts";
 
 /** Maps graphql-markdown admonition types to DocFX alert types. */
 const ALERT_TYPE_MAP: Record<string, string> = {
@@ -509,9 +509,11 @@ export const transformRenderedPage: TransformRenderedPageHook = (
 /**
  * Creates a DocFX formatter.
  * @param _meta - Unused metadata parameter
- * @returns A complete {@link Formatter} implementation for DocFX output
+ * @returns A complete {@link RewritingFormatter} implementation for DocFX output
  */
-export const createMDXFormatter = (_meta?: Maybe<MetaInfo>): Formatter => {
+export const createMDXFormatter = (
+  _meta?: Maybe<MetaInfo>,
+): RewritingFormatter => {
   return {
     formatMDXBadge,
     formatMDXAdmonition,

@@ -12,7 +12,6 @@
 import type {
   AdmonitionType,
   CollapsibleOption,
-  Formatter,
   Maybe,
   MDXString,
   MetaInfo,
@@ -33,6 +32,7 @@ import {
   formatMDXSpecifiedByLink,
 } from "../defaults.ts";
 import { createInternalLinksRewriter } from "../output.ts";
+import type { RewritingFormatter } from "../output.ts";
 
 /** Generic MDX pages use the `.mdx` extension. */
 export const mdxExtension = ".mdx";
@@ -119,9 +119,11 @@ export const transformRenderedPage: TransformRenderedPageHook = (
 /**
  * Creates a generic MDX formatter.
  * @param _meta - Unused metadata parameter
- * @returns A complete {@link Formatter} implementation for generic MDX output
+ * @returns A complete {@link RewritingFormatter} implementation for generic MDX output
  */
-export const createMDXFormatter = (_meta?: Maybe<MetaInfo>): Formatter => {
+export const createMDXFormatter = (
+  _meta?: Maybe<MetaInfo>,
+): RewritingFormatter => {
   return {
     formatMDXBadge,
     formatMDXAdmonition,

@@ -11,7 +11,6 @@ import type {
   AdmonitionType,
   Badge,
   CollapsibleOption,
-  Formatter,
   FrontMatterOptions,
   Maybe,
   MDXString,
@@ -28,6 +27,7 @@ import {
 } from "../defaults.ts";
 import { escapeMarkdownURL } from "../escape.ts";
 import { createInternalLinksRewriter } from "../output.ts";
+import type { RewritingFormatter } from "../output.ts";
 
 export const __default: {
   formatMDXBullet: typeof formatMDXBullet;
@@ -155,9 +155,11 @@ export { formatMDXBullet, formatMDXPermalink } from "../defaults.ts";
 /**
  * Creates an MkDocs Material formatter.
  * @param _meta - Unused metadata parameter
- * @returns A complete {@link Formatter} implementation for MkDocs Material output
+ * @returns A complete {@link RewritingFormatter} implementation for MkDocs Material output
  */
-export const createMDXFormatter = (_meta?: Maybe<MetaInfo>): Formatter => {
+export const createMDXFormatter = (
+  _meta?: Maybe<MetaInfo>,
+): RewritingFormatter => {
   return {
     formatMDXBadge,
     formatMDXAdmonition,
