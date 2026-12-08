@@ -69,27 +69,19 @@ The schema reference used by `diffMethod` is saved in [`tmpDir`](/docs/reference
 
 The default folder is checked before use: it must be a real folder, owned by the current user, and not writable by others. If the check fails, a warning is logged and the schema is treated as changed. A folder you set with `tmpDir` is used as is, without this check.
 
-## Fix invalid `groupByDirective` strings
+## `groupByDirective` strings in configuration files
 
-The object form of [`groupByDirective`](/docs/reference/settings#groupbydirective) works as before, so a configuration that uses it needs no change:
+This only affects projects that set [`groupByDirective`](/docs/reference/settings#groupbydirective) as a string, such as `"@doc(category|=Common)"`, in a configuration file or in framework options. The object form, and the string on the command line, work as before.
 
-```js title=".graphqlrc.js"
-groupByDirective: { directive: "doc", field: "category", fallback: "Common" },
-```
+Earlier releases ignored that string, so the documentation was generated without groups. 1.46 applies it: pages move into one folder per category, so their URLs change. Check the links that point to these pages, or remove the setting to keep the previous layout.
 
-The string form, `@directive(field|=fallback)`, was only read from the command line. Configuration files and framework options ignored it. It is now accepted there too, as an alternative to the object form:
-
-```js title=".graphqlrc.js"
-groupByDirective: "@doc(category|=Common)",
-```
-
-Because the string is now read from configuration files, a string that does not match the format stops generation with an error. Earlier releases ignored it, so the documentation was generated without groups:
+A string that does not match the `@directive(field|=fallback)` format now stops generation with an error:
 
 ```text
 Error: Invalid "doc(category)"
 ```
 
-The directive needs its leading `@`. See [documentation categories](/docs/guides/group-by-directive) for the format.
+See [documentation categories](/docs/guides/group-by-directive) for the format.
 
 ## Links in descriptions
 
