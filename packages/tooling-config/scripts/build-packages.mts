@@ -10,18 +10,53 @@ type PackageMeta = {
   private?: boolean;
   dependencies?: Record<string, string>;
   peerDependencies?: Record<string, string>;
+  peerDependenciesMeta?: Record<string, { optional?: boolean }>;
 };
 
-const getWorkspaceBuildNeeds = (packageMeta: PackageMeta = {}): string[] => {
+const isWorkspaceName = (dependencyName: string): boolean => {
+  return dependencyName.startsWith(ORG_NAME);
+};
+
+const getAllWorkspaceNeeds = (packageMeta: PackageMeta = {}): string[] => {
   return Object.keys({
     ...packageMeta.dependencies,
     ...packageMeta.peerDependencies,
-  }).filter((dependencyName) => {
-    return dependencyName.startsWith(ORG_NAME);
-  });
+  }).filter(isWorkspaceName);
 };
 
 type PackagesMap = ReturnType<typeof getWorkspacePackagesMap>;
+
+// Whether `from` depends on `target`, directly or transitively.
+const dependsOn = (
+  packagesMap: PackagesMap,
+  from: string,
+  target: string,
+  seen = new Set<string>(),
+): boolean => {
+  if (seen.has(from)) {
+    return false;
+  }
+  seen.add(from);
+  return getAllWorkspaceNeeds(packagesMap[from]).some((name) => {
+    return name === target || dependsOn(packagesMap, name, target, seen);
+  });
+};
+
+// The workspace packages to build before `packageName`. An optional peer that
+// depends back on the package is left out: it is not needed for the build,
+// and keeping it would be a cycle (formatters declares core as an optional
+// peer, while core reaches formatters through printer-legacy).
+const getWorkspaceBuildNeeds = (
+  packagesMap: PackagesMap,
+  packageName: string,
+): string[] => {
+  const packageMeta = packagesMap[packageName] ?? {};
+  return getAllWorkspaceNeeds(packageMeta).filter((name) => {
+    const isOptionalPeer =
+      packageMeta.peerDependenciesMeta?.[name]?.optional === true;
+    return !isOptionalPeer || !dependsOn(packagesMap, name, packageName);
+  });
+};
 
 // Full package names of the given short-name roots, or every workspace package
 // when no roots are given. Throws on a name that is not a workspace package.
@@ -65,9 +100,11 @@ const getBuildDependency = (roots?: readonly string[]): string[] => {
       );
     }
 
-    const packageMeta = packagesMap[packageName];
     visiting.add(packageName);
-    for (const dependencyName of getWorkspaceBuildNeeds(packageMeta)) {
+    for (const dependencyName of getWorkspaceBuildNeeds(
+      packagesMap,
+      packageName,
+    )) {
       visit(dependencyName);
     }
     visiting.delete(packageName);

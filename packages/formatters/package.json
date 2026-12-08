@@ -270,6 +270,14 @@
     "@graphql-markdown/types": "workspace:^",
     "@graphql-markdown/utils": "workspace:^"
   },
+  "peerDependencies": {
+    "@graphql-markdown/core": "workspace:^"
+  },
+  "peerDependenciesMeta": {
+    "@graphql-markdown/core": {
+      "optional": true
+    }
+  },
   "devDependencies": {
     "@graphql-markdown/tooling-config": "workspace:^"
   },

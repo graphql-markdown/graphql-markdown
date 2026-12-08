@@ -11,6 +11,7 @@ type PackageMeta = {
   private?: boolean;
   dependencies?: Record<string, string>;
   peerDependencies?: Record<string, string>;
+  peerDependenciesMeta?: Record<string, { optional?: boolean }>;
 };
 
 type PackagesMap = Record<string, PackageMeta>;
@@ -52,6 +53,7 @@ const getWorkspacePackagesMap = (): PackagesMap => {
       private: isPrivate,
       dependencies,
       peerDependencies,
+      peerDependenciesMeta,
     } = packageJson;
 
     Object.assign(map, {
@@ -60,6 +62,7 @@ const getWorkspacePackagesMap = (): PackagesMap => {
         private: isPrivate,
         dependencies,
         peerDependencies,
+        peerDependenciesMeta,
       },
     });
   });
