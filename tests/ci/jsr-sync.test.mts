@@ -198,6 +198,27 @@ describe("bareImportKeys()", () => {
       '// import x from "in-comment";\nconst s = `import y from "in-string"`;';
     expect(bareImportKeys(source)).toEqual([]);
   });
+
+  test("ignores JSDoc examples after a regex that contains a backtick", () => {
+    const source = [
+      "const ESCAPE = /\\\\([!-/:-@[-`{-~])/g;",
+      "/**",
+      " * ```ts",
+      ' * import { x } from "in-jsdoc";',
+      " * ```",
+      " */",
+      'export { y } from "pkg-y";',
+    ].join("\n");
+    expect(bareImportKeys(source)).toEqual(["pkg-y"]);
+  });
+
+  test("collects require-style imports and import types", () => {
+    const source = [
+      'import fs = require("pkg-r");',
+      'type T = import("@scope/t/sub").T;',
+    ].join("\n");
+    expect(bareImportKeys(source).sort()).toEqual(["@scope/t", "pkg-r"]);
+  });
 });
 
 describe("importCoverage()", () => {
