@@ -51,13 +51,21 @@ export const parseConfigFormat = (value: string): ConfigFormat => {
 };
 
 /**
+ * Shape of the deprecated `config` option, read without the `@deprecated`
+ * `CliOptions.config` declaration: this helper is the one place that has to read it.
+ */
+interface DeprecatedConfigFlag {
+  config?: boolean;
+}
+
+/**
  * Reads the deprecated `config` option in one place.
  *
  * @param cliOptions - Options parsed from the command line.
  * @returns `true` when the deprecated `--config` flag is set.
  */
 export const usesConfigFlag = (cliOptions?: CliOptions): boolean => {
-  return cliOptions?.config === true;
+  return (cliOptions as DeprecatedConfigFlag | undefined)?.config === true;
 };
 
 /**
