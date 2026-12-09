@@ -44,6 +44,14 @@ describe("maskUrlsInText", () => {
     expect(masked).toMatch(/; - ECONNREFUSED$/);
   });
 
+  test("masks a URL that follows a `://` without a scheme", () => {
+    const masked = maskUrlsInText("in: 1://https://u:p@h.test/?t=SECRET end");
+    expect(masked).not.toMatch(/u:p|SECRET/);
+    expect(masked).toMatch(
+      /^in: 1:\/\/https:\/\/\*\*\*:\*\*\*@h\.test\/\?t=\*\*\* end$/,
+    );
+  });
+
   test("handles long runs without a URL in linear time", () => {
     const text = `${"a".repeat(100_000)}:/ ${" ://".repeat(10_000)}`;
     expect(maskUrlsInText(text)).toBe(text);

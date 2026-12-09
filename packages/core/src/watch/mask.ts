@@ -67,15 +67,22 @@ const urlEnd = (text: string, separator: number): number => {
 export const maskUrlsInText = (text: string): string => {
   let masked = "";
   let copied = 0;
+  // Start of the text a scheme may still extend back into.
+  let floor = 0;
   let separator = text.indexOf(SCHEME_SEPARATOR);
   while (separator !== -1) {
-    const start = schemeStart(text, separator, copied);
+    const start = schemeStart(text, separator, floor);
     const end = urlEnd(text, separator);
-    if (start < separator && end > separator + SCHEME_SEPARATOR.length) {
+    const bodyStart = separator + SCHEME_SEPARATOR.length;
+    if (start < separator && end > bodyStart) {
       masked += text.slice(copied, start) + maskPointer(text.slice(start, end));
       copied = end;
+      floor = end;
+    } else {
+      // Not a URL: a later `://` inside this span may still start one.
+      floor = bodyStart;
     }
-    separator = text.indexOf(SCHEME_SEPARATOR, end);
+    separator = text.indexOf(SCHEME_SEPARATOR, floor);
   }
   return masked + text.slice(copied);
 };
