@@ -96,6 +96,8 @@ How the names are built:
 - If two headers end up with the same name, the second gets `_2`, such as `GQLMD_HEADER_X_API_KEY_2`.
 - A value that is already an environment variable, such as `${API_TOKEN}`, is kept.
 
+The same applies to a schema URL: credentials (`https://user:password@host`) and query parameter values (`?access_token=...`) are replaced by variables such as `GQLMD_URL_USER`, `GQLMD_URL_PASSWORD` or `GQLMD_URL_ACCESS_TOKEN`, and the scaffolder lists the ones to set. The values are never written or printed.
+
 Headers are only imported when the schema comes from a URL. For a new Nuxt site, they go in the loader options of `generate-docs.ts` instead of `.graphqlrc`. For more, see [Schema loading](/docs/guides/schema-loading).
 
 ## From SpectaQL

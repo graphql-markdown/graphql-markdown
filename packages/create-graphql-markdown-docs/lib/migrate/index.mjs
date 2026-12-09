@@ -5,6 +5,7 @@ import { DOCS_URL } from "../helpers.mjs";
 import { readMagidoc } from "./magidoc.mjs";
 import { readSpectaql } from "./spectaql.mjs";
 import { findInvocation } from "./scripts.mjs";
+import { toEnvSchema } from "./url-secrets.mjs";
 
 const hasDep = (packageJson, name) =>
   Boolean(
@@ -108,7 +109,22 @@ export async function readSource(
   if (result.schema.length === 0 && !schemaOverride) {
     throw new Error(schemaHint);
   }
-  return { tool, label, ...result };
+  // Masked even with --schema (which replaces it), so a summary never prints it.
+  const { schema, envVars } = toEnvSchema(result.schema);
+  const warnings = [...(result.warnings ?? [])];
+  if (envVars.length > 0 && !schemaOverride) {
+    warnings.push(
+      `${label} schema URL credentials or query parameters were replaced by environment variables; set ${envVars.join(", ")}.`,
+    );
+  }
+  return {
+    tool,
+    label,
+    ...result,
+    schema,
+    ...(warnings.length > 0 && { warnings }),
+    urlEnvVars: schemaOverride ? [] : envVars,
+  };
 }
 
 /**
