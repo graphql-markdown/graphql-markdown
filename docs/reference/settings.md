@@ -739,7 +739,7 @@ Use `--format <format>` to choose the output format. It requires `--print-config
 | `yaml`    | YAML document                     |
 | `mjs`     | ES module, `export default {...}` |
 
-In `json`, `yaml` and `mjs`, functions (hooks, loaders) appear as `"[Function name]"` strings, and adapters and other class instances print their fields. The output is the resolved options used internally, not a configuration file: don't reuse it as one.
+In `json`, `yaml` and `mjs`, functions (hooks, loaders) appear as `"[Function name]"` strings, and adapters and other class instances print their fields. Every format prints the same data: the resolved options used internally, not a configuration file, so none of them (including `yaml`) can be reused as a GraphQL Config file.
 
 The printed configuration hides secrets in every format: credentials, query values and fragments in URLs, every value under `headers`, and any key that looks like a secret (`token`, `authorization`, `auth`, `bearer`, `apiKey`, `privateKey`, `password`, `passphrase`, `jwt`, …) are replaced by `***`.
 
