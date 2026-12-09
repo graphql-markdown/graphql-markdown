@@ -71,7 +71,7 @@
     "@graphql-markdown/tooling-config": "workspace:^"
   },
   "peerDependencies": {
-    "prettier": "catalog:"
+    "prettier": "^3.0.0"
   },
   "peerDependenciesMeta": {
     "prettier": {
