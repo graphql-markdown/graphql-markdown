@@ -23,6 +23,8 @@ export interface BuildConfigContext {
    * built-in defaults.
    */
   defaults?: Partial<ConfigOptions>;
+  /** Skips the telemetry report, for runs that only print the configuration. */
+  skipTelemetry?: boolean;
 }
 
 export interface TelemetryReport {

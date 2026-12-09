@@ -49,6 +49,12 @@ describe("assertWatchFlags", () => {
     }).toThrow("--watch cannot be used with --config.");
   });
 
+  test("rejects --watch with --print-config", () => {
+    expect(() => {
+      assertWatchFlags({ watch: true, printConfig: true });
+    }).toThrow("--watch cannot be used with --print-config.");
+  });
+
   test("rejects an interval below the minimum", () => {
     expect(() => {
       assertWatchFlags({ watch: true, watchInterval: 19 });

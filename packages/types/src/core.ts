@@ -484,14 +484,26 @@ export interface ConfigPrintTypeOptions {
 }
 
 /**
+ * Output formats of the printed configuration.
+ */
+export type ConfigFormat = "inspect" | "json" | "mjs" | "yaml";
+
+/**
  * Command line interface options.
  * Maps CLI flags to their values.
  */
 export interface CliOptions {
   /** Base URL for documentation */
   base?: string;
-  /** Whether to output configuration */
+  /**
+   * Whether to output configuration
+   * @deprecated Use `printConfig`.
+   */
   config?: boolean;
+  /** Output format of the printed configuration (`inspect`, `json`, `yaml` or `mjs`) */
+  format?: ConfigFormat;
+  /** Whether to print the resolved configuration instead of generating the documentation */
+  printConfig?: boolean;
   /** How to handle deprecated items */
   deprecated?: TypeDeprecatedOption;
   /** Schema diff method to use */

@@ -28,10 +28,10 @@ export const parseWatchInterval = (value: string): number => {
  *
  * @param cliOptions - Options parsed from the command line.
  * @throws When `--watch-interval` or `--watch-clean` is used without `--watch`,
- *   when `--watch` is combined with `--config`, or when the interval is too short.
+ *   when `--watch` is combined with `--print-config` or `--config`, or when the interval is too short.
  */
 export const assertWatchFlags = (cliOptions: CliOptions): void => {
-  const { watch, watchInterval, watchClean, config } = cliOptions;
+  const { watch, watchInterval, watchClean, config, printConfig } = cliOptions;
   if (watch !== true) {
     if (watchInterval !== undefined) {
       throw new Error("--watch-interval requires --watch.");
@@ -40,6 +40,9 @@ export const assertWatchFlags = (cliOptions: CliOptions): void => {
       throw new Error("--watch-clean requires --watch.");
     }
     return;
+  }
+  if (printConfig === true) {
+    throw new Error("--watch cannot be used with --print-config.");
   }
   if (config === true) {
     throw new Error("--watch cannot be used with --config.");

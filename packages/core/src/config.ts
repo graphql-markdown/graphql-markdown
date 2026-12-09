@@ -1120,7 +1120,9 @@ export const buildConfig = async (
     trigger: context?.trigger,
   };
   // fire and forget: async, never throws nor rejects (see reportTelemetry)
-  void reportTelemetry(telemetryReport);
+  if (context?.skipTelemetry !== true) {
+    void reportTelemetry(telemetryReport);
+  }
 
   return {
     baseURL,

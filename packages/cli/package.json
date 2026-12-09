@@ -67,9 +67,11 @@
     "@graphql-markdown/telemetry": "workspace:^",
     "@graphql-markdown/types": "workspace:^",
     "commander": "^15.0.0",
-    "graphql-config": "catalog:"
+    "graphql-config": "catalog:",
+    "yaml": "^2.9.1"
   },
   "devDependencies": {
+    "commander5": "npm:commander@5.1.0",
     "@graphql-markdown/tooling-config": "workspace:^"
   },
   "directories": {

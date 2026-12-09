@@ -16,6 +16,7 @@ import { ConfigNotFoundError, loadConfig } from "graphql-config";
 import type { GraphQLExtensionDeclaration } from "@graphql-markdown/types";
 
 import { getGraphQLMarkdownCli } from ".";
+import { getConfigCommand } from "./config-command";
 import { getTelemetryCommand } from "./telemetry-command";
 
 /**
@@ -74,13 +75,15 @@ const buildProgram = async (): Promise<Command> => {
   const program = new Command();
   program.name("gqlmd").version(getCliVersion());
 
-  for (const project of await getProjects()) {
+  const projects = await getProjects();
+  for (const project of projects) {
     program.addCommand(
       getGraphQLMarkdownCli({ id: project }, undefined, undefined, {
         trigger: "cli",
       }),
     );
   }
+  program.addCommand(getConfigCommand(projects));
   program.addCommand(getTelemetryCommand());
   return program;
 };
