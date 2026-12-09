@@ -15,6 +15,7 @@ import type {
   Maybe,
   MDXString,
   MetaInfo,
+  RenderTypeEntitiesHook,
   TransformRenderedPageHook,
 } from "@graphql-markdown/types";
 import { indentMarkdownLines } from "@graphql-markdown/helpers";
@@ -26,7 +27,10 @@ import {
   formatMDXPermalink,
 } from "../defaults.ts";
 import { escapeMarkdownURL } from "../escape.ts";
-import { createInternalLinksRewriter } from "../output.ts";
+import {
+  createDeprecatedRenderHook,
+  createInternalLinksRewriter,
+} from "../output.ts";
 import type { RewritingFormatter } from "../output.ts";
 
 export const __default: {
@@ -149,6 +153,10 @@ export const transformRenderedPage: TransformRenderedPageHook = (
     knownDocPaths,
   );
 };
+
+/** @deprecated Use {@link transformRenderedPage}. Will be removed in a future version. */
+export const afterRenderTypeEntitiesHook: RenderTypeEntitiesHook =
+  createDeprecatedRenderHook("mkdocs", transformRenderedPage);
 
 export { formatMDXBullet, formatMDXPermalink } from "../defaults.ts";
 

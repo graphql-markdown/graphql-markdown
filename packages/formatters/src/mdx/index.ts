@@ -15,6 +15,7 @@ import type {
   Maybe,
   MDXString,
   MetaInfo,
+  RenderTypeEntitiesHook,
   TransformRenderedPageHook,
   TypeLink,
 } from "@graphql-markdown/types";
@@ -31,7 +32,10 @@ import {
   formatMDXNameEntity,
   formatMDXSpecifiedByLink,
 } from "../defaults.ts";
-import { createInternalLinksRewriter } from "../output.ts";
+import {
+  createDeprecatedRenderHook,
+  createInternalLinksRewriter,
+} from "../output.ts";
 import type { RewritingFormatter } from "../output.ts";
 
 /** Generic MDX pages use the `.mdx` extension. */
@@ -115,6 +119,10 @@ export const transformRenderedPage: TransformRenderedPageHook = (
     knownDocPaths,
   );
 };
+
+/** @deprecated Use {@link transformRenderedPage}. Will be removed in a future version. */
+export const afterRenderTypeEntitiesHook: RenderTypeEntitiesHook =
+  createDeprecatedRenderHook("mdx", transformRenderedPage);
 
 /**
  * Creates a generic MDX formatter.

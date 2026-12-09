@@ -21,6 +21,7 @@ import type {
   MDXString,
   MetaInfo,
   RenderFilesHook,
+  RenderTypeEntitiesHook,
   TransformRenderedPageHook,
   TypeLink,
 } from "@graphql-markdown/types";
@@ -39,7 +40,11 @@ import {
   formatMDXPermalink,
   formatMDXSpecifiedByLink,
 } from "../defaults.ts";
-import { createInternalLinksRewriter, writeOutput } from "../output.ts";
+import {
+  createDeprecatedRenderHook,
+  createInternalLinksRewriter,
+  writeOutput,
+} from "../output.ts";
 import type { RewritingFormatter } from "../output.ts";
 
 /**
@@ -160,6 +165,10 @@ export const transformRenderedPage: TransformRenderedPageHook = (
     knownDocPaths,
   );
 };
+
+/** @deprecated Use {@link transformRenderedPage}. Will be removed in a future version. */
+export const afterRenderTypeEntitiesHook: RenderTypeEntitiesHook =
+  createDeprecatedRenderHook("mdbook", transformRenderedPage);
 
 /**
  * Creates an mdBook formatter.
