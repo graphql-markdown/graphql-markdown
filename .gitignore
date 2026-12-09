@@ -43,5 +43,6 @@ dist
 .sonarlint
 
 # local dev tooling
-.claude/
+.claude/*
+!.claude/skills/
 .mcp.json

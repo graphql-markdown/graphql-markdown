@@ -323,7 +323,7 @@
       "devDependencies": {
         "@codspeed/vitest-plugin": "6.1.1",
         "deno": "2.9.6",
-        "jsr": "0.15.0",
+        "jsr": "0.16.1",
       },
     },
     "packages/types": {
@@ -2334,7 +2334,7 @@
 
     "jsonpointer": ["jsonpointer@5.0.1", "", {}, "sha512-p/nXbhSEcu3pZRdkW1OfJhpsVtW1gd4Wa1fnQc9YLiTfAjn0312eMKimbdIQzuZl9aa9xUGaRlP9T/CJE/ditQ=="],
 
-    "jsr": ["jsr@0.15.0", "", { "dependencies": { "node-stream-zip": "^1.15.0" }, "bin": { "jsr": "dist/bin.js" } }, "sha512-YtD6p+CkwNGuCOG9XZBs4XPpm+FTwHTIYgzjaxwdgDXCqodfpX7aEQ5KDExEPqTTTKcjT0gJ8oj6Gl3FNSTU/g=="],
+    "jsr": ["jsr@0.16.1", "", { "dependencies": { "node-stream-zip": "^1.15.0" }, "bin": { "jsr": "dist/bin.js" } }, "sha512-a2BCF8RTDRmyijQfMIulEuzqNVFvUxKm7MgCijtNMuapV2O5qeI59ifvxH1+iQ6jcsFAkJXsxOlwrnGP11lFVw=="],
 
     "katex": ["katex@0.16.47", "", { "dependencies": { "commander": "^8.3.0" }, "bin": { "katex": "cli.js" } }, "sha512-Eeo8Ys1doU1z+x8AZsPpQu+p/QcZBI5PeOo7QGQdy2x2m0MU/hYagBbGOmXwr5KVbEfVuWv9LpnQWeehogurjg=="],
 
