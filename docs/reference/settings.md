@@ -75,8 +75,8 @@ Every flag below works with `npx docusaurus graphql-to-doc` (Docusaurus plugin) 
 | `--watch-interval <sec>`    | [`--watch-interval`](#--watch-interval)                  | Seconds between polls of a remote schema           |
 | `--watch-clean`             | [`--watch-clean`](#--watch-clean)                        | Empty the output folder on the first run           |
 | `--print-config`            | [`--print-config`](#--print-config)                      | Print resolved config instead of generating        |
-| `--format <format>`         | [`--format`](#--print-config)                            | Output format of `--print-config` or `config show` |
-| `--config`                  | [`--config`](#--config)                                  | Deprecated, use `--print-config`                   |
+| `--format <format>`         | [`--format`](#output-format)                             | Output format of `--print-config` or `config show` |
+| `--config`                  | [`--config`](#--config)                                  | Deprecated: use `--print-config` or `config show`  |
 | `--no-telemetry`            | [`telemetry`](#telemetry)                                | Disable anonymous usage telemetry                  |
 
 The CLI registers `--formatter` only when it has a default formatter package, as `@graphql-markdown/docusaurus` does. The standalone `gqlmd` command doesn't expose it, so set `formatter` in your configuration file instead.
@@ -658,13 +658,13 @@ Empties the output folder before the first run of the watch session, as [`force`
 
 ### `--print-config`
 
-Print the resolved configuration used for generating documentation, instead of generating it. The output is the merged result of the [configuration lifecycle](/docs/reference/configuration#configuration-lifecycle), with the CLI flags applied. No file is written and no telemetry is sent. It cannot be combined with [`--watch`](#--watch).
+Prints the configuration that `graphql-to-doc` would use, then stops: nothing is generated, no file is written and no telemetry is sent. The configuration is the merged result of the [configuration lifecycle](/docs/reference/configuration#configuration-lifecycle), with your CLI flags applied.
+
+Use it to check which settings a Docusaurus plugin instance ends up with. With the standalone CLI, use [`gqlmd config show`](#gqlmd-config-show) instead.
 
 | Setting | CLI flag         | Default |
 | :------ | :--------------- | :------ |
 |         | `--print-config` | `false` |
-
-Example with the Docusaurus plugin:
 
 <Tabs groupId="package-manager" queryString>
 <TabItem value="npm" label="npm" default>
@@ -697,91 +697,53 @@ bunx docusaurus graphql-to-doc --print-config
 </TabItem>
 </Tabs>
 
-Example with the standalone CLI:
+It cannot be combined with [`--watch`](#--watch).
 
-<Tabs groupId="package-manager" queryString>
-<TabItem value="npm" label="npm" default>
+#### Output format
 
-```shell
-npx gqlmd graphql-to-doc --print-config
-```
+`--format <format>` chooses how the configuration is printed. It needs `--print-config` on `graphql-to-doc`, and also works with `gqlmd config show`.
 
-</TabItem>
-<TabItem value="pnpm" label="pnpm">
+| Format    | Output                                  |
+| :-------- | :-------------------------------------- |
+| `inspect` | Node.js inspect output (default)        |
+| `json`    | JSON                                    |
+| `yaml`    | YAML                                    |
+| `mjs`     | JavaScript module, `export default {…}` |
 
-```shell
-pnpm exec gqlmd graphql-to-doc --print-config
-```
+Every format prints the same data: the options GraphQL-Markdown uses internally, such as `schemaLocation` and `outputDir`. It is not a configuration file, so don't load it back as one.
 
-</TabItem>
-<TabItem value="yarn" label="yarn">
+In `json`, `yaml` and `mjs`:
 
-```shell
-yarn gqlmd graphql-to-doc --print-config
-```
+- functions (hooks, loaders) appear as `"[Function name]"`;
+- adapters and other class instances print their fields.
 
-</TabItem>
-<TabItem value="bun" label="bun">
-
-```shell
-bunx gqlmd graphql-to-doc --print-config
-```
-
-</TabItem>
-</Tabs>
-
-Use `--format <format>` to choose the output format. It requires `--print-config` (or `--config`) on `graphql-to-doc`, and is also available on [`gqlmd config show`](#gqlmd-config-show):
-
-| Format    | Output                            |
-| :-------- | :-------------------------------- |
-| `inspect` | Node.js inspect output (default)  |
-| `json`    | JSON object                       |
-| `yaml`    | YAML document                     |
-| `mjs`     | ES module, `export default {...}` |
-
-In `json`, `yaml` and `mjs`, functions (hooks, loaders) appear as `"[Function name]"` strings, and adapters and other class instances print their fields. Every format prints the same data: the resolved options used internally, not a configuration file, so none of them (including `yaml`) can be reused as a GraphQL Config file.
-
-The printed configuration hides secrets in every format: credentials, query values and fragments in URLs, every value under `headers`, and any key that looks like a secret (`token`, `authorization`, `auth`, `bearer`, `apiKey`, `privateKey`, `password`, `passphrase`, `jwt`, …) are replaced by `***`.
-
-```shell
-npx docusaurus graphql-to-doc --print-config --format json
-```
-
-Excerpt of the output:
+For example, `npx docusaurus graphql-to-doc --print-config --format json` prints (excerpt):
 
 ```json
 {
-  "schema": "./schema/swapi.graphql",
-  "rootPath": "./docs",
-  "baseURL": "swapi",
-  "loaders": {
-    "GraphQLFileLoader": "@graphql-tools/graphql-file-loader"
-  }
+  "baseURL": "api",
+  "diffMethod": "NONE",
+  "homepageLocation": "[Symbol graphql-markdown.homepage.builtin]",
+  "id": "default",
+  "linkRoot": "/",
+  "outputDir": "docs/api",
+  "schemaLocation": "./schema.graphql"
 }
 ```
 
-### `--config`
+#### Secrets
 
-:::warning
+The printed configuration hides secrets in every format. These values are replaced by `***`:
 
-`--config` is deprecated. It still works and prints the same output, but logs a warning. It will be removed in a future minor release. Use `--print-config` instead (Docusaurus), or [`gqlmd config show`](#gqlmd-config-show) (standalone).
+- credentials, query values and fragments in URLs;
+- every value under `headers`;
+- any key that looks like a secret: `token`, `authorization`, `auth`, `bearer`, `apiKey`, `privateKey`, `password`, `passphrase`, `jwt`, `key`, and similar names.
 
-:::
-
-```diff
-- npx docusaurus graphql-to-doc --config
-+ npx docusaurus graphql-to-doc --print-config
-```
-
-| Setting | CLI flag   | Default |
-| :------ | :--------- | :------ |
-|         | `--config` | `false` |
+Check the output anyway before sharing it.
 
 ### `gqlmd config show`
 
-Print the resolved configuration of a GraphQL Config project, without generating any files. It takes the project from `--id` (default `default`). An unknown id throws an error that lists the known ids.
-
-It accepts the same override flags as [`graphql-to-doc`](#cli-flags) (for example `-s`, `-r` and `-b`), but not the watch flags. It sends no telemetry. `--format` accepts the same values as [`--print-config`](#--print-config).
+Prints the configuration of a GraphQL Config project, the way `gqlmd graphql-to-doc` would use it. Nothing is generated and no telemetry is sent. `gqlmd config` alone does the same.
 
 <Tabs groupId="package-manager" queryString>
 <TabItem value="npm" label="npm" default>
@@ -814,4 +776,32 @@ bunx gqlmd config show --id admin --format yaml
 </TabItem>
 </Tabs>
 
-Docusaurus sites use `npx docusaurus graphql-to-doc --print-config` instead, because `gqlmd` does not read `docusaurus.config.*`.
+- `--id <id>` selects the project (default: `default`). An unknown id fails with the list of known ids.
+- `--format <format>` sets the [output format](#output-format).
+- The [CLI flags](#cli-flags) of `graphql-to-doc` (for example `-s`, `-r` and `-b`) override settings, as they do when generating. The watch flags are not accepted.
+
+The output follows the same rules as [`--print-config`](#--print-config), including [secret masking](#secrets). Docusaurus sites use `--print-config` instead, because `gqlmd` doesn't read `docusaurus.config.*`.
+
+### `--config`
+
+:::warning
+
+`--config` still works and prints the same output, but logs a warning. It will be removed in a future minor release.
+
+:::
+
+Replace it with `--print-config` on Docusaurus, or with `gqlmd config show` on the standalone CLI:
+
+```diff
+- npx docusaurus graphql-to-doc --config
++ npx docusaurus graphql-to-doc --print-config
+```
+
+```diff
+- npx gqlmd graphql-to-doc --config
++ npx gqlmd config show
+```
+
+| Setting | CLI flag   | Default |
+| :------ | :--------- | :------ |
+|         | `--config` | `false` |
