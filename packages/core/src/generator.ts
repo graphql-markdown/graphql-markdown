@@ -92,13 +92,19 @@ const SEC_DECIMALS = 3;
 const NS_PER_MS = 1e6;
 
 /**
+ * Deprecation notice appended to the warning logged when the configured formatter cannot be loaded.
+ */
+const FORMATTER_LOAD_FALLBACK_DEPRECATION =
+  "Falling back to the default formatter is deprecated: a formatter that cannot be loaded will stop generation in a future version.";
+
+/**
  * Asynchronously loads an MDX module dynamically.
  *
  * @param formatter - The formatter package name or path to import. Can be null or undefined.
  *   A relative path is resolved from the current working directory.
  * @returns A promise that resolves to the imported module, or undefined if the
- *   formatter parameter is null or undefined.
- * @throws Error if the configured formatter module cannot be imported.
+ *   formatter parameter is null or undefined, or if the module cannot be imported
+ *   (a deprecation warning is logged and the default formatter is used).
  *
  * @internal
  */
@@ -114,9 +120,11 @@ export const loadMDXModule = async (
   const specifier = runtimeModuleSpecifier(formatter);
   return import(specifier).catch((error: unknown) => {
     const errorMessage = error instanceof Error ? error.message : String(error);
-    throw new Error(`Cannot load formatter "${formatter}": ${errorMessage}`, {
-      cause: error,
-    });
+    log(
+      `Cannot load formatter "${formatter}": ${errorMessage}. ${FORMATTER_LOAD_FALLBACK_DEPRECATION}`,
+      LogLevel.warn,
+    );
+    return undefined;
   });
 };
 

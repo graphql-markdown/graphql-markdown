@@ -133,6 +133,16 @@ A custom formatter that imports or re-exports one of these hooks by name now fai
 
 `transformRenderedPage(content, context)` receives the page content and a context with `filePath`, `outputDir`, `baseURL`, and optionally `linkRoot` and `knownDocPaths`. It returns the final content of the page. It runs on each type and operation page after prettifying and before the page is written, so no hook has to read the page back from disk. See [page transform](/docs/reference/hooks#page-transform) for the full signature, and [extending a preset](/docs/reference/formatter#extending-a-preset) for how to override preset exports. An error thrown by `transformRenderedPage` stops the generation; errors in the preset hooks it replaces were only logged.
 
+## A formatter that cannot be loaded
+
+When the `formatter` module cannot be imported, for example a wrong path or a module that imports something that no longer exists, generation still falls back to the default formatter, as in earlier releases. The warning now says this fallback is deprecated:
+
+```text
+Cannot load formatter "./my-formatter.js": <import error>. Falling back to the default formatter is deprecated: a formatter that cannot be loaded will stop generation in a future version.
+```
+
+Fix the formatter path or its imports. A future version will stop generation with this error instead of falling back.
+
 ## API changes
 
 The regular expressions below were removed from `PATTERNS` in `@graphql-markdown/core/const/patterns` (`jsr:@graphql-markdown/core/const/patterns` on JSR). If you use one of them, keep the import for the keys that remain and define the removed ones in your own code:

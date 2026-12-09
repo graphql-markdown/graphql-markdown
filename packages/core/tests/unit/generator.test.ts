@@ -1089,17 +1089,25 @@ describe("generator", () => {
       });
     });
 
-    test("rejects when the formatter cannot be imported", async () => {
+    test("warns and falls back when the formatter cannot be imported", async () => {
       expect.assertions(1);
 
       mockSchemaLoad({ getDirective } as unknown as GraphQLSchema);
+      vi.spyOn(GraphQL, "getSchemaMap").mockReturnValueOnce({
+        objects: {},
+      } as SchemaMap);
+      vi.spyOn(CoreRenderer, "getRenderer").mockResolvedValueOnce(mockRenderer);
 
-      await expect(
-        generateDocFromSchema({
-          ...options,
-          formatter: "non-existent-formatter-xyz",
-        }),
-      ).rejects.toThrow('Cannot load formatter "non-existent-formatter-xyz"');
+      await generateDocFromSchema({
+        ...options,
+        formatter: "non-existent-formatter-xyz",
+      });
+
+      expect(console.warn).toHaveBeenCalledWith(
+        expect.stringContaining(
+          'Cannot load formatter "non-existent-formatter-xyz"',
+        ),
+      );
     });
 
     test("calls loadMDXModule with formatter option", async () => {
@@ -1522,13 +1530,16 @@ describe("generator", () => {
       expect(console.warn).not.toHaveBeenCalled();
     });
 
-    test("throws on import error", async () => {
-      expect.assertions(1);
+    test("warns and returns undefined on import error", async () => {
+      expect.assertions(2);
 
       const invalidModule = "non-existent-module-xyz" as PackageName;
 
-      await expect(loadMDXModule(invalidModule)).rejects.toThrow(
-        `Cannot load formatter "${invalidModule}"`,
+      await expect(loadMDXModule(invalidModule)).resolves.toBeUndefined();
+      expect(console.warn).toHaveBeenCalledWith(
+        expect.stringMatching(
+          /Cannot load formatter "non-existent-module-xyz": .*Falling back to the default formatter is deprecated/,
+        ),
       );
     });
 

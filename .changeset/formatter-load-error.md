@@ -1,5 +1,5 @@
 ---
-"@graphql-markdown/core": minor
+"@graphql-markdown/core": patch
 ---
 
-⚠️ Breaking change: generation now fails when the configured `formatter` module cannot be loaded, instead of logging a warning and falling back to the default formatter.
+Deprecate the silent fallback to the default formatter: when the configured `formatter` module cannot be loaded, a warning is logged and the default formatter is still used. In a future version, a formatter that cannot be loaded will stop generation.
