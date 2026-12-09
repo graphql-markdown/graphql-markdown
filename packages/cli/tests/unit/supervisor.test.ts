@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import {
+  FAILURE_EXIT_CODE,
   RESTART_EXIT_CODE,
   superviseWatch,
   WATCH_RESTART_ENV,
@@ -33,7 +34,7 @@ if (mode === "restart-once" && !existsSync(log + ".restarted")) {
   writeFileSync(log + ".restarted", "");
   setTimeout(() => process.exit(${RESTART_EXIT_CODE}), 30);
 } else if (mode === "crash") {
-  setTimeout(() => process.exit(1), 30);
+  setTimeout(() => process.exit(${FAILURE_EXIT_CODE}), 30);
 } else if (mode === "exit") {
   setTimeout(() => process.exit(0), 30);
 } else {
