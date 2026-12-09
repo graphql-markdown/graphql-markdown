@@ -51,6 +51,8 @@ GraphQL-Markdown reads these sources in order. Later sources override earlier on
 
 CLI flags let you override settings temporarily without editing your configuration files.
 
+To see the merged result, run [`gqlmd config show`](/docs/reference/settings#gqlmd-config-show). On Docusaurus, run `npx docusaurus graphql-to-doc` with [`--print-config`](/docs/reference/settings#--print-config).
+
 **Current limitations:**
 
 - Single schema only, no schema stitching

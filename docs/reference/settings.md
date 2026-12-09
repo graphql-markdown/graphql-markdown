@@ -45,38 +45,39 @@ The CLI rejects any setting not listed on this page. The error names each unsupp
 | [`diffMethod`](#diffmethod)             | `string`            | `NONE`              | Change detection: `NONE`, `FORCE`, `SCHEMA-DIFF`, `SCHEMA-HASH` |
 | [`tmpDir`](#tmpdir)                     | `string`            | _User cache folder_ | Folder for the schema copy and signature                        |
 | [`telemetry`](#telemetry)               | `boolean`           | _on_                | Anonymous usage telemetry                                       |
-| [`--config`](#--config)                 | flag                | `null`              | Print the resolved configuration                                |
 
 ## CLI flags
 
-Every flag below works with `npx docusaurus graphql-to-doc` (Docusaurus plugin) and `npx gqlmd graphql-to-doc` (standalone CLI), and overrides the matching setting.
+Every flag below works with `npx docusaurus graphql-to-doc` (Docusaurus plugin) and `npx gqlmd graphql-to-doc` (standalone CLI), and overrides the matching setting, except `--formatter` (see the note below the table).
 
-| Flag                        | Setting                                                  | Description                                  |
-| --------------------------- | -------------------------------------------------------- | -------------------------------------------- |
-| `-s, --schema <path>`       | [`schema`](#schema)                                      | Schema file, URL, or introspection JSON      |
-| `-b, --base <baseURL>`      | [`baseURL`](#baseurl)                                    | Base URL and output folder name              |
-| `-r, --root <rootPath>`     | [`rootPath`](#rootpath)                                  | Root output folder                           |
-| `-l, --link <linkRoot>`     | [`linkRoot`](#linkroot)                                  | Root path for cross-links                    |
-| `-h, --homepage <file>`     | [`homepage`](#homepage)                                  | Custom homepage file                         |
-| `-f, --force`               | [`force`](#force)                                        | Skip diff, always regenerate                 |
-| `-d, --diff <method>`       | [`diffMethod`](#diffmethod)                              | Diff method (`NONE`, `SCHEMA-DIFF`, etc.)    |
-| `-t, --tmp <dir>`           | [`tmpDir`](#tmpdir)                                      | Temp dir for schema diffing                  |
-| `--index`                   | [`docOptions.index`](#docoptions)                        | Generate category index pages                |
-| `--hierarchy <type>`        | [`printTypeOptions.hierarchy`](#printtypeoptions)        | Folder structure: `api`, `entity`, `flat`    |
-| `--deprecated <option>`     | [`printTypeOptions.deprecated`](#printtypeoptions)       | `default`, `group`, or `skip`                |
-| `--noParentType`            | [`printTypeOptions.parentTypePrefix`](#printtypeoptions) | Hide parent type prefix on fields            |
-| `--noTypeBadges`            | [`printTypeOptions.typeBadges`](#printtypeoptions)       | Hide type attribute badges                   |
-| `--noSectionId`             | [`docOptions.sectionHeaderId`](#docoptions)              | Disable section header IDs for permalinks    |
-| `--only <@directive...>`    | [`onlyDocDirective`](#onlydocdirective)                  | Include only types with these directives     |
-| `--skip <@directive...>`    | [`skipDocDirective`](#skipdocdirective)                  | Exclude types with these directives          |
-| `--groupByDirective <expr>` | [`groupByDirective`](#groupbydirective)                  | Group by directive: `@dir(field\|=fallback)` |
-| `--pretty`                  | [`pretty`](#pretty)                                      | Format output with Prettier                  |
-| `--formatter <pkg>`         | [`formatter`](#formatter)                                | Formatter package name or path               |
-| `-w, --watch`               | [`--watch`](#--watch)                                    | Regenerate when the schema changes           |
-| `--watch-interval <sec>`    | [`--watch-interval`](#--watch-interval)                  | Seconds between polls of a remote schema     |
-| `--watch-clean`             | [`--watch-clean`](#--watch-clean)                        | Empty the output folder on the first run     |
-| `--config`                  | [`--config`](#--config)                                  | Print resolved config (debug)                |
-| `--no-telemetry`            | [`telemetry`](#telemetry)                                | Disable anonymous usage telemetry            |
+| Flag                        | Setting                                                  | Description                                        |
+| --------------------------- | -------------------------------------------------------- | -------------------------------------------------- |
+| `-s, --schema <path>`       | [`schema`](#schema)                                      | Schema file, URL, or introspection JSON            |
+| `-b, --base <baseURL>`      | [`baseURL`](#baseurl)                                    | Base URL and output folder name                    |
+| `-r, --root <rootPath>`     | [`rootPath`](#rootpath)                                  | Root output folder                                 |
+| `-l, --link <linkRoot>`     | [`linkRoot`](#linkroot)                                  | Root path for cross-links                          |
+| `-h, --homepage <file>`     | [`homepage`](#homepage)                                  | Custom homepage file                               |
+| `-f, --force`               | [`force`](#force)                                        | Skip diff, always regenerate                       |
+| `-d, --diff <method>`       | [`diffMethod`](#diffmethod)                              | Diff method (`NONE`, `SCHEMA-DIFF`, etc.)          |
+| `-t, --tmp <dir>`           | [`tmpDir`](#tmpdir)                                      | Temp dir for schema diffing                        |
+| `--index`                   | [`docOptions.index`](#docoptions)                        | Generate category index pages                      |
+| `--hierarchy <type>`        | [`printTypeOptions.hierarchy`](#printtypeoptions)        | Folder structure: `api`, `entity`, `flat`          |
+| `--deprecated <option>`     | [`printTypeOptions.deprecated`](#printtypeoptions)       | `default`, `group`, or `skip`                      |
+| `--noParentType`            | [`printTypeOptions.parentTypePrefix`](#printtypeoptions) | Hide parent type prefix on fields                  |
+| `--noTypeBadges`            | [`printTypeOptions.typeBadges`](#printtypeoptions)       | Hide type attribute badges                         |
+| `--noSectionId`             | [`docOptions.sectionHeaderId`](#docoptions)              | Disable section header IDs for permalinks          |
+| `--only <@directive...>`    | [`onlyDocDirective`](#onlydocdirective)                  | Include only types with these directives           |
+| `--skip <@directive...>`    | [`skipDocDirective`](#skipdocdirective)                  | Exclude types with these directives                |
+| `--groupByDirective <expr>` | [`groupByDirective`](#groupbydirective)                  | Group by directive: `@dir(field\|=fallback)`       |
+| `--pretty`                  | [`pretty`](#pretty)                                      | Format output with Prettier                        |
+| `--formatter <pkg>`         | [`formatter`](#formatter)                                | Formatter package name or path                     |
+| `-w, --watch`               | [`--watch`](#--watch)                                    | Regenerate when the schema changes                 |
+| `--watch-interval <sec>`    | [`--watch-interval`](#--watch-interval)                  | Seconds between polls of a remote schema           |
+| `--watch-clean`             | [`--watch-clean`](#--watch-clean)                        | Empty the output folder on the first run           |
+| `--print-config`            | [`--print-config`](#--print-config)                      | Print resolved config instead of generating        |
+| `--format <format>`         | [`--format`](#output-format)                             | Output format of `--print-config` or `config show` |
+| `--config`                  | [`--config`](#--config)                                  | Deprecated: use `--print-config` or `config show`  |
+| `--no-telemetry`            | [`telemetry`](#telemetry)                                | Disable anonymous usage telemetry                  |
 
 The CLI registers `--formatter` only when it has a default formatter package, as `@graphql-markdown/docusaurus` does. The standalone `gqlmd` command doesn't expose it, so set `formatter` in your configuration file instead.
 
@@ -406,7 +407,7 @@ The value is a package name, an absolute path or file URL, or a path relative to
 
 :::caution
 
-The `--formatter` CLI flag is only registered when the CLI is set up with a default formatter package, which is what `@graphql-markdown/docusaurus` does. The standalone `gqlmd` command does not expose them, so set `formatter` in your configuration file instead.
+The `--formatter` CLI flag is only registered when the CLI is set up with a default formatter package, which is what `@graphql-markdown/docusaurus` does. The standalone `gqlmd` command does not expose it, so set `formatter` in your configuration file instead.
 
 :::
 
@@ -631,7 +632,7 @@ Enables or disables [anonymous usage telemetry](/docs/reference/telemetry). Set 
 
 ### `--watch`
 
-Generates the documentation, then regenerates it each time the schema changes. For development only: it is not meant for CI or production builds. There is no matching setting, so the flag cannot be put in a configuration file. It cannot be combined with `--config`.
+Generates the documentation, then regenerates it each time the schema changes. For development only: it is not meant for CI or production builds. There is no matching setting, so the flag cannot be put in a configuration file. It cannot be combined with `--print-config`.
 
 | Setting | CLI flag      | Default |
 | :------ | :------------ | :------ |
@@ -655,43 +656,152 @@ Empties the output folder before the first run of the watch session, as [`force`
 | :------ | :-------------- | :------ |
 |         | `--watch-clean` | `false` |
 
-### `--config`
+### `--print-config`
 
-Print the resolved configuration used for generating documentation. This CLI flag is used for debugging purposes.
+Prints the configuration that `graphql-to-doc` would use, then stops: nothing is generated, no file is written and no telemetry is sent. The configuration is the merged result of the [configuration lifecycle](/docs/reference/configuration#configuration-lifecycle), with your CLI flags applied.
 
-| Setting | CLI flag   | Default |
-| :------ | :--------- | :------ |
-|         | `--config` | `null`  |
+Use it to check which settings a Docusaurus plugin instance ends up with. With the standalone CLI, use [`gqlmd config show`](#gqlmd-config-show) instead.
 
-Example:
+| Setting | CLI flag         | Default |
+| :------ | :--------------- | :------ |
+|         | `--print-config` | `false` |
 
 <Tabs groupId="package-manager" queryString>
 <TabItem value="npm" label="npm" default>
 
 ```shell
-npx docusaurus graphql-to-doc --config
+npx docusaurus graphql-to-doc --print-config
 ```
 
 </TabItem>
 <TabItem value="pnpm" label="pnpm">
 
 ```shell
-pnpm exec docusaurus graphql-to-doc --config
+pnpm exec docusaurus graphql-to-doc --print-config
 ```
 
 </TabItem>
 <TabItem value="yarn" label="yarn">
 
 ```shell
-yarn docusaurus graphql-to-doc --config
+yarn docusaurus graphql-to-doc --print-config
 ```
 
 </TabItem>
 <TabItem value="bun" label="bun">
 
 ```shell
-bunx docusaurus graphql-to-doc --config
+bunx docusaurus graphql-to-doc --print-config
 ```
 
 </TabItem>
 </Tabs>
+
+It cannot be combined with [`--watch`](#--watch).
+
+#### Output format
+
+`--format <format>` chooses how the configuration is printed. It needs `--print-config` on `graphql-to-doc`, and also works with `gqlmd config show`.
+
+| Format    | Output                                  |
+| :-------- | :-------------------------------------- |
+| `inspect` | Node.js inspect output (default)        |
+| `json`    | JSON                                    |
+| `yaml`    | YAML                                    |
+| `mjs`     | JavaScript module, `export default {…}` |
+
+Every format prints the same data: the options GraphQL-Markdown uses internally, such as `schemaLocation` and `outputDir`. It is not a configuration file, so don't load it back as one.
+
+In `json`, `yaml` and `mjs`:
+
+- functions (hooks, loaders) appear as `"[Function name]"`;
+- adapters and other class instances print their fields.
+
+For example, `npx docusaurus graphql-to-doc --print-config --format json` prints (excerpt):
+
+```json
+{
+  "baseURL": "api",
+  "diffMethod": "NONE",
+  "homepageLocation": "[Symbol graphql-markdown.homepage.builtin]",
+  "id": "default",
+  "linkRoot": "/",
+  "outputDir": "docs/api",
+  "schemaLocation": "./schema.graphql"
+}
+```
+
+#### Secrets
+
+The printed configuration hides secrets in every format. These values are replaced by `***`:
+
+- credentials, query values and fragments in URLs;
+- every value under `headers`;
+- any key that looks like a secret: `token`, `authorization`, `auth`, `bearer`, `apiKey`, `privateKey`, `password`, `passphrase`, `jwt`, `key`, and similar names.
+
+Check the output anyway before sharing it.
+
+### `gqlmd config show`
+
+Prints the configuration of a GraphQL Config project, the way `gqlmd graphql-to-doc` would use it. Nothing is generated and no telemetry is sent. `gqlmd config` alone does the same.
+
+<Tabs groupId="package-manager" queryString>
+<TabItem value="npm" label="npm" default>
+
+```shell
+npx gqlmd config show --id admin --format yaml
+```
+
+</TabItem>
+<TabItem value="pnpm" label="pnpm">
+
+```shell
+pnpm exec gqlmd config show --id admin --format yaml
+```
+
+</TabItem>
+<TabItem value="yarn" label="yarn">
+
+```shell
+yarn gqlmd config show --id admin --format yaml
+```
+
+</TabItem>
+<TabItem value="bun" label="bun">
+
+```shell
+bunx gqlmd config show --id admin --format yaml
+```
+
+</TabItem>
+</Tabs>
+
+- `--id <id>` selects the project (default: `default`). An unknown id fails with the list of known ids.
+- `--format <format>` sets the [output format](#output-format).
+- The [CLI flags](#cli-flags) of `graphql-to-doc` (for example `-s`, `-r` and `-b`) override settings, as they do when generating. The watch flags are not accepted.
+
+The output follows the same rules as [`--print-config`](#--print-config), including [secret masking](#secrets). Docusaurus sites use `--print-config` instead, because `gqlmd` doesn't read `docusaurus.config.*`.
+
+### `--config`
+
+:::warning
+
+`--config` still works and prints the same output, but logs a warning. It will be removed in a future minor release.
+
+:::
+
+Replace it with `--print-config` on Docusaurus, or with `gqlmd config show` on the standalone CLI:
+
+```diff
+- npx docusaurus graphql-to-doc --config
++ npx docusaurus graphql-to-doc --print-config
+```
+
+```diff
+- npx gqlmd graphql-to-doc --config
++ npx gqlmd config show
+```
+
+| Setting | CLI flag   | Default |
+| :------ | :--------- | :------ |
+|         | `--config` | `false` |
