@@ -35,7 +35,7 @@ Sources: [clig.dev](https://clig.dev/), [bettercli.org](https://bettercli.org/) 
 
 ### Help and discoverability
 
-- `-h/--help` works on every command and subcommand; examples come first and the most common flags lead.
+- `--help` works on every command and subcommand; examples come first and the most common flags lead. Don't assume `-h` means help: on `graphql-to-doc` it is `--homepage`, and commander only adds `-h` where it is free.
 - A top-level `--help` lists every command. The Docusaurus (commander v5) help **does not list nested subcommands**, so anything nested has to be documented as well.
 - A deprecated flag's help text names its replacement.
 - After an action, suggest the next step when it's obvious ("Run `gqlmd graphql-to-doc` to generate").
@@ -81,7 +81,7 @@ Sources: [clig.dev](https://clig.dev/), [bettercli.org](https://bettercli.org/) 
   - Variadic options (`--only`, `--skip`) swallow the operands that follow them.
 - Test new CLI surface under **both roots**:
   - a v15 root (`new Command().addCommand(...)`);
-  - a v5 root (devDependency `commander5: npm:commander@5.1.0`), waiting for the action with `vi.waitFor`.
+  - a v5 root, using the `commander5` (`npm:commander@5.1.0`) devDependency of `packages/cli` (added by #3895; add it if missing), waiting for the action with `vi.waitFor`.
 
 ## Deliverables for a CLI change
 
