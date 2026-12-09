@@ -37,7 +37,7 @@
   "devDependencies": {
     "@codspeed/vitest-plugin": "6.1.1",
     "deno": "2.9.6",
-    "jsr": "0.15.0"
+    "jsr": "0.16.1"
   },
   "files": [
     "eslint",
