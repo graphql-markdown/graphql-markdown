@@ -393,17 +393,54 @@ export const importKey = (specifier: string): string => {
   return parts.slice(0, specifier.startsWith("@") ? 2 : 1).join("/");
 };
 
+const literalText = (node: ts.Node | undefined): string | undefined =>
+  node && ts.isStringLiteralLike(node) ? node.text : undefined;
+
+// `import("x")` or a plain `require("x")` call.
+const isDynamicImport = (node: ts.Node): node is ts.CallExpression =>
+  ts.isCallExpression(node) &&
+  (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
+    (ts.isIdentifier(node.expression) && node.expression.text === "require"));
+
+// Module specifier a node imports, if any: static imports and re-exports,
+// `import x = require("y")`, `require("y")`, dynamic `import("y")` and
+// `import("y").T` types.
+const importedSpecifier = (node: ts.Node): string | undefined => {
+  if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+    return literalText(node.moduleSpecifier);
+  }
+  if (ts.isExternalModuleReference(node)) {
+    return literalText(node.expression);
+  }
+  if (isDynamicImport(node)) {
+    return literalText(node.arguments[0]);
+  }
+  if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) {
+    return literalText(node.argument.literal);
+  }
+  return undefined;
+};
+
 // Import map keys needed by a source text (relative and `node:` ones excluded).
+// It parses the file, so comments, strings and regex literals never count:
+// `ts.preProcessFile` cannot tell a regex from division, and a backtick in a
+// regex made it read later JSDoc examples as imports.
 export const bareImportKeys = (source: string): string[] => {
   const keys = new Set<string>();
-  // Tokenizer-based: ignores comments and strings, includes `import type`
-  // and dynamic `import("x")` with string literals.
-  for (const { fileName: specifier } of ts.preProcessFile(source, true, true)
-    .importedFiles) {
-    if (!specifier.startsWith(".") && !specifier.startsWith(NODE_PREFIX)) {
+  const visit = (node: ts.Node): void => {
+    const specifier = importedSpecifier(node);
+    if (
+      specifier !== undefined &&
+      !specifier.startsWith(".") &&
+      !specifier.startsWith(NODE_PREFIX)
+    ) {
       keys.add(importKey(specifier));
     }
-  }
+    ts.forEachChild(node, visit);
+  };
+  visit(
+    ts.createSourceFile("source.ts", source, ts.ScriptTarget.Latest, false),
+  );
   return [...keys];
 };
 
