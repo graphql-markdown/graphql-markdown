@@ -218,6 +218,7 @@ describe("string", () => {
       "[x](java\\script:alert(1))",
       "[x](java\nscript:alert(1))",
       "[x](java\r\nscript:alert(1))",
+      "[x](java\tscript:alert(1))",
       "![x](data\n:text/html,x)",
     ])("keeps unsafe obfuscated link as text %j", (value) => {
       expect(escapeMDX(value)).toContain("[x\\](");
@@ -241,6 +242,7 @@ describe("string", () => {
       '[a](/b "title")',
       '[a](./x\n"title")',
       "[a](/x\n)",
+      '[a](/x\t"title")',
     ])("keeps a safe link around a line break %j", (value) => {
       expect(escapeMDX(value)).not.toContain(String.raw`[a\](`);
     });

@@ -277,11 +277,12 @@ const hasFenceCloser = (
   return false;
 };
 
-// The destination runs to a space, tab or `)`, past line breaks: Python-Markdown
-// (MkDocs, Pelican) keeps a line break inside it, and browsers then drop it,
-// so `java<LF>script:` must be checked whole. A line break in the captured
-// destination is removed before the check, as browsers do.
-const INLINE_LINK_DESTINATION = /\](?=\s*\(\s*<?([^ \t)]*))/g;
+// The destination runs to a space or `)`, past tabs and line breaks:
+// Python-Markdown (MkDocs, Pelican) keeps a line break inside it, other
+// renderers may keep a tab, and browsers then drop both, so `java<LF>script:`
+// must be checked whole. Tabs and line breaks in the captured destination are
+// removed before the check, as browsers do.
+const INLINE_LINK_DESTINATION = /\](?=\s*\(\s*<?([^ )]*))/g;
 const LINK_REFERENCE_DEFINITION = /\](?=\s*:\s*<?(\S*))/g;
 const HTTP_URL = /^https?:\/\//i;
 // Characters browsers strip or reject inside a URL scheme: C0 controls and
