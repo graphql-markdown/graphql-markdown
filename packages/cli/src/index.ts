@@ -140,6 +140,27 @@ export const runGraphQLMarkdown = async (
 };
 
 /**
+ * Tells whether a command is attached to a foreign (pre-v15) commander, such as
+ * the commander v5 root of Docusaurus. A v15 command is recognised by its
+ * `_lifeCycleHooks` property.
+ *
+ * @param command - The command to check.
+ * @returns `true` when at least one ancestor is not a commander v15 command.
+ */
+const hasForeignAncestor = (command: Command): boolean => {
+  for (
+    let parent: Command | null = command.parent;
+    parent !== null;
+    parent = parent.parent
+  ) {
+    if (!("_lifeCycleHooks" in parent)) {
+      return true;
+    }
+  }
+  return false;
+};
+
+/**
  * Disables typo suggestions when an ancestor is a foreign (pre-v15) commander.
  *
  * Commander v15 builds suggestions by calling `createHelp()` on every ancestor,
@@ -155,15 +176,8 @@ const disableSuggestionsUnderForeignCommander = (command: Command): void => {
   };
   const unknownOption = internals.unknownOption.bind(command);
   internals.unknownOption = (flag: string): never => {
-    for (
-      let parent: Command | null = command.parent;
-      parent !== null;
-      parent = parent.parent
-    ) {
-      if (!("_lifeCycleHooks" in parent)) {
-        command.showSuggestionAfterError(false);
-        break;
-      }
+    if (hasForeignAncestor(command)) {
+      command.showSuggestionAfterError(false);
     }
     return unknownOption(flag);
   };
@@ -241,7 +255,7 @@ export const getGraphQLMarkdownCli = (
     );
   }
 
-  command.action(async (cliOptions: CliOptions) => {
+  const runAction = async (cliOptions: CliOptions): Promise<void> => {
     // commander defaults a negatable option to true; only `false` is meaningful
     if (cliOptions.telemetry !== false) {
       delete cliOptions.telemetry;
@@ -267,6 +281,23 @@ export const getGraphQLMarkdownCli = (
       return;
     }
     await runGraphQLMarkdown(options, cliOptions, loggerModule, runContext);
+  };
+
+  command.action(async (cliOptions: CliOptions) => {
+    try {
+      await runAction(cliOptions);
+    } catch (error: unknown) {
+      // Commander v5 does not await the action: a throw would be an unhandled
+      // rejection printed with its stack. Under gqlmd, program.ts prints it.
+      if (!hasForeignAncestor(command)) {
+        throw error;
+      }
+      log(
+        error instanceof Error ? error.message : String(error),
+        LogLevel.error,
+      );
+      process.exitCode = 1;
+    }
   });
 
   disableSuggestionsUnderForeignCommander(command);

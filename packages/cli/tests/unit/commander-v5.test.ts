@@ -24,7 +24,7 @@ vi.mock("@graphql-markdown/logger", () => {
   return {
     default: vi.fn().mockResolvedValue({}),
     log: vi.fn(),
-    LogLevel: { warn: "warn" },
+    LogLevel: { warn: "warn", error: "error" },
   };
 });
 
@@ -201,6 +201,48 @@ describe("commander v5 host", () => {
     exit.mockRestore();
     expect(errors.join("")).toContain("unknown option '--typo'");
   });
+});
+
+describe("commander v5 host action errors", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    process.exitCode = undefined;
+  });
+
+  test.each([
+    ["--watch-clean", ["--watch-clean"], "--watch-clean requires --watch."],
+    [
+      "--format without --print-config",
+      ["--format", "json"],
+      "--format requires --print-config.",
+    ],
+  ])(
+    "%s logs one error line and sets the exit code, without rejecting",
+    async (_name, flags, message) => {
+      expect.hasAssertions();
+
+      const unhandled = vi.fn();
+      process.on("unhandledRejection", unhandled);
+      const logger = await import("@graphql-markdown/logger");
+
+      buildV5().parse(["node", "docusaurus", "graphql-to-doc", ...flags]);
+      await vi.waitFor(() => {
+        expect(process.exitCode).toBe(1);
+      });
+      await new Promise((resolve) => {
+        return setImmediate(resolve);
+      });
+      process.off("unhandledRejection", unhandled);
+
+      expect(unhandled).not.toHaveBeenCalled();
+      expect(logger.log).toHaveBeenCalledTimes(1);
+      expect(logger.log).toHaveBeenCalledWith(message, "error");
+    },
+  );
 });
 
 describe("commander v15 host", () => {
