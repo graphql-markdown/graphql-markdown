@@ -58,7 +58,7 @@ describe("toEnvSchema", () => {
       "https://a.example.com/?token=1",
       "https://b.example.com/?token=2",
     ]);
-    expect(result.envVars).toEqual(["GQLMD_URL_TOKEN", "GQLMD_URL_TOKEN_2"]);
+    expect(result.envVars).toEqual(["GQLMD_URL_TOKEN", "GQLMD_URL_TOKEN_2"]); // ggignore: variable names, not secrets
   });
 });
 
