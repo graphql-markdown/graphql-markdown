@@ -162,6 +162,14 @@ export const toHTMLUnicode = (char: Maybe<string>): string => {
 };
 
 const MDX_SPECIAL_CHARS = /[{<_*>}]/g;
+// MDC (Nuxt Content, remark-mdc) turns `:name` into an inline component when
+// the colon follows start-of-text, whitespace, `[`, `*`, `_`, `(` or `|` (the
+// start of a GFM table cell), and the name starts with an ASCII letter. Block
+// components (`::name`, `:::name`) are covered too: their first colon matches,
+// and the remaining colons then follow the `;` of the escaped reference, so
+// they are inert. Other colons (URLs, `10:30`, `std::string`, `: 1`) are left
+// untouched.
+const MDC_COMPONENT_COLON = /(?<=^|[\s[*_(|]):(?=:*[A-Za-z])/g;
 // MDX disables indented code, so micromark then accepts fences with any
 // indentation (CommonMark: up to 3 spaces). Fence-like and closing-fence lines
 // are therefore matched with any leading whitespace.
@@ -182,7 +190,10 @@ const NON_FENCE_BACKTICK_LINE = /^[ \t]*`{3,}(?!`)[^`]*`/;
 const LINK_DESTINATION = /\]\(|\]:/;
 
 const escapeMDXText = (text: string): string => {
-  return text.replaceAll(MDX_SPECIAL_CHARS, toHTMLUnicode);
+  // Order matters: the lookbehind of MDC_COMPONENT_COLON must see raw `_`/`*`.
+  return text
+    .replaceAll(MDC_COMPONENT_COLON, toHTMLUnicode)
+    .replaceAll(MDX_SPECIAL_CHARS, toHTMLUnicode);
 };
 
 const getBacktickRunLength = (text: string, index: number): number => {
@@ -519,7 +530,9 @@ const escapeNextLine = (
 
 /**
  * Returns a string with MDX special characters converted to HTML unicode using {@link toHTMLUnicode}.
- * List of special characters: `{`, `<`, `>`, `}`, `_`, `*`.
+ * List of special characters: `{`, `<`, `>`, `}`, `_`, `*`, and `:` at the
+ * start of an MDC component name (e.g. `::name` or ` :name`), which would
+ * otherwise inject components on MDC renderers such as Nuxt Content.
  *
  * Characters inside code are not converted, but only where Markdown is
  * certain to parse the same code boundaries; anything ambiguous is escaped.

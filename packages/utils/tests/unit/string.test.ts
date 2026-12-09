@@ -275,6 +275,70 @@ describe("string", () => {
       );
     });
 
+    test("neutralises the MDC block component PoC", () => {
+      expect.hasAssertions();
+
+      const result = escapeMDX(
+        "Desc\n\n::iframe\n---\nsrc: https://evil.test/login\n---\n::",
+      );
+
+      expect(result).toBe(
+        "Desc\n\n&#x003A;:iframe\n---\nsrc: https://evil.test/login\n---\n::",
+      );
+      expect(result).toContain("&#x003A;");
+      expect(
+        result.split("\n").filter((l) => {
+          return /^\s*:+[A-Za-z]/.test(l);
+        }),
+      ).toHaveLength(0);
+    });
+
+    test.each([
+      [
+        "meta redirect",
+        "::meta\n---\nhttp-equiv: refresh\n---\n::",
+        "&#x003A;:meta\n---\nhttp-equiv: refresh\n---\n::",
+      ],
+      ["nested block", ":::nested", "&#x003A;::nested"],
+      ["indented block", "  ::iframe", "  &#x003A;:iframe"],
+      ["list item block", "- ::iframe", "- &#x003A;:iframe"],
+      ["line-only sugar", ":badge", "&#x003A;badge"],
+      ["inline after space", "text :badge[x]", "text &#x003A;badge[x]"],
+      ["inline after parenthesis", "(:icon)", "(&#x003A;icon)"],
+      ["inline after bracket", "[:icon]", "[&#x003A;icon]"],
+      ["inline after underscore", "_:icon", "&#x005F;&#x003A;icon"],
+      ["inline after asterisk", "*:icon", "&#x002A;&#x003A;icon"],
+      ["GFM table cell", "| a |:badge| b |", "| a |&#x003A;badge| b |"],
+    ])("escapes MDC component colon: %s", (_name, input, expected) => {
+      expect.hasAssertions();
+
+      expect(escapeMDX(input)).toBe(expected);
+    });
+
+    test.each([
+      "https://example.com",
+      "Note: value",
+      "10:30",
+      "a:b",
+      "std::string",
+      "a : 1",
+      ": 1",
+      ":1",
+    ])("does not escape non-component colon: %s", (input) => {
+      expect.hasAssertions();
+
+      expect(escapeMDX(input)).toBe(input);
+    });
+
+    test.each([
+      ["inline code span", "`::iframe`"],
+      ["trusted fenced code block", "x\n```\n::iframe\n```"],
+    ])("keeps MDC syntax unchanged in %s", (_name, input) => {
+      expect.hasAssertions();
+
+      expect(escapeMDX(input)).toBe(input);
+    });
+
     test.each([
       [
         "trailing unmatched backtick",
