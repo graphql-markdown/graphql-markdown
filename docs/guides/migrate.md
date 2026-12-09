@@ -30,10 +30,10 @@ These steps add GraphQL-Markdown to your existing project. To create a separate 
 1. Preview the changes. Nothing is written with `--dry-run`:
 
    ```shell
-   npm create graphql-markdown-docs@latest -- --from spectaql --output docs/api --dry-run
+   npm create graphql-markdown-docs@latest -- --existing --from spectaql --output docs/api --dry-run
    ```
 
-2. Run the same command without `--dry-run`.
+2. Run the same command without `--dry-run`: `npm create graphql-markdown-docs@latest -- --existing --from spectaql --output docs/api`.
 
 3. Set the environment variables the scaffolder lists, if any. See [Request headers](#request-headers).
 
@@ -96,6 +96,8 @@ How the names are built:
 - If two headers end up with the same name, the second gets `_2`, such as `GQLMD_HEADER_X_API_KEY_2`.
 - A value that is already an environment variable, such as `${API_TOKEN}`, is kept.
 
+A header whose name is not a valid HTTP header name is not imported, and the scaffolder warns.
+
 Headers are only imported when the schema comes from a URL. For a new Nuxt site, they go in the loader options of `generate-docs.ts` instead of `.graphqlrc`. For more, see [Schema loading](/docs/guides/schema-loading).
 
 ## From SpectaQL
@@ -136,7 +138,7 @@ SpectaQL uses only one of `schemaFile`, `introspectionFile` and `url`. The scaff
 
 SpectaQL lets you use `@spectaql(options: [...])` in a `.graphql` schema without defining it, because SpectaQL adds the definition itself. GraphQL-Markdown does not, so the schema fails to load with `Unknown directive "@spectaql"`.
 
-When the scaffolder finds this case, it sets the `assumeValidSDL` loader option, which accepts the unknown directive. If you pass `--schema`, the imported loader options are dropped, so add this option yourself:
+When the scaffolder finds this case, it sets the `assumeValidSDL` loader option, which accepts the unknown directive. This also turns off every other schema check. If you pass `--schema`, the imported loader options are dropped, so add this option yourself:
 
 ```yaml title=".graphqlrc"
 schema: "./schema/api.graphql"
