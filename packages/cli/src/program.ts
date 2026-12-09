@@ -46,22 +46,37 @@ const getCliVersion = (): string => {
 };
 
 /**
+ * Projects declared in the GraphQL Config file.
+ */
+interface LoadedProjects {
+  /** Project ids, or the default project when the config could not be loaded. */
+  projects: string[];
+  /** `false` when the GraphQL Config file is missing or broken. */
+  loaded: boolean;
+}
+
+/**
  * Lists the projects declared in the GraphQL Config file.
  * Falls back to the default project when no config file exists, so that
  * `--help` and `--version` keep working; commands then report the missing config.
  */
-const getProjects = async (): Promise<string[]> => {
+const getProjects = async (): Promise<LoadedProjects> => {
   try {
     const config = await loadConfig({
       extensions: [graphQLConfigExtension],
       throwOnMissing: true,
       throwOnEmpty: true,
     });
-    return config?.projects ? Object.keys(config.projects) : [DEFAULT_PROJECT];
+    return {
+      projects: config?.projects
+        ? Object.keys(config.projects)
+        : [DEFAULT_PROJECT],
+      loaded: true,
+    };
   } catch {
     // Do not block --help/--version on a broken config; real commands still
     // surface the underlying error when they load the configuration.
-    return [DEFAULT_PROJECT];
+    return { projects: [DEFAULT_PROJECT], loaded: false };
   }
 };
 
@@ -72,7 +87,7 @@ const buildProgram = async (): Promise<Command> => {
   const program = new Command();
   program.name("gqlmd").version(getCliVersion());
 
-  const projects = await getProjects();
+  const { projects, loaded } = await getProjects();
   for (const project of projects) {
     program.addCommand(
       getGraphQLMarkdownCli({ id: project }, undefined, undefined, {
@@ -80,7 +95,7 @@ const buildProgram = async (): Promise<Command> => {
       }),
     );
   }
-  program.addCommand(getConfigCommand(projects));
+  program.addCommand(getConfigCommand(projects, loaded));
   program.addCommand(getTelemetryCommand());
   return program;
 };
