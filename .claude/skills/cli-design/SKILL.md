@@ -20,7 +20,7 @@ Sources: [clig.dev](https://clig.dev/), [bettercli.org](https://bettercli.org/) 
 
 - Subcommands use **noun verb**, the way `gqlmd telemetry status` and `gqlmd config show` do. Pick one pattern and keep it across the tool.
 - Avoid names that are easy to confuse (`update`/`upgrade`, `config` the file vs `config` the command). A flag name must not clash with a flag the host CLI already has: Docusaurus has `--config <path>`.
-- Every flag has a long form. Single-letter flags are only for the most common ones, and the letters are already scarce: `-h` is `--homepage` here.
+- Every flag has a long form. Single-letter flags are only for the most common ones. Never reuse a conventional short flag for something else: `-h` means help and `-v`/`-V` mean version. (`-h` was once the short form of `--homepage`; it is deprecated and being freed for help.)
 - Prefer flags to positional arguments; they're clearer and easier to extend. A positional argument is fine only for the command's main object.
 - Use standard flag names where they exist: `--json`, `--dry-run`, `--quiet`, `--force`, `--no-<x>`, `--version`, `--help`.
 - A flag that changes what a command _does_ (print instead of generate) is a smell. Prefer a command. If the host CLI rules out a command (the Docusaurus plugin), use a flag with a name that states the action: `--print-config`, not `--config`.
@@ -35,7 +35,7 @@ Sources: [clig.dev](https://clig.dev/), [bettercli.org](https://bettercli.org/) 
 
 ### Help and discoverability
 
-- `--help` works on every command and subcommand; examples come first and the most common flags lead. Don't assume `-h` means help: on `graphql-to-doc` it is `--homepage`, and commander only adds `-h` where it is free.
+- `--help` works on every command and subcommand; examples come first and the most common flags lead. `-h` must show help too.
 - A top-level `--help` lists every command. The Docusaurus (commander v5) help **does not list nested subcommands**, so anything nested has to be documented as well.
 - A deprecated flag's help text names its replacement.
 - After an action, suggest the next step when it's obvious ("Run `gqlmd graphql-to-doc` to generate").
