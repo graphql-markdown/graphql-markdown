@@ -110,6 +110,7 @@ type EntryMapper = (
  * @param value - Value to copy.
  * @param mapLeaf - Maps a non-object value.
  * @param mapEntry - Maps an object entry, or returns `undefined` to recurse.
+ * @param mapKey - Maps an object key.
  * @param seen - Objects on the path from the root, to detect cycles.
  * @returns The copy.
  */
@@ -117,6 +118,7 @@ const copyDeep = (
   value: unknown,
   mapLeaf: (leaf: unknown) => unknown,
   mapEntry: EntryMapper,
+  mapKey: (key: string) => string = (key) => key,
   seen: WeakSet<object> = new WeakSet(),
 ): unknown => {
   if (typeof value !== "object" || value === null) {
@@ -127,14 +129,17 @@ const copyDeep = (
   }
   seen.add(value);
   const recurse = (item: unknown): unknown => {
-    return copyDeep(item, mapLeaf, mapEntry, seen);
+    return copyDeep(item, mapLeaf, mapEntry, mapKey, seen);
   };
   const copy: unknown = Array.isArray(value)
     ? value.map(recurse)
     : Object.fromEntries(
         Object.entries(value).map(([key, item]) => {
           const mapped = mapEntry(key, item);
-          return [key, mapped === undefined ? recurse(item) : mapped.value];
+          return [
+            mapKey(key),
+            mapped === undefined ? recurse(item) : mapped.value,
+          ];
         }),
       );
   seen.delete(value);
@@ -215,6 +220,7 @@ export const maskSecrets = (value: unknown): unknown => {
       return typeof leaf === "string" ? maskUrlsInText(leaf) : leaf;
     },
     maskSecretEntry,
+    maskUrlsInText,
   );
 };
 

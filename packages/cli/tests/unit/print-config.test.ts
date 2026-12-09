@@ -152,6 +152,24 @@ describe("print-config", () => {
       });
     });
 
+    test("masks URL credentials and nested secrets in schema map keys", () => {
+      expect(
+        maskSecrets({
+          schema: {
+            "https://user:pass@api.example.com/graphql?token=abc": {
+              headers: { Authorization: "Bearer secret" },
+            },
+          },
+        }),
+      ).toEqual({
+        schema: {
+          "https://***:***@api.example.com/graphql?token=***": {
+            headers: { Authorization: SECRET_MASK },
+          },
+        },
+      });
+    });
+
     test("matches the headers key case-insensitively", () => {
       expect(maskSecrets({ HEADERS: { Accept: "json" } })).toEqual({
         HEADERS: { Accept: SECRET_MASK },
