@@ -135,7 +135,7 @@ describe("commander v5 host", () => {
   });
 
   test("bare -h shows the command help under a v5 root", () => {
-    expect.assertions(3);
+    expect.assertions(4);
 
     const out: string[] = [];
     const exit = vi.spyOn(process, "exit").mockImplementation((() => {
@@ -155,6 +155,7 @@ describe("commander v5 host", () => {
     stdout.mockRestore();
     exit.mockRestore();
     expect(out.join("")).toContain("--homepage <homepage>");
+    expect(out.join("")).toContain("Examples:");
     expect(core.generateDocFromSchema).not.toHaveBeenCalled();
   });
 
@@ -246,6 +247,24 @@ describe("commander v5 host action errors", () => {
 });
 
 describe("commander v15 host", () => {
+  test("help ends with usage examples", () => {
+    expect.assertions(2);
+
+    const out: string[] = [];
+    const cli = getGraphQLMarkdownCli({ id: "default" });
+    cli.exitOverride().configureOutput({
+      writeOut: (text: string) => {
+        out.push(text);
+      },
+    });
+    const root = new Command().exitOverride().addCommand(cli);
+
+    expect(() => {
+      root.parse(["node", "gqlmd", "graphql-to-doc", "--help"]);
+    }).toThrow();
+    expect(out.join("")).toContain("Examples:");
+  });
+
   test("suggests the closest option for a typo", () => {
     expect.assertions(2);
 

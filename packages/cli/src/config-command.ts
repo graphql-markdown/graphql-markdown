@@ -21,6 +21,16 @@ import {
 const DEFAULT_PROJECT_ID = "default" as const;
 
 /**
+ * Usage examples appended to the `config show` help.
+ */
+const CONFIG_SHOW_EXAMPLES = `
+Examples:
+  $ gqlmd config show
+  $ gqlmd config show --format json
+  $ gqlmd config show --id <project>
+` as const;
+
+/**
  * Builds the error message for a project id that is not declared in the GraphQL Config file.
  *
  * @param id - Requested project id.
@@ -53,7 +63,8 @@ export const getConfigCommand = (
       new Option("--format <format>", FORMAT_FLAG_DESCRIPTION)
         .argParser(parseConfigFormat)
         .default(DEFAULT_CONFIG_FORMAT),
-    );
+    )
+    .addHelpText("after", CONFIG_SHOW_EXAMPLES);
 
   show.action(async (opts: CliOptions & { id: string }) => {
     const { id, ...cliOptions } = opts;

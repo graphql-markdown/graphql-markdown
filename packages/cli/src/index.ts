@@ -42,6 +42,16 @@ const DESCRIPTION = "Generate GraphQL Schema Documentation" as const;
 const DEFAULT_ID = "default" as const;
 
 /**
+ * Usage examples appended to the `graphql-to-doc` help.
+ */
+const GRAPHQL_TO_DOC_EXAMPLES = `
+Examples:
+  $ gqlmd graphql-to-doc
+  $ gqlmd graphql-to-doc --schema ./schema.graphql --root ./docs
+  $ gqlmd graphql-to-doc --watch
+` as const;
+
+/**
  * Description of the deprecated `--config` flag.
  */
 const CONFIG_FLAG_DESCRIPTION =
@@ -246,7 +256,8 @@ export const getGraphQLMarkdownCli = (
       "--watch-clean",
       "Empty the output folder on the first run (requires --watch)",
     )
-    .option("--no-telemetry", "Disable anonymous usage telemetry");
+    .option("--no-telemetry", "Disable anonymous usage telemetry")
+    .addHelpText("after", GRAPHQL_TO_DOC_EXAMPLES);
 
   if (typeof customFormatter === "string") {
     command.option(
