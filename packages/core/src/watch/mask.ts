@@ -6,10 +6,11 @@
 
 const MASK = "***";
 const SCHEME_URL = /^[a-z][a-z0-9+.-]*:\/\//i;
-// A URL inside free text ends at whitespace, a quote, `)` or `>`. A `;` inside
-// it, as in `?a=1;token=x`, stays part of it so the whole query is masked;
-// trailing ones (graphql-tools' "in: <pointer>; - <error>") are not.
-const URL_IN_TEXT = /[a-z][a-z0-9+.-]*:\/\/[^\s"'`)>]+/gi;
+const SCHEME_SEPARATOR = "://";
+const SCHEME_CHAR = /[a-z0-9+.-]/i;
+const SCHEME_START = /[a-z]/i;
+// A URL inside free text ends at whitespace, a quote, `)` or `>`.
+const URL_END_CHAR = /[\s"'`)>]/;
 
 /**
  * Masks the credentials of a schema pointer: URL user info, every query
@@ -34,6 +35,29 @@ export const maskPointer = (pointer: string): string => {
   }
 };
 
+// Index where the scheme ending at `separator` starts (no further back than
+// `floor`): it must begin with a letter. Equals `separator` when there is none.
+const schemeStart = (
+  text: string,
+  separator: number,
+  floor: number,
+): number => {
+  let start = separator;
+  while (start > floor && SCHEME_CHAR.test(text[start - 1])) start -= 1;
+  while (start < separator && !SCHEME_START.test(text[start])) start += 1;
+  return start;
+};
+
+// Index where the URL whose `://` is at `separator` ends. A `;` inside it, as
+// in `?a=1;token=x`, stays part of it so the whole query is masked; trailing
+// ones (graphql-tools' "in: <pointer>; - <error>") do not.
+const urlEnd = (text: string, separator: number): number => {
+  let end = separator + SCHEME_SEPARATOR.length;
+  while (end < text.length && !URL_END_CHAR.test(text[end])) end += 1;
+  while (end > separator && text[end - 1] === ";") end -= 1;
+  return end;
+};
+
 /**
  * Masks every URL found in a text, such as a loader error message.
  *
@@ -41,9 +65,17 @@ export const maskPointer = (pointer: string): string => {
  * @returns The text with each URL masked, the rest left unchanged.
  */
 export const maskUrlsInText = (text: string): string => {
-  return text.replace(URL_IN_TEXT, (match) => {
-    let end = match.length;
-    while (end > 0 && match[end - 1] === ";") end -= 1;
-    return maskPointer(match.slice(0, end)) + match.slice(end);
-  });
+  let masked = "";
+  let copied = 0;
+  let separator = text.indexOf(SCHEME_SEPARATOR);
+  while (separator !== -1) {
+    const start = schemeStart(text, separator, copied);
+    const end = urlEnd(text, separator);
+    if (start < separator && end > separator + SCHEME_SEPARATOR.length) {
+      masked += text.slice(copied, start) + maskPointer(text.slice(start, end));
+      copied = end;
+    }
+    separator = text.indexOf(SCHEME_SEPARATOR, end);
+  }
+  return masked + text.slice(copied);
 };

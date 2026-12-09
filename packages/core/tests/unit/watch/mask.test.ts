@@ -44,6 +44,11 @@ describe("maskUrlsInText", () => {
     expect(masked).toMatch(/; - ECONNREFUSED$/);
   });
 
+  test("handles long runs without a URL in linear time", () => {
+    const text = `${"a".repeat(100_000)}:/ ${" ://".repeat(10_000)}`;
+    expect(maskUrlsInText(text)).toBe(text);
+  });
+
   test("leaves text without URL unchanged", () => {
     expect(maskUrlsInText("socket hang up at ./schema.graphql")).toBe(
       "socket hang up at ./schema.graphql",
