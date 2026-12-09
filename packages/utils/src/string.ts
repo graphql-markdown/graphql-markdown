@@ -166,10 +166,14 @@ const MDX_SPECIAL_CHARS = /[{<_*>}]/g;
 // indentation (CommonMark: up to 3 spaces). Fence-like and closing-fence lines
 // are therefore matched with any leading whitespace.
 const FENCE_LIKE_LINE = /^[ \t]*(?:`{3,}|~{3,})/;
-const TRUSTED_FENCE_OPENER = /^(`{3,})[^`]*$/;
+// A fence every renderer opens: at column 0, with an info string Python-Markdown
+// (MkDocs, Pelican) accepts, i.e. `[\w#.+-]*` optionally surrounded by spaces
+// (no tabs); other info strings make it treat the line as plain text.
+const TRUSTED_FENCE_OPENER = /^(`{3,})[ ]*[\w#.+-]*[ ]*$/;
+// Any line a renderer may take as a closing fence (any indentation, tabs).
 const BACKTICK_FENCE_CLOSER = /^[ \t]*(`+)[ \t]*$/;
-// A closer both CommonMark and MDX agree on: at most 3 spaces of indentation.
-const STRICT_FENCE_CLOSER = /^ {0,3}`/;
+// The only closer all renderers agree on: column 0, spaces only after it.
+const EXACT_FENCE_CLOSER = /^(`+) *$/;
 // A backtick run followed by another backtick on its line is never a fence
 // (backtick fence info strings cannot hold backticks), only inline code.
 const NON_FENCE_BACKTICK_LINE = /^[ \t]*`{3,}(?!`)[^`]*`/;
@@ -263,15 +267,37 @@ const escapeMDXLine = (line: string): { text: string; closed: boolean } => {
   return { text: text + escapeMDXText(line.slice(cursor)), closed };
 };
 
+type FenceLineKind = "ambiguous" | "closer" | "content";
+
+/**
+ * Classifies a line inside a fence of `fenceLength` backticks. A line some
+ * renderer may take as a closer (see BACKTICK_FENCE_CLOSER) is "closer" only
+ * when it is an exact one, otherwise "ambiguous". Shared by the fence lookahead
+ * and the line escaping so they cannot disagree.
+ */
+const classifyFenceLine = (
+  line: string,
+  fenceLength: number,
+): FenceLineKind => {
+  const candidate = BACKTICK_FENCE_CLOSER.exec(line);
+  if (candidate === null || candidate[1].length < fenceLength) {
+    return "content";
+  }
+  const exact = EXACT_FENCE_CLOSER.exec(line);
+  return exact !== null && exact[1].length === fenceLength
+    ? "closer"
+    : "ambiguous";
+};
+
 const hasFenceCloser = (
   lines: string[],
   openerIndex: number,
   length: number,
 ): boolean => {
   for (let index = openerIndex + 1; index < lines.length; index += 1) {
-    const closer = BACKTICK_FENCE_CLOSER.exec(lines[index]);
-    if (closer !== null && closer[1].length >= length) {
-      return true;
+    const kind = classifyFenceLine(lines[index], length);
+    if (kind !== "content") {
+      return kind === "closer";
     }
   }
   return false;
@@ -429,16 +455,15 @@ interface EscapeStep extends EscapeState {
 
 /** Escapes a line inside a trusted fenced code block, closing the fence if needed. */
 const escapeFencedLine = (line: string, fenceLength: number): EscapeStep => {
-  const closer = BACKTICK_FENCE_CLOSER.exec(line);
-  if (!closer || closer[1].length < fenceLength) {
+  const kind = classifyFenceLine(line, fenceLength);
+  if (kind === "content") {
     return { text: line, trusted: true, fenceLength };
   }
-  // An indented closer ends the fence for MDX but not for CommonMark,
-  // so what follows may be outside code for one of them.
-  const trusted = STRICT_FENCE_CLOSER.test(line);
+  // An ambiguous closer is unreachable after hasFenceCloser; it is escaped
+  // and stops trusting the rest in case renderers disagree on the fence end.
   return {
-    text: trusted ? line : escapeMDXText(line),
-    trusted,
+    text: kind === "closer" ? line : escapeMDXText(line),
+    trusted: kind === "closer",
     fenceLength: 0,
   };
 };
@@ -503,7 +528,9 @@ const escapeNextLine = (
  * - inline code spans paired within a single line, on lines without `|`
  *   (GFM table cells), `](` or `]:` (link destinations and titles);
  * - fenced code blocks opened by 3+ backticks at column 0 of a line other than
- *   the first, with no backtick in the info string, and a closing fence.
+ *   the first, with an empty info string or one matching `[\w#.+-]*`
+ *   (Python-Markdown's rule), closed by an identical fence at column 0
+ *   followed by spaces only, with no other closing-fence-like line before it.
  *
  * Once a line leaves a backtick run unpaired, holds a link destination, or is
  * a fence-like line not matching the rule above (indented, tilde, or on the

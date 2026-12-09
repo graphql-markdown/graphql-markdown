@@ -416,6 +416,54 @@ describe("string", () => {
       },
     );
 
+    test("escapes a fence opened with 3 backticks and closed with 4", () => {
+      expect.hasAssertions();
+
+      const result = escapeMDX(
+        "Fence trick:\n```\n<img src=x onerror=alert(document.domain)>\n````",
+      );
+
+      expect(result).toBe(
+        "Fence trick:\n```\n&#x003C;img src=x onerror=alert(document.domain)&#x003E;\n````",
+      );
+      expect(result).not.toContain("<");
+    });
+
+    test.each([
+      ["closer indented by 1 space", "x\n```\n<b>\n ```"],
+      ["closer indented by 3 spaces", "x\n```\n<b>\n   ```"],
+      ["closer with trailing tab", "x\n```\n<b>\n```\t"],
+      ["info string with braces", "x\n```js {x}\n<b>\n```"],
+      ["info string with angle brackets", "x\n```js<x>\n<b>\n```"],
+      ["info string with inner space", "x\n```a b\n<b>\n```"],
+      ["tab after fence", "x\n```\tjs\n<b>\n```"],
+      ["longer closer-like line before exact closer", "x\n```\n<b>\n````\n```"],
+      [
+        "indented closer-like line before exact closer",
+        "x\n```\n<b>\n  ```\n```",
+      ],
+    ])("escapes an untrusted fence (%s)", (_, value) => {
+      expect.hasAssertions();
+
+      const result = escapeMDX(value);
+
+      expect(result).toContain("&#x003C;b&#x003E;");
+      expect(result).not.toContain("<");
+    });
+
+    test.each([
+      ["js info string", "x\n```js\n<b>\n```"],
+      ["c++ info string", "x\n```c++\n<b>\n```"],
+      ["spaces around info string", "x\n``` python \n<b>\n```"],
+      ["c# info string", "x\n```c#\n<b>\n```"],
+      ["closer with trailing spaces", "x\n```\n<b>\n```  "],
+      ["4-backtick fence", "x\n````\n<b>\n````"],
+    ])("keeps a trusted fence content raw (%s)", (_, value) => {
+      expect.hasAssertions();
+
+      expect(escapeMDX(value)).toBe(value);
+    });
+
     test.each([
       [5, "5"],
       [{ five: 5 }, "[object Object]"],
