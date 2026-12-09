@@ -1,7 +1,8 @@
 ---
 "@graphql-markdown/cli": minor
 "@graphql-markdown/core": minor
-"@graphql-markdown/types": patch
+"@graphql-markdown/types": minor
+"@graphql-markdown/docusaurus": patch
 "@graphql-markdown/telemetry": patch
 ---
 
@@ -11,7 +12,7 @@ Add a command to print the resolved configuration of a GraphQL Config project. `
 gqlmd config show --format json
 ```
 
-`graphql-to-doc` gets a `--print-config` flag and a `--format` option. In Docusaurus, run it as `npx docusaurus graphql-to-doc --print-config --format json`. In `json`, `yaml` and `mjs` output, functions appear as `"[Function name]"`. Secrets are masked in every format: URL credentials and query values, header values, and keys such as `token`, `authorization`, `apiKey` or `password` print as `***`.
+`graphql-to-doc` gets a `--print-config` flag and a `--format` option. In Docusaurus, run it as `npx docusaurus graphql-to-doc --print-config --format json`. In `json`, `yaml` and `mjs` output, functions (hooks, loaders) appear as `"[Function name]"` and symbols as `"[Symbol description]"`, while adapters and other class instances print their fields. The printed `json`, `yaml` and `mjs` all show the same resolved options, and none of them is a GraphQL Config file you can reuse as is. Secrets are masked in every format: URL credentials, query values and fragments, header values, and values under keys such as `token`, `authorization`, `auth`, `bearer`, `apiKey`, `privateKey`, `passphrase`, `jwt`, `key`, `password`, `secret`, `cookie` or `credential` print as `***`.
 
 `--config` is deprecated. It still works but logs a warning. Use `--print-config` (Docusaurus) or `gqlmd config show` instead.
 

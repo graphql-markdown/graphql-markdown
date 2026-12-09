@@ -16,6 +16,14 @@ describe("parseWatchInterval", () => {
   });
 });
 
+describe("parseWatchInterval errors", () => {
+  test("throws a commander InvalidArgumentError", () => {
+    expect(() => {
+      return parseWatchInterval("bad");
+    }).toThrow(expect.objectContaining({ code: "commander.invalidArgument" }));
+  });
+});
+
 describe("assertWatchFlags", () => {
   test("accepts no watch flag at all", () => {
     expect(() => {

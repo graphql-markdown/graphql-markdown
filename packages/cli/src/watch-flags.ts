@@ -3,6 +3,9 @@
  *
  * @module watch-flags
  */
+// @ts-expect-error TS1479
+import { InvalidArgumentError } from "commander";
+
 import type { CliOptions } from "@graphql-markdown/types";
 import { MIN_POLL_INTERVAL_SEC } from "@graphql-markdown/core";
 
@@ -18,7 +21,7 @@ import { usesConfigFlag } from "./print-config";
 export const parseWatchInterval = (value: string): number => {
   const seconds = Number(value);
   if (value.trim() === "" || !Number.isFinite(seconds)) {
-    throw new Error(
+    throw new InvalidArgumentError(
       `--watch-interval expects a number of seconds, got "${value}".`,
     );
   }

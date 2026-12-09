@@ -38,6 +38,14 @@ describe("print-config", () => {
         '--format expects one of inspect, json, yaml, mjs, got "xml".',
       );
     });
+
+    test("rejects an unknown format with a commander InvalidArgumentError", () => {
+      expect(() => {
+        return parseConfigFormat("bad");
+      }).toThrow(
+        expect.objectContaining({ code: "commander.invalidArgument" }),
+      );
+    });
   });
 
   describe("usesConfigFlag", () => {

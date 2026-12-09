@@ -64,7 +64,7 @@ const PRINT_CONFIG_FLAG_DESCRIPTION =
  * @param isStandalone - `true` under `gqlmd`, `false` under a framework CLI such as Docusaurus.
  * @returns The warning message, pointing to the replacement.
  */
-export const getConfigFlagDeprecation = (
+const getConfigFlagDeprecation = (
   id: string | null | undefined,
   isStandalone: boolean,
 ): string => {
@@ -253,6 +253,7 @@ export const getGraphQLMarkdownCli = (
     if (cliOptions.format !== undefined && !isPrintConfig(cliOptions)) {
       throw new Error(FORMAT_WITHOUT_PRINT_MESSAGE);
     }
+    assertWatchFlags(cliOptions);
 
     if (usesConfigFlag(cliOptions) && !configFlagWarned) {
       configFlagWarned = true;

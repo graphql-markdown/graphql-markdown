@@ -4,6 +4,9 @@
  *
  * @module print-config
  */
+// @ts-expect-error TS1479
+import { InvalidArgumentError } from "commander";
+
 import type {
   CliOptions,
   ConfigFormat,
@@ -40,7 +43,7 @@ export const FORMAT_WITHOUT_PRINT_MESSAGE =
  */
 export const parseConfigFormat = (value: string): ConfigFormat => {
   if (!(CONFIG_FORMATS as readonly string[]).includes(value)) {
-    throw new Error(
+    throw new InvalidArgumentError(
       `--format expects one of ${CONFIG_FORMATS.join(", ")}, got "${value}".`,
     );
   }

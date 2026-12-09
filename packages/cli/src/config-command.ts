@@ -63,5 +63,5 @@ export const getConfigCommand = (projects: string[]): Command => {
 
   return new Command("config")
     .description("Inspect the resolved configuration")
-    .addCommand(show);
+    .addCommand(show, { isDefault: true });
 };

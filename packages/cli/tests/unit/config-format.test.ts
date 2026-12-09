@@ -1,3 +1,7 @@
+import { inspect } from "node:util";
+
+import { buildConfig } from "@graphql-markdown/core";
+
 import { formatConfig, maskSecrets } from "../../src/config-format";
 
 describe("config-format", () => {
@@ -103,37 +107,125 @@ describe("config-format", () => {
       });
     });
 
-    test("masks URL credentials and nested secrets in schema map keys", () => {
-      expect(
-        maskSecrets({
-          schema: {
-            "https://user:pass@api.example.com/graphql?page=abc": {
-              headers: { Authorization: "Bearer secret" },
-            },
-          },
-        }),
-      ).toEqual({
-        schema: {
-          "https://***:***@api.example.com/graphql?page=***": {
-            headers: { Authorization: "***" },
-          },
-        },
-      });
-    });
-
-    test("masks a URL key carrying a token and its whole value", () => {
+    test("masks a URL key and its secrets but keeps non-secret nested options", () => {
       expect(
         maskSecrets({
           schema: {
             "https://user:pass@api.example.com/graphql?token=abc": {
               headers: { Authorization: "Bearer secret" },
+              method: "POST",
             },
           },
         }),
       ).toEqual({
         schema: {
-          "https://***:***@api.example.com/graphql?token=***": "***",
+          "https://***:***@api.example.com/graphql?token=***": {
+            headers: { Authorization: "***" },
+            method: "POST",
+          },
         },
+      });
+    });
+
+    test.each([
+      "auth",
+      "bearerToken",
+      "privateKey",
+      "private_key",
+      "passphrase",
+      "jwt",
+      "key",
+      "KEY",
+    ])("masks the value under the key %s", (key) => {
+      expect(maskSecrets({ [key]: "abc" })).toEqual({ [key]: "***" });
+    });
+
+    test.each(["keyword", "monkey", "keys"])(
+      "keeps the value under the key %s",
+      (key) => {
+        expect(maskSecrets({ [key]: "abc" })).toEqual({ [key]: "abc" });
+      },
+    );
+
+    test("masks headers given as an array of tuples", () => {
+      expect(
+        maskSecrets({
+          headers: [
+            ["Authorization", "Bearer x"],
+            ["Accept", "json"],
+          ],
+        }),
+      ).toEqual({
+        headers: [
+          ["Authorization", "***"],
+          ["Accept", "***"],
+        ],
+      });
+    });
+
+    describe("non-plain objects", () => {
+      test("converts a URL to its masked href", () => {
+        expect(
+          maskSecrets({ url: new URL("https://u:p@host/graphql?token=x") }),
+        ).toEqual({ url: "https://***:***@host/graphql?token=***" });
+      });
+
+      test("converts a Date to its ISO string", () => {
+        expect(maskSecrets({ at: new Date(0) })).toEqual({
+          at: "1970-01-01T00:00:00.000Z",
+        });
+      });
+
+      test("converts an invalid Date to its text", () => {
+        expect(maskSecrets({ at: new Date(Number.NaN) })).toEqual({
+          at: "Invalid Date",
+        });
+      });
+
+      test("converts a Map to a masked plain object", () => {
+        expect(
+          maskSecrets(
+            new Map([
+              ["apiKey", "abc"],
+              ["name", "x"],
+            ]),
+          ),
+        ).toEqual({ apiKey: "***", name: "x" });
+      });
+
+      test("replaces Buffer and typed arrays with a size placeholder", () => {
+        expect(
+          maskSecrets({
+            buffer: Buffer.from("abc"),
+            bytes: new Uint8Array(4),
+          }),
+        ).toEqual({
+          buffer: "[Buffer 3 bytes]",
+          bytes: "[Uint8Array 4 bytes]",
+        });
+      });
+
+      test("keeps the class of an instance and masks its fields", () => {
+        class Adapter {
+          token = "abc";
+          name = "r2";
+        }
+        const copy = maskSecrets({ adapter: new Adapter() }) as {
+          adapter: Adapter;
+        };
+        expect(copy.adapter).toBeInstanceOf(Adapter);
+        expect(inspect(copy, { depth: null })).toContain("Adapter");
+        expect(copy.adapter.token).toBe("***");
+        expect(copy.adapter.name).toBe("r2");
+      });
+
+      test("serializes a class instance as its fields", async () => {
+        class Adapter {
+          name = "r2";
+        }
+        await expect(formatConfig(new Adapter(), "json")).resolves.toBe(
+          '{\n  "name": "r2"\n}',
+        );
       });
     });
 
@@ -218,5 +310,23 @@ describe("config-format", () => {
         'export default {\n  "name": "x",\n  "hook": "[Function hook]"\n};',
       );
     });
+  });
+
+  describe("real configuration", () => {
+    test.each(["inspect", "json", "yaml", "mjs"] as const)(
+      "formats a built configuration as %s",
+      async (format) => {
+        const config = await buildConfig({}, {}, "default", {
+          skipTelemetry: true,
+        });
+        const output = await formatConfig(maskSecrets(config), format);
+        expect(output.length).toBeGreaterThan(0);
+        if (format === "json") {
+          expect(output).toContain(
+            "[Symbol graphql-markdown.homepage.builtin]",
+          );
+        }
+      },
+    );
   });
 });

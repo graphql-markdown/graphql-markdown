@@ -1469,6 +1469,18 @@ describe("CLI Module", () => {
       expect(log).toHaveBeenCalledTimes(1);
     });
 
+    test("--watch --config errors without logging the deprecation warning", async () => {
+      expect.assertions(2);
+
+      const { fresh, log } = await loadFresh();
+      const command = fresh.getGraphQLMarkdownCli({ id: "default" });
+      await expect(
+        command.parseAsync(["node", "graphql-to-doc", "--watch", "--config"]),
+      ).rejects.toThrow("--watch cannot be used with --config.");
+
+      expect(log).not.toHaveBeenCalled();
+    });
+
     test("--config adds the project id to the gqlmd wording", async () => {
       expect.assertions(1);
 

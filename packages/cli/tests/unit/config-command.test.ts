@@ -75,6 +75,17 @@ describe("config command", () => {
     );
   });
 
+  test("config with no subcommand prints the default project", async () => {
+    await build().parseAsync(["node", "config"]);
+
+    expect(printConfig.printGraphQLMarkdownConfig).toHaveBeenCalledWith(
+      { id: "default" },
+      expect.objectContaining({ format: "inspect" }),
+      undefined,
+      { trigger: "cli" },
+    );
+  });
+
   test("--id admin with schema and json format is passed through", async () => {
     await build().parseAsync([
       "node",

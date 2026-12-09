@@ -2,7 +2,6 @@
 import { Command as V5 } from "commander5";
 import { Command } from "commander";
 import * as core from "@graphql-markdown/core";
-import { log } from "@graphql-markdown/logger";
 
 import { getGraphQLMarkdownCli } from "../../src/index";
 
@@ -85,13 +84,54 @@ describe("commander v5 host", () => {
   test("--config warns with the --print-config wording", async () => {
     expect.assertions(1);
 
-    buildV5().parse(["node", "docusaurus", "graphql-to-doc", "--config"]);
+    vi.resetModules();
+    const fresh = await import("../../src/index");
+    const freshLog = vi.mocked((await import("@graphql-markdown/logger")).log);
+    const freshCore = await import("@graphql-markdown/core");
+    vi.mocked(freshCore.buildConfig).mockResolvedValue({
+      id: "default",
+    } as never);
+    new V5("docusaurus")
+      .addCommand(
+        fresh.getGraphQLMarkdownCli({ id: "default" }, undefined, FORMATTER),
+      )
+      .parse(["node", "docusaurus", "graphql-to-doc", "--config"]);
     await vi.waitFor(() => {
-      expect(log).toHaveBeenCalledWith(
+      expect(freshLog).toHaveBeenCalledWith(
         expect.stringContaining("Use --print-config instead."),
         "warn",
       );
     });
+  });
+
+  test("an invalid --format is a clean commander error, not an uncaught Error", () => {
+    expect.assertions(2);
+
+    const errors: string[] = [];
+    const exit = vi.spyOn(process, "exit").mockImplementation((() => {
+      throw new Error("process.exit");
+    }) as never);
+    const stderr = vi
+      .spyOn(process.stderr, "write")
+      .mockImplementation((chunk: Uint8Array | string) => {
+        errors.push(String(chunk));
+        return true;
+      });
+
+    expect(() => {
+      buildV5().parse([
+        "node",
+        "docusaurus",
+        "graphql-to-doc",
+        "--print-config",
+        "--format",
+        "bad",
+      ]);
+    }).toThrow("process.exit");
+
+    stderr.mockRestore();
+    exit.mockRestore();
+    expect(errors.join("")).toContain("--format expects one of");
   });
 
   test("an unknown option is a clean commander error, not a TypeError", () => {
