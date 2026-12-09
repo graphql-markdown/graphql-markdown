@@ -14,7 +14,7 @@ keywords:
 
 # Upgrade to 1.46
 
-GraphQL-Markdown 1.46 changes when generation runs for projects that set `diffMethod`, moves the default `tmpDir`, and removes a few exports and hooks. Most projects need no change. Check this guide if you use `diffMethod`, set `groupByDirective` as a string in a configuration file, link to `mailto:` or other non-web URLs in schema descriptions, re-export a formatter preset's hook, or import `PATTERNS` from the JSR package.
+GraphQL-Markdown 1.46 changes when generation runs for projects that set `diffMethod`, moves the default `tmpDir`, and removes a few exports and hooks. Most projects need no change. Check this guide if you use `diffMethod`, set `groupByDirective` as a string in a configuration file, link to `mailto:` or other non-web URLs in schema descriptions, re-export a formatter preset's hook, or import `PATTERNS` from `@graphql-markdown/core/const/patterns` (npm or JSR).
 
 ## Regenerate with `--force` after a settings change
 
@@ -72,7 +72,7 @@ A CI cache of the old path is now empty. Earlier releases never skipped generati
            key: graphql-markdown-${{ hashFiles('schema.graphql') }}
 ```
 
-The default folder is checked before use: it must be a real folder, owned by the current user, and not writable by others. If the check fails, a warning is logged and the schema is treated as changed. A folder of yours that others can write to is first restricted to your user, and its saved reference is cleared. A folder you set with `tmpDir` is used as is, without these checks.
+The default folder is checked before use: it must be a real folder, owned by the current user, and not writable by the group or by others (its two parent folders are checked the same way). If the check fails, a warning is logged and the schema is treated as changed. A folder of yours that others can write to is first restricted to your user, and its saved reference is cleared. A folder you set with `tmpDir` is used as is, without these checks.
 
 In a container without a writable home folder, or running as a user that does not own it, the default folder fails the check: a warning is logged on each run and nothing is skipped. Set `tmpDir` to a writable folder there.
 
@@ -92,7 +92,7 @@ See [documentation categories](/docs/guides/group-by-directive) for the format.
 
 ## Links in descriptions
 
-In schema descriptions, only `http` and `https` URLs and links without a scheme (relative or absolute paths, `#anchors`) become links. A link with any other scheme, such as `mailto:`, `javascript:` or `data:`, is rendered as plain text. Update the description if you need a working link, for example by using an `https` URL.
+In schema descriptions, only `http` and `https` URLs and links without a scheme (relative or absolute paths, `#anchors`) become links. A link with any other scheme, such as `mailto:`, `javascript:` or `data:`, is rendered as plain text. The check also applies inside code spans and code blocks, so a code sample containing `](word:...)` gets a `\` before the `]`: `` `a[0](name: x)` `` shows as `` `a[0\](name: x)` ``. MDX and other renderers disagree on where code ends, so code is not trusted. Update the description if you need a working link, for example by using an `https` URL.
 
 ```diff title="schema.graphql"
  """
@@ -120,9 +120,9 @@ export default defineNuxtConfig({
 
 ## Formatter presets rewrite pages in memory
 
-The `mdx`, `mkdocs`, `mdbook` and `yard` presets of `@graphql-markdown/formatters` no longer export `afterRenderTypeEntitiesHook`. They export `transformRenderedPage` instead. The `docfx` preset still exports `afterRenderTypeEntitiesHook`, but it only maintains `toc.yml` and no longer rewrites pages.
+The `mdx`, `mkdocs`, `mdbook` and `yard` presets of `@graphql-markdown/formatters` no longer export `afterRenderTypeEntitiesHook`. They export `transformRenderedPage` instead. The `docfx` preset now also exports `transformRenderedPage`, which rewrites `uid` values and links. Its `afterRenderTypeEntitiesHook` only maintains `toc.yml`. A custom DocFX formatter that picks exports by name must export both.
 
-A custom formatter that imports or re-exports one of these hooks by name now fails to load: export `transformRenderedPage` instead. A formatter that calls the hook behind a check, such as `preset.afterRenderTypeEntitiesHook?.(event)`, does not fail, but the call now does nothing. It still rewrites pages if its default export spreads the preset's `createMDXFormatter()`, which now includes `transformRenderedPage`; otherwise export it yourself. A formatter that uses `export *` from the preset picks up the new export without any change.
+A custom formatter that imports or re-exports one of these hooks by name now fails to load, and generation stops with an error `Cannot load formatter "<name>": ...`. Export `transformRenderedPage` instead. A formatter that calls the hook behind a check, such as `preset.afterRenderTypeEntitiesHook?.(event)`, does not fail, but the call now does nothing. A formatter that spreads `createMDXFormatter()` now gets `transformRenderedPage` from the factory, so it rewrites links like the preset. If it did not rewrite pages before (no guarded hook call), its link URLs now change to the preset's format. Otherwise export `transformRenderedPage` yourself. A formatter that uses `export *` from the preset picks up the new export without any change.
 
 ```diff title="custom-formatter.js"
 -export { afterRenderTypeEntitiesHook } from "@graphql-markdown/formatters/mkdocs";
@@ -155,6 +155,6 @@ The regular expressions below were removed from `PATTERNS` in `@graphql-markdown
 + const prefix = NUMERIC_PREFIX;
 ```
 
-When `diffMethod` skips a run, only the schema load and diff hooks run: the render hooks (`afterRenderRootTypesHook`, `afterRenderFilesHook`, …) don't. A hook that maintains files outside the output folder on every run should not rely on running each time.
+When `diffMethod` skips a run, only `afterConfigBuildHook` and the schema load and diff hooks run: the render hooks (`afterRenderRootTypesHook`, `afterRenderFilesHook`, …) don't. A hook that maintains files outside the output folder on every run should not rely on running each time.
 
 If you call `checkSchemaChanges` from `@graphql-markdown/diff` yourself, it no longer saves the reference when none exists: it reports a change. Call `updateSchemaReference` after a successful generation to save it.

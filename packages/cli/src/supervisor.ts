@@ -31,6 +31,12 @@ export const WATCH_RESTART_ENV = "GRAPHQL_MARKDOWN_WATCH_RESTARTED";
  */
 export const RESTART_EXIT_CODE = 75;
 
+/**
+ * Exit code of a child whose first run failed. The supervisor waits for a
+ * change of the reported paths, then starts a new child.
+ */
+export const FAILURE_EXIT_CODE = 1;
+
 /** Message the child sends with the local paths a restart depends on. */
 interface WatchPathsMessage {
   type: "watch-paths";

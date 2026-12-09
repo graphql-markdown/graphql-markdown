@@ -650,6 +650,32 @@ describe("generator", () => {
       process.hrtime.bigint = originalHrtime;
     });
 
+    test("separates several schema locations with a comma and a space", async () => {
+      expect.assertions(1);
+
+      const mockSchema = { getDirective } as unknown as GraphQLSchema;
+      mockSchemaLoad(mockSchema);
+      vi.spyOn(GraphQL, "getSchemaMap").mockReturnValueOnce({
+        objects: {},
+      } as SchemaMap);
+      vi.spyOn(CorePrinter, "getPrinter").mockResolvedValueOnce(
+        {} as unknown as typeof IPrinter,
+      );
+      mockRenderer.renderRootTypes.mockResolvedValueOnce([PAGE]);
+      vi.spyOn(CoreRenderer, "getRenderer").mockResolvedValueOnce(mockRenderer);
+
+      const loggerSpy = vi.spyOn(globalThis.console, "info");
+
+      await generateDocFromSchema({
+        ...options,
+        schemaLocation: ["./a.graphql", "./b.graphql"],
+      });
+
+      expect(loggerSpy).toHaveBeenCalledWith(
+        expect.stringContaining('schema "./a.graphql, ./b.graphql".'),
+      );
+    });
+
     test("passes configuration to printer and renderer", async () => {
       expect.assertions(3);
 
@@ -1025,7 +1051,7 @@ describe("generator", () => {
           "temp dir",
           "SCHEMA-DIFF",
           undefined,
-          { isDefaultTmpDir: undefined },
+          { isDefaultTmpDir: undefined, quiet: true },
         );
       });
 

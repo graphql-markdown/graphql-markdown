@@ -593,6 +593,11 @@ export interface DiffOptions {
    * The diff module only checks the safety of the default folder.
    */
   isDefaultTmpDir?: boolean;
+  /**
+   * `true` to skip the warning about an unusable reference folder, because the check
+   * that ran earlier in the same run already logged it.
+   */
+  quiet?: boolean;
 }
 
 /**

@@ -39,6 +39,8 @@ Each run writes to memory first, and reaches the output folder only when it succ
 - Nothing is removed when the schema cannot be loaded or when a run produces no page.
 - With a custom [`outputAdapter`](/docs/reference/output-adapter) that has no `removeFile`, stale pages are not removed. The run lists them in a warning instead.
 
+Each run is staged in memory. A formatter hook that reads or writes pages directly on disk sees missing or stale pages: use `event.data.outputAdapter` instead.
+
 [`force`](/docs/reference/settings#force) applies to the first run only.
 
 ### Start from a clean folder
@@ -65,7 +67,7 @@ npx gqlmd graphql-to-doc --watch --watch-interval 30
 
 ### When the endpoint is down
 
-Failures are logged once, when the endpoint goes down, and once when it is back. Polling then backs off (up to 5 minutes, or the interval if longer) and honours `Retry-After`. The last good pages stay.
+Failures are logged once, when the endpoint goes down, and once when it is back. Polling then backs off (up to 5 minutes, or the interval if longer). The last good pages stay.
 
 | Failure           | Hint in the message                                                                        |
 | ----------------- | ------------------------------------------------------------------------------------------ |
@@ -89,6 +91,8 @@ If the new process fails to start (a broken config, for example), the command wa
 
 ```ts
 import { watchGraphQLMarkdown } from "@graphql-markdown/cli";
+
+const controller = new AbortController();
 
 const watcher = await watchGraphQLMarkdown(
   { id: "default" },
