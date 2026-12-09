@@ -216,6 +216,9 @@ describe("string", () => {
       "[x](java&Tab;script:alert(1))",
       "[x](java&NewLine;script:alert(1))",
       "[x](java\\script:alert(1))",
+      "[x](java\nscript:alert(1))",
+      "[x](java\r\nscript:alert(1))",
+      "![x](data\n:text/html,x)",
     ])("keeps unsafe obfuscated link as text %j", (value) => {
       expect(escapeMDX(value)).toContain("[x\\](");
     });
@@ -230,6 +233,14 @@ describe("string", () => {
       "`x\n[a](javascript:x)",
     ])("neutralizes an unsafe link that looks like code %j", (value) => {
       expect(escapeMDX(value)).toContain(String.raw`[a\](javascript:x)`);
+    });
+
+    test.each([
+      '[a](https://x\n"title")',
+      "[a](./b.md)\nnext line",
+      '[a](/b "title")',
+    ])("keeps a safe link around a line break %j", (value) => {
+      expect(escapeMDX(value)).not.toContain(String.raw`[a\](`);
     });
 
     test("keeps a safe definition in a blockquote", () => {

@@ -277,7 +277,11 @@ const hasFenceCloser = (
   return false;
 };
 
-const INLINE_LINK_DESTINATION = /\](?=\s*\(\s*<?([^\s)]*))/g;
+// The destination runs to a space, tab or `)`, past line breaks: Python-Markdown
+// (MkDocs, Pelican) keeps a line break inside it, and browsers then drop it,
+// so `java<LF>script:` must be checked whole. A line break in the captured
+// destination makes it unsafe.
+const INLINE_LINK_DESTINATION = /\](?=\s*\(\s*<?([^ \t)]*))/g;
 const LINK_REFERENCE_DEFINITION = /\](?=\s*:\s*<?(\S*))/g;
 const HTTP_URL = /^https?:\/\//i;
 // Characters browsers strip or reject inside a URL scheme: C0 controls and
