@@ -64,8 +64,15 @@ const aliasText = [
   ),
 ].join(", ");
 
+const HELP_EXAMPLES = `Examples:
+  npm create graphql-markdown-docs@latest
+  npm create graphql-markdown-docs@latest my-docs -- --framework docusaurus
+  npm create graphql-markdown-docs@latest -- --existing --no-install
+`;
+
 const HELP_TEXT = `Usage: create-graphql-markdown-docs [dir] [options]
 
+${HELP_EXAMPLES}
 An empty or missing folder creates a new project (scaffold); a folder with
 files adds GraphQL-Markdown to the existing project (wire).
 
@@ -293,6 +300,9 @@ async function resolveTarget(ctx) {
   const { args } = ctx;
   if (args.new && args.existing) {
     fail("--new and --existing cannot be used together.");
+  }
+  if (args.install && args["no-install"]) {
+    fail("--install and --no-install cannot be used together.");
   }
   const chosen = args.dir
     ? { dir: resolveGivenDir(args.dir) }
@@ -748,13 +758,13 @@ export async function main(argv = process.argv.slice(2)) {
     return 0;
   }
 
-  prompts.intro(`✨ Welcome to GraphQL Markdown Docs`);
   if (args.extraPositionals.length > 0) {
     prompts.log.error(
       `Unexpected arguments: ${args.extraPositionals.join(" ")}\nRun with --help to see available options.`,
     );
     return 1;
   }
+  prompts.intro(`✨ Welcome to GraphQL Markdown Docs`);
 
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "gqlmd-"));
   try {
