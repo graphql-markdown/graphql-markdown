@@ -739,9 +739,9 @@ Use `--format <format>` to choose the output format. It requires `--print-config
 | `yaml`    | YAML document                     |
 | `mjs`     | ES module, `export default {...}` |
 
-In `json`, `yaml` and `mjs`, functions (hooks, loaders, adapters) appear as `"[Function name]"` strings.
+In `json`, `yaml` and `mjs`, functions (hooks, loaders) appear as `"[Function name]"` strings, and adapters and other class instances print their fields. The output is the resolved options used internally, not a configuration file: don't reuse it as one.
 
-The printed configuration hides secrets in every format: credentials, query values and fragments in URLs, every value under `headers`, and any key that looks like a secret (`token`, `authorization`, `apiKey`, `password`, …) are replaced by `***`.
+The printed configuration hides secrets in every format: credentials, query values and fragments in URLs, every value under `headers`, and any key that looks like a secret (`token`, `authorization`, `auth`, `bearer`, `apiKey`, `privateKey`, `password`, `passphrase`, `jwt`, …) are replaced by `***`.
 
 ```shell
 npx docusaurus graphql-to-doc --print-config --format json
