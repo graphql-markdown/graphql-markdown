@@ -239,6 +239,8 @@ describe("string", () => {
       '[a](https://x\n"title")',
       "[a](./b.md)\nnext line",
       '[a](/b "title")',
+      '[a](./x\n"title")',
+      "[a](/x\n)",
     ])("keeps a safe link around a line break %j", (value) => {
       expect(escapeMDX(value)).not.toContain(String.raw`[a\](`);
     });

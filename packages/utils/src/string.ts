@@ -280,7 +280,7 @@ const hasFenceCloser = (
 // The destination runs to a space, tab or `)`, past line breaks: Python-Markdown
 // (MkDocs, Pelican) keeps a line break inside it, and browsers then drop it,
 // so `java<LF>script:` must be checked whole. A line break in the captured
-// destination makes it unsafe.
+// destination is removed before the check, as browsers do.
 const INLINE_LINK_DESTINATION = /\](?=\s*\(\s*<?([^ \t)]*))/g;
 const LINK_REFERENCE_DEFINITION = /\](?=\s*:\s*<?(\S*))/g;
 const HTTP_URL = /^https?:\/\//i;
@@ -308,6 +308,12 @@ const NAMED_CHAR_REFERENCES: Record<string, string> = {
   newline: "\n",
   amp: "&",
 };
+
+// Tab and line breaks: browsers remove them from a URL before reading its
+// scheme (WHATWG URL), so `java<LF>script:` is `javascript:`. They are removed
+// the same way before the check, which also keeps a link whose title follows
+// on the next line (`[a](./x<LF>"title")`).
+const URL_STRIPPED_WHITESPACE = /[\t\n\r]/g;
 
 const hasSchemeBreakingChar = (text: string): boolean => {
   return [...text].some((char) => {
@@ -371,7 +377,10 @@ const isSafeLinkDestination = (destination: string): boolean => {
   if (HTTP_URL.test(destination)) {
     return true;
   }
-  const decoded = decodeLinkDestination(destination);
+  const decoded = decodeLinkDestination(destination).replaceAll(
+    URL_STRIPPED_WHITESPACE,
+    "",
+  );
   if (hasSchemeBreakingChar(decoded) || decoded.includes("\\")) {
     return false;
   }
