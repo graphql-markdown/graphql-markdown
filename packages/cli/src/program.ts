@@ -32,13 +32,13 @@ const DEFAULT_PROJECT = "default" as const;
 /**
  * Message printed when a command needs a GraphQL Config file that does not exist.
  */
-export const MISSING_CONFIG_MESSAGE =
+const MISSING_CONFIG_MESSAGE =
   "No GraphQL Config file found. Create one (e.g. .graphqlrc.yml) with a `graphql-markdown` extension, see https://graphql-markdown.dev/docs/settings" as const;
 
 /**
  * Reads the CLI package version from its package.json (one level above `src` and `dist`).
  */
-export const getCliVersion = (): string => {
+const getCliVersion = (): string => {
   const pkg = JSON.parse(
     readFileSync(join(__dirname, "..", "package.json"), "utf8"),
   ) as { version: string };
@@ -68,7 +68,7 @@ const getProjects = async (): Promise<string[]> => {
 /**
  * Builds the root command with one `graphql-to-doc` command per project.
  */
-export const buildProgram = async (): Promise<Command> => {
+const buildProgram = async (): Promise<Command> => {
   const program = new Command();
   program.name("gqlmd").version(getCliVersion());
 

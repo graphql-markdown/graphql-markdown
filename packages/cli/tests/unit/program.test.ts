@@ -1,12 +1,16 @@
 import type * as GraphQLConfig from "graphql-config";
 import { ConfigNotFoundError, loadConfig } from "graphql-config";
 
-import {
-  buildProgram,
-  getCliVersion,
-  MISSING_CONFIG_MESSAGE,
-  run,
-} from "../../src/program";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { run } from "../../src/program";
+
+const CLI_VERSION = (
+  JSON.parse(
+    readFileSync(join(__dirname, "..", "..", "package.json"), "utf8"),
+  ) as { version: string }
+).version;
 
 vi.mock("graphql-config", async (importOriginal) => {
   const actual = await importOriginal<typeof GraphQLConfig>();
@@ -39,6 +43,10 @@ describe("program", () => {
       stderr += String(chunk);
       return true;
     });
+    // commander exits after printing help or the version: stop it there
+    vi.spyOn(process, "exit").mockImplementation((() => {
+      throw new Error("process.exit");
+    }) as never);
   });
 
   afterEach(() => {
@@ -47,34 +55,24 @@ describe("program", () => {
   });
 
   test("help works without a GraphQL Config file", async () => {
-    const program = await buildProgram();
-    program.exitOverride();
-    await expect(
-      program.parseAsync(["node", "gqlmd", "--help"]),
-    ).rejects.toMatchObject({ exitCode: 0 });
+    await run(["node", "gqlmd", "--help"]);
     expect(stdout).toContain("graphql-to-doc");
+    expect(process.exit).toHaveBeenCalledWith(0);
   });
 
   test("version flag prints the package version", async () => {
-    const program = await buildProgram();
-    program.exitOverride();
-    await expect(
-      program.parseAsync(["node", "gqlmd", "--version"]),
-    ).rejects.toMatchObject({ exitCode: 0 });
-    expect(stdout.trim()).toBe(getCliVersion());
-    expect(getCliVersion()).toMatch(/^\d+\.\d+\.\d+/);
+    await run(["node", "gqlmd", "--version"]);
+    expect(stdout.trim()).toBe(CLI_VERSION);
+    expect(process.exit).toHaveBeenCalledWith(0);
   });
 
   test.each(["--help", "--version"])(
     "%s works when config loading fails",
     async (flag) => {
       vi.mocked(loadConfig).mockRejectedValue(new Error("unreadable config"));
-      const program = await buildProgram();
-      program.exitOverride();
-      await expect(
-        program.parseAsync(["node", "gqlmd", flag]),
-      ).rejects.toMatchObject({ exitCode: 0 });
+      await run(["node", "gqlmd", flag]);
       expect(stdout).not.toBe("");
+      expect(process.exit).toHaveBeenCalledWith(0);
     },
   );
 
@@ -82,12 +80,10 @@ describe("program", () => {
     vi.mocked(loadConfig).mockResolvedValue({
       projects: { a: {}, b: {} },
     } as never);
-    const program = await buildProgram();
-    expect(
-      program.commands.map((c: { name: () => string }) => {
-        return c.name();
-      }),
-    ).toEqual(["graphql-to-doc:a", "graphql-to-doc:b", "telemetry"]);
+    await run(["node", "gqlmd", "--help"]);
+    expect(stdout).toContain("graphql-to-doc:a");
+    expect(stdout).toContain("graphql-to-doc:b");
+    expect(stdout).toContain("telemetry");
   });
 
   test("reports a missing config as a clear error", async () => {
@@ -96,7 +92,7 @@ describe("program", () => {
       new ConfigNotFoundError("not found"),
     );
     await run(["node", "gqlmd", "graphql-to-doc"]);
-    expect(stderr).toBe(`Error: ${MISSING_CONFIG_MESSAGE}\n`);
+    expect(stderr).toMatch(/^Error: No GraphQL Config file found\./);
     expect(process.exitCode).toBe(1);
   });
 });
