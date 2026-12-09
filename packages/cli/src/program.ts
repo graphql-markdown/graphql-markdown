@@ -86,6 +86,16 @@ const buildProgram = async (): Promise<Command> => {
 };
 
 /**
+ * Message printed for an error that stops the CLI.
+ */
+const errorMessage = (error: unknown): string => {
+  if (error instanceof ConfigNotFoundError) {
+    return MISSING_CONFIG_MESSAGE;
+  }
+  return error instanceof Error ? error.message : String(error);
+};
+
+/**
  * Runs the CLI. Errors are printed without stack trace and set exit code 1.
  */
 export const run = async (argv: string[]): Promise<void> => {
@@ -93,13 +103,7 @@ export const run = async (argv: string[]): Promise<void> => {
     const program = await buildProgram();
     await program.parseAsync(argv);
   } catch (error: unknown) {
-    const message =
-      error instanceof ConfigNotFoundError
-        ? MISSING_CONFIG_MESSAGE
-        : error instanceof Error
-          ? error.message
-          : String(error);
-    process.stderr.write(`Error: ${message}\n`);
+    process.stderr.write(`Error: ${errorMessage(error)}\n`);
     process.exitCode = 1;
   }
 };
