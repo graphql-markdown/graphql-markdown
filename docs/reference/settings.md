@@ -56,7 +56,7 @@ Every flag below works with `npx docusaurus graphql-to-doc` (Docusaurus plugin) 
 | `-b, --base <baseURL>`      | [`baseURL`](#baseurl)                                    | Base URL and output folder name                    |
 | `-r, --root <rootPath>`     | [`rootPath`](#rootpath)                                  | Root output folder                                 |
 | `-l, --link <linkRoot>`     | [`linkRoot`](#linkroot)                                  | Root path for cross-links                          |
-| `-h, --homepage <file>`     | [`homepage`](#homepage)                                  | Custom homepage file                               |
+| `--homepage <file>`         | [`homepage`](#homepage)                                  | Custom homepage file                               |
 | `-f, --force`               | [`force`](#force)                                        | Skip diff, always regenerate                       |
 | `-d, --diff <method>`       | [`diffMethod`](#diffmethod)                              | Diff method (`NONE`, `SCHEMA-DIFF`, etc.)          |
 | `-t, --tmp <dir>`           | [`tmpDir`](#tmpdir)                                      | Temp dir for schema diffing                        |
@@ -335,11 +335,15 @@ The location of the landing page to be used for the documentation, relative to t
 
 The plugin provides a default page in `assets/generated`.
 
-| Setting    | CLI flag                    | Default        |
-| ---------- | --------------------------- | -------------- |
-| `homepage` | `-h, --homepage <homepage>` | `generated.md` |
+| Setting    | CLI flag                | Default        |
+| ---------- | ----------------------- | -------------- |
+| `homepage` | `--homepage <homepage>` | `generated.md` |
 
 Set `homepage: false` to disable the homepage generation. The GraphQL-Markdown template for Docusaurus provides a customized homepage located at `static/index.md`.
+
+:::warning Deprecated
+The `-h <file>` shorthand of `--homepage` is deprecated. `-h` now shows the command help, and `-h <file>` still sets the homepage but logs a warning. Use `--homepage <file>` instead.
+:::
 
 ### `id`
 
