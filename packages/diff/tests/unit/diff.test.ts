@@ -294,6 +294,19 @@ describe("lib", () => {
         await expect(ensureSafeDir(dir, true)).resolves.toBe("unsafe");
       });
 
+      test("logs the warning unless quiet", async () => {
+        expect.assertions(2);
+        vi.spyOn(fsp, "lstat").mockResolvedValue(stats({ mode: 0o40775 }));
+        vi.spyOn(fsp, "chmod").mockRejectedValue(new Error("EPERM"));
+        const warn = vi
+          .spyOn(globalThis.console, "warn")
+          .mockImplementation(() => {});
+        await ensureSafeDir(dir, true, true);
+        expect(warn).not.toHaveBeenCalled();
+        await ensureSafeDir(dir, true);
+        expect(warn).toHaveBeenCalledTimes(1);
+      });
+
       test("refuses when chmod throws", async () => {
         expect.assertions(1);
         vi.spyOn(fsp, "lstat").mockResolvedValue(stats({ mode: 0o40775 }));
