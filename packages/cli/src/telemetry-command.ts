@@ -1,5 +1,5 @@
 /**
- * `telemetry <enable|disable|status>` command.
+ * `telemetry` command, with its `enable`, `disable` and `status` subcommands.
  * All output goes to stderr so piped stdout stays clean.
  *
  * @module telemetry-command
@@ -46,6 +46,22 @@ const getDisabledSource = (
 };
 
 /**
+ * Description of the `telemetry enable` subcommand.
+ */
+const ENABLE_DESCRIPTION = "Enable anonymous usage telemetry" as const;
+
+/**
+ * Description of the `telemetry disable` subcommand.
+ */
+const DISABLE_DESCRIPTION = "Disable anonymous usage telemetry" as const;
+
+/**
+ * Description of the `telemetry status` subcommand.
+ */
+const STATUS_DESCRIPTION =
+  "Show whether telemetry is enabled and what disables it" as const;
+
+/**
  * Builds the `telemetry` command.
  *
  * @param env - Environment, injectable for tests.
@@ -57,33 +73,37 @@ export const getTelemetryCommand = (
     process.stderr.write(`${message}\n`);
   };
 
+  const enable = new Command("enable")
+    .description(ENABLE_DESCRIPTION)
+    .action(() => {
+      writeState({ enabled: true, reason: undefined });
+      write("Telemetry enabled.");
+    });
+
+  const disable = new Command("disable")
+    .description(DISABLE_DESCRIPTION)
+    .action(() => {
+      writeState({ enabled: false, reason: "user" });
+      write("Telemetry disabled.");
+    });
+
+  const status = new Command("status")
+    .description(STATUS_DESCRIPTION)
+    .action(() => {
+      const state = readState();
+      const source = getDisabledSource(env, state);
+      const { ci, ciProvider } = detectCi(env);
+      write(`Telemetry: ${source ? "disabled" : "enabled"}`);
+      write(`Disabled by: ${source ?? "-"}`);
+      write(`CI provider: ${ci ? (ciProvider ?? "other") : "none"}`);
+      write(`Config dir: ${resolveConfigDir()}`);
+      write(`State file: ${getStatePath()}`);
+    });
+
+  // Only registered under gqlmd (commander v15), so no foreign-ancestor handling is needed.
   return new Command("telemetry")
     .description("Manage anonymous usage telemetry")
-    .argument("<action>", "enable, disable or status")
-    .action((action: string) => {
-      switch (action) {
-        case "enable":
-          writeState({ enabled: true, reason: undefined });
-          write("Telemetry enabled.");
-          break;
-        case "disable":
-          writeState({ enabled: false, reason: "user" });
-          write("Telemetry disabled.");
-          break;
-        case "status": {
-          const state = readState();
-          const source = getDisabledSource(env, state);
-          const { ci, ciProvider } = detectCi(env);
-          write(`Telemetry: ${source ? "disabled" : "enabled"}`);
-          write(`Disabled by: ${source ?? "-"}`);
-          write(`CI provider: ${ci ? (ciProvider ?? "other") : "none"}`);
-          write(`Config dir: ${resolveConfigDir()}`);
-          write(`State file: ${getStatePath()}`);
-          break;
-        }
-        default:
-          write(`Unknown action "${action}". Use enable, disable or status.`);
-          process.exitCode = 1;
-      }
-    });
+    .addCommand(enable)
+    .addCommand(disable)
+    .addCommand(status);
 };
