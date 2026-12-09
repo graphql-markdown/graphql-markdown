@@ -71,7 +71,7 @@
     "yaml": "^2.9.1"
   },
   "devDependencies": {
-    "commander5": "npm:commander@5.1.0",
+    "commander5": "npm:commander@15.1.0",
     "@graphql-markdown/tooling-config": "workspace:^"
   },
   "directories": {
