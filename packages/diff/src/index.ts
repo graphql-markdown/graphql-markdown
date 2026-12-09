@@ -215,11 +215,13 @@ const clearReferences = async (dir: string): Promise<void> => {
  *
  * @param dir - The folder holding the schema reference
  * @param isDefaultTmpDir - Whether `dir` is the default folder chosen by core
+ * @param quiet - Whether to skip the warning when the folder is unsafe (already logged in this run)
  * @returns A promise resolving to the safety outcome
  */
 export const ensureSafeDir = async (
   dir: string,
   isDefaultTmpDir: boolean = false,
+  quiet: boolean = false,
 ): Promise<DirSafety> => {
   if (!isDefaultTmpDir) {
     return "safe";
@@ -235,7 +237,7 @@ export const ensureSafeDir = async (
     const reason = error instanceof Error ? error.message : String(error);
     result = { safety: "unsafe", reason };
   }
-  if (result.safety === "unsafe") {
+  if (result.safety === "unsafe" && !quiet) {
     log(
       `The schema reference folder is not used (${result.reason}). The schema is considered changed.`,
       LogLevel.warn,
@@ -359,7 +361,11 @@ export const updateSchemaReference: FunctionUpdateSchemaReference = async (
 ): Promise<void> => {
   if (
     !usesReference(method) ||
-    (await ensureSafeDir(outputDir, options?.isDefaultTmpDir)) === "unsafe"
+    (await ensureSafeDir(
+      outputDir,
+      options?.isDefaultTmpDir,
+      options?.quiet,
+    )) === "unsafe"
   ) {
     return;
   }

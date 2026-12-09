@@ -655,7 +655,8 @@ const runGeneration = async (
       tmpDir,
       diffMethod as DiffMethodName,
       undefined,
-      { isDefaultTmpDir },
+      // the check above already warned about an unusable folder
+      { isDefaultTmpDir, quiet: true },
     );
   }
 
@@ -677,7 +678,7 @@ const runGeneration = async (
     );
   }
   log(
-    `${outcome.pages} pages generated in ${duration}s from schema "${toString(schemaLocation)}".`,
+    `${outcome.pages} pages generated in ${duration}s from schema "${formatSchemaLocation(schemaLocation as SchemaLocation)}".`,
   );
 };
 
