@@ -107,6 +107,6 @@ The page transform runs on the finished page, before it is written.
 
 ## Semantics
 
-- **Events.** Every hook receives an `event` with a `data` property. Call `event.preventDefault()` in a `before` hook to skip the default action, for example to skip a page.
-- **Failures.** Handler errors are collected rather than raised. The error is logged and the run reports the output as incomplete, but the process still exits `0`.
+- **Events.** Every hook receives an `event` with a `data` property. Call `event.preventDefault()` in `beforeRenderTypeEntitiesHook`, `beforePrintTypeHook` or `beforePrintCodeHook` to skip that page or block. Other `before` hooks cannot cancel anything.
+- **Failures.** A hook error never stops the run, and the process exits `0`. Errors in `beforeRenderTypeEntitiesHook`, `afterRenderTypeEntitiesHook`, the index metafile hooks and `afterRenderFilesHook` are logged. An error in `afterRenderFilesHook` also marks the output as incomplete. Errors in the other generation hooks are ignored without a message. An error in `transformRenderedPage` is the exception: it stops generation.
 - **Overriding a preset.** To change a hook a preset already exports, spread the preset exports and override it (see [Extending a preset](/docs/reference/formatter#extending-a-preset)).

@@ -204,7 +204,7 @@ Run the watch command in one terminal, next to `docusaurus start` in another:
 <TabItem value="npm" label="npm" default>
 
 ```shell
-npm run docusaurus graphql-to-doc --watch
+npm run docusaurus -- graphql-to-doc --watch
 ```
 
 </TabItem>

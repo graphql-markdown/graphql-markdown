@@ -27,18 +27,22 @@ interface OutputAdapter {
     dirPath: string,
     options?: { forceEmpty?: boolean },
   ) => Promise<void>;
+  removeFile?: (filePath: string) => Promise<void>;
 }
 ```
 
 `writeFile` and `readFile` are required. `ensureDir` is optional, so a destination with no directory concept can leave it out. Read [Deleted types](#deleted-types) before you do.
 
+`removeFile` is optional. Watch mode calls it to delete the pages of removed types, and it must resolve when nothing exists at the path. Without it, stale pages are listed in a warning and kept.
+
 ## When each method is called
 
-| Method      | Called                                                                                                                                            |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ensureDir` | once for the output directory when generation starts, then once per category directory by the Docusaurus and Hugo presets                         |
-| `writeFile` | once per type page, once for the homepage, plus any navigation file the preset maintains (`_category_.yml`, `_index.md`, `toc.yml`, `SUMMARY.md`) |
-| `readFile`  | once per page for the DocFX, mdBook and MkDocs presets, once per category for Docusaurus, and once per navigation file a preset maintains         |
+| Method       | Called                                                                                                                                            |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ensureDir`  | once for the output directory when generation starts, then once per category directory by the Docusaurus and Hugo presets                         |
+| `writeFile`  | once per type page, once for the homepage, plus any navigation file the preset maintains (`_category_.yml`, `_index.md`, `toc.yml`, `SUMMARY.md`) |
+| `removeFile` | in watch mode, once per page of a type removed since the previous run                                                                             |
+| `readFile`   | once per page for the DocFX, mdBook and MkDocs presets, once per category for Docusaurus, and once per navigation file a preset maintains         |
 
 An adapter serves the whole run. There is no per-page opt-out.
 
