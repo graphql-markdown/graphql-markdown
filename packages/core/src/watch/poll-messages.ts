@@ -3,6 +3,7 @@
  *
  * @module watch/poll-messages
  */
+import { maskUrlsInText } from "./mask.ts";
 import type { PollerStateInfo } from "./poller.ts";
 
 const AUTH_HINT = "Check the loader headers or token.";
@@ -27,7 +28,9 @@ export const pollerDownMessage = (
   error: unknown,
   info?: PollerStateInfo,
 ): string => {
-  const reason = error instanceof Error ? error.message : String(error);
+  const reason = maskUrlsInText(
+    error instanceof Error ? error.message : String(error),
+  );
   return [
     `Cannot reach the remote schema: ${reason}`,
     "Keeping the last generated documentation and retrying.",
