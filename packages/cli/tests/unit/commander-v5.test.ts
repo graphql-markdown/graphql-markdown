@@ -134,6 +134,51 @@ describe("commander v5 host", () => {
     expect(errors.join("")).toContain("--format expects one of");
   });
 
+  test("bare -h shows the command help under a v5 root", () => {
+    expect.assertions(3);
+
+    const out: string[] = [];
+    const exit = vi.spyOn(process, "exit").mockImplementation((() => {
+      throw new Error("process.exit");
+    }) as never);
+    const stdout = vi
+      .spyOn(process.stdout, "write")
+      .mockImplementation((chunk: Uint8Array | string) => {
+        out.push(String(chunk));
+        return true;
+      });
+
+    expect(() => {
+      buildV5().parse(["node", "docusaurus", "graphql-to-doc", "-h"]);
+    }).toThrow("process.exit");
+
+    stdout.mockRestore();
+    exit.mockRestore();
+    expect(out.join("")).toContain("--homepage <homepage>");
+    expect(core.generateDocFromSchema).not.toHaveBeenCalled();
+  });
+
+  test("-h <file> sets the homepage under a v5 root", async () => {
+    expect.hasAssertions();
+
+    buildV5().parse([
+      "node",
+      "docusaurus",
+      "graphql-to-doc",
+      "--print-config",
+      "-h",
+      "./home.md",
+    ]);
+    await vi.waitFor(() => {
+      expect(core.buildConfig).toHaveBeenCalledWith(
+        { id: "default" },
+        expect.objectContaining({ homepage: "./home.md" }),
+        "default",
+        expect.anything(),
+      );
+    });
+  });
+
   test("an unknown option is a clean commander error, not a TypeError", () => {
     expect.assertions(2);
 
