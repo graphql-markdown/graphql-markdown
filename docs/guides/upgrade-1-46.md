@@ -135,9 +135,9 @@ A custom formatter that imports or re-exports one of these hooks by name now fai
 
 ## API changes
 
-The regular expressions below were removed from `PATTERNS` in `@graphql-markdown/core/const/patterns` (`jsr:@graphql-markdown/core/const/patterns` on JSR). If you use one of them, keep the import for the keys that remain and define the removed ones in your own code:
+The regular expressions below are deprecated in `PATTERNS` in `@graphql-markdown/core/const/patterns` (`jsr:@graphql-markdown/core/const/patterns` on JSR). They are still available with their previous values, but GraphQL-Markdown no longer uses them and they will be removed in a future version. If you use one of them, copy the value into your own code:
 
-| Removed key               | Old regular expression    |
+| Deprecated key            | Regular expression        |
 | ------------------------- | ------------------------- |
 | `WORD_BOUNDARY`           | `/[^0-9A-Za-z]+/g`        |
 | `CASE_TRANSITION`         | `/([a-z]+\|\d+)([A-Z])/g` |
