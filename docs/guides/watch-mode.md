@@ -115,6 +115,6 @@ await watcher.close();
 ## Limits
 
 - Development only. Run a normal generation in CI.
-- `--watch` cannot be set in a configuration file and cannot be combined with `--config`. `--watch-interval` and `--watch-clean` require `--watch`.
+- `--watch` cannot be set in a configuration file and cannot be combined with `--print-config`. `--watch-interval` and `--watch-clean` require `--watch`.
 - A pages directory you edited by hand is overwritten by the run that regenerates it.
 - Telemetry sends one `config` event and one `generate` event for the first run of a session; reruns, polls and restarts send none. See [telemetry](/docs/reference/telemetry#watch-mode).

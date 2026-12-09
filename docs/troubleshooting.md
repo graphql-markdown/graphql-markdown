@@ -177,7 +177,7 @@ If you're still having issues:
 
 1. Check the [GitHub issues](https://github.com/graphql-markdown/graphql-markdown/issues)
 2. File a new issue with:
-   - Your configuration
+   - Your configuration: the output of `gqlmd config show --format yaml` (or `npx docusaurus graphql-to-doc --print-config --format yaml`). Secrets are masked, but check the output before posting it.
    - Schema size/complexity
    - Error messages
    - Node.js and package versions
