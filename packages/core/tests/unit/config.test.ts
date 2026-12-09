@@ -1682,6 +1682,18 @@ describe("invalid hierarchy and deprecated values", () => {
 
     expect(config.printTypeOptions.deprecated).toBe("group");
   });
+
+  test("buildConfig uses the default for an empty deprecated value", async () => {
+    expect.assertions(1);
+
+    const config = await buildConfig(undefined, {
+      deprecated: "",
+    } as unknown as CliOptions);
+
+    expect(config.printTypeOptions.deprecated).toBe(
+      DEFAULT_OPTIONS.printTypeOptions.deprecated,
+    );
+  });
 });
 
 describe("mutation test: ensure all hierarchy types are tested", () => {
