@@ -3,8 +3,7 @@
  *
  * @module override-options
  */
-// @ts-expect-error TS1479
-import type { Command } from "commander";
+import type { Command } from "./commander";
 
 /**
  * Adds the flags that override the configuration to a command.

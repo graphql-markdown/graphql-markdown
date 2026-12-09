@@ -3,8 +3,7 @@
  *
  * @module config-command
  */
-// @ts-expect-error TS1479
-import { Command, Option } from "commander";
+import { Command, Option } from "./commander";
 
 import type { CliOptions } from "@graphql-markdown/types";
 

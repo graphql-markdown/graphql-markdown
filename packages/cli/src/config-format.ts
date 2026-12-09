@@ -193,47 +193,45 @@ const toSerializable = (value: unknown): unknown => {
 const HEADER_LINE_SEPARATOR = ":";
 
 /**
- * Masks one element of a header list: the value of a `[name, value]` tuple,
- * every value of a headers object, or the value of a `"Name: value"` string.
- * Any other element is replaced by {@link SECRET_MASK}, so nothing is printed as-is.
+ * Masks the value of a header written as one `"Name: value"` string; a string
+ * without separator is masked as a whole.
  *
- * @param header - Element of the header list.
- * @returns The masked element.
+ * @param header - Header line.
+ * @returns The header line with its value masked.
  */
-const maskHeaderListItem = (header: unknown): unknown => {
-  if (Array.isArray(header)) {
-    return [header[0], SECRET_MASK];
-  }
-  if (typeof header === "object" && header !== null) {
-    // eslint-disable-next-line @typescript-eslint/no-use-before-define
-    return maskHeaders(header);
-  }
-  if (typeof header === "string") {
-    const separator = header.indexOf(HEADER_LINE_SEPARATOR);
-    return separator === -1
-      ? SECRET_MASK
-      : `${header.slice(0, separator)}${HEADER_LINE_SEPARATOR} ${SECRET_MASK}`;
-  }
-  return SECRET_MASK;
+const maskHeaderLine = (header: string): string => {
+  const separator = header.indexOf(HEADER_LINE_SEPARATOR);
+  return separator === -1
+    ? SECRET_MASK
+    : `${header.slice(0, separator)}${HEADER_LINE_SEPARATOR} ${SECRET_MASK}`;
 };
 
 /**
- * Replaces every header value of a headers object or of a header list
- * (`[name, value]` tuples, headers objects or `"Name: value"` strings) by
- * {@link SECRET_MASK}.
+ * Replaces every header value of a headers object or of a header list by
+ * {@link SECRET_MASK}. A list may hold `[name, value]` tuples, headers objects
+ * or `"Name: value"` strings; any other element is masked as a whole, so
+ * nothing is printed as-is.
  *
  * @param headers - Object or list holding the HTTP headers.
  * @returns A copy with the same header names and masked values.
  */
 const maskHeaders = (headers: object): unknown => {
-  if (Array.isArray(headers)) {
-    return headers.map(maskHeaderListItem);
+  if (!Array.isArray(headers)) {
+    return Object.fromEntries(
+      Object.keys(headers).map((header) => {
+        return [header, SECRET_MASK];
+      }),
+    );
   }
-  return Object.fromEntries(
-    Object.keys(headers).map((header) => {
-      return [header, SECRET_MASK];
-    }),
-  );
+  return headers.map((header: unknown) => {
+    if (Array.isArray(header)) {
+      return [header[0], SECRET_MASK];
+    }
+    if (typeof header === "object" && header !== null) {
+      return maskHeaders(header);
+    }
+    return typeof header === "string" ? maskHeaderLine(header) : SECRET_MASK;
+  });
 };
 
 /**

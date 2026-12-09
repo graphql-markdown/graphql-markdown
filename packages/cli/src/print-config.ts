@@ -4,8 +4,7 @@
  *
  * @module print-config
  */
-// @ts-expect-error TS1479
-import { InvalidArgumentError } from "commander";
+import { InvalidArgumentError } from "./commander";
 
 import type {
   CliOptions,
@@ -51,12 +50,10 @@ export const parseConfigFormat = (value: string): ConfigFormat => {
 };
 
 /**
- * Shape of the deprecated `config` option, read without the `@deprecated`
- * `CliOptions.config` declaration: this helper is the one place that has to read it.
+ * Name of the deprecated `config` option, read by name so that the
+ * `@deprecated` `CliOptions.config` declaration is used in no other place.
  */
-interface DeprecatedConfigFlag {
-  config?: boolean;
-}
+const DEPRECATED_CONFIG_OPTION = "config" as const;
 
 /**
  * Reads the deprecated `config` option in one place.
@@ -65,7 +62,7 @@ interface DeprecatedConfigFlag {
  * @returns `true` when the deprecated `--config` flag is set.
  */
 export const usesConfigFlag = (cliOptions?: CliOptions): boolean => {
-  return (cliOptions as DeprecatedConfigFlag | undefined)?.config === true;
+  return Reflect.get(cliOptions ?? {}, DEPRECATED_CONFIG_OPTION) === true;
 };
 
 /**

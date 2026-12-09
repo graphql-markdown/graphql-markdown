@@ -3,8 +3,7 @@
  *
  * @module watch-flags
  */
-// @ts-expect-error TS1479
-import { InvalidArgumentError } from "commander";
+import { InvalidArgumentError } from "./commander";
 
 import type { CliOptions } from "@graphql-markdown/types";
 import { MIN_POLL_INTERVAL_SEC } from "@graphql-markdown/core";

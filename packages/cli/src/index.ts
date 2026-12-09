@@ -11,11 +11,7 @@ import type {
   GraphQLMarkdownCliOptions,
 } from "@graphql-markdown/types";
 
-// Commander v15 is ESM-only; this package requires Node.js >=22.12.0 which
-// supports synchronous require(esm) natively. TypeScript's node16 module mode
-// does not model this capability, so the error is suppressed intentionally.
-// @ts-expect-error TS1378
-import { Command, Option } from "commander";
+import { Command, Option } from "./commander";
 
 import {
   DEFAULT_POLL_INTERVAL_SEC,

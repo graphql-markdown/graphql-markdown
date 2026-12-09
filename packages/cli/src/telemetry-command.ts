@@ -5,8 +5,7 @@
  * @module telemetry-command
  */
 
-// @ts-expect-error TS1378
-import { Command } from "commander";
+import { Command } from "./commander";
 import {
   detectCi,
   getStatePath,
