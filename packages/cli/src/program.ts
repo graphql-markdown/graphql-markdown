@@ -7,15 +7,13 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-// Commander v15 is ESM-only; requires Node.js >=22.12.0 for synchronous require(esm).
-// Moved from main.ts with the rest of the program setup.
-// @ts-expect-error TS1479
-import { Command } from "commander";
+import { Command } from "./commander";
 import { ConfigNotFoundError, loadConfig } from "graphql-config";
 
 import type { GraphQLExtensionDeclaration } from "@graphql-markdown/types";
 
 import { getGraphQLMarkdownCli } from ".";
+import { getConfigCommand } from "./config-command";
 import { getTelemetryCommand } from "./telemetry-command";
 
 /**
@@ -74,13 +72,15 @@ const buildProgram = async (): Promise<Command> => {
   const program = new Command();
   program.name("gqlmd").version(getCliVersion());
 
-  for (const project of await getProjects()) {
+  const projects = await getProjects();
+  for (const project of projects) {
     program.addCommand(
       getGraphQLMarkdownCli({ id: project }, undefined, undefined, {
         trigger: "cli",
       }),
     );
   }
+  program.addCommand(getConfigCommand(projects));
   program.addCommand(getTelemetryCommand());
   return program;
 };

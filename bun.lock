@@ -69,9 +69,11 @@
         "@graphql-markdown/types": "workspace:^",
         "commander": "^15.0.0",
         "graphql-config": "catalog:",
+        "yaml": "^2.9.1",
       },
       "devDependencies": {
         "@graphql-markdown/tooling-config": "workspace:^",
+        "commander5": "npm:commander@5.1.0",
       },
     },
     "packages/core": {
@@ -1699,6 +1701,8 @@
     "comma-separated-tokens": ["comma-separated-tokens@2.0.3", "", {}, "sha512-Fu4hJdvzeylCfQPp9SGWidpzrMs7tTrlu6Vb8XGaRGck8QSNZJJp538Wrb60Lax4fPwR64ViY468OIUTbRlGZg=="],
 
     "commander": ["commander@15.0.0", "", {}, "sha512-z67u4ZhzCL/Tydu1lJARtEZYWbWaN7oYLHbsuzocr6y4N6WZAagG3RQ4FW61V1/0+jImpj293XfrcYnd1qxtPg=="],
+
+    "commander5": ["commander@5.1.0", "", {}, "sha512-P0CysNDQ7rtVw4QIQtm+MRxV66vKFSvlsQvGYXZWR3qFU0jlMKHZZZgw8e+8DSah4UDKMqnknRDQz+xuQXQ/Zg=="],
 
     "commitizen": ["commitizen@6.0.0", "", { "dependencies": { "@commitizen/config": "1.0.1", "cachedir": "2.4.0", "dedent": "1.7.2", "detect-indent": "7.0.2", "inquirer": "8.2.7", "minimist": "1.2.8" }, "bin": { "cz": "bin/git-cz", "git-cz": "bin/git-cz", "commitizen": "bin/commitizen" } }, "sha512-C0bxR+WmbXfWXVLrSsRPrGiG9u/VB4srQQIl50LSitBtO2pWyLbfDv6Gi030/DXCnQ/ZGZ4GtGCdSmblUhkRMQ=="],
 

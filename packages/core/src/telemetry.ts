@@ -23,6 +23,8 @@ export interface BuildConfigContext {
    * built-in defaults.
    */
   defaults?: Partial<ConfigOptions>;
+  /** Skips the telemetry report, for runs that only print the configuration. */
+  skipTelemetry?: boolean;
 }
 
 export interface TelemetryReport {
@@ -31,6 +33,8 @@ export interface TelemetryReport {
   cliOpts: Maybe<CliOptions>;
   id: Maybe<string>;
   trigger?: TelemetryTrigger;
+  /** Skips the report, for runs that only print the configuration. */
+  skip?: boolean;
 }
 
 /** Telemetry decision made once by `buildConfig`, reused at generation time. */
@@ -150,6 +154,9 @@ const readGraphqlMajor = async (): Promise<unknown> => {
 export const reportTelemetry = async (
   report: TelemetryReport,
 ): Promise<void> => {
+  if (report.skip === true) {
+    return;
+  }
   try {
     const option = resolveOption(
       report.cliOpts?.telemetry,

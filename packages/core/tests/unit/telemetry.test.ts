@@ -55,6 +55,24 @@ describe("buildConfig telemetry", () => {
     expect(track).toHaveBeenCalledTimes(2);
   });
 
+  test("sends nothing when skipTelemetry is set, even with a trigger", async () => {
+    await buildConfig({ baseURL: "print-only" }, {}, "default", {
+      trigger: "cli",
+      skipTelemetry: true,
+    });
+    await flush();
+    expect(track).not.toHaveBeenCalled();
+  });
+
+  test("sends when skipTelemetry is false", async () => {
+    await buildConfig({ baseURL: "not-skipped" }, {}, "default", {
+      trigger: "cli",
+      skipTelemetry: false,
+    });
+    await flush();
+    expect(track).toHaveBeenCalledTimes(1);
+  });
+
   test("sends nothing without a trigger", async () => {
     await buildConfig({ baseURL: "no-trigger" });
     await flush();

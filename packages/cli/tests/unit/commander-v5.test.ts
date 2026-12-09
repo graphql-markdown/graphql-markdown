@@ -1,0 +1,179 @@
+// Docusaurus ships commander v5: the command must work as its subcommand.
+import { Command as V5 } from "commander5";
+import { Command } from "commander";
+import * as core from "@graphql-markdown/core";
+
+import { getGraphQLMarkdownCli } from "../../src/index";
+
+vi.mock("@graphql-markdown/core", () => {
+  return {
+    buildConfig: vi.fn(),
+    maskUrlsInText: (text: string) => {
+      return text;
+    },
+    generateDocFromSchema: vi.fn(),
+    startWatchSession: vi.fn(),
+    createFileWatcher: vi.fn(),
+    createScheduler: vi.fn(),
+    DEFAULT_POLL_INTERVAL_SEC: 60,
+    MIN_POLL_INTERVAL_SEC: 20,
+  };
+});
+
+vi.mock("@graphql-markdown/logger", () => {
+  return {
+    default: vi.fn().mockResolvedValue({}),
+    log: vi.fn(),
+    LogLevel: { warn: "warn" },
+  };
+});
+
+const FORMATTER = "@graphql-markdown/formatters/docusaurus";
+
+const buildV5 = (): InstanceType<typeof V5> => {
+  return new V5("docusaurus").addCommand(
+    getGraphQLMarkdownCli({ id: "default" }, undefined, FORMATTER),
+  );
+};
+
+describe("commander v5 host", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(core.buildConfig).mockResolvedValue({ id: "default" } as never);
+    vi.spyOn(globalThis.console, "dir").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  test("--print-config prints without generating", async () => {
+    expect.hasAssertions();
+
+    buildV5().parse(["node", "docusaurus", "graphql-to-doc", "--print-config"]);
+    await vi.waitFor(() => {
+      expect(core.buildConfig).toHaveBeenCalled();
+    });
+
+    expect(core.generateDocFromSchema).not.toHaveBeenCalled();
+  });
+
+  test("forwards override flags and --format", async () => {
+    expect.hasAssertions();
+
+    buildV5().parse([
+      "node",
+      "docusaurus",
+      "graphql-to-doc",
+      "--print-config",
+      "-b",
+      "/x",
+      "--format",
+      "json",
+    ]);
+    await vi.waitFor(() => {
+      expect(core.buildConfig).toHaveBeenCalledWith(
+        { id: "default" },
+        expect.objectContaining({ base: "/x", format: "json" }),
+        "default",
+        expect.anything(),
+      );
+    });
+  });
+
+  test("--config warns with the --print-config wording", async () => {
+    expect.assertions(1);
+
+    vi.resetModules();
+    const fresh = await import("../../src/index");
+    const freshLog = vi.mocked((await import("@graphql-markdown/logger")).log);
+    const freshCore = await import("@graphql-markdown/core");
+    vi.mocked(freshCore.buildConfig).mockResolvedValue({
+      id: "default",
+    } as never);
+    new V5("docusaurus")
+      .addCommand(
+        fresh.getGraphQLMarkdownCli({ id: "default" }, undefined, FORMATTER),
+      )
+      .parse(["node", "docusaurus", "graphql-to-doc", "--config"]);
+    await vi.waitFor(() => {
+      expect(freshLog).toHaveBeenCalledWith(
+        expect.stringContaining("Use --print-config instead."),
+        "warn",
+      );
+    });
+  });
+
+  test("an invalid --format is a clean commander error, not an uncaught Error", () => {
+    expect.assertions(2);
+
+    const errors: string[] = [];
+    const exit = vi.spyOn(process, "exit").mockImplementation((() => {
+      throw new Error("process.exit");
+    }) as never);
+    const stderr = vi
+      .spyOn(process.stderr, "write")
+      .mockImplementation((chunk: Uint8Array | string) => {
+        errors.push(String(chunk));
+        return true;
+      });
+
+    expect(() => {
+      buildV5().parse([
+        "node",
+        "docusaurus",
+        "graphql-to-doc",
+        "--print-config",
+        "--format",
+        "bad",
+      ]);
+    }).toThrow("process.exit");
+
+    stderr.mockRestore();
+    exit.mockRestore();
+    expect(errors.join("")).toContain("--format expects one of");
+  });
+
+  test("an unknown option is a clean commander error, not a TypeError", () => {
+    expect.assertions(2);
+
+    const errors: string[] = [];
+    const exit = vi.spyOn(process, "exit").mockImplementation((() => {
+      throw new Error("process.exit");
+    }) as never);
+    const stderr = vi
+      .spyOn(process.stderr, "write")
+      .mockImplementation((chunk: Uint8Array | string) => {
+        errors.push(String(chunk));
+        return true;
+      });
+
+    expect(() => {
+      buildV5().parse(["node", "docusaurus", "graphql-to-doc", "--typo"]);
+    }).toThrow("process.exit");
+
+    stderr.mockRestore();
+    exit.mockRestore();
+    expect(errors.join("")).toContain("unknown option '--typo'");
+  });
+});
+
+describe("commander v15 host", () => {
+  test("suggests the closest option for a typo", () => {
+    expect.assertions(2);
+
+    const errors: string[] = [];
+    const cli = getGraphQLMarkdownCli({ id: "default" });
+    cli.exitOverride().configureOutput({
+      writeErr: (text: string) => {
+        errors.push(text);
+      },
+    });
+    const root = new Command().exitOverride().addCommand(cli);
+
+    expect(() => {
+      root.parse(["node", "gqlmd", "graphql-to-doc", "--prnt-config"]);
+    }).toThrow();
+    expect(errors.join("")).toContain("Did you mean --print-config?");
+  });
+});

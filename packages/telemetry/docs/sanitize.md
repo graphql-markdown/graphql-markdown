@@ -101,7 +101,7 @@ Defined in: [sanitize.ts:59](https://github.com/graphql-markdown/graphql-markdow
 function sanitizeConfig(value, rules): SanitizeResult;
 ```
 
-Defined in: [sanitize.ts:311](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/telemetry/src/sanitize.ts#L311)
+Defined in: [sanitize.ts:316](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/telemetry/src/sanitize.ts#L316)
 
 Sanitizes a config source. Top-level keys without a rule are dropped and
 counted in `unknownKeys`.

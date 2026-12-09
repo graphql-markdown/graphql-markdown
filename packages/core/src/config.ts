@@ -45,7 +45,7 @@ import { RESERVED_SECTION_NAMES as PrinterReservedSectionNames } from "@graphql-
 
 import { loadConfiguration } from "./graphql-config.ts";
 import { reportTelemetry, resolveTelemetryContext } from "./telemetry.ts";
-import type { BuildConfigContext } from "./telemetry.ts";
+import type { BuildConfigContext, TelemetryReport } from "./telemetry.ts";
 import { PATTERNS, CONFIG_CONSTANTS } from "./const/patterns.ts";
 import { OptionBuilder } from "./options/builder.ts";
 
@@ -1011,6 +1011,19 @@ export const parseHomepageOption = (
  */
 
 /**
+ * Run flags of the telemetry report: what triggered the run, and whether the
+ * report is skipped (runs that only print the configuration).
+ *
+ * @param context - Context given to `buildConfig`.
+ * @returns The `trigger` and `skip` fields of the telemetry report.
+ */
+const getTelemetryRunFlags = (
+  context?: BuildConfigContext,
+): Pick<TelemetryReport, "skip" | "trigger"> => {
+  return { trigger: context?.trigger, skip: context?.skipTelemetry };
+};
+
+/**
  * Type definition for options built by buildConfig.
  * @internal
  */
@@ -1117,7 +1130,7 @@ export const buildConfig = async (
     extension: graphqlConfig as Maybe<ConfigOptions>,
     cliOpts,
     id,
-    trigger: context?.trigger,
+    ...getTelemetryRunFlags(context),
   };
   // fire and forget: async, never throws nor rejects (see reportTelemetry)
   void reportTelemetry(telemetryReport);

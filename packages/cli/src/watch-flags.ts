@@ -3,8 +3,12 @@
  *
  * @module watch-flags
  */
+import { InvalidArgumentError } from "./commander";
+
 import type { CliOptions } from "@graphql-markdown/types";
 import { MIN_POLL_INTERVAL_SEC } from "@graphql-markdown/core";
+
+import { usesConfigFlag } from "./print-config";
 
 /**
  * Parses the value of `--watch-interval`.
@@ -16,7 +20,7 @@ import { MIN_POLL_INTERVAL_SEC } from "@graphql-markdown/core";
 export const parseWatchInterval = (value: string): number => {
   const seconds = Number(value);
   if (value.trim() === "" || !Number.isFinite(seconds)) {
-    throw new Error(
+    throw new InvalidArgumentError(
       `--watch-interval expects a number of seconds, got "${value}".`,
     );
   }
@@ -28,10 +32,10 @@ export const parseWatchInterval = (value: string): number => {
  *
  * @param cliOptions - Options parsed from the command line.
  * @throws When `--watch-interval` or `--watch-clean` is used without `--watch`,
- *   when `--watch` is combined with `--config`, or when the interval is too short.
+ *   when `--watch` is combined with `--print-config` or `--config`, or when the interval is too short.
  */
 export const assertWatchFlags = (cliOptions: CliOptions): void => {
-  const { watch, watchInterval, watchClean, config } = cliOptions;
+  const { watch, watchInterval, watchClean, printConfig } = cliOptions;
   if (watch !== true) {
     if (watchInterval !== undefined) {
       throw new Error("--watch-interval requires --watch.");
@@ -41,7 +45,10 @@ export const assertWatchFlags = (cliOptions: CliOptions): void => {
     }
     return;
   }
-  if (config === true) {
+  if (printConfig === true) {
+    throw new Error("--watch cannot be used with --print-config.");
+  }
+  if (usesConfigFlag(cliOptions)) {
     throw new Error("--watch cannot be used with --config.");
   }
   if (

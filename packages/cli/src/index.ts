@@ -11,19 +11,24 @@ import type {
   GraphQLMarkdownCliOptions,
 } from "@graphql-markdown/types";
 
-// Commander v15 is ESM-only; this package requires Node.js >=22.12.0 which
-// supports synchronous require(esm) natively. TypeScript's node16 module mode
-// does not model this capability, so the error is suppressed intentionally.
-// @ts-expect-error TS1378
-import { Command } from "commander";
+import { Command, Option } from "./commander";
 
 import {
   DEFAULT_POLL_INTERVAL_SEC,
   generateDocFromSchema,
   buildConfig,
 } from "@graphql-markdown/core";
-import Logger from "@graphql-markdown/logger";
+import Logger, { log, LogLevel } from "@graphql-markdown/logger";
 
+import { addOverrideOptions } from "./override-options";
+import {
+  FORMAT_FLAG_DESCRIPTION,
+  FORMAT_WITHOUT_PRINT_MESSAGE,
+  isPrintConfig,
+  parseConfigFormat,
+  printGraphQLMarkdownConfig,
+  usesConfigFlag,
+} from "./print-config";
 import { runWatchCommand } from "./watch";
 import type { RunContext } from "./watch";
 import { assertWatchFlags, parseWatchInterval } from "./watch-flags";
@@ -37,6 +42,43 @@ const DESCRIPTION = "Generate GraphQL Schema Documentation" as const;
 const DEFAULT_ID = "default" as const;
 
 /**
+ * Description of the deprecated `--config` flag.
+ */
+const CONFIG_FLAG_DESCRIPTION =
+  "Deprecated: use --print-config (or gqlmd config show)" as const;
+
+/**
+ * Description of the `--print-config` flag.
+ */
+const PRINT_CONFIG_FLAG_DESCRIPTION =
+  "Print the resolved configuration (for debugging)" as const;
+
+/**
+ * Builds the warning logged when the deprecated `--config` flag is used.
+ *
+ * @param id - Project id of the command.
+ * @param isStandalone - `true` under `gqlmd`, `false` under a framework CLI such as Docusaurus.
+ * @returns The warning message, pointing to the replacement.
+ */
+const getConfigFlagDeprecation = (
+  id: string | null | undefined,
+  isStandalone: boolean,
+): string => {
+  const isDefaultId = id === undefined || id === null || id === DEFAULT_ID;
+  const idOption = isDefaultId ? "" : ` --id ${id}`;
+  const replacement = isStandalone
+    ? `gqlmd config show${idOption}`
+    : "--print-config";
+  return `The --config flag is deprecated and will be removed in a future version. Use ${replacement} instead.`;
+};
+
+/**
+ * Whether the `--config` deprecation warning was already logged, so that it
+ * appears once per process.
+ */
+let configFlagWarned = false;
+
+/**
  * Type representing the GraphQL Markdown CLI.
  *
  * @see {@link https://graphql-markdown.dev | GraphQL Markdown Documentation}
@@ -47,6 +89,9 @@ export type { RunContext };
 
 /**
  * Runs the GraphQL Markdown CLI to generate documentation from a GraphQL schema.
+ *
+ * Passing `cliOptions.config` (or `printConfig`) prints the configuration instead of generating
+ * the documentation. `config` is deprecated: use `printConfig`.
  *
  * @param options - Options for configuring the GraphQL Markdown CLI.
  * @param cliOptions - Optional command-line options passed to the CLI.
@@ -75,19 +120,53 @@ export const runGraphQLMarkdown = async (
     throw new Error("Use watchGraphQLMarkdown to run in watch mode.");
   }
   await Logger(loggerModule);
-  const config = await buildConfig(options, cliOptions, options.id, context);
 
-  if (cliOptions?.config) {
-    console.dir(config, { depth: null });
-    return config;
+  if (isPrintConfig(cliOptions)) {
+    return printGraphQLMarkdownConfig(
+      options,
+      cliOptions,
+      loggerModule,
+      context,
+    );
   }
 
+  const config = await buildConfig(options, cliOptions, options.id, context);
   await generateDocFromSchema({
     ...config,
     loggerModule,
   });
 
   return config;
+};
+
+/**
+ * Disables typo suggestions when an ancestor is a foreign (pre-v15) commander.
+ *
+ * Commander v15 builds suggestions by calling `createHelp()` on every ancestor,
+ * which commander v5 (Docusaurus) lacks and would throw a TypeError. The check
+ * runs at parse time, once the command is attached to its parent. Under a v15
+ * root (`gqlmd`) suggestions stay enabled.
+ *
+ * @param command - The command to protect.
+ */
+const disableSuggestionsUnderForeignCommander = (command: Command): void => {
+  const internals = command as unknown as {
+    unknownOption: (flag: string) => never;
+  };
+  const unknownOption = internals.unknownOption.bind(command);
+  internals.unknownOption = (flag: string): never => {
+    for (
+      let parent: Command | null = command.parent;
+      parent !== null;
+      parent = parent.parent
+    ) {
+      if (!("_lifeCycleHooks" in parent)) {
+        command.showSuggestionAfterError(false);
+        break;
+      }
+    }
+    return unknownOption(flag);
+  };
 };
 
 /**
@@ -132,39 +211,14 @@ export const getGraphQLMarkdownCli = (
     ? DESCRIPTION
     : `${DESCRIPTION} for configuration with id ${options.id}`;
 
-  const command = new Command(cmd)
-    .description(description)
-    .option("-s, --schema <schema>", "Schema location")
-    .option("-r, --root <rootPath>", "Root folder for doc generation")
-    .option("-b, --base <baseURL>", "Base URL to be used by static generator")
-    .option("-l, --link <linkRoot>", "Root for links in documentation")
-    .option("-h, --homepage <homepage>", "File location for doc landing page")
-    .option(
-      "--hierarchy <hierarchy>",
-      "Schema entity hierarchy: `api`, `entity`, `flat`",
+  const command = addOverrideOptions(new Command(cmd).description(description))
+    .option("--config", CONFIG_FLAG_DESCRIPTION)
+    .option("--print-config", PRINT_CONFIG_FLAG_DESCRIPTION)
+    .addOption(
+      new Option("--format <format>", FORMAT_FLAG_DESCRIPTION).argParser(
+        parseConfigFormat,
+      ),
     )
-    .option("--noParentType", "Disable parent type name as field prefix")
-    .option("--noTypeBadges", "Disable badges for types")
-    .option("--noSectionId", "Disable custom section header IDs for permalinks")
-    .option("--index", "Enable generated index for categories")
-    .option("-f, --force", "Force document generation")
-    .option("-d, --diff <diffMethod>", "Set diff method")
-    .option("-t, --tmp <tmpDir>", "Set temp dir for schema diff")
-    .option(
-      "--groupByDirective <@directive(field|=fallback)>",
-      "Group documentation by directive",
-    )
-    .option(
-      "--only <@directive...>",
-      "Only print types with matching directive",
-    )
-    .option("--skip <@directive...>", "Skip types with matching directive")
-    .option(
-      "--deprecated <option>",
-      "Option for printing deprecated entities: `default`, `group` or `skip`",
-    )
-    .option("--pretty", "Prettify generated files")
-    .option("--config", "Print configuration (for debugging)")
     .option(
       "-w, --watch",
       "Regenerate when the schema changes (development only)",
@@ -192,6 +246,18 @@ export const getGraphQLMarkdownCli = (
     if (cliOptions.telemetry !== false) {
       delete cliOptions.telemetry;
     }
+    if (cliOptions.format !== undefined && !isPrintConfig(cliOptions)) {
+      throw new Error(FORMAT_WITHOUT_PRINT_MESSAGE);
+    }
+    assertWatchFlags(cliOptions);
+
+    if (usesConfigFlag(cliOptions) && !configFlagWarned) {
+      configFlagWarned = true;
+      log(
+        getConfigFlagDeprecation(options.id, context?.trigger === "cli"),
+        LogLevel.warn,
+      );
+    }
     const runContext = {
       ...context,
       defaults: { ...context?.defaults, formatter: customFormatter },
@@ -202,6 +268,8 @@ export const getGraphQLMarkdownCli = (
     }
     await runGraphQLMarkdown(options, cliOptions, loggerModule, runContext);
   });
+
+  disableSuggestionsUnderForeignCommander(command);
 
   // When used as a subcommand of an older commander version (e.g. Docusaurus
   // v2/v3 ship commander v5), many v15 methods call _getCommandAndAncestors()

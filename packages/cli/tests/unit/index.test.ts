@@ -3,12 +3,16 @@ import type { Options } from "@graphql-markdown/types";
 import * as core from "@graphql-markdown/core";
 import Logger from "@graphql-markdown/logger";
 
+import { FORMAT_WITHOUT_PRINT_MESSAGE } from "../../src/print-config";
 import { getGraphQLMarkdownCli, runGraphQLMarkdown } from "../../src/index";
 
 // Mock dependencies
 vi.mock("@graphql-markdown/core", () => {
   return {
     buildConfig: vi.fn(),
+    maskUrlsInText: (text: string) => {
+      return text;
+    },
     generateDocFromSchema: vi.fn(),
     startWatchSession: vi.fn(),
     createFileWatcher: vi.fn(),
@@ -21,6 +25,8 @@ vi.mock("@graphql-markdown/core", () => {
 vi.mock("@graphql-markdown/logger", () => {
   return {
     default: vi.fn(),
+    log: vi.fn(),
+    LogLevel: { warn: "warn" },
   };
 });
 
@@ -460,7 +466,7 @@ describe("CLI Module", () => {
             "conflictsWith": [],
             "defaultValue": undefined,
             "defaultValueDescription": undefined,
-            "description": "Print configuration (for debugging)",
+            "description": "Deprecated: use --print-config (or gqlmd config show)",
             "envVar": undefined,
             "flags": "--config",
             "helpGroupHeading": undefined,
@@ -473,6 +479,48 @@ describe("CLI Module", () => {
             "parseArg": undefined,
             "presetArg": undefined,
             "required": false,
+            "short": undefined,
+            "variadic": false,
+          },
+          Option {
+            "argChoices": undefined,
+            "conflictsWith": [],
+            "defaultValue": undefined,
+            "defaultValueDescription": undefined,
+            "description": "Print the resolved configuration (for debugging)",
+            "envVar": undefined,
+            "flags": "--print-config",
+            "helpGroupHeading": undefined,
+            "hidden": false,
+            "implied": undefined,
+            "long": "--print-config",
+            "mandatory": false,
+            "negate": false,
+            "optional": false,
+            "parseArg": undefined,
+            "presetArg": undefined,
+            "required": false,
+            "short": undefined,
+            "variadic": false,
+          },
+          Option {
+            "argChoices": undefined,
+            "conflictsWith": [],
+            "defaultValue": undefined,
+            "defaultValueDescription": undefined,
+            "description": "Output format of the printed configuration: inspect, json, yaml, mjs",
+            "envVar": undefined,
+            "flags": "--format <format>",
+            "helpGroupHeading": undefined,
+            "hidden": false,
+            "implied": undefined,
+            "long": "--format",
+            "mandatory": false,
+            "negate": false,
+            "optional": false,
+            "parseArg": [Function],
+            "presetArg": undefined,
+            "required": true,
             "short": undefined,
             "variadic": false,
           },
@@ -1001,7 +1049,7 @@ describe("CLI Module", () => {
           "conflictsWith": [],
           "defaultValue": undefined,
           "defaultValueDescription": undefined,
-          "description": "Print configuration (for debugging)",
+          "description": "Deprecated: use --print-config (or gqlmd config show)",
           "envVar": undefined,
           "flags": "--config",
           "helpGroupHeading": undefined,
@@ -1014,6 +1062,48 @@ describe("CLI Module", () => {
           "parseArg": undefined,
           "presetArg": undefined,
           "required": false,
+          "short": undefined,
+          "variadic": false,
+        },
+        Option {
+          "argChoices": undefined,
+          "conflictsWith": [],
+          "defaultValue": undefined,
+          "defaultValueDescription": undefined,
+          "description": "Print the resolved configuration (for debugging)",
+          "envVar": undefined,
+          "flags": "--print-config",
+          "helpGroupHeading": undefined,
+          "hidden": false,
+          "implied": undefined,
+          "long": "--print-config",
+          "mandatory": false,
+          "negate": false,
+          "optional": false,
+          "parseArg": undefined,
+          "presetArg": undefined,
+          "required": false,
+          "short": undefined,
+          "variadic": false,
+        },
+        Option {
+          "argChoices": undefined,
+          "conflictsWith": [],
+          "defaultValue": undefined,
+          "defaultValueDescription": undefined,
+          "description": "Output format of the printed configuration: inspect, json, yaml, mjs",
+          "envVar": undefined,
+          "flags": "--format <format>",
+          "helpGroupHeading": undefined,
+          "hidden": false,
+          "implied": undefined,
+          "long": "--format",
+          "mandatory": false,
+          "negate": false,
+          "optional": false,
+          "parseArg": [Function],
+          "presetArg": undefined,
+          "required": true,
           "short": undefined,
           "variadic": false,
         },
@@ -1120,7 +1210,7 @@ describe("CLI Module", () => {
       options,
       expect.objectContaining({ config: true }),
       undefined,
-      { defaults: { formatter: undefined } },
+      { defaults: { formatter: undefined }, skipTelemetry: true },
     );
   });
 
@@ -1313,6 +1403,159 @@ describe("CLI Module", () => {
       expect(vi.mocked(core.buildConfig).mock.calls[0][1]).toEqual(
         expect.objectContaining({ formatter: "x" }),
       );
+    });
+  });
+
+  describe("print config", () => {
+    const options = { schema: "./schema.graphql", rootPath: "./docs" };
+    const warning = (replacement: string): string => {
+      return `The --config flag is deprecated and will be removed in a future version. Use ${replacement} instead.`;
+    };
+
+    /**
+     * Loads fresh copies of the module and its mocked logger, so the
+     * once-per-process warning state is reset.
+     */
+    const loadFresh = async () => {
+      vi.resetModules();
+      const fresh = await import("../../src/index");
+      const logger = await import("@graphql-markdown/logger");
+      const freshCore = await import("@graphql-markdown/core");
+      vi.mocked(freshCore.buildConfig).mockImplementation(
+        async (config: Options): Promise<Options> => {
+          return config;
+        },
+      );
+      return { fresh, log: vi.mocked(logger.log), freshCore };
+    };
+
+    beforeEach(() => {
+      vi.spyOn(globalThis.console, "dir").mockImplementation(() => {});
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    test("--print-config prints without generating", async () => {
+      expect.assertions(3);
+
+      const command = getGraphQLMarkdownCli(options);
+      await command.parseAsync(["node", "graphql-to-doc", "--print-config"]);
+
+      expect(vi.mocked(core.buildConfig).mock.calls[0][3]).toEqual(
+        expect.objectContaining({ skipTelemetry: true }),
+      );
+      expect(vi.mocked(core.generateDocFromSchema)).not.toHaveBeenCalled();
+      expect(console.dir).toHaveBeenCalledWith(options, { depth: null });
+    });
+
+    test("--config warns with the gqlmd wording under the cli trigger", async () => {
+      expect.assertions(3);
+
+      const { fresh, log, freshCore } = await loadFresh();
+      const command = fresh.getGraphQLMarkdownCli(
+        { id: "default" },
+        undefined,
+        undefined,
+        {
+          trigger: "cli",
+        },
+      );
+      await command.parseAsync(["node", "graphql-to-doc", "--config"]);
+
+      expect(log).toHaveBeenCalledWith(warning("gqlmd config show"), "warn");
+      expect(vi.mocked(freshCore.generateDocFromSchema)).not.toHaveBeenCalled();
+      expect(log).toHaveBeenCalledTimes(1);
+    });
+
+    test("--watch --config errors without logging the deprecation warning", async () => {
+      expect.assertions(2);
+
+      const { fresh, log } = await loadFresh();
+      const command = fresh.getGraphQLMarkdownCli({ id: "default" });
+      await expect(
+        command.parseAsync(["node", "graphql-to-doc", "--watch", "--config"]),
+      ).rejects.toThrow("--watch cannot be used with --config.");
+
+      expect(log).not.toHaveBeenCalled();
+    });
+
+    test("--config adds the project id to the gqlmd wording", async () => {
+      expect.assertions(1);
+
+      const { fresh, log } = await loadFresh();
+      const command = fresh.getGraphQLMarkdownCli(
+        { id: "other" },
+        undefined,
+        undefined,
+        {
+          trigger: "cli",
+        },
+      );
+      await command.parseAsync(["node", "graphql-to-doc:other", "--config"]);
+
+      expect(log).toHaveBeenCalledWith(
+        warning("gqlmd config show --id other"),
+        "warn",
+      );
+    });
+
+    test("--config warns with the --print-config wording otherwise", async () => {
+      expect.assertions(1);
+
+      const { fresh, log } = await loadFresh();
+      const command = fresh.getGraphQLMarkdownCli({ id: "default" });
+      await command.parseAsync(["node", "graphql-to-doc", "--config"]);
+
+      expect(log).toHaveBeenCalledWith(warning("--print-config"), "warn");
+    });
+
+    test("warns once per process", async () => {
+      expect.assertions(1);
+
+      const { fresh, log } = await loadFresh();
+      for (let i = 0; i < 2; i++) {
+        const command = fresh.getGraphQLMarkdownCli({ id: "default" });
+        await command.parseAsync(["node", "graphql-to-doc", "--config"]);
+      }
+
+      expect(log).toHaveBeenCalledTimes(1);
+    });
+
+    test("programmatic config option prints without warning", async () => {
+      expect.assertions(2);
+
+      const { fresh, log } = await loadFresh();
+      await fresh.runGraphQLMarkdown(options, { config: true });
+
+      expect(console.dir).toHaveBeenCalledWith(options, { depth: null });
+      expect(log).not.toHaveBeenCalled();
+    });
+
+    test("--format without a print flag throws", async () => {
+      expect.assertions(1);
+
+      const command = getGraphQLMarkdownCli(options);
+
+      await expect(
+        command.parseAsync(["node", "graphql-to-doc", "--format", "json"]),
+      ).rejects.toThrow(FORMAT_WITHOUT_PRINT_MESSAGE);
+    });
+
+    test("--print-config with --watch throws", async () => {
+      expect.assertions(1);
+
+      const command = getGraphQLMarkdownCli(options);
+
+      await expect(
+        command.parseAsync([
+          "node",
+          "graphql-to-doc",
+          "--print-config",
+          "--watch",
+        ]),
+      ).rejects.toThrow("--watch cannot be used with --print-config.");
     });
   });
 });
