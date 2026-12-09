@@ -186,17 +186,47 @@ const toSerializable = (value: unknown): unknown => {
 };
 
 /**
- * Replaces every header value of a headers object or of a list of
- * `[name, value]` tuples by {@link SECRET_MASK}.
+ * Separator between the name and the value of a header written as one
+ * `"Name: value"` string.
+ */
+const HEADER_LINE_SEPARATOR = ":";
+
+/**
+ * Masks one element of a header list: the value of a `[name, value]` tuple,
+ * every value of a headers object, or the value of a `"Name: value"` string.
+ * Any other element is replaced by {@link SECRET_MASK}, so nothing is printed as-is.
  *
- * @param headers - Object or tuple list holding the HTTP headers.
+ * @param header - Element of the header list.
+ * @returns The masked element.
+ */
+const maskHeaderListItem = (header: unknown): unknown => {
+  if (Array.isArray(header)) {
+    return [header[0], SECRET_MASK];
+  }
+  if (typeof header === "object" && header !== null) {
+    // eslint-disable-next-line @typescript-eslint/no-use-before-define
+    return maskHeaders(header);
+  }
+  if (typeof header === "string") {
+    const separator = header.indexOf(HEADER_LINE_SEPARATOR);
+    return separator === -1
+      ? SECRET_MASK
+      : `${header.slice(0, separator)}${HEADER_LINE_SEPARATOR} ${SECRET_MASK}`;
+  }
+  return SECRET_MASK;
+};
+
+/**
+ * Replaces every header value of a headers object or of a header list
+ * (`[name, value]` tuples, headers objects or `"Name: value"` strings) by
+ * {@link SECRET_MASK}.
+ *
+ * @param headers - Object or list holding the HTTP headers.
  * @returns A copy with the same header names and masked values.
  */
 const maskHeaders = (headers: object): unknown => {
   if (Array.isArray(headers)) {
-    return headers.map((header: unknown) => {
-      return Array.isArray(header) ? [header[0], SECRET_MASK] : header;
-    });
+    return headers.map(maskHeaderListItem);
   }
   return Object.fromEntries(
     Object.keys(headers).map((header) => {

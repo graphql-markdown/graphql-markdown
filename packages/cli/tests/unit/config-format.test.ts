@@ -163,6 +163,21 @@ describe("config-format", () => {
       });
     });
 
+    test("masks every kind of header list element", () => {
+      expect(
+        maskSecrets({
+          headers: [
+            { Authorization: "Bearer x" },
+            "Authorization: Bearer x",
+            "opaque-token",
+            42,
+          ],
+        }),
+      ).toEqual({
+        headers: [{ Authorization: "***" }, "Authorization: ***", "***", "***"],
+      });
+    });
+
     describe("non-plain objects", () => {
       test("converts a URL to its masked href", () => {
         expect(
