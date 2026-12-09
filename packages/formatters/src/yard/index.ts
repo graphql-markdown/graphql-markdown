@@ -33,6 +33,7 @@ import type {
   MetaInfo,
   OutputAdapter,
   RenderFilesHook,
+  RenderTypeEntitiesHook,
   TransformRenderedPageHook,
   TypeLink,
 } from "@graphql-markdown/types";
@@ -50,7 +51,7 @@ import {
   formatMDXPermalink,
   formatMDXSpecifiedByLink,
 } from "../defaults.ts";
-import { writeOutput } from "../output.ts";
+import { createDeprecatedRenderHook, writeOutput } from "../output.ts";
 import type { RewritingFormatter } from "../output.ts";
 
 /** File extension used for generated pages. */
@@ -282,6 +283,10 @@ export const toYardMarkdown = (content: string): string => {
 export const transformRenderedPage: TransformRenderedPageHook = (content) => {
   return toYardMarkdown(content);
 };
+
+/** @deprecated Use {@link transformRenderedPage}. Will be removed in a future version. */
+export const afterRenderTypeEntitiesHook: RenderTypeEntitiesHook =
+  createDeprecatedRenderHook("yard", transformRenderedPage);
 
 /**
  * Switches the run to the flat hierarchy.

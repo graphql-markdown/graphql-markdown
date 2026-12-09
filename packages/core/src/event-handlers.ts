@@ -13,6 +13,27 @@ import { getEvents, resetEvents } from "./event-emitter.ts";
 import { EVENT_CALLBACK_MAP } from "./event-map.ts";
 
 /**
+ * Property key a formatter preset sets on its deprecated
+ * `afterRenderTypeEntitiesHook` alias, holding the `transformRenderedPage` it
+ * wraps. Must match `DEPRECATED_ALIAS_OF` in `@graphql-markdown/formatters`,
+ * which core does not depend on.
+ */
+const DEPRECATED_ALIAS_OF = "transformRenderedPageAlias";
+
+/**
+ * Resolves the module's `transformRenderedPage` like the generator does:
+ * on the module itself first, then on its default export.
+ */
+const getTransformRenderedPage = (
+  module: Record<string, unknown>,
+  effectiveModule: Record<string, unknown>,
+): unknown => {
+  return "transformRenderedPage" in module
+    ? module.transformRenderedPage
+    : effectiveModule.transformRenderedPage;
+};
+
+/**
  * Registers MDX module lifecycle event handlers with the event emitter.
  *
  * Automatically detects and registers any lifecycle hook functions defined in the mdxModule
@@ -57,9 +78,18 @@ export const registerMDXEventHandlers = (mdxModule: unknown): void => {
       callbackName in effectiveModule &&
       typeof effectiveModule[callbackName] === "function"
     ) {
-      const mdxFunction = effectiveModule[callbackName] as (
+      const mdxFunction = effectiveModule[callbackName] as ((
         ...args: unknown[]
-      ) => unknown;
+      ) => unknown) & { [DEPRECATED_ALIAS_OF]?: unknown };
+
+      // The module's own transformRenderedPage already runs in the renderer
+      if (
+        mdxFunction[DEPRECATED_ALIAS_OF] !== undefined &&
+        mdxFunction[DEPRECATED_ALIAS_OF] ===
+          getTransformRenderedPage(module, effectiveModule)
+      ) {
+        continue;
+      }
 
       events.on(eventName, mdxFunction);
       registeredHandlers.add(callbackName);

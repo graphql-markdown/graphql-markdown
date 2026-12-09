@@ -11,12 +11,15 @@
 
 import { join } from "node:path";
 
+import { log, LogLevel } from "@graphql-markdown/logger";
 import type {
   Formatter,
   GenerateIndexMetafileHook,
   Maybe,
   MDXSupportType,
   OutputAdapter,
+  RenderTypeEntitiesHook,
+  TransformRenderedPageHook,
 } from "@graphql-markdown/types";
 import {
   FRONT_MATTER_DELIMITER,
@@ -159,4 +162,87 @@ export const createInternalLinksRewriter = (
       },
     );
   };
+};
+
+/**
+ * Property key set on a deprecated `afterRenderTypeEntitiesHook` alias, holding
+ * the `transformRenderedPage` function it wraps.
+ *
+ * Core reads the same literal to avoid running the transform twice when a
+ * module exports both. Core does not import it from here, so keep the two in sync.
+ */
+const DEPRECATED_ALIAS_OF = "transformRenderedPageAlias";
+
+/**
+ * Presets a deprecation warning has already been logged for, so the warning
+ * appears once per process rather than once per page.
+ */
+const warnedAliasPresets = new Set<string>();
+
+/**
+ * Builds the deprecated `afterRenderTypeEntitiesHook` of a preset from its
+ * `transformRenderedPage`.
+ *
+ * Before `transformRenderedPage` existed, presets rewrote pages after they were
+ * written, through this hook. The alias keeps formatters re-exporting that hook
+ * working: it reads the written page, applies the transform and writes the
+ * result back when it changed.
+ *
+ * @param preset - Preset name, used in the deprecation warning
+ * @param transform - The preset's `transformRenderedPage`
+ * @returns A hook carrying {@link DEPRECATED_ALIAS_OF} set to `transform`
+ */
+export const createDeprecatedRenderHook = (
+  preset: string,
+  transform: TransformRenderedPageHook,
+): RenderTypeEntitiesHook => {
+  const hook: RenderTypeEntitiesHook = async (event) => {
+    if (!warnedAliasPresets.has(preset)) {
+      warnedAliasPresets.add(preset);
+      log(
+        `"afterRenderTypeEntitiesHook" from "@graphql-markdown/formatters/${preset}" is deprecated and will be removed in a future version. Use "transformRenderedPage" instead.`,
+        LogLevel.warn,
+      );
+    }
+
+    const {
+      baseURL,
+      filePath,
+      knownDocPaths,
+      linkRoot,
+      outputAdapter,
+      outputDir,
+    } = (
+      event as {
+        data: {
+          baseURL: string;
+          filePath: string;
+          knownDocPaths?: ReadonlySet<string>;
+          linkRoot?: string;
+          outputAdapter?: OutputAdapter;
+          outputDir: string;
+        };
+      }
+    ).data;
+
+    const content = await getOutputAdapter(outputAdapter).readFile(filePath);
+
+    if (typeof content !== "string") {
+      return;
+    }
+
+    const rewritten = transform(content, {
+      filePath,
+      outputDir,
+      baseURL,
+      ...(linkRoot !== undefined && { linkRoot }),
+      ...(knownDocPaths !== undefined && { knownDocPaths }),
+    });
+
+    if (rewritten !== content) {
+      await writeOutput(filePath, rewritten, outputAdapter);
+    }
+  };
+
+  return Object.assign(hook, { [DEPRECATED_ALIAS_OF]: transform });
 };

@@ -120,16 +120,22 @@ export default defineNuxtConfig({
 
 ## Formatter presets rewrite pages in memory
 
-The `mdx`, `mkdocs`, `mdbook` and `yard` presets of `@graphql-markdown/formatters` no longer export `afterRenderTypeEntitiesHook`. They export `transformRenderedPage` instead. The `docfx` preset now also exports `transformRenderedPage`, which rewrites `uid` values and links. Its `afterRenderTypeEntitiesHook` only maintains `toc.yml`. A custom DocFX formatter that picks exports by name must export both.
+The `mdx`, `mkdocs`, `mdbook` and `yard` presets of `@graphql-markdown/formatters` now rewrite pages with `transformRenderedPage`. Their `afterRenderTypeEntitiesHook` export is deprecated and will be removed in a future version. The `docfx` preset now also exports `transformRenderedPage`, which rewrites `uid` values and links. Its `afterRenderTypeEntitiesHook` only maintains `toc.yml`. A custom DocFX formatter that picks exports by name must export both.
 
-A custom formatter that imports or re-exports one of these hooks by name now fails to load, and generation stops with an error `Cannot load formatter "<name>": ...`. Export `transformRenderedPage` instead. A formatter that calls the hook behind a check, such as `preset.afterRenderTypeEntitiesHook?.(event)`, does not fail, but the call now does nothing. A formatter that spreads `createMDXFormatter()` now gets `transformRenderedPage` from the factory, so it rewrites links like the preset. If it did not rewrite pages before (no guarded hook call), its link URLs now change to the preset's format. Otherwise export `transformRenderedPage` yourself. A formatter that uses `export *` from the preset picks up the new export without any change.
+A custom formatter that imports, re-exports or calls one of these hooks by name keeps working: the deprecated hook reads the written page, applies `transformRenderedPage` and writes it back, and logs a warning once per run:
+
+```text
+"afterRenderTypeEntitiesHook" from "@graphql-markdown/formatters/mkdocs" is deprecated and will be removed in a future version. Use "transformRenderedPage" instead.
+```
+
+Export `transformRenderedPage` instead, so the page is rewritten in memory before it is written. A formatter that uses the preset as is, spreads `createMDXFormatter()` or uses `export *` from the preset runs `transformRenderedPage` only: the deprecated hook is skipped, so pages are not rewritten twice, and no warning is shown. If a formatter that spreads `createMDXFormatter()` did not rewrite pages before, its link URLs now change to the preset's format.
 
 ```diff title="custom-formatter.js"
 -export { afterRenderTypeEntitiesHook } from "@graphql-markdown/formatters/mkdocs";
 +export { transformRenderedPage } from "@graphql-markdown/formatters/mkdocs";
 ```
 
-`@graphql-markdown/formatters` 1.5 needs `@graphql-markdown/core` 1.29 or later (`@graphql-markdown/cli` 1.4, `@graphql-markdown/docusaurus` 1.40): upgrade them together. With an older core, the presets stop rewriting pages and no error is shown.
+Upgrade `@graphql-markdown/formatters` 1.5 together with `@graphql-markdown/core` 1.29 or later (`@graphql-markdown/cli` 1.4, `@graphql-markdown/docusaurus` 1.40). With an older core, the presets rewrite pages through the deprecated hook and log the deprecation warning.
 
 `transformRenderedPage(content, context)` receives the page content and a context with `filePath`, `outputDir`, `baseURL`, and optionally `linkRoot` and `knownDocPaths`. It returns the final content of the page. It runs on each type and operation page after prettifying and before the page is written, so no hook has to read the page back from disk. See [page transform](/docs/reference/hooks#page-transform) for the full signature, and [extending a preset](/docs/reference/formatter#extending-a-preset) for how to override preset exports. An error thrown by `transformRenderedPage` stops the generation; errors in the preset hooks it replaces were only logged.
 
