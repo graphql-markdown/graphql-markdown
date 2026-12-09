@@ -6,11 +6,10 @@
 
 const MASK = "***";
 const SCHEME_URL = /^[a-z][a-z0-9+.-]*:\/\//i;
-// A URL inside free text ends at whitespace, a quote, `)` or `>`, or at the
-// `;` that ends it (as in graphql-tools' "in: <pointer>; - <error>"). A `;`
-// inside the URL, such as in `?a=1;token=x`, stays part of it, so the
-// whole query is masked.
-const URL_IN_TEXT = /[a-z][a-z0-9+.-]*:\/\/[^\s"'`)>]+?(?=;*(?:[\s"'`)>]|$))/gi;
+// A URL inside free text ends at whitespace, a quote, `)` or `>`. A `;` inside
+// it, as in `?a=1;token=x`, stays part of it so the whole query is masked;
+// trailing ones (graphql-tools' "in: <pointer>; - <error>") are not.
+const URL_IN_TEXT = /[a-z][a-z0-9+.-]*:\/\/[^\s"'`)>]+/gi;
 
 /**
  * Masks the credentials of a schema pointer: URL user info, every query
@@ -42,5 +41,9 @@ export const maskPointer = (pointer: string): string => {
  * @returns The text with each URL masked, the rest left unchanged.
  */
 export const maskUrlsInText = (text: string): string => {
-  return text.replace(URL_IN_TEXT, maskPointer);
+  return text.replace(URL_IN_TEXT, (match) => {
+    let end = match.length;
+    while (end > 0 && match[end - 1] === ";") end -= 1;
+    return maskPointer(match.slice(0, end)) + match.slice(end);
+  });
 };
