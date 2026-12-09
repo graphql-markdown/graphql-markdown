@@ -36,6 +36,14 @@ describe("maskUrlsInText", () => {
     );
   });
 
+  test("masks query values after a `;` inside the URL", () => {
+    const masked = maskUrlsInText(
+      "Failed in: http://h.test/g?a=1;token=SECRET; - ECONNREFUSED",
+    );
+    expect(masked).not.toContain("SECRET");
+    expect(masked).toMatch(/; - ECONNREFUSED$/);
+  });
+
   test("leaves text without URL unchanged", () => {
     expect(maskUrlsInText("socket hang up at ./schema.graphql")).toBe(
       "socket hang up at ./schema.graphql",
