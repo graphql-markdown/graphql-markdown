@@ -93,11 +93,6 @@ const failureHint = (error: unknown): PollerFailureHint | undefined => {
   return match ? HINT_BY_STATUS[Number(match[1])] : undefined;
 };
 
-const retryAfterMs = (error: unknown): number => {
-  const value = errorField(error, "retryAfterSec");
-  return typeof value === "number" && value > 0 ? value * MS_PER_SECOND : 0;
-};
-
 const effectiveIntervalSec = (
   intervalSec: number,
   pointers: PolledPointer[],
@@ -184,15 +179,14 @@ export const createPoller = (options: PollerOptions): Poller => {
           }, delayMs);
   };
 
-  const backoffMs = (error: unknown): number => {
+  const backoffMs = (): number => {
     const jitter = 1 + (random() * 2 - 1) * JITTER;
     // The cap never drops below the interval: a failing endpoint must not be
     // polled more often than a healthy one.
-    const delay = Math.min(
+    return Math.min(
       baseMs * 2 ** failures * jitter,
       Math.max(MAX_BACKOFF_MS, baseMs),
     );
-    return Math.max(delay, retryAfterMs(error));
   };
 
   const succeed = async (schema: GraphQLSchema): Promise<void> => {
@@ -221,7 +215,7 @@ export const createPoller = (options: PollerOptions): Poller => {
         gitHost,
       });
     }
-    return backoffMs(error);
+    return backoffMs();
   };
 
   tick = async (): Promise<void> => {

@@ -65,7 +65,7 @@ npx gqlmd graphql-to-doc --watch --watch-interval 30
 
 ### When the endpoint is down
 
-Failures are logged once, when the endpoint goes down, and once when it is back. Polling then backs off (up to 5 minutes, or the interval if longer) and honours `Retry-After`. The last good pages stay.
+Failures are logged once, when the endpoint goes down, and once when it is back. Polling then backs off (up to 5 minutes, or the interval if longer). The last good pages stay.
 
 | Failure           | Hint in the message                                                                        |
 | ----------------- | ------------------------------------------------------------------------------------------ |
