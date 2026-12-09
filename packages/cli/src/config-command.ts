@@ -9,8 +9,8 @@ import { Command, Option } from "commander";
 import type { CliOptions } from "@graphql-markdown/types";
 
 import { addOverrideOptions } from "./override-options";
+import { DEFAULT_CONFIG_FORMAT } from "./config-format";
 import {
-  DEFAULT_CONFIG_FORMAT,
   FORMAT_FLAG_DESCRIPTION,
   parseConfigFormat,
   printGraphQLMarkdownConfig,

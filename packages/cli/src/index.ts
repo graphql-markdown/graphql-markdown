@@ -31,6 +31,7 @@ import {
   isPrintConfig,
   parseConfigFormat,
   printGraphQLMarkdownConfig,
+  usesConfigFlag,
 } from "./print-config";
 import { runWatchCommand } from "./watch";
 import type { RunContext } from "./watch";
@@ -67,8 +68,10 @@ export const getConfigFlagDeprecation = (
   id: string | null | undefined,
   isStandalone: boolean,
 ): string => {
+  const isDefaultId = id === undefined || id === null || id === DEFAULT_ID;
+  const idOption = isDefaultId ? "" : ` --id ${id}`;
   const replacement = isStandalone
-    ? `gqlmd config show${id === undefined || id === null || id === DEFAULT_ID ? "" : ` --id ${id}`}`
+    ? `gqlmd config show${idOption}`
     : "--print-config";
   return `The --config flag is deprecated and will be removed in a future version. Use ${replacement} instead.`;
 };
@@ -251,7 +254,7 @@ export const getGraphQLMarkdownCli = (
       throw new Error(FORMAT_WITHOUT_PRINT_MESSAGE);
     }
 
-    if (cliOptions.config === true && !configFlagWarned) {
+    if (usesConfigFlag(cliOptions) && !configFlagWarned) {
       configFlagWarned = true;
       log(
         getConfigFlagDeprecation(options.id, context?.trigger === "cli"),

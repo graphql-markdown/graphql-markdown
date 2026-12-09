@@ -6,6 +6,8 @@
 import type { CliOptions } from "@graphql-markdown/types";
 import { MIN_POLL_INTERVAL_SEC } from "@graphql-markdown/core";
 
+import { usesConfigFlag } from "./print-config";
+
 /**
  * Parses the value of `--watch-interval`.
  *
@@ -31,7 +33,7 @@ export const parseWatchInterval = (value: string): number => {
  *   when `--watch` is combined with `--print-config` or `--config`, or when the interval is too short.
  */
 export const assertWatchFlags = (cliOptions: CliOptions): void => {
-  const { watch, watchInterval, watchClean, config, printConfig } = cliOptions;
+  const { watch, watchInterval, watchClean, printConfig } = cliOptions;
   if (watch !== true) {
     if (watchInterval !== undefined) {
       throw new Error("--watch-interval requires --watch.");
@@ -44,7 +46,7 @@ export const assertWatchFlags = (cliOptions: CliOptions): void => {
   if (printConfig === true) {
     throw new Error("--watch cannot be used with --print-config.");
   }
-  if (config === true) {
+  if (usesConfigFlag(cliOptions)) {
     throw new Error("--watch cannot be used with --config.");
   }
   if (

@@ -1,15 +1,10 @@
 import * as core from "@graphql-markdown/core";
 
 import {
-  ANONYMOUS_FUNCTION_NAME,
-  CIRCULAR_PLACEHOLDER,
-  SECRET_MASK,
-  formatConfig,
   isPrintConfig,
-  maskSecrets,
   parseConfigFormat,
   printGraphQLMarkdownConfig,
-  toSerializable,
+  usesConfigFlag,
 } from "../../src/print-config";
 
 vi.mock("@graphql-markdown/core", async (importOriginal) => {
@@ -45,6 +40,15 @@ describe("print-config", () => {
     });
   });
 
+  describe("usesConfigFlag", () => {
+    test("true only when the deprecated config flag is set", () => {
+      expect(usesConfigFlag({ config: true })).toBe(true);
+      expect(usesConfigFlag({ config: false })).toBe(false);
+      expect(usesConfigFlag({ printConfig: true })).toBe(false);
+      expect(usesConfigFlag(undefined)).toBe(false);
+    });
+  });
+
   describe("isPrintConfig", () => {
     test("true when printConfig is set", () => {
       expect(isPrintConfig({ printConfig: true })).toBe(true);
@@ -57,201 +61,6 @@ describe("print-config", () => {
     test("false when neither flag is set", () => {
       expect(isPrintConfig({})).toBe(false);
       expect(isPrintConfig(undefined)).toBe(false);
-    });
-  });
-
-  describe("toSerializable", () => {
-    test("replaces a named function with its name", () => {
-      const namedFn = function namedFn(): number {
-        return 1;
-      };
-      expect(toSerializable({ hook: namedFn })).toEqual({
-        hook: "[Function namedFn]",
-      });
-    });
-
-    test("replaces an anonymous function with the anonymous placeholder", () => {
-      const copy = toSerializable([
-        () => {
-          return 1;
-        },
-      ]);
-      expect(copy).toEqual([`[Function ${ANONYMOUS_FUNCTION_NAME}]`]);
-    });
-
-    test("replaces circular references", () => {
-      const node: Record<string, unknown> = { name: "root" };
-      node.self = node;
-      expect(toSerializable(node)).toEqual({
-        name: "root",
-        self: CIRCULAR_PLACEHOLDER,
-      });
-    });
-
-    test("copies arrays item by item", () => {
-      expect(toSerializable([1, "a", null])).toEqual([1, "a", null]);
-    });
-
-    test("returns primitives unchanged", () => {
-      expect(toSerializable(42)).toBe(42);
-      expect(toSerializable("text")).toBe("text");
-      expect(toSerializable(true)).toBe(true);
-      expect(toSerializable(null)).toBeNull();
-      expect(toSerializable(undefined)).toBeUndefined();
-    });
-
-    test("does not mutate the source value", () => {
-      const source = {
-        hook: () => {
-          return 1;
-        },
-      };
-      toSerializable(source);
-      expect(typeof source.hook).toBe("function");
-    });
-  });
-
-  describe("maskSecrets", () => {
-    test("masks URL credentials, query values and fragments", () => {
-      expect(
-        maskSecrets("https://user:pass@api.example.com/graphql?token=x#frag"),
-      ).toBe("https://***:***@api.example.com/graphql?token=***#***");
-    });
-
-    test("masks a token in a query string", () => {
-      expect(maskSecrets("https://api.example.com/graphql?token=x")).toBe(
-        "https://api.example.com/graphql?token=***",
-      );
-    });
-
-    test("masks values under secret-looking keys", () => {
-      expect(
-        maskSecrets({
-          apiKey: "abc",
-          Authorization: "Bearer abc",
-          api_key: "abc",
-          clientSecret: "abc",
-          password: "abc",
-          sessionCookie: "abc",
-          credentials: "abc",
-        }),
-      ).toEqual({
-        apiKey: SECRET_MASK,
-        Authorization: SECRET_MASK,
-        api_key: SECRET_MASK,
-        clientSecret: SECRET_MASK,
-        password: SECRET_MASK,
-        sessionCookie: SECRET_MASK,
-        credentials: SECRET_MASK,
-      });
-    });
-
-    test("masks every header value under a headers key", () => {
-      expect(maskSecrets({ headers: { "X-Custom": "abc" } })).toEqual({
-        headers: { "X-Custom": SECRET_MASK },
-      });
-    });
-
-    test("masks URL credentials and nested secrets in schema map keys", () => {
-      expect(
-        maskSecrets({
-          schema: {
-            "https://user:pass@api.example.com/graphql?token=abc": {
-              headers: { Authorization: "Bearer secret" },
-            },
-          },
-        }),
-      ).toEqual({
-        schema: {
-          "https://***:***@api.example.com/graphql?token=***": {
-            headers: { Authorization: SECRET_MASK },
-          },
-        },
-      });
-    });
-
-    test("matches the headers key case-insensitively", () => {
-      expect(maskSecrets({ HEADERS: { Accept: "json" } })).toEqual({
-        HEADERS: { Accept: SECRET_MASK },
-      });
-    });
-
-    test("masks secrets nested in arrays", () => {
-      expect(
-        maskSecrets({
-          schemas: [{ pointer: "https://u:p@host/graphql", apiKey: "k" }],
-        }),
-      ).toEqual({
-        schemas: [
-          { pointer: "https://***:***@host/graphql", apiKey: SECRET_MASK },
-        ],
-      });
-    });
-
-    test("keeps functions as-is", () => {
-      const hook = (): number => {
-        return 1;
-      };
-      const copy = maskSecrets({ hook }) as { hook: unknown };
-      expect(copy.hook).toBe(hook);
-    });
-
-    test("leaves non-secret values unchanged", () => {
-      expect(
-        maskSecrets({ id: "default", count: 2, flag: true, name: "x" }),
-      ).toEqual({ id: "default", count: 2, flag: true, name: "x" });
-    });
-
-    test("replaces circular references", () => {
-      const node: Record<string, unknown> = { name: "root" };
-      node.self = node;
-      expect(maskSecrets(node)).toEqual({
-        name: "root",
-        self: CIRCULAR_PLACEHOLDER,
-      });
-    });
-
-    test("does not mutate the source value", () => {
-      const source = { apiKey: "abc" };
-      maskSecrets(source);
-      expect(source.apiKey).toBe("abc");
-    });
-  });
-
-  describe("formatConfig", () => {
-    const hook = (): number => {
-      return 1;
-    };
-    const config = { name: "x", hook };
-
-    test("inspect prints the node inspect output", async () => {
-      await expect(formatConfig(config, "inspect")).resolves.toBe(
-        "{ name: 'x', hook: [Function: hook] }",
-      );
-    });
-
-    test("defaults to inspect", async () => {
-      await expect(formatConfig(config)).resolves.toBe(
-        "{ name: 'x', hook: [Function: hook] }",
-      );
-    });
-
-    test("json prints indented JSON with functions as strings", async () => {
-      await expect(formatConfig(config, "json")).resolves.toBe(
-        '{\n  "name": "x",\n  "hook": "[Function hook]"\n}',
-      );
-    });
-
-    test("yaml prints YAML without trailing newline", async () => {
-      const output = await formatConfig(config, "yaml");
-      expect(output).toBe('name: x\nhook: "[Function hook]"');
-      expect(output.endsWith("\n")).toBe(false);
-    });
-
-    test("mjs prints a default export of the JSON", async () => {
-      await expect(formatConfig(config, "mjs")).resolves.toBe(
-        'export default {\n  "name": "x",\n  "hook": "[Function hook]"\n};',
-      );
     });
   });
 
@@ -311,8 +120,8 @@ describe("print-config", () => {
       expect(printed.schema).toBe(
         "https://***:***@api.example.com/graphql?token=***",
       );
-      expect(printed.headers).toEqual({ Authorization: SECRET_MASK });
-      expect(printed.apiKey).toBe(SECRET_MASK);
+      expect(printed.headers).toEqual({ Authorization: "***" });
+      expect(printed.apiKey).toBe("***");
       expect(config).toBe(secret);
       expect(config.apiKey).toBe("abc");
     });
@@ -328,7 +137,7 @@ describe("print-config", () => {
       await printGraphQLMarkdownConfig({ id: "default" }, { format: "json" });
 
       expect(write).toHaveBeenCalledWith(
-        `${JSON.stringify({ apiKey: SECRET_MASK }, null, 2)}\n`,
+        `${JSON.stringify({ apiKey: "***" }, null, 2)}\n`,
       );
     });
 
