@@ -157,4 +157,4 @@ The regular expressions below were removed from `PATTERNS` in `@graphql-markdown
 
 When `diffMethod` skips a run, only `afterConfigBuildHook` and the schema load and diff hooks run: the render hooks (`afterRenderRootTypesHook`, `afterRenderFilesHook`, …) don't. A hook that maintains files outside the output folder on every run should not rely on running each time.
 
-If you call `checkSchemaChanges` from `@graphql-markdown/diff` yourself, it no longer saves the reference when none exists: it reports a change. Call `updateSchemaReference` after a successful generation to save it.
+If you call `checkSchemaChanges` from `@graphql-markdown/diff` yourself, it still saves a missing reference unless you pass `saveMissingReference: false`, but logs a deprecation warning, and a future version will stop doing so. Pass `{ saveMissingReference: false }` as the last argument, which reports a change without saving, and call `updateSchemaReference` after a successful generation to save it.

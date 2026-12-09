@@ -30,6 +30,8 @@ import {
   updateSchemaReference,
 } from "../../src/index";
 
+const NO_SAVE = { saveMissingReference: false } as const;
+
 describe("lib", () => {
   describe("diff", () => {
     beforeEach(() => {
@@ -443,6 +445,51 @@ describe("lib", () => {
     });
 
     describe("checkSchemaChanges()", () => {
+      test("saves a missing reference and warns once when options are omitted", async () => {
+        expect.assertions(4);
+
+        vi.resetModules();
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+        const mod = await import("../../src/index");
+        const schema = buildSchema(`type Query { a: Int }`);
+        const method = mod.CompareMethod.HASH as DiffMethodName;
+
+        expect(await mod.checkSchemaChanges(schema, "/output", method)).toBe(
+          true,
+        );
+        expect(await mod.checkSchemaChanges(schema, "/output", method)).toBe(
+          false,
+        );
+        expect(vol.readdirSync("/output")).toStrictEqual([
+          mod.SCHEMA_HASH_FILE,
+        ]);
+        expect(
+          warn.mock.calls.filter((call) => {
+            return String(call[0]).includes(
+              mod.SAVE_MISSING_REFERENCE_DEPRECATION,
+            );
+          }),
+        ).toHaveLength(1);
+      });
+
+      test("does not save nor warn when saveMissingReference is false", async () => {
+        expect.assertions(2);
+
+        vi.resetModules();
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+        const mod = await import("../../src/index");
+
+        await mod.checkSchemaChanges(
+          buildSchema(`type Query { a: Int }`),
+          "/output",
+          mod.CompareMethod.HASH as DiffMethodName,
+          { saveMissingReference: false },
+        );
+
+        expect(vol.readdirSync("/output")).toHaveLength(0);
+        expect(warn).not.toHaveBeenCalled();
+      });
+
       test("never writes the reference, even when it is missing", async () => {
         expect.assertions(3);
 
@@ -451,12 +498,14 @@ describe("lib", () => {
           schema,
           "/output",
           CompareMethod.HASH as DiffMethodName,
+          NO_SAVE,
         );
         vi.spyOn(graphqlLoad, "loadSchema").mockResolvedValue(schema);
         const diff = await checkSchemaChanges(
           schema,
           "/output",
           CompareMethod.DIFF as DiffMethodName,
+          NO_SAVE,
         );
 
         expect(hash).toBe(true);
@@ -470,12 +519,18 @@ describe("lib", () => {
         const schema = buildSchema(`type Query { a: Int }`);
         const method = CompareMethod.HASH as DiffMethodName;
 
-        expect(await checkSchemaChanges(schema, "/output", method)).toBe(true);
+        expect(
+          await checkSchemaChanges(schema, "/output", method, NO_SAVE),
+        ).toBe(true);
         await updateSchemaReference(schema, "/output", method);
-        expect(await checkSchemaChanges(schema, "/output", method)).toBe(false);
+        expect(
+          await checkSchemaChanges(schema, "/output", method, NO_SAVE),
+        ).toBe(false);
 
         const next = buildSchema(`type Query { a: Int b: Int }`);
-        expect(await checkSchemaChanges(next, "/output", method)).toBe(true);
+        expect(await checkSchemaChanges(next, "/output", method, NO_SAVE)).toBe(
+          true,
+        );
       });
 
       test("returns true if no valid comparison method is selected", async () => {

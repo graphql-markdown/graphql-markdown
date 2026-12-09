@@ -277,14 +277,33 @@ export const writeReferenceAtomically = async (
   }
 };
 
+/** Message logged once per process when `checkSchemaChanges` saves a missing reference (deprecated behaviour). */
+export const SAVE_MISSING_REFERENCE_DEPRECATION =
+  '"checkSchemaChanges" saved a missing schema reference: this is deprecated and will be removed in a future version. Pass { saveMissingReference: false } and call "updateSchemaReference" after a successful run instead.' as const;
+
+let hasWarnedSaveMissingReference = false;
+
+const warnSaveMissingReference = (): void => {
+  if (hasWarnedSaveMissingReference) {
+    return;
+  }
+  hasWarnedSaveMissingReference = true;
+  log(SAVE_MISSING_REFERENCE_DEPRECATION, LogLevel.warn);
+};
+
 const checkSchemaDiff = async (
   schema: GraphQLSchema,
   outputDir: string,
+  saveMissing: boolean,
 ): Promise<boolean> => {
   const schemaRef = join(outputDir, SCHEMA_REF);
   if (await fileExists(schemaRef)) {
     const schemaDiff = await getDiff(schema, schemaRef);
     return schemaDiff.length > 0;
+  }
+  if (saveMissing) {
+    warnSaveMissingReference();
+    await writeReferenceAtomically(schemaRef, printSchemaReference(schema));
   }
   return true;
 };
@@ -292,12 +311,17 @@ const checkSchemaDiff = async (
 const checkSchemaHash = async (
   schema: GraphQLSchema,
   outputDir: string,
+  saveMissing: boolean,
 ): Promise<boolean> => {
   const hashFile = join(outputDir, SCHEMA_HASH_FILE);
   const hashSchema = getSchemaHash(schema);
   if (await fileExists(hashFile)) {
     const hash = await readFile(hashFile, { encoding: "utf8", flag: "r" });
     return hashSchema !== hash;
+  }
+  if (saveMissing) {
+    warnSaveMissingReference();
+    await writeReferenceAtomically(hashFile, hashSchema);
   }
   return true;
 };
@@ -316,7 +340,10 @@ const usesReference = (method: DiffMethodName): boolean => {
  * @param schema - The current GraphQL schema
  * @param outputDir - Directory where schema or hash files will be saved
  * @param method - Comparison method to use (defaults to DIFF)
- * @param options - Diff options, `isDefaultTmpDir` enables the folder safety checks
+ * @param options - Diff options, `isDefaultTmpDir` enables the folder safety checks.
+ * `saveMissingReference` controls whether a missing reference is saved: when omitted
+ * (or `true`) it is saved, as before, and a deprecation warning is logged once per process;
+ * pass `false` and call {@link updateSchemaReference} after a successful run instead.
  * @returns A promise resolving to a boolean indicating whether the schema has changed
  */
 export const checkSchemaChanges: FunctionCheckSchemaChanges = async (
@@ -332,12 +359,14 @@ export const checkSchemaChanges: FunctionCheckSchemaChanges = async (
     return true;
   }
 
+  const saveMissing = options?.saveMissingReference !== false;
+
   if (method.valueOf() === CompareMethod.DIFF.valueOf()) {
-    return checkSchemaDiff(schema, outputDir);
+    return checkSchemaDiff(schema, outputDir, saveMissing);
   }
 
   if (method.valueOf() === CompareMethod.HASH.valueOf()) {
-    return checkSchemaHash(schema, outputDir);
+    return checkSchemaHash(schema, outputDir, saveMissing);
   }
 
   return true;

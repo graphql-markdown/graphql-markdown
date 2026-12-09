@@ -113,6 +113,27 @@ describe("diff", () => {
       );
     });
 
+    test("passes saveMissingReference: false to checkSchemaChanges", async () => {
+      expect.assertions(1);
+
+      const spy = vi
+        .spyOn(diff, "checkSchemaChanges")
+        .mockResolvedValueOnce(false);
+
+      await hasChanges(
+        new GraphQLSchema({}),
+        "",
+        "breaking" as DiffMethodName,
+        undefined,
+        { isDefaultTmpDir: true },
+      );
+
+      expect(spy).toHaveBeenCalledWith(expect.anything(), "", "breaking", {
+        isDefaultTmpDir: true,
+        saveMissingReference: false,
+      });
+    });
+
     test("returns value from checkSchemaChanges if successful", async () => {
       expect.assertions(2);
 

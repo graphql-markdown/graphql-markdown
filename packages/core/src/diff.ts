@@ -96,7 +96,10 @@ export const hasChanges = async (
     }: { checkSchemaChanges: FunctionCheckSchemaChanges } = await import(
       specifier
     );
-    return await checkSchemaChanges(schema, tmpDir, diffMethod, options);
+    return await checkSchemaChanges(schema, tmpDir, diffMethod, {
+      ...options,
+      saveMissingReference: false,
+    });
   } catch {
     log(
       `Cannot find module '${diffModule}' from @graphql-markdown/core!`,
