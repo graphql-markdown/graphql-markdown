@@ -8,10 +8,12 @@ const envName = (text) => text.toUpperCase().replaceAll(/[^A-Z0-9]/g, "_");
 const reference = (name) => "${" + name + "}";
 
 /**
- * Replaces the credentials (`user:password@`) and the query parameter values
- * of an http(s) URL with environment variable references, so secrets are never
- * copied into the generated config or printed. Other entries are returned
- * unchanged.
+ * Replaces the credentials (`user:password@`) and every query value of an
+ * http(s) URL (`key=value` values and bare values) with environment variable
+ * references, so secrets are never copied into the generated config or
+ * printed. All values are replaced, since no list of parameter names tells
+ * secrets apart reliably. The path is kept: a secret there cannot be told
+ * apart from a route. Other entries are returned unchanged.
  * @param {string} entry
  * @param {Set<string>} used Variable names already taken; extended here.
  * @returns {{ value: string, envVars: string[] }}
@@ -43,7 +45,8 @@ export function toEnvUrl(entry, used = new Set()) {
     .split("&")
     .map((param) => {
       const eq = param.indexOf("=");
-      if (eq === -1) return param;
+      // A bare value (`?sk_live_abc`) is often a token itself.
+      if (eq === -1) return take("GQLMD_URL_TOKEN", param);
       const key = param.slice(0, eq);
       return `${key}=${take(`GQLMD_URL_${envName(key)}`, param.slice(eq + 1))}`;
     });

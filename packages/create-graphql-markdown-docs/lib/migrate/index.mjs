@@ -114,7 +114,7 @@ export async function readSource(
   const warnings = [...(result.warnings ?? [])];
   if (envVars.length > 0 && !schemaOverride) {
     warnings.push(
-      `${label} schema URL credentials or query parameters were replaced by environment variables; set ${envVars.join(", ")}.`,
+      `${label} schema URL credentials and query values were replaced by environment variables; set ${envVars.join(", ")} (write non-secret values back into the URL in .graphqlrc if you prefer).`,
     );
   }
   return {

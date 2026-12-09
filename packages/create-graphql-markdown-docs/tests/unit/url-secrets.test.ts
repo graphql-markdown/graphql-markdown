@@ -22,9 +22,13 @@ describe("toEnvUrl", () => {
       "https://api.example.com/graphql?access_token=URLSECRET&flag&x-y=1#top",
     );
     expect(result.value).toBe(
-      "https://api.example.com/graphql?access_token=${GQLMD_URL_ACCESS_TOKEN}&flag&x-y=${GQLMD_URL_X_Y}#top",
+      "https://api.example.com/graphql?access_token=${GQLMD_URL_ACCESS_TOKEN}&${GQLMD_URL_TOKEN}&x-y=${GQLMD_URL_X_Y}#top",
     );
-    expect(result.envVars).toEqual(["GQLMD_URL_ACCESS_TOKEN", "GQLMD_URL_X_Y"]);
+    expect(result.envVars).toEqual([
+      "GQLMD_URL_ACCESS_TOKEN",
+      "GQLMD_URL_TOKEN",
+      "GQLMD_URL_X_Y",
+    ]);
   });
 
   it("suffixes colliding names", () => {
