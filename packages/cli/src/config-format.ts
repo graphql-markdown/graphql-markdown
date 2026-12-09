@@ -45,7 +45,8 @@ const SECRET_KEY_PATTERN =
 
 /**
  * Marker of a URL-shaped object key (a schema pointer): such keys are masked by
- * the key mapper, never tested against {@link SECRET_KEY_PATTERN}.
+ * the key mapper. Their object values (schema options) are walked so that only
+ * the secrets inside are masked; any other value is masked as a whole.
  */
 const URL_KEY_MARKER = "://" as const;
 
@@ -243,7 +244,7 @@ const maskSecretEntry: EntryMapper = (key, item) => {
     return undefined;
   }
   if (key.includes(URL_KEY_MARKER)) {
-    return undefined;
+    return typeof item === "object" ? undefined : { value: SECRET_MASK };
   }
   if (SECRET_KEY_PATTERN.test(key)) {
     return { value: SECRET_MASK };

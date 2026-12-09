@@ -128,6 +128,16 @@ describe("config-format", () => {
     });
 
     test.each([
+      ["a string", "s3cr3t"],
+      ["a number", 42],
+      ["a boolean", true],
+    ])("masks %s value under a URL key as a whole", (_label, value) => {
+      expect(maskSecrets({ "https://h/graphql?token=abc": value })).toEqual({
+        "https://h/graphql?token=***": "***",
+      });
+    });
+
+    test.each([
       "auth",
       "bearerToken",
       "privateKey",
