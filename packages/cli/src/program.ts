@@ -58,11 +58,10 @@ const getProjects = async (): Promise<string[]> => {
       throwOnEmpty: true,
     });
     return config?.projects ? Object.keys(config.projects) : [DEFAULT_PROJECT];
-  } catch (error: unknown) {
-    if (error instanceof ConfigNotFoundError) {
-      return [DEFAULT_PROJECT];
-    }
-    throw error;
+  } catch {
+    // Do not block --help/--version on a broken config; real commands still
+    // surface the underlying error when they load the configuration.
+    return [DEFAULT_PROJECT];
   }
 };
 

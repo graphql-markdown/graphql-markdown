@@ -65,6 +65,19 @@ describe("program", () => {
     expect(getCliVersion()).toMatch(/^\d+\.\d+\.\d+/);
   });
 
+  test.each(["--help", "--version"])(
+    "%s works when config loading fails",
+    async (flag) => {
+      vi.mocked(loadConfig).mockRejectedValue(new Error("unreadable config"));
+      const program = await buildProgram();
+      program.exitOverride();
+      await expect(
+        program.parseAsync(["node", "gqlmd", flag]),
+      ).rejects.toMatchObject({ exitCode: 0 });
+      expect(stdout).not.toBe("");
+    },
+  );
+
   test("creates one command per project when a config exists", async () => {
     vi.mocked(loadConfig).mockResolvedValue({
       projects: { a: {}, b: {} },
