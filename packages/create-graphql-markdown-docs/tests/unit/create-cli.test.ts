@@ -450,6 +450,7 @@ describe("create-graphql-markdown-docs CLI", () => {
       const result = exec("--help");
       expect(result.status).toBe(0);
       expect(result.stdout).toContain("Usage");
+      expect(result.stdout).toContain("Examples:");
     });
 
     it("--version prints the package version", () => {

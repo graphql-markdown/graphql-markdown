@@ -64,8 +64,15 @@ const aliasText = [
   ),
 ].join(", ");
 
+const HELP_EXAMPLES = `Examples:
+  npm create graphql-markdown-docs@latest
+  npm create graphql-markdown-docs@latest my-docs -- --framework docusaurus
+  npm create graphql-markdown-docs@latest -- --existing --no-install
+`;
+
 const HELP_TEXT = `Usage: create-graphql-markdown-docs [dir] [options]
 
+${HELP_EXAMPLES}
 An empty or missing folder creates a new project (scaffold); a folder with
 files adds GraphQL-Markdown to the existing project (wire).
 
