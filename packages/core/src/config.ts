@@ -105,6 +105,18 @@ export enum DeprecatedOption {
 }
 
 /**
+ * Formats the values of an enum for use in error messages, e.g. `a, b or c`.
+ *
+ * @param values - The allowed enum values
+ * @returns The values joined with commas, and the last one joined with `or`
+ * @internal
+ */
+const formatEnumValues = (values: readonly string[]): string => {
+  const last = values.at(-1);
+  return `${values.slice(0, -1).join(", ")} or ${last}`;
+};
+
+/**
  * Documentation website URL for reference in error messages and help text.
  * @public
  */
@@ -627,7 +639,12 @@ export const getDocOptions = (
  * // Error case - conflicting hierarchies
  * getTypeHierarchyOption("api", { entity: {} });
  * // Error: Hierarchy option mismatch in CLI flag 'api' and config 'entity'
+ *
+ * // Error case - unknown hierarchy value
+ * getTypeHierarchyOption("foo");
+ * // Error: Invalid "hierarchy" value "foo": expected api, entity or flat.
  * ```
+ * @throws Error if a non-empty string value is not a known hierarchy type (case-insensitive), or if CLI and config specify conflicting hierarchy types
  * @see {@link TypeHierarchy} for available hierarchy types
  */
 // Used only by unit tests for direct whitebox coverage; not part of the production public API.
@@ -639,16 +656,20 @@ export const getTypeHierarchyOption = (
     config?: Maybe<TypeHierarchyType>,
   ): Maybe<TypeHierarchyObjectType> => {
     if (typeof config === "string") {
-      switch (true) {
-        case new RegExp(`^${TypeHierarchy.ENTITY}$`, "i").test(config):
-          return { [TypeHierarchy.ENTITY]: {} };
-        case new RegExp(`^${TypeHierarchy.FLAT}$`, "i").test(config):
-          return { [TypeHierarchy.FLAT]: {} };
-        case new RegExp(`^${TypeHierarchy.API}$`, "i").test(config):
-          return { [TypeHierarchy.API]: {} };
-        default:
-          return undefined;
+      if (config.length === 0) {
+        return undefined;
       }
+      const allowed = Object.values(TypeHierarchy);
+      const normalized = config.toLocaleLowerCase();
+      const match = allowed.find((value: string): boolean => {
+        return value === normalized;
+      });
+      if (!match) {
+        throw new Error(
+          `Invalid "hierarchy" value "${config}": expected ${formatEnumValues(allowed)}.`,
+        );
+      }
+      return { [match]: {} };
     }
     return config;
   };
@@ -869,15 +890,32 @@ export const getDecoratorsOption = (
   return decorators;
 };
 
+/**
+ * Resolves the deprecated handling option from CLI or config values (case-insensitive).
+ *
+ * @param cliOpts - The CLI options
+ * @param configOptions - The print type options from the config file
+ * @returns The resolved deprecated option, or the default when none is set or the value is empty
+ * @throws Error if the value is not a known deprecated option (`default`, `group` or `skip`)
+ */
 const resolveDeprecatedOption = (
   cliOpts: Maybe<CliOptions>,
   configOptions: Maybe<ConfigPrintTypeOptions>,
 ): TypeDeprecatedOption => {
-  return (
-    (cliOpts?.deprecated ??
-      configOptions?.deprecated ??
-      DEFAULT_OPTIONS.printTypeOptions.deprecated) as string
-  ).toLocaleLowerCase() as TypeDeprecatedOption;
+  const original = (cliOpts?.deprecated ??
+    configOptions?.deprecated ??
+    DEFAULT_OPTIONS.printTypeOptions.deprecated) as string;
+  if (original === "") {
+    return DEFAULT_OPTIONS.printTypeOptions.deprecated;
+  }
+  const allowed = Object.values(DeprecatedOption);
+  const normalized = original.toLocaleLowerCase();
+  if (!allowed.includes(normalized as DeprecatedOption)) {
+    throw new Error(
+      `Invalid "deprecated" value "${original}": expected ${formatEnumValues(allowed)}.`,
+    );
+  }
+  return normalized as TypeDeprecatedOption;
 };
 
 const getPrintTypeOptions = (

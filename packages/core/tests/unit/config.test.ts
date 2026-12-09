@@ -1613,6 +1613,89 @@ describe("config", () => {
   });
 });
 
+describe("invalid hierarchy and deprecated values", () => {
+  test.each([
+    { cli: "foo", config: undefined, source: "CLI" },
+    { cli: undefined, config: "foo", source: "config" },
+  ])(
+    "getTypeHierarchyOption throws for an unknown $source value",
+    ({ cli, config }) => {
+      expect.assertions(1);
+
+      expect(() => {
+        return getTypeHierarchyOption(
+          cli as TypeHierarchyValueType,
+          config as TypeHierarchyType,
+        );
+      }).toThrow(
+        'Invalid "hierarchy" value "foo": expected api, entity or flat.',
+      );
+    },
+  );
+
+  test.each([
+    { cli: "API", config: undefined, expected: TypeHierarchy.API },
+    { cli: undefined, config: "Entity", expected: TypeHierarchy.ENTITY },
+  ])(
+    "getTypeHierarchyOption accepts mixed case values",
+    ({ cli, config, expected }) => {
+      expect.assertions(1);
+
+      expect(
+        getTypeHierarchyOption(
+          cli as TypeHierarchyValueType,
+          config as TypeHierarchyType,
+        ),
+      ).toStrictEqual({ [expected]: {} });
+    },
+  );
+
+  test.each([
+    { cli: { deprecated: "foo" }, config: undefined, source: "CLI" },
+    {
+      cli: undefined,
+      config: { printTypeOptions: { deprecated: "foo" } },
+      source: "config",
+    },
+  ])(
+    "buildConfig throws for an unknown deprecated $source value",
+    async ({ cli, config }) => {
+      expect.assertions(1);
+
+      await expect(
+        buildConfig(
+          config as unknown as ConfigOptions,
+          cli as unknown as CliOptions,
+        ),
+      ).rejects.toThrow(
+        'Invalid "deprecated" value "foo": expected default, group or skip.',
+      );
+    },
+  );
+
+  test("buildConfig accepts a mixed case deprecated value", async () => {
+    expect.assertions(1);
+
+    const config = await buildConfig(undefined, {
+      deprecated: "Group",
+    } as unknown as CliOptions);
+
+    expect(config.printTypeOptions.deprecated).toBe("group");
+  });
+
+  test("buildConfig uses the default for an empty deprecated value", async () => {
+    expect.assertions(1);
+
+    const config = await buildConfig(undefined, {
+      deprecated: "",
+    } as unknown as CliOptions);
+
+    expect(config.printTypeOptions.deprecated).toBe(
+      DEFAULT_OPTIONS.printTypeOptions.deprecated,
+    );
+  });
+});
+
 describe("mutation test: ensure all hierarchy types are tested", () => {
   test.each([TypeHierarchy.ENTITY, TypeHierarchy.FLAT, TypeHierarchy.API])(
     "getTypeHierarchyOption recognizes %s hierarchy type",
