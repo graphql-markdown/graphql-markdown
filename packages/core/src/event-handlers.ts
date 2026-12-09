@@ -82,11 +82,12 @@ export const registerMDXEventHandlers = (mdxModule: unknown): void => {
         ...args: unknown[]
       ) => unknown) & { [DEPRECATED_ALIAS_OF]?: unknown };
 
-      // The module's own transformRenderedPage already runs in the renderer
+      // A module exporting transformRenderedPage already rewrites its pages in
+      // the renderer: running a preset's deprecated alias too would rewrite
+      // them twice.
       if (
         mdxFunction[DEPRECATED_ALIAS_OF] !== undefined &&
-        mdxFunction[DEPRECATED_ALIAS_OF] ===
-          getTransformRenderedPage(module, effectiveModule)
+        typeof getTransformRenderedPage(module, effectiveModule) === "function"
       ) {
         continue;
       }

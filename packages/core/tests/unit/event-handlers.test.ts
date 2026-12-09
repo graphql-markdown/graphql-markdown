@@ -39,7 +39,7 @@ describe("registerMDXEventHandlers deprecated alias", () => {
     expect(getEvents().listenerCount("render:afterRenderTypeEntities")).toBe(0);
   });
 
-  it("registers the alias when the module has no matching transformRenderedPage", () => {
+  it("registers the alias when the module has no transformRenderedPage", () => {
     registerMDXEventHandlers({
       afterRenderTypeEntitiesHook: createAlias((content: string) => {
         return content;
@@ -49,7 +49,7 @@ describe("registerMDXEventHandlers deprecated alias", () => {
     expect(getEvents().listenerCount("render:afterRenderTypeEntities")).toBe(1);
   });
 
-  it("registers the alias when the module's transformRenderedPage differs", () => {
+  it("skips the alias when the module has its own transformRenderedPage", () => {
     registerMDXEventHandlers({
       transformRenderedPage: (content: string) => {
         return content;
@@ -59,6 +59,6 @@ describe("registerMDXEventHandlers deprecated alias", () => {
       }),
     });
 
-    expect(getEvents().listenerCount("render:afterRenderTypeEntities")).toBe(1);
+    expect(getEvents().listenerCount("render:afterRenderTypeEntities")).toBe(0);
   });
 });

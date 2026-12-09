@@ -128,7 +128,7 @@ A custom formatter that imports, re-exports or calls one of these hooks by name 
 "afterRenderTypeEntitiesHook" from "@graphql-markdown/formatters/mkdocs" is deprecated and will be removed in a future version. Use "transformRenderedPage" instead.
 ```
 
-Export `transformRenderedPage` instead, so the page is rewritten in memory before it is written. A formatter that uses the preset as is, spreads `createMDXFormatter()` or uses `export *` from the preset runs `transformRenderedPage` only: the deprecated hook is skipped, so pages are not rewritten twice, and no warning is shown. If a formatter that spreads `createMDXFormatter()` did not rewrite pages before, its link URLs now change to the preset's format.
+Export `transformRenderedPage` instead, so the page is rewritten in memory before it is written. A formatter that exports a `transformRenderedPage` of its own, uses the preset as is, spreads `createMDXFormatter()` or uses `export *` from the preset runs `transformRenderedPage` only: the deprecated hook is skipped, so pages are not rewritten twice, and no warning is shown. If a formatter that spreads `createMDXFormatter()` did not rewrite pages before, its link URLs now change to the preset's format.
 
 ```diff title="custom-formatter.js"
 -export { afterRenderTypeEntitiesHook } from "@graphql-markdown/formatters/mkdocs";
