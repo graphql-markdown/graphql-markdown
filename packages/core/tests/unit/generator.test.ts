@@ -203,7 +203,7 @@ describe("generator", () => {
       return new GraphQLDirective({ name, locations: [] });
     };
 
-    test.each([[undefined], ["custom-mdx"]])(
+    test.each([[undefined], ["custom-mdx-parser"]])(
       "passes options to Printer and Renderer with formatter set to %s",
       async (formatter) => {
         expect.assertions(2);
@@ -214,8 +214,8 @@ describe("generator", () => {
           locations: [],
         });
 
-        // No MDX module is registered for the `custom-mdx` package name, so
-        // `loadMDXModule()` resolves to undefined. `checkSchemaDifferences()`
+        // The `custom-mdx-parser` virtual module exports nothing usable, so
+        // no formatter is derived from it. `checkSchemaDifferences()`
         // returns true because `diffMethod` is NONE, and
         // `resolveSkipAndOnlyDirectives()` runs for real against `mockSchema`,
         // resolving `skipDocDirective` to `mockDirective`.
@@ -271,7 +271,7 @@ describe("generator", () => {
             deprecated: options.printTypeOptions!.deprecated,
             hierarchy: options.printTypeOptions!.hierarchy,
           },
-          mdxExtension: ".md",
+          mdxExtension: formatter === undefined ? ".md" : ".mdx",
           // outputAdapter: unset, so the renderer falls back to the filesystem
           outputAdapter: undefined,
         });
@@ -1063,6 +1063,19 @@ describe("generator", () => {
       });
     });
 
+    test("rejects when the formatter cannot be imported", async () => {
+      expect.assertions(1);
+
+      mockSchemaLoad({ getDirective } as unknown as GraphQLSchema);
+
+      await expect(
+        generateDocFromSchema({
+          ...options,
+          formatter: "non-existent-formatter-xyz",
+        }),
+      ).rejects.toThrow('Cannot load formatter "non-existent-formatter-xyz"');
+    });
+
     test("calls loadMDXModule with formatter option", async () => {
       expect.assertions(1);
 
@@ -1483,20 +1496,14 @@ describe("generator", () => {
       expect(console.warn).not.toHaveBeenCalled();
     });
 
-    test("logs warning and returns undefined on import error", async () => {
-      expect.assertions(2);
+    test("throws on import error", async () => {
+      expect.assertions(1);
 
-      const warnSpy = vi.spyOn(console, "warn");
       const invalidModule = "non-existent-module-xyz" as PackageName;
 
-      const result = await loadMDXModule(invalidModule);
-
-      expect(warnSpy).toHaveBeenCalledWith(
-        expect.stringContaining(
-          `An error occurred while loading formatter "${invalidModule}"`,
-        ),
+      await expect(loadMDXModule(invalidModule)).rejects.toThrow(
+        `Cannot load formatter "${invalidModule}"`,
       );
-      expect(result).toBeUndefined();
     });
 
     test("loads a relative formatter path from the current working directory", async () => {

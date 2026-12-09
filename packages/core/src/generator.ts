@@ -96,9 +96,9 @@ const NS_PER_MS = 1e6;
  *
  * @param formatter - The formatter package name or path to import. Can be null or undefined.
  *   A relative path is resolved from the current working directory.
- * @returns A promise that resolves to the imported module, or undefined if:
- *   - The formatter parameter is null or undefined
- *   - An error occurs during import (logs a warning and returns undefined)
+ * @returns A promise that resolves to the imported module, or undefined if the
+ *   formatter parameter is null or undefined.
+ * @throws Error if the configured formatter module cannot be imported.
  *
  * @internal
  */
@@ -114,11 +114,9 @@ export const loadMDXModule = async (
   const specifier = runtimeModuleSpecifier(formatter);
   return import(specifier).catch((error: unknown) => {
     const errorMessage = error instanceof Error ? error.message : String(error);
-    log(
-      `An error occurred while loading formatter "${formatter}": ${errorMessage}`,
-      LogLevel.warn,
-    );
-    return undefined;
+    throw new Error(`Cannot load formatter "${formatter}": ${errorMessage}`, {
+      cause: error,
+    });
   });
 };
 
