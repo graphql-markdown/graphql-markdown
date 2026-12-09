@@ -50,6 +50,26 @@ export const getObjPath = (
 };
 
 /**
+ * Safely stringifies an object value (including null-prototype objects and arrays) as JSON.
+ *
+ * @internal
+ *
+ * @param value - the object to stringify.
+ * @param fallback - value returned if the object cannot be stringified.
+ *
+ * @returns the JSON string, or the fallback (empty string by default).
+ */
+const stringifyObject = (value: object, fallback?: string): string => {
+  try {
+    // JSON.stringify can return undefined (e.g. toJSON returning undefined) despite its typing
+    const json = JSON.stringify(value) as string | undefined;
+    return json ?? String(fallback ?? "");
+  } catch {
+    return String(fallback ?? "");
+  }
+};
+
+/**
  * Interpolate a template literal-like string.
  *
  * @param template - a string template literal-like.
@@ -76,6 +96,9 @@ export const interpolate = (
   const regex = /\$\{[^{]+\}/g;
   return template.replaceAll(regex, (match) => {
     const objPath = match.slice(2, -1).trim();
-    return getObjPath(objPath, variables, fallback) as string;
+    const value = getObjPath(objPath, variables, fallback);
+    return typeof value === "object" && value !== null
+      ? stringifyObject(value, fallback)
+      : (value as string);
   });
 };

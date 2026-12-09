@@ -165,5 +165,47 @@ describe("interpolate", () => {
 
       expect(interpolate(template, values)).toBe("Result: Hello $$ {foo}");
     });
+
+    describe("object values", () => {
+      test("prints a null-prototype object as JSON", () => {
+        expect.hasAssertions();
+
+        const o = Object.assign(Object.create(null), { a: 1 });
+
+        expect(interpolate("v=${o}", { o }, "x")).toBe('v={"a":1}');
+      });
+
+      test("prints a nested object as JSON", () => {
+        expect.hasAssertions();
+
+        expect(interpolate("${o}", { o: { a: { b: [1, 2] } } })).toBe(
+          '{"a":{"b":[1,2]}}',
+        );
+      });
+
+      test("prints an array as JSON", () => {
+        expect.hasAssertions();
+
+        expect(interpolate("${o}", { o: [1, "a"] })).toBe('[1,"a"]');
+      });
+
+      test("returns fallback for a circular reference", () => {
+        expect.hasAssertions();
+
+        const o: Record<string, unknown> = {};
+        o.self = o;
+
+        expect(interpolate("${o}", { o }, "x")).toBe("x");
+      });
+
+      test.each(["constructor", "__proto__", "toString"])(
+        "keeps fallback for ${%s}",
+        (key) => {
+          expect.hasAssertions();
+
+          expect(interpolate(`\${${key}}`, { a: 1 }, "x")).toBe("x");
+        },
+      );
+    });
   });
 });
