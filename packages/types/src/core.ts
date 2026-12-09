@@ -600,9 +600,10 @@ export interface DiffOptions {
   quiet?: boolean;
   /**
    * Whether `checkSchemaChanges` saves the schema reference when it is missing.
-   * @deprecated Leaving it undefined (or `true`) keeps the legacy behaviour of saving a missing
-   * reference and logs a warning; a future version will stop doing so. Pass `false` and call
-   * `updateSchemaReference` after a successful run.
+   *
+   * Leaving it undefined (or `true`) keeps the legacy behaviour of saving a missing
+   * reference, which is deprecated: it logs a warning, and a future version will stop
+   * doing so. Pass `false` and call `updateSchemaReference` after a successful run.
    */
   saveMissingReference?: boolean;
 }
