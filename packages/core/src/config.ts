@@ -656,7 +656,7 @@ export const getTypeHierarchyOption = (
     config?: Maybe<TypeHierarchyType>,
   ): Maybe<TypeHierarchyObjectType> => {
     if (typeof config === "string") {
-      if (config === "") {
+      if (config.length === 0) {
         return undefined;
       }
       const allowed = Object.values(TypeHierarchy);
