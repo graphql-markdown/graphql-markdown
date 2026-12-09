@@ -1,4 +1,4 @@
-import { maskPointer } from "../../../src/watch/mask";
+import { maskPointer, maskUrlsInText } from "../../../src/watch/mask";
 
 describe("maskPointer", () => {
   test("masks user info and every query value", () => {
@@ -16,5 +16,29 @@ describe("maskPointer", () => {
 
   test("masks a pointer that looks like a URL but cannot be parsed", () => {
     expect(maskPointer("http://")).toBe("***");
+  });
+});
+
+describe("maskPointer fragment", () => {
+  test("masks the URL fragment", () => {
+    expect(maskPointer("https://x.test/graphql#token=SECRET")).toBe(
+      "https://x.test/graphql#***",
+    );
+  });
+});
+
+describe("maskUrlsInText", () => {
+  test("masks every URL in a message and keeps the rest", () => {
+    const text =
+      "Failed in: http://user:pass@a.test/g?token=S1#token=S2; and (https://b.test/x?k=S3) - ECONNREFUSED";
+    expect(maskUrlsInText(text)).toBe(
+      "Failed in: http://***:***@a.test/g?token=***#***; and (https://b.test/x?k=***) - ECONNREFUSED",
+    );
+  });
+
+  test("leaves text without URL unchanged", () => {
+    expect(maskUrlsInText("socket hang up at ./schema.graphql")).toBe(
+      "socket hang up at ./schema.graphql",
+    );
   });
 });
