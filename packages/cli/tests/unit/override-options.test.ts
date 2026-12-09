@@ -10,9 +10,11 @@ vi.mock("@graphql-markdown/logger", () => {
   };
 });
 
-const build = (): { root: Command; out: string[] } => {
+const build = (
+  addOptions: typeof addOverrideOptions = addOverrideOptions,
+): { root: Command; out: string[] } => {
   const out: string[] = [];
-  const command = addOverrideOptions(new Command("cmd")).action(() => {});
+  const command = addOptions(new Command("cmd")).action(() => {});
   command.exitOverride().configureOutput({
     writeOut: (text: string) => {
       out.push(text);
@@ -23,8 +25,11 @@ const build = (): { root: Command; out: string[] } => {
   return { root, out };
 };
 
-const parse = (...args: string[]): Record<string, unknown> => {
-  const { root } = build();
+const parse = (
+  args: string[],
+  addOptions: typeof addOverrideOptions = addOverrideOptions,
+): Record<string, unknown> => {
+  const { root } = build(addOptions);
   root.parse(["node", "gqlmd", "cmd", ...args]);
   return root.commands[0].opts();
 };
@@ -53,17 +58,26 @@ describe("override options -h", () => {
   test("--homepage sets the homepage without warning", () => {
     expect.assertions(2);
 
-    expect(parse("--homepage", "./home.md")).toStrictEqual({
+    expect(parse(["--homepage", "./home.md"])).toStrictEqual({
       homepage: "./home.md",
     });
     expect(log).not.toHaveBeenCalled();
   });
 
-  test("-h <file> sets the homepage and warns once", () => {
+  test("-h <file> sets the homepage and warns once", async () => {
     expect.assertions(4);
 
-    expect(parse("-h", "./home.md")).toStrictEqual({ homepage: "./home.md" });
-    expect(parse("-h", "./other.md")).toStrictEqual({ homepage: "./other.md" });
+    // The warning is once per process: load a fresh module so tests that ran
+    // before (in any order) have not used it up.
+    vi.resetModules();
+    const fresh = await import("../../src/override-options");
+
+    expect(parse(["-h", "./home.md"], fresh.addOverrideOptions)).toStrictEqual({
+      homepage: "./home.md",
+    });
+    expect(parse(["-h", "./other.md"], fresh.addOverrideOptions)).toStrictEqual(
+      { homepage: "./other.md" },
+    );
     expect(log).toHaveBeenCalledTimes(1);
     expect(log).toHaveBeenCalledWith(
       expect.stringContaining("use --homepage <file> instead"),
@@ -77,6 +91,6 @@ describe("override options -h", () => {
   ])("--homepage wins over -h in %j", (args) => {
     expect.assertions(1);
 
-    expect(parse(...args)).toStrictEqual({ homepage: "./b.md" });
+    expect(parse(args)).toStrictEqual({ homepage: "./b.md" });
   });
 });
