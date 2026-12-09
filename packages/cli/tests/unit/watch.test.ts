@@ -202,6 +202,28 @@ describe("watch mode", () => {
       process.removeAllListeners("disconnect");
     });
 
+    test("exits with the failure code when the first run fails", async () => {
+      process.env[supervisor.WATCH_CHILD_ENV] = "1";
+      vi.mocked(core.startWatchSession).mockRejectedValue(new Error("broken"));
+      const exit = vi.spyOn(process, "exit").mockImplementation(() => {
+        return undefined as never;
+      });
+      const command = getGraphQLMarkdownCli({ id: "docs" });
+
+      await command.parseAsync(["node", "graphql-to-doc:docs", "--watch"]);
+
+      await vi.waitFor(() => {
+        expect(exit).toHaveBeenCalledWith(supervisor.FAILURE_EXIT_CODE);
+      });
+      expect(exit).toHaveBeenCalledTimes(1);
+
+      exit.mockRestore();
+      for (const signal of ["SIGINT", "SIGTERM"] as const) {
+        process.removeAllListeners(signal);
+      }
+      process.removeAllListeners("disconnect");
+    });
+
     test("rejects --watch-clean without --watch", async () => {
       const command = getGraphQLMarkdownCli({ id: "docs" });
 
