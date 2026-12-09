@@ -34,16 +34,16 @@
     },
     "./directives/*": {
       "require": {
-        "types": "./dist/directives/**.d.ts",
-        "default": "./dist/directives/**.js"
+        "types": "./dist/directives/*.d.ts",
+        "default": "./dist/directives/*.js"
       },
       "import": {
-        "types": "./dist/directives/**.d.ts",
-        "default": "./dist/directives/**.js"
+        "types": "./dist/directives/*.d.ts",
+        "default": "./dist/directives/*.js"
       },
       "default": {
-        "types": "./dist/directives/**.d.ts",
-        "default": "./dist/directives/**.js"
+        "types": "./dist/directives/*.d.ts",
+        "default": "./dist/directives/*.js"
       }
     },
     "./package.json": "./package.json"
