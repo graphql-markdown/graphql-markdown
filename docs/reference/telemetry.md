@@ -177,6 +177,14 @@ gqlmd telemetry status
 
 It prints, on stderr, whether telemetry is enabled, which source disabled it, the detected CI provider and the config directory.
 
+`gqlmd telemetry` has three subcommands; `gqlmd telemetry --help` lists them:
+
+| Command                   | Effect                                                  |
+| ------------------------- | ------------------------------------------------------- |
+| `gqlmd telemetry enable`  | Enable telemetry for the current user.                  |
+| `gqlmd telemetry disable` | Disable telemetry for the current user.                 |
+| `gqlmd telemetry status`  | Show whether telemetry is enabled and what disables it. |
+
 ### GitHub Actions
 
 ```yaml
