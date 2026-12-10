@@ -130,6 +130,27 @@ describe("config command", () => {
     );
   });
 
+  test("show --help ends with usage examples", async () => {
+    expect.assertions(2);
+
+    const command = getConfigCommand(["default"]);
+    let help = "";
+    silence(command as never);
+    command.commands[0].configureOutput({
+      writeOut: (text: string) => {
+        help += text;
+      },
+      writeErr: () => {},
+    });
+
+    await expect(
+      command.parseAsync(["node", "config", "show", "--help"]),
+    ).rejects.toThrow();
+    expect(help.trimEnd()).toMatch(
+      /Examples:\n.*\$ gqlmd config show --id <project>$/s,
+    );
+  });
+
   test("--watch is rejected as an unknown option", async () => {
     await expect(
       build().parseAsync(["node", "config", "show", "--watch"]),
