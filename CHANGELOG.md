@@ -1,3 +1,148 @@
+<a id="1.46.0"></a>
+# [1.46.0](https://github.com/graphql-markdown/graphql-markdown/releases/tag/1.46.0) - 2026-12-10
+
+1.46.0 adds a watch mode for local development, lets new sites import their settings from SpectaQL or Magidoc, adds `gqlmd config show` to print the resolved configuration, and makes generation much faster on large schemas.
+
+> [!WARNING]
+> **A big release, just before the holidays.** 1.46.0 bundles a lot of changes across all packages, including watch mode, stricter configuration checks and security fixes. Before you upgrade a production site, try it on a branch: run once with `--force` and review the generated pages.
+
+**Check before upgrading** if you use `diffMethod`, use a custom `formatter` module, set `groupByDirective`, `hierarchy` or `deprecated` as a string in a configuration file, link to `mailto:` or other non-web URLs in schema descriptions, or import `PATTERNS` from core. [Upgrade to 1.46](https://graphql-markdown.dev/docs/guides/upgrade-1-46) explains what to do for each.
+
+### ✨ New
+
+- **Watch mode (development only).** `--watch` regenerates the pages when you edit the schema. Local files are watched; remote schemas are checked every 60 seconds (change it with `--watch-interval`, minimum 20). Pages of removed types are deleted, and a failed run keeps the last good pages. `--watch` can't be combined with `--config` ([#3836](https://github.com/graphql-markdown/graphql-markdown/pull/3836)). See the [Watch mode guide](https://graphql-markdown.dev/docs/guides/watch-mode).
+
+  ```shell
+  npx gqlmd graphql-to-doc --watch
+  npx docusaurus graphql-to-doc --watch
+  ```
+
+  - **Docusaurus:** watch mode also restarts when `docusaurus.config` changes ([#3838](https://github.com/graphql-markdown/graphql-markdown/pull/3838)).
+  - **Nuxt:** `nuxt dev` now regenerates the pages by itself when the schema changes. Set `gqlmdGenerate: { watch: false }` to turn it off ([#3840](https://github.com/graphql-markdown/graphql-markdown/pull/3840)). New Nuxt projects no longer need a schema `watch` entry in `nuxt.config.ts` ([#3842](https://github.com/graphql-markdown/graphql-markdown/pull/3842)).
+
+- **Migrate from SpectaQL or Magidoc.** `create-graphql-markdown-docs --from <tool>` reads the other tool's configuration and copies the schema source, title and request headers into a new site or an existing project. Header values are not copied: they become environment variable references ([#3788](https://github.com/graphql-markdown/graphql-markdown/pull/3788)). See [Migrate from another tool](https://graphql-markdown.dev/docs/guides/migrate).
+
+  ```shell
+  npm create graphql-markdown-docs@latest -- --from spectaql --output docs/api
+  ```
+
+- **Print the resolved configuration.** `gqlmd config show` prints the configuration a run would use, after merging CLI flags, plugin options and GraphQL Config. Use `--format json`, `yaml` or `mjs` for scripts, and `--id <project>` for a multi-project config. Under Docusaurus, use `--print-config` ([#3895](https://github.com/graphql-markdown/graphql-markdown/pull/3895)). See the [settings reference](https://graphql-markdown.dev/docs/reference/settings#--print-config).
+
+  ```shell
+  npx gqlmd config show --format json
+  npx docusaurus graphql-to-doc --print-config --format json
+  ```
+
+- **`gqlmd telemetry enable`, `disable` and `status` are subcommands**, so `gqlmd telemetry --help` lists them and a typo gets a suggestion ([#3903](https://github.com/graphql-markdown/graphql-markdown/pull/3903)). `graphql-to-doc --help` and `config show --help` end with examples ([#3905](https://github.com/graphql-markdown/graphql-markdown/pull/3905)).
+
+### ⚠️ Breaking changes
+
+- **`diffMethod` now skips generation when the schema hasn't changed.** With `SCHEMA-DIFF` or `SCHEMA-HASH`, an unchanged schema no longer regenerates pages that already exist. Earlier releases always regenerated. After changing a setting such as `formatter` or `groupByDirective`, run once with `--force` ([#3829](https://github.com/graphql-markdown/graphql-markdown/pull/3829)). The log says when a run is skipped:
+
+  ```text
+  No changes detected in schema "./schema.graphql": documentation not regenerated. Use --force to regenerate.
+  ```
+
+  The saved reference now includes applied directives. Run once with `--force` after upgrading so your pages pick up this release's changes.
+
+- **Generation fails when the `formatter` module cannot be loaded.** Earlier releases logged a warning and used the default formatter, so a typo in `formatter` silently produced default pages ([#3885](https://github.com/graphql-markdown/graphql-markdown/pull/3885)). Fix the module path or package name in your configuration.
+
+- **Five unused regexes removed from `PATTERNS`** (`jsr:@graphql-markdown/core/const/patterns`, JSR only): `WORD_BOUNDARY`, `CASE_TRANSITION`, `LETTER_DIGIT_TRANSITION`, `DIGIT_LETTER_TRANSITION` and `NUMERIC_PREFIX`. The upgrade guide lists their old values so you can copy them ([#3851](https://github.com/graphql-markdown/graphql-markdown/pull/3851)).
+
+### 🔀 Behaviour changes
+
+- **A typo in `hierarchy` or `deprecated` now stops generation.** Earlier releases silently used the default. Values are still case-insensitive, and an empty value still means the default ([#3900](https://github.com/graphql-markdown/graphql-markdown/pull/3900)):
+
+  ```text
+  Error: Invalid "hierarchy" value "entty": expected api, entity or flat.
+  ```
+
+- **`-h` shows help** on `graphql-to-doc` and `gqlmd config show`, like every other command. `-h <file>` still sets the homepage for now, with a deprecation warning (see below) ([#3898](https://github.com/graphql-markdown/graphql-markdown/pull/3898)).
+- **An unknown `gqlmd telemetry` action** now fails with `error: unknown command '<action>'` and a suggestion, instead of `Unknown action "<action>"` ([#3903](https://github.com/graphql-markdown/graphql-markdown/pull/3903)).
+
+- **`groupByDirective` written as a string in a configuration file now works.** Earlier releases ignored it, so pages were not grouped. Now pages move into one folder per category and their URLs change: run once with `--force` to remove the old pages. An invalid string stops generation with `Invalid "…"`. The object form is unchanged ([#3818](https://github.com/graphql-markdown/graphql-markdown/pull/3818)).
+- **The `diffMethod` reference moved** from the shared temp folder to a private folder in your user cache (for example `~/.cache/graphql-markdown/diff/` on Linux). To skip unchanged schemas in CI, cache that folder (or set `tmpDir`) together with the generated pages ([#3812](https://github.com/graphql-markdown/graphql-markdown/pull/3812)).
+- **All schema files listed in `.graphqlrc` are loaded**, not just the first, so you may get more pages. If an entry has loader options, only the first entry is used, and a warning now says so ([#3789](https://github.com/graphql-markdown/graphql-markdown/pull/3789), [#3828](https://github.com/graphql-markdown/graphql-markdown/pull/3828)).
+
+### 🗑️ Deprecated
+
+These still work and log a warning once; they will be removed in a future minor release.
+
+- **`--config`** → `gqlmd config show`, or `--print-config` under Docusaurus ([#3895](https://github.com/graphql-markdown/graphql-markdown/pull/3895)).
+
+  ```diff
+  - npx gqlmd graphql-to-doc --config
+  + npx gqlmd config show
+  ```
+
+- **`-h <file>`** → `--homepage <file>` ([#3898](https://github.com/graphql-markdown/graphql-markdown/pull/3898)).
+
+  ```diff
+  - npx gqlmd graphql-to-doc -h ./docs/home.md
+  + npx gqlmd graphql-to-doc --homepage ./docs/home.md
+  ```
+
+- **`afterRenderTypeEntitiesHook` exported by the `mdx`, `mkdocs`, `mdbook` and `yard` presets** → `transformRenderedPage`. Custom formatters that re-export the hook keep working; the `docfx` hook no longer rewrites pages ([#3811](https://github.com/graphql-markdown/graphql-markdown/pull/3811), [#3893](https://github.com/graphql-markdown/graphql-markdown/pull/3893)).
+
+  ```diff
+  - export { afterRenderTypeEntitiesHook } from "@graphql-markdown/formatters/mkdocs";
+  + export { transformRenderedPage } from "@graphql-markdown/formatters/mkdocs";
+  ```
+
+### 🔒 Security
+
+- **Unsafe links in schema descriptions become plain text.** Only `http`/`https` URLs and links without a scheme (paths, `#anchors`) stay links. `javascript:`, `data:`, `mailto:` and other schemes are shown as text. Character references and backslash escapes are decoded before the check, and paths with a query string such as `/search?q=1&page=2` stay links ([#3810](https://github.com/graphql-markdown/graphql-markdown/pull/3810), [#3871](https://github.com/graphql-markdown/graphql-markdown/pull/3871)).
+- **Nuxt Content / Docus: schema text can no longer inject MDC components** (`::name` blocks, inline `:name`). Such colons are written as `&#x003A;`, which renders as `:`. Emoji shortcodes such as `:smile:` in descriptions now render literally.
+- **Code fences in schema text stay code only when every supported renderer agrees**, including Python-Markdown (MkDocs, Pelican). A fence opened with 3 backticks and closed with 4 is now escaped like regular text, so it can't leak raw HTML.
+- **Watch mode masks credentials, query strings and fragments of remote schema URLs** in every log message, including loader errors ([#3881](https://github.com/graphql-markdown/graphql-markdown/pull/3881)).
+- **`--from` no longer copies credentials or query parameters of the imported schema URL** into `.graphqlrc` or the terminal; they become environment variable references ([#3886](https://github.com/graphql-markdown/graphql-markdown/pull/3886)).
+- **The `diffMethod` reference folder is private.** The default folder must belong to you and not be writable by others, and the reference is written atomically ([#3812](https://github.com/graphql-markdown/graphql-markdown/pull/3812)).
+- **Templates only read a value's own properties.** In `interpolate` and `directiveDescriptor`, `${constructor}` now prints the fallback instead of a built-in function ([#3807](https://github.com/graphql-markdown/graphql-markdown/pull/3807)).
+
+### ⚡ Performance
+
+- **Large schemas generate much faster.** "Returned By", "Member Of" and "Implemented By" are now computed once per schema. A 1,500-type schema used to take more than 5 minutes for this step; it now takes about 10 ms ([#3805](https://github.com/graphql-markdown/graphql-markdown/pull/3805)).
+- **Fewer file writes.** The `mdx`, `mkdocs`, `mdbook`, `yard` and `docfx` presets write each page once instead of twice ([#3811](https://github.com/graphql-markdown/graphql-markdown/pull/3811)). Category files such as `_category_.yml` are written once per folder instead of once per type ([#3800](https://github.com/graphql-markdown/graphql-markdown/pull/3800)). At most 32 pages are written at a time; set `GRAPHQL_MARKDOWN_MAX_CONCURRENT_WRITES` to change it ([#3808](https://github.com/graphql-markdown/graphql-markdown/pull/3808)).
+- **Prettier is set up once per run** instead of once per page when `pretty` is on ([#3801](https://github.com/graphql-markdown/graphql-markdown/pull/3801)).
+
+### 🐛 Fixes
+
+- `diffMethod` now updates its saved reference after each successful run. Before, once the schema had changed, every later run regenerated ([#3802](https://github.com/graphql-markdown/graphql-markdown/pull/3802)).
+- `beforeRenderTypeEntitiesHook` is now called. It was documented but never ran. It runs before each page, and `event.preventDefault()` skips the page ([#3795](https://github.com/graphql-markdown/graphql-markdown/pull/3795)).
+- Very large code blocks no longer crash with a stack overflow ([#3805](https://github.com/graphql-markdown/graphql-markdown/pull/3805)).
+- `loadSchema` no longer changes the options object you pass to it ([#3806](https://github.com/graphql-markdown/graphql-markdown/pull/3806)).
+- Nuxt: changes to `generate-docs.ts` now apply while `nuxt dev` is running ([#3825](https://github.com/graphql-markdown/graphql-markdown/pull/3825)).
+- `--watch` restarts on the next file change when the first run fails, instead of hanging ([#3880](https://github.com/graphql-markdown/graphql-markdown/pull/3880)). Polling backs off exponentially, up to 5 minutes; `Retry-After` is not used ([#3879](https://github.com/graphql-markdown/graphql-markdown/pull/3879)).
+- `gqlmd --help` and `gqlmd --version` work in a folder without a GraphQL Config file ([#3883](https://github.com/graphql-markdown/graphql-markdown/pull/3883)).
+- `gqlmd config show --id <project>` reports the real error when the GraphQL Config file is broken, instead of `Unknown project` ([#3904](https://github.com/graphql-markdown/graphql-markdown/pull/3904)).
+- Under Docusaurus, an error such as `--watch-clean` without `--watch` prints one line and exits with code 1, instead of a stack trace ([#3902](https://github.com/graphql-markdown/graphql-markdown/pull/3902)). An unknown option reports `unknown option` instead of crashing with a `TypeError` ([#3895](https://github.com/graphql-markdown/graphql-markdown/pull/3895)).
+- `create-graphql-markdown-docs`: `--install` with `--no-install` is rejected, and unexpected arguments are reported before the welcome banner ([#3901](https://github.com/graphql-markdown/graphql-markdown/pull/3901)).
+- Formatters built with a preset's `createMDXFormatter()` keep the preset's page rewriting ([#3870](https://github.com/graphql-markdown/graphql-markdown/pull/3870)).
+- A directive description template that refers to an object argument prints it as JSON instead of crashing ([#3878](https://github.com/graphql-markdown/graphql-markdown/pull/3878)).
+- The `@graphql-markdown/helpers/directives/*` subpath exports point to files that exist ([#3876](https://github.com/graphql-markdown/graphql-markdown/pull/3876)).
+- The schema reference folder warning is logged once per run instead of twice ([#3882](https://github.com/graphql-markdown/graphql-markdown/pull/3882)).
+- Packaging: the `prettier` optional peer accepts any Prettier 3 (`^3.0.0`) ([#3877](https://github.com/graphql-markdown/graphql-markdown/pull/3877)); `formatters` declares `core` 1.29 or later as an optional peer ([#3869](https://github.com/graphql-markdown/graphql-markdown/pull/3869)); `nuxt-theme`, `formatters` and `create-graphql-markdown-docs` include the LICENSE file ([#3875](https://github.com/graphql-markdown/graphql-markdown/pull/3875)).
+
+### 🧩 For plugin and formatter authors
+
+- Custom formatters can export `transformRenderedPage(content, context)` to change a page before it is saved ([#3811](https://github.com/graphql-markdown/graphql-markdown/pull/3811)).
+- Custom output adapters can implement `removeFile(filePath)`, so watch mode can delete pages of removed types ([#3831](https://github.com/graphql-markdown/graphql-markdown/pull/3831)).
+- `@graphql-markdown/diff`: `checkSchemaChanges` no longer saves a missing reference; call `updateSchemaReference` after a successful run ([#3829](https://github.com/graphql-markdown/graphql-markdown/pull/3829)).
+
+### 📊 Telemetry
+
+- Telemetry now also reports the `--watch`, `--watch-interval` and `--watch-clean` flags, and for projects created with `--from`, the tool you migrated from ([#3836](https://github.com/graphql-markdown/graphql-markdown/pull/3836), [#3799](https://github.com/graphql-markdown/graphql-markdown/pull/3799)). Printing the configuration (`config show`, `--print-config`) sends no telemetry ([#3895](https://github.com/graphql-markdown/graphql-markdown/pull/3895)). Set `GRAPHQL_MARKDOWN_TELEMETRY_DISABLED=1` or run `gqlmd telemetry disable` to turn telemetry off.
+
+### 📦 Packages
+
+`@graphql-markdown/cli` 1.4.0 · `core` 1.29.0 · `diff` 1.2.0 · `docusaurus` 1.40.0 · `formatters` 1.5.0 · `graphql` 1.4.3 · `helpers` 1.2.10 · `logger` 1.1.9 · `nuxt-theme` 0.4.0 · `printer-legacy` 1.21.4 · `telemetry` 0.3.0 · `types` 1.20.0 · `utils` 1.15.0 · `create-graphql-markdown-docs` 1.4.0
+
+
+
+
+[Changes][1.46.0]
+
+
 <a id="1.45.1"></a>
 # [1.45.1](https://github.com/graphql-markdown/graphql-markdown/releases/tag/1.45.1) - 2026-12-03
 
@@ -3120,6 +3265,7 @@ Then open the URL [`http://localhost:8080/docs/schema`](http://localhost:8080/do
 [Changes][1.0.0-beta]
 
 
+[1.46.0]: https://github.com/graphql-markdown/graphql-markdown/compare/1.45.1...1.46.0
 [1.45.1]: https://github.com/graphql-markdown/graphql-markdown/compare/1.45.0...1.45.1
 [1.45.0]: https://github.com/graphql-markdown/graphql-markdown/compare/1.44.1...1.45.0
 [1.44.1]: https://github.com/graphql-markdown/graphql-markdown/compare/1.44.0...1.44.1
