@@ -2,7 +2,7 @@
 sidebar_position: 99
 pagination_prev: null
 pagination_next: null
-description: Upgrade GraphQL-Markdown to 1.46. Regenerate with --force after settings changes, update CI caches for the new tmpDir default, and replace removed formatter hooks and PATTERNS keys.
+description: Upgrade GraphQL-Markdown to 1.46. Regenerate with --force after settings changes, update CI caches for the new tmpDir default, and replace removed formatter hooks.
 keywords:
   - upgrade GraphQL-Markdown
   - migration guide
@@ -16,7 +16,7 @@ keywords:
 
 # Upgrade to 1.46
 
-GraphQL-Markdown 1.46 changes when generation runs for projects that set `diffMethod`, moves the default `tmpDir`, checks a few settings more strictly, and removes a few exports and hooks. Most projects need no change. Check this guide if you use `diffMethod`, a custom `formatter` module, set `groupByDirective`, `hierarchy` or `deprecated` as a string in a configuration file, link to `mailto:` or other non-web URLs in schema descriptions, re-export a formatter preset's hook, use the `--config` or `-h <file>` flags, or import `PATTERNS` from `@graphql-markdown/core/const/patterns` (npm or JSR).
+GraphQL-Markdown 1.46 changes when generation runs for projects that set `diffMethod`, moves the default `tmpDir`, checks a few settings more strictly, and removes a few exports and hooks. Most projects need no change. Check this guide if you use `diffMethod`, a custom `formatter` module, set `groupByDirective`, `hierarchy` or `deprecated` as a string in a configuration file, link to `mailto:` or other non-web URLs in schema descriptions, re-export a formatter preset's hook, or use the `--config` or `-h <file>` flags.
 
 ## Regenerate with `--force` after a settings change
 
@@ -186,26 +186,6 @@ These flags still work in 1.46 and log a warning once. They will be removed in a
 ```
 
 ## API changes
-
-The regular expressions below were removed from `PATTERNS` in `@graphql-markdown/core/const/patterns` (`jsr:@graphql-markdown/core/const/patterns` on JSR). If you use one of them, keep the import for the keys that remain and define the removed ones in your own code:
-
-| Removed key               | Old regular expression    |
-| ------------------------- | ------------------------- |
-| `WORD_BOUNDARY`           | `/[^0-9A-Za-z]+/g`        |
-| `CASE_TRANSITION`         | `/([a-z]+\|\d+)([A-Z])/g` |
-| `LETTER_DIGIT_TRANSITION` | `/([a-z]+)(\d)/g`         |
-| `DIGIT_LETTER_TRANSITION` | `/(\d+)([a-z])/g`         |
-| `NUMERIC_PREFIX`          | `/^\d{2}-/`               |
-
-```diff
-  import { PATTERNS } from "jsr:@graphql-markdown/core/const/patterns";
-
-+ const NUMERIC_PREFIX = /^\d{2}-/;
-+
-  const group = PATTERNS.GROUP_BY_DIRECTIVE;
-- const prefix = PATTERNS.NUMERIC_PREFIX;
-+ const prefix = NUMERIC_PREFIX;
-```
 
 When `diffMethod` skips a run, only `afterConfigBuildHook` and the schema load and diff hooks run: the render hooks (`afterRenderRootTypesHook`, `afterRenderFilesHook`, …) don't. A hook that maintains files outside the output folder on every run should not rely on running each time.
 
