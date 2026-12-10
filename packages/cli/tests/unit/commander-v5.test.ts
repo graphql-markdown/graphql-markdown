@@ -155,7 +155,9 @@ describe("commander v5 host", () => {
     stdout.mockRestore();
     exit.mockRestore();
     expect(out.join("")).toContain("--homepage <homepage>");
-    expect(out.join("")).toContain("Examples:");
+    expect(out.join("").trimEnd()).toMatch(
+      /Examples:\n.*\$ gqlmd graphql-to-doc --watch$/s,
+    );
     expect(core.generateDocFromSchema).not.toHaveBeenCalled();
   });
 
@@ -262,7 +264,9 @@ describe("commander v15 host", () => {
     expect(() => {
       root.parse(["node", "gqlmd", "graphql-to-doc", "--help"]);
     }).toThrow();
-    expect(out.join("")).toContain("Examples:");
+    expect(out.join("").trimEnd()).toMatch(
+      /Examples:\n.*\$ gqlmd graphql-to-doc --watch$/s,
+    );
   });
 
   test("suggests the closest option for a typo", () => {

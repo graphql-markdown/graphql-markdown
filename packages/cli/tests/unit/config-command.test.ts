@@ -146,7 +146,9 @@ describe("config command", () => {
     await expect(
       command.parseAsync(["node", "config", "show", "--help"]),
     ).rejects.toThrow();
-    expect(help).toContain("Examples:");
+    expect(help.trimEnd()).toMatch(
+      /Examples:\n.*\$ gqlmd config show --id <project>$/s,
+    );
   });
 
   test("--watch is rejected as an unknown option", async () => {
