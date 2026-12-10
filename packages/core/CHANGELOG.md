@@ -2,6 +2,107 @@
 
 Versions of `@graphql-markdown/core`. Each version links to the GraphQL-Markdown release that shipped it; see the [full changelog](https://github.com/graphql-markdown/graphql-markdown/blob/main/CHANGELOG.md) for everything else.
 
+## 1.29.0
+
+### Minor Changes
+
+- [#3895](https://github.com/graphql-markdown/graphql-markdown/pull/3895) [`d987312`](https://github.com/graphql-markdown/graphql-markdown/commit/d987312ada490025a8937283093601b56f4d7998) - Add a command to print the resolved configuration of a GraphQL Config project. `gqlmd config show [--id <id>] [--format inspect|json|yaml|mjs]` prints the configuration after defaults and overrides are applied. It accepts the same override flags as `graphql-to-doc`.
+  
+  ```shell
+  gqlmd config show --format json
+  ```
+  
+  `graphql-to-doc` gets a `--print-config` flag and a `--format` option. In Docusaurus, run it as `npx docusaurus graphql-to-doc --print-config --format json`. In `json`, `yaml` and `mjs` output, functions (hooks, loaders) appear as `"[Function name]"` and symbols as `"[Symbol description]"`, while adapters and other class instances print their fields. The printed `json`, `yaml` and `mjs` all show the same resolved options, and none of them is a GraphQL Config file you can reuse as is. Secrets are masked in every format: URL credentials, query values and fragments, header values, and values under keys such as `token`, `authorization`, `auth`, `bearer`, `apiKey`, `privateKey`, `passphrase`, `jwt`, `key`, `password`, `secret`, `cookie` or `credential` print as `***`.
+  
+  `--config` is deprecated. It still works but logs a warning. Use `--print-config` (Docusaurus) or `gqlmd config show` instead.
+  
+  ```diff
+  - gqlmd graphql-to-doc --config
+  + gqlmd config show
+  ```
+  
+  ```diff
+  - npx docusaurus graphql-to-doc --config
+  + npx docusaurus graphql-to-doc --print-config --format json
+  ```
+  
+  Printing the configuration no longer sends telemetry.
+  
+  Fix: an unknown option under `docusaurus graphql-to-doc` now reports `unknown option` instead of crashing with a `TypeError`.
+  
+  See the [settings reference](https://graphql-markdown.dev/docs/reference/settings#--print-config).
+
+- [#3828](https://github.com/graphql-markdown/graphql-markdown/pull/3828) [`f0fc4ee`](https://github.com/graphql-markdown/graphql-markdown/commit/f0fc4ee3396c2e4001675dfb5efed91d73797ce2) - Warn when a GraphQL Config `schema` lists several pointers but only the first can be used, and expose the resolved config file path through `getConfigFilepath()`.
+
+- [#3829](https://github.com/graphql-markdown/graphql-markdown/pull/3829) [`d0f194e`](https://github.com/graphql-markdown/graphql-markdown/commit/d0f194e9f8a5a4976eb0d06153b2cc9cbe72ae0e) - `diffMethod` now gates generation: with `SCHEMA-DIFF` or `SCHEMA-HASH`, an unchanged schema skips generation when the output folder already contains files, and logs `No changes detected in schema "...": documentation not regenerated. Use --force to regenerate.` The reference is saved after each successful generation only. A custom `outputAdapter` is never skipped, and `--force`, `FORCE` and `NONE` always regenerate.
+  
+  `generateDocFromSchema` now resolves with a `GenerationOutcome` (`pages`, `noSchema`, `postError`, `skipped`), exported as a type.
+  
+  ⚠️ Breaking change: with `SCHEMA-DIFF` or `SCHEMA-HASH`, an unchanged schema now skips generation. After a settings-only change (formatter, hierarchy...), run with `--force`. Existing saved hashes also change once (see `@graphql-markdown/diff`), so the first run after upgrading regenerates.
+
+- [#3851](https://github.com/graphql-markdown/graphql-markdown/pull/3851) [`9ada295`](https://github.com/graphql-markdown/graphql-markdown/commit/9ada295fdc8ece466dc9604318183e9ca10f9333) - Remove the unused `WORD_BOUNDARY`, `CASE_TRANSITION`, `LETTER_DIGIT_TRANSITION`, `DIGIT_LETTER_TRANSITION` and `NUMERIC_PREFIX` regexes from `PATTERNS` (`@graphql-markdown/core/const/patterns`, exported on JSR only). Nothing in the packages used them.
+  
+  ⚠️ Breaking change: code importing one of these keys must define its own regex, for example `const NUMERIC_PREFIX = /^\d{2}-/;`.
+
+- [#3832](https://github.com/graphql-markdown/graphql-markdown/pull/3832) [`b179d6e`](https://github.com/graphql-markdown/graphql-markdown/commit/b179d6e06090f8d2a9113a2717cfd1d11462ef86) - Add watch-mode building blocks: input classification, file watcher, run scheduler, remote schema poller and config fingerprint (used by the upcoming `--watch`).
+
+- [#3836](https://github.com/graphql-markdown/graphql-markdown/pull/3836) [`225b1be`](https://github.com/graphql-markdown/graphql-markdown/commit/225b1be7960e8bb7d9ab1b4cc26730ff3b07feaa) - Export `startWatchSession`, the engine behind watch mode: it runs the generation, then reruns it through a staging output adapter when local files change or a remote schema (polled) changes, skipping runs where neither the schema nor the settings changed. Also exports `createFileWatcher`, `createScheduler`, `DEFAULT_POLL_INTERVAL_SEC` and `MIN_POLL_INTERVAL_SEC`.
+
+- [#3795](https://github.com/graphql-markdown/graphql-markdown/pull/3795) [`2dadb3e`](https://github.com/graphql-markdown/graphql-markdown/commit/2dadb3e614b25e4ddf1875700c4210080340f323) - `beforeRenderTypeEntitiesHook` is now called before each type or operation page is rendered. It receives the type in `event.data.type`, and `event.preventDefault()` skips the page. Nothing is written for a skipped page, including its folder and category files.
+
+- [#3885](https://github.com/graphql-markdown/graphql-markdown/pull/3885) [`11fedc1`](https://github.com/graphql-markdown/graphql-markdown/commit/11fedc1b69472fdadf67acf1a209633e21efc93a) - ⚠️ Breaking change: generation now fails when the configured `formatter` module cannot be loaded, instead of logging a warning and falling back to the default formatter.
+
+### Patch Changes
+
+- [#3800](https://github.com/graphql-markdown/graphql-markdown/pull/3800) [`1aa0112`](https://github.com/graphql-markdown/graphql-markdown/commit/1aa01129c83e0f74edfff9b35b3ab7b3ba067960) - Generate each category's index metafile (`_category_.yml`, `_index.md`, …) once per folder instead of once for every type in it, which removes redundant concurrent writes of the same file on large schemas.
+
+- [#3882](https://github.com/graphql-markdown/graphql-markdown/pull/3882) [`0fd1c67`](https://github.com/graphql-markdown/graphql-markdown/commit/0fd1c67f4d97bedd3acc1896a2091323d34d4892) - The schema reference folder warning is logged once per run instead of twice, and the success message separates several schema locations with a comma and a space.
+
+- [#3831](https://github.com/graphql-markdown/graphql-markdown/pull/3831) [`fe52af8`](https://github.com/graphql-markdown/graphql-markdown/commit/fe52af83969fe0cc3a44ed2f8972dd53bbbc6249) - Internal: `generateDocFromSchema` accepts an already loaded schema, skipping the schema load while still emitting the load events.
+
+- [#3812](https://github.com/graphql-markdown/graphql-markdown/pull/3812) [`0e51b4c`](https://github.com/graphql-markdown/graphql-markdown/commit/0e51b4cb79e46c97e9bfa9647d7438b58cd28541) - Give each project its own private default `tmpDir`, in the user cache folder instead of the shared OS temp folder.
+  
+  Default location changed: the schema reference now lives in `<user cache folder>/graphql-markdown/diff/<id>`, where `<id>` is derived from the output folder. The first run after upgrading regenerates once. CI jobs that cached `/tmp/@graphql-markdown/docusaurus` should cache the new path or set `tmpDir`.
+
+- [#3802](https://github.com/graphql-markdown/graphql-markdown/pull/3802) [`26618d7`](https://github.com/graphql-markdown/graphql-markdown/commit/26618d77bcd5c2db44164fcadb8eb0df3a6407a7) - Fix `diffMethod`: the stored schema reference is now refreshed after each successful generation, so an unchanged schema is skipped again after it changed once. Previously, every run after the first schema change regenerated the documentation.
+
+- [#3900](https://github.com/graphql-markdown/graphql-markdown/pull/3900) [`c1bed1a`](https://github.com/graphql-markdown/graphql-markdown/commit/c1bed1a9f68681f6c0831e3d88c8d6c72b0e9d52) - Fix: a typo in the `hierarchy` or `deprecated` option now fails with a clear error instead of silently using the default.
+  
+  ```text
+  Error: Invalid "hierarchy" value "entty": expected api, entity or flat.
+  ```
+
+- [#3789](https://github.com/graphql-markdown/graphql-markdown/pull/3789) [`f553fdb`](https://github.com/graphql-markdown/graphql-markdown/commit/f553fdbda1f0e4d3226930e69a87df92235696a7) - GraphQL-Markdown now loads every schema source when `.graphqlrc` lists several (it used to load only the first):
+  
+  ```yaml
+  schema:
+    - ./schema/*.graphql
+    - ./extra.graphql
+  ```
+
+- [#3808](https://github.com/graphql-markdown/graphql-markdown/pull/3808) [`b9b5fe7`](https://github.com/graphql-markdown/graphql-markdown/commit/b9b5fe780e86462c2015640b681de3f1acf1a764) - Write at most 32 pages to the output destination at a time, instead of every page of the schema at once, so large schemas no longer open thousands of files or send thousands of concurrent requests to a custom output adapter. Set `GRAPHQL_MARKDOWN_MAX_CONCURRENT_WRITES` to change the limit.
+
+- [#3893](https://github.com/graphql-markdown/graphql-markdown/pull/3893) [`5a630c8`](https://github.com/graphql-markdown/graphql-markdown/commit/5a630c89ac0141598d811f8674fd4a80a9e6145a) - The `afterRenderTypeEntitiesHook` export of the `mdx`, `mkdocs`, `mdbook` and `yard` presets works again, as a deprecated alias of `transformRenderedPage` that logs a warning once. Custom formatters re-exporting it keep working; core skips the alias when the module also exports a `transformRenderedPage`, so pages are not transformed twice.
+
+- [#3811](https://github.com/graphql-markdown/graphql-markdown/pull/3811) [`388baec`](https://github.com/graphql-markdown/graphql-markdown/commit/388baec51c07e204699d5544f4a34e6424d40da2) - Formatters can export `transformRenderedPage` to rewrite a page in memory before it is written. The `mdx`, `mkdocs`, `mdbook`, `yard` and `docfx` presets now use it for their link rewriting, `uid` rewriting and YARD conversion instead of reading every page back and writing it a second time, which halves the writes for these presets.
+  
+  ⚠️ Breaking change: `mdx`, `mkdocs`, `mdbook` and `yard` no longer export `afterRenderTypeEntitiesHook`, and the `docfx` one no longer rewrites the page (it only maintains `toc.yml`); a custom formatter that re-exported them should export `transformRenderedPage` instead.
+
+- [#3818](https://github.com/graphql-markdown/graphql-markdown/pull/3818) [`f7bed2f`](https://github.com/graphql-markdown/graphql-markdown/commit/f7bed2f3eeb318c604eaafc892c1a09a9b1a3ff5) - `groupByDirective` now accepts the `@directive(field|=fallback)` string in configuration files and framework options, not only on the command line. An invalid string now fails with an error instead of being ignored.
+
+- [#3879](https://github.com/graphql-markdown/graphql-markdown/pull/3879) [`348549d`](https://github.com/graphql-markdown/graphql-markdown/commit/348549d3493f646f7cc793f9edbe29e3bff19742) - Watch mode no longer claims to honour `Retry-After`: the remote loader does not expose response headers, so polling only backs off exponentially (up to 5 minutes, or the interval if longer). The unused `retryAfterSec` handling is removed.
+
+- [#3881](https://github.com/graphql-markdown/graphql-markdown/pull/3881) [`5bbdbaa`](https://github.com/graphql-markdown/graphql-markdown/commit/5bbdbaae40dd396c69b3fb8e30e131c9707b89ac) - Watch mode now masks credentials, query strings and fragments of remote schema URLs in every log message, including loader errors.
+- Updated dependencies [[`d987312`](https://github.com/graphql-markdown/graphql-markdown/commit/d987312ada490025a8937283093601b56f4d7998), [`0fd1c67`](https://github.com/graphql-markdown/graphql-markdown/commit/0fd1c67f4d97bedd3acc1896a2091323d34d4892), [`0e51b4c`](https://github.com/graphql-markdown/graphql-markdown/commit/0e51b4cb79e46c97e9bfa9647d7438b58cd28541), [`f553fdb`](https://github.com/graphql-markdown/graphql-markdown/commit/f553fdbda1f0e4d3226930e69a87df92235696a7), [`d0f194e`](https://github.com/graphql-markdown/graphql-markdown/commit/d0f194e9f8a5a4976eb0d06153b2cc9cbe72ae0e), [`0e51b4c`](https://github.com/graphql-markdown/graphql-markdown/commit/0e51b4cb79e46c97e9bfa9647d7438b58cd28541), [`26618d7`](https://github.com/graphql-markdown/graphql-markdown/commit/26618d77bcd5c2db44164fcadb8eb0df3a6407a7), [`388baec`](https://github.com/graphql-markdown/graphql-markdown/commit/388baec51c07e204699d5544f4a34e6424d40da2), [`85a6c07`](https://github.com/graphql-markdown/graphql-markdown/commit/85a6c07ce1c7f5565e1f4f95f12f4688a325d47c), [`b40bf63`](https://github.com/graphql-markdown/graphql-markdown/commit/b40bf631e81d401ce7ed618c1bb0ef5fbfe51bab), [`f7bed2f`](https://github.com/graphql-markdown/graphql-markdown/commit/f7bed2f3eeb318c604eaafc892c1a09a9b1a3ff5), [`1feb6a0`](https://github.com/graphql-markdown/graphql-markdown/commit/1feb6a0e24d621993ee7a4955c057e53d69facf4), [`9febdd1`](https://github.com/graphql-markdown/graphql-markdown/commit/9febdd176fcda9ed11fdcda96fc1d97ed619396d), [`c331db0`](https://github.com/graphql-markdown/graphql-markdown/commit/c331db0976ec94dc2b98373da45970095ea8d4f7), [`216db33`](https://github.com/graphql-markdown/graphql-markdown/commit/216db33c1aff7cbc8e3ee68a5d1d7bea67b3ecad), [`85a6c07`](https://github.com/graphql-markdown/graphql-markdown/commit/85a6c07ce1c7f5565e1f4f95f12f4688a325d47c), [`85a6c07`](https://github.com/graphql-markdown/graphql-markdown/commit/85a6c07ce1c7f5565e1f4f95f12f4688a325d47c), [`77c1e3f`](https://github.com/graphql-markdown/graphql-markdown/commit/77c1e3f8c2ff3bf08cf66f5d842e32bc9461d9e5), [`225b1be`](https://github.com/graphql-markdown/graphql-markdown/commit/225b1be7960e8bb7d9ab1b4cc26730ff3b07feaa), [`fe52af8`](https://github.com/graphql-markdown/graphql-markdown/commit/fe52af83969fe0cc3a44ed2f8972dd53bbbc6249), [`225b1be`](https://github.com/graphql-markdown/graphql-markdown/commit/225b1be7960e8bb7d9ab1b4cc26730ff3b07feaa), [`0e51b4c`](https://github.com/graphql-markdown/graphql-markdown/commit/0e51b4cb79e46c97e9bfa9647d7438b58cd28541), [`bec41b0`](https://github.com/graphql-markdown/graphql-markdown/commit/bec41b04646df6ad5827ac06c3b098ca00c1dae0), [`38328d6`](https://github.com/graphql-markdown/graphql-markdown/commit/38328d6141a730991a0781f038e4d14c41b7c24c), [`e00513f`](https://github.com/graphql-markdown/graphql-markdown/commit/e00513f262bc276fdf61b8f6655ae22ea6dfa23d), [`cb93ee4`](https://github.com/graphql-markdown/graphql-markdown/commit/cb93ee42e78a77c21f96d38aed2f1264025b5bf3), [`fe52af8`](https://github.com/graphql-markdown/graphql-markdown/commit/fe52af83969fe0cc3a44ed2f8972dd53bbbc6249), [`225b1be`](https://github.com/graphql-markdown/graphql-markdown/commit/225b1be7960e8bb7d9ab1b4cc26730ff3b07feaa), [`5219a42`](https://github.com/graphql-markdown/graphql-markdown/commit/5219a4280291b54681a6202d293f53626d064e8c)]:
+  - @graphql-markdown/types@1.20.0
+  - @graphql-markdown/telemetry@0.3.0
+  - @graphql-markdown/diff@1.2.0
+  - @graphql-markdown/graphql@1.4.3
+  - @graphql-markdown/helpers@1.2.10
+  - @graphql-markdown/utils@1.15.0
+  - @graphql-markdown/printer-legacy@1.21.4
+  - @graphql-markdown/logger@1.1.9
+
 ## 1.28.3
 
 ### Patch Changes
