@@ -2,6 +2,31 @@
 
 Versions of `create-graphql-markdown-docs`. Each version links to the GraphQL-Markdown release that shipped it; see the [full changelog](https://github.com/graphql-markdown/graphql-markdown/blob/main/CHANGELOG.md) for everything else.
 
+## 1.4.0
+
+### Minor Changes
+
+- [#3788](https://github.com/graphql-markdown/graphql-markdown/pull/3788) [`3595f78`](https://github.com/graphql-markdown/graphql-markdown/commit/3595f7872e03f0206f2b7bbd965bdd8014e79a33) - Added `--from <tool>[:<config>]` to import the schema source, title and request headers from another docs generator (SpectaQL, or Magidoc via an explicit `--from magidoc` since its config is code), in a new site or an existing project. Headers are written as environment variable references in both modes. For example: `npm create graphql-markdown-docs@latest -- --from spectaql --output docs/api`.
+
+### Patch Changes
+
+- [#3901](https://github.com/graphql-markdown/graphql-markdown/pull/3901) [`412cb7e`](https://github.com/graphql-markdown/graphql-markdown/commit/412cb7e1db821bdabfa62f1f87cb91028b8f0252) - `--install` together with `--no-install` now fails with a clear error instead of being silently accepted. The unexpected-arguments error is shown before the welcome banner. `--help` gains an examples section.
+
+- [#3886](https://github.com/graphql-markdown/graphql-markdown/pull/3886) [`3e346a5`](https://github.com/graphql-markdown/graphql-markdown/commit/3e346a50d365a49a1dd5d723454357b9def90bbb) - `--from` no longer copies credentials or query parameters of the imported schema URL into `.graphqlrc` or the terminal: they are replaced by environment variable references, and the scaffolder lists the variables to set.
+
+- [#3875](https://github.com/graphql-markdown/graphql-markdown/pull/3875) [`b32f76d`](https://github.com/graphql-markdown/graphql-markdown/commit/b32f76d2a1186f6b80d288b1e887eda984063b52) - Include the LICENSE file in the published package.
+
+- [#3842](https://github.com/graphql-markdown/graphql-markdown/pull/3842) [`5c72719`](https://github.com/graphql-markdown/graphql-markdown/commit/5c7271951eca070ba2d4593b0cb24ed9ead21803) - Scaffolded Nuxt projects no longer set a schema `watch` entry in `nuxt.config.ts`: the Nuxt theme regenerates the pages on schema changes by itself in `nuxt dev`.
+
+- Update the `@graphql-markdown/*` dependency ranges of the project templates and of the markdown scaffold.
+  
+  - templates/docusaurus/package.json: @graphql-markdown/docusaurus: ^1.39.7 -> ^1.40.0
+  - templates/markdown/package.json: @graphql-markdown/cli: ^1.3.3 -> ^1.4.0
+  - templates/nuxt/package.json: @graphql-markdown/nuxt-theme: ^0.3.3 -> ^0.4.0
+  - lib/frameworks/markdown.mjs: FORMATTERS_RANGE: ^1.4.1 -> ^1.5.0
+- Updated dependencies [[`d987312`](https://github.com/graphql-markdown/graphql-markdown/commit/d987312ada490025a8937283093601b56f4d7998), [`77c1e3f`](https://github.com/graphql-markdown/graphql-markdown/commit/77c1e3f8c2ff3bf08cf66f5d842e32bc9461d9e5), [`225b1be`](https://github.com/graphql-markdown/graphql-markdown/commit/225b1be7960e8bb7d9ab1b4cc26730ff3b07feaa)]:
+  - @graphql-markdown/telemetry@0.3.0
+
 ## 1.3.1
 
 ### Patch Changes
