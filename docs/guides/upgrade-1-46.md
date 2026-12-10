@@ -10,11 +10,13 @@ keywords:
   - tmpDir
   - transformRenderedPage
   - groupByDirective
+  - formatter
+  - print-config
 ---
 
 # Upgrade to 1.46
 
-GraphQL-Markdown 1.46 changes when generation runs for projects that set `diffMethod`, moves the default `tmpDir`, and removes a few exports and hooks. Most projects need no change. Check this guide if you use `diffMethod`, set `groupByDirective` as a string in a configuration file, link to `mailto:` or other non-web URLs in schema descriptions, re-export a formatter preset's hook, or import `PATTERNS` from `@graphql-markdown/core/const/patterns` (npm or JSR).
+GraphQL-Markdown 1.46 changes when generation runs for projects that set `diffMethod`, moves the default `tmpDir`, checks a few settings more strictly, and removes a few exports and hooks. Most projects need no change. Check this guide if you use `diffMethod`, a custom `formatter` module, set `groupByDirective`, `hierarchy` or `deprecated` as a string in a configuration file, link to `mailto:` or other non-web URLs in schema descriptions, re-export a formatter preset's hook, use the `--config` or `-h <file>` flags, or import `PATTERNS` from `@graphql-markdown/core/const/patterns` (npm or JSR).
 
 ## Regenerate with `--force` after a settings change
 
@@ -90,6 +92,27 @@ Error: Invalid "doc(category)"
 
 See [documentation categories](/docs/guides/group-by-directive) for the format.
 
+## A `formatter` that cannot be loaded stops generation
+
+If the [`formatter`](/docs/reference/settings#formatter) module can't be imported, for example because of a typo in the package name or path, generation now stops with an error. Earlier releases logged a warning and generated the pages with the default formatter, so the mistake was easy to miss:
+
+```text
+Error: Cannot load formatter "./my-formater.mjs": Cannot find module '…/my-formater.mjs'
+```
+
+Fix the package name or the path. A relative path is resolved from the folder you run the command in.
+
+## Invalid `hierarchy` and `deprecated` values
+
+A value of [`printTypeOptions.hierarchy`](/docs/reference/settings#printtypeoptions) or `printTypeOptions.deprecated` that is not one of the documented options now stops generation. Earlier releases silently used the default (`api` and `default`). This applies to the CLI flags (`--hierarchy`, `--deprecated`) and to configuration files:
+
+```text
+Error: Invalid "hierarchy" value "entty": expected api, entity or flat.
+Error: Invalid "deprecated" value "grup": expected default, group or skip.
+```
+
+Values are still case-insensitive, and an empty value still means the default. Fix the typo, or remove the setting to keep the default.
+
 ## Links in descriptions
 
 In schema descriptions, only `http` and `https` URLs and links without a scheme (relative or absolute paths, `#anchors`) become links. A link with any other scheme, such as `mailto:`, `javascript:` or `data:`, is rendered as plain text. The check also applies inside code spans and code blocks, so a code sample containing `](word:...)` gets a `\` before the `]`: `` `a[0](name: x)` `` shows as `` `a[0\](name: x)` ``. MDX and other renderers disagree on where code ends, so code is not trusted. Update the description if you need a working link, for example by using an `https` URL.
@@ -138,6 +161,29 @@ Export `transformRenderedPage` instead, so the page is rewritten in memory befor
 Upgrade `@graphql-markdown/formatters` 1.5 together with `@graphql-markdown/core` 1.29 or later (`@graphql-markdown/cli` 1.4, `@graphql-markdown/docusaurus` 1.40). With an older core, the presets rewrite pages through the deprecated hook and log the deprecation warning.
 
 `transformRenderedPage(content, context)` receives the page content and a context with `filePath`, `outputDir`, `baseURL`, and optionally `linkRoot` and `knownDocPaths`. It returns the final content of the page. It runs on each type and operation page after prettifying and before the page is written, so no hook has to read the page back from disk. See [page transform](/docs/reference/hooks#page-transform) for the full signature, and [extending a preset](/docs/reference/formatter#extending-a-preset) for how to override preset exports. An error thrown by `transformRenderedPage` stops the generation; errors in the preset hooks it replaces were only logged.
+
+## Deprecated CLI flags
+
+These flags still work in 1.46 and log a warning once. They will be removed in a future minor release.
+
+`--config` printed the configuration instead of generating the documentation. Use [`gqlmd config show`](/docs/reference/settings#gqlmd-config-show), or [`--print-config`](/docs/reference/settings#--print-config) with Docusaurus:
+
+```diff
+- npx gqlmd graphql-to-doc --config
++ npx gqlmd config show
+```
+
+```diff
+- npx docusaurus graphql-to-doc --config
++ npx docusaurus graphql-to-doc --print-config --format json
+```
+
+`-h` now shows the command help, like every other command. `-h <file>` still sets the homepage for now; use [`--homepage <file>`](/docs/reference/settings#homepage):
+
+```diff
+- npx gqlmd graphql-to-doc -h ./docs/home.md
++ npx gqlmd graphql-to-doc --homepage ./docs/home.md
+```
 
 ## API changes
 
