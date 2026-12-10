@@ -124,7 +124,7 @@
       "name": "@graphql-markdown/diff",
       "version": "1.2.0",
       "dependencies": {
-        "@graphql-inspector/core": "^8.0.0",
+        "@graphql-inspector/core": "^9.0.0",
         "@graphql-markdown/logger": "workspace:^",
         "@graphql-markdown/types": "workspace:^",
         "@graphql-markdown/utils": "workspace:^",
@@ -670,7 +670,7 @@
 
     "@graphql-hive/signal": ["@graphql-hive/signal@2.1.0", "", {}, "sha512-Ypn7B005C1gGxTn8b0cgM7YkEHkH2gmqy78O6Xd/Dx81lGqLk/TXh3IxgiBRlYOoaqgfjqsS12a/vNrVRxAoJQ=="],
 
-    "@graphql-inspector/core": ["@graphql-inspector/core@8.0.1", "", { "dependencies": { "dependency-graph": "^1.0.0", "object-inspect": "^1.13.2", "tslib": "~2.6.2" }, "peerDependencies": { "graphql": "^16.0.0 || ^17.0.0" } }, "sha512-0inTtDb7TDp9QTK8PtVMy14FCZu1yvacoZPFo0NnKcY1e+kyeTdndet/NtfApzo5hopJZ6nWzI7MUvft9pdxpg=="],
+    "@graphql-inspector/core": ["@graphql-inspector/core@9.0.0", "", { "dependencies": { "dependency-graph": "^1.0.0", "object-inspect": "^1.13.2", "tslib": "~2.6.2" }, "peerDependencies": { "graphql": "^16.0.0 || ^17.0.0" } }, "sha512-zwWsCYYdZjsLgepqmD7RloBYcBwDN8rT+LpgI5URksU3riI9Ej3mSjtcOGVNlEmqB2hRLB1Gz3lYBdMeVGuUNw=="],
 
     "@graphql-markdown/cli": ["@graphql-markdown/cli@workspace:packages/cli"],
 
