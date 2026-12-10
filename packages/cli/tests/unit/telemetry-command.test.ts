@@ -1,3 +1,4 @@
+import { Command } from "commander";
 import * as telemetry from "@graphql-markdown/telemetry";
 
 import { getTelemetryCommand } from "../../src/telemetry-command";
@@ -81,11 +82,42 @@ describe("telemetry command", () => {
     expect(output).toContain("Disabled by: env (DO_NOT_TRACK)");
   });
 
-  test("unknown action sets a failing exit code", async () => {
-    await run("nope");
+  test("an unknown subcommand suggests the closest one under a v15 root", async () => {
+    expect.assertions(3);
 
-    expect(output).toContain("Unknown action");
-    expect(process.exitCode).toBe(1);
+    const root = new Command().exitOverride();
+    root.configureOutput({ writeOut: () => {}, writeErr: () => {} });
+    const telemetryCommand = getTelemetryCommand({}).exitOverride();
+    telemetryCommand.configureOutput({
+      writeOut: () => {},
+      writeErr: (text: string) => {
+        output += text;
+      },
+    });
+    root.addCommand(telemetryCommand);
+
+    await expect(
+      root.parseAsync(["node", "gqlmd", "telemetry", "statsu"]),
+    ).rejects.toMatchObject({ exitCode: 1 });
+    expect(output).toContain("Did you mean status?");
+    expect(telemetry.writeState).not.toHaveBeenCalled();
+  });
+
+  test("telemetry alone lists the subcommands", async () => {
+    expect.assertions(2);
+
+    const command = getTelemetryCommand({}).exitOverride();
+    command.configureOutput({
+      writeOut: () => {},
+      writeErr: (text: string) => {
+        output += text;
+      },
+    });
+
+    await expect(
+      command.parseAsync(["node", "telemetry"], { from: "node" }),
+    ).rejects.toMatchObject({ exitCode: 1 });
+    expect(output).toMatch(/enable[\s\S]*disable[\s\S]*status/);
   });
 
   describe("status disabled source", () => {
