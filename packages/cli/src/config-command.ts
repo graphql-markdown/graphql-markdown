@@ -35,9 +35,14 @@ const unknownProjectMessage = (id: string, projects: string[]): string => {
  * Builds the `config` command, with its `show` subcommand.
  *
  * @param projects - Project ids declared in the GraphQL Config file.
+ * @param loaded - `false` when the GraphQL Config file could not be loaded: the project check
+ *   is then skipped so that the real load error is reported.
  * @returns The command to add to the program.
  */
-export const getConfigCommand = (projects: string[]): Command => {
+export const getConfigCommand = (
+  projects: string[],
+  loaded = true,
+): Command => {
   const show = addOverrideOptions(
     new Command("show").description(
       "Print the resolved configuration of a project",
@@ -52,7 +57,7 @@ export const getConfigCommand = (projects: string[]): Command => {
 
   show.action(async (opts: CliOptions & { id: string }) => {
     const { id, ...cliOptions } = opts;
-    if (!projects.includes(id)) {
+    if (loaded && !projects.includes(id)) {
       throw new Error(unknownProjectMessage(id, projects));
     }
     await printGraphQLMarkdownConfig({ id }, cliOptions, undefined, {

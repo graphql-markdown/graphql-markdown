@@ -86,6 +86,18 @@ describe("program", () => {
     expect(stdout).toContain("telemetry");
   });
 
+  test("config show --id surfaces the config load error, not Unknown project", async () => {
+    vi.mocked(loadConfig).mockRejectedValue(new Error("bad yaml at line 3"));
+    const core = await import("@graphql-markdown/core");
+    vi.mocked(core.buildConfig).mockRejectedValue(
+      new Error("bad yaml at line 3"),
+    );
+    await run(["node", "gqlmd", "config", "show", "--id", "x"]);
+    expect(stderr).toContain("Error: bad yaml at line 3");
+    expect(stderr).not.toContain("Unknown project");
+    expect(process.exitCode).toBe(1);
+  });
+
   test("reports a missing config as a clear error", async () => {
     const core = await import("@graphql-markdown/core");
     vi.mocked(core.buildConfig).mockRejectedValue(

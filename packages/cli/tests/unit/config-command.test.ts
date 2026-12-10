@@ -115,6 +115,21 @@ describe("config command", () => {
     expect(printConfig.printGraphQLMarkdownConfig).not.toHaveBeenCalled();
   });
 
+  test("skips the project check when the config could not be loaded", async () => {
+    expect.assertions(1);
+
+    const command = getConfigCommand(["default"], false);
+    silence(command as never);
+    await command.parseAsync(["node", "config", "show", "--id", "ghost"]);
+
+    expect(printConfig.printGraphQLMarkdownConfig).toHaveBeenCalledWith(
+      { id: "ghost" },
+      expect.anything(),
+      undefined,
+      { trigger: "cli" },
+    );
+  });
+
   test("--watch is rejected as an unknown option", async () => {
     await expect(
       build().parseAsync(["node", "config", "show", "--watch"]),
