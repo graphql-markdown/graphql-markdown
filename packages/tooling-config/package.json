@@ -36,7 +36,7 @@
   },
   "devDependencies": {
     "@codspeed/vitest-plugin": "6.1.1",
-    "deno": "2.9.6",
+    "deno": "2.9.9",
     "jsr": "0.16.1"
   },
   "files": [
