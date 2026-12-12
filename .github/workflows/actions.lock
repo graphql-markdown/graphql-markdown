@@ -25,7 +25,7 @@ workflows:
     '.github/workflows/linter.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-node@v7.2.0'
-        - 'fallow-rs/fallow@v3.55.0'
+        - 'fallow-rs/fallow@v3.56.0'
         - 'oven-sh/setup-bun@v2.2.0'
     '.github/workflows/mutation.yml':
         - 'actions/cache@v6.1.0'
@@ -106,9 +106,9 @@ dependencies:
         uses:
             - 'actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7'
             - 'actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd'
-    'fallow-rs/fallow@v3.55.0':
-        ref: 'v3.55.0'
-        commit: 'sha1-8487ec685dec4d9abb3b132d1bb54e8ffb36cd6a'
+    'fallow-rs/fallow@v3.56.0':
+        ref: 'v3.56.0'
+        commit: 'sha1-1b963786a9816c2ff87ad6caf9b43ee6d97fb9f2'
         owner_id: 269229952
         repo_id: 1184090452
         uses:
