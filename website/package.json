@@ -41,7 +41,7 @@
   },
   "overrides": {
     "docusaurus-plugin-llms": {
-      "minimatch": "^11.0.8"
+      "minimatch": "^11.0.13"
     },
     "js-yaml@^3": {
       "argparse": "^2.0.1"
