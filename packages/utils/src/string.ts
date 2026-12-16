@@ -295,9 +295,7 @@ const classifyFenceLine = (
     return "content";
   }
   const exact = EXACT_FENCE_CLOSER.exec(line);
-  return exact !== null && exact[1].length === fenceLength
-    ? "closer"
-    : "ambiguous";
+  return exact?.[1].length === fenceLength ? "closer" : "ambiguous";
 };
 
 const hasFenceCloser = (
