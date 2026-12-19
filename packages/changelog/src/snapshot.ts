@@ -116,6 +116,49 @@ interface ReadSnapshotFilesOptions {
 }
 
 /**
+ * Reads and validates one snapshot entry file.
+ *
+ * @param dir - The snapshot directory
+ * @param fileName - The entry file name
+ * @param includeSdl - Whether to retain the stored SDL
+ * @returns A promise resolving to the parsed entry file
+ * @throws Error if the file is unreadable, not JSON, or has an unexpected shape
+ */
+const readSnapshotFile = async (
+  dir: string,
+  fileName: string,
+  includeSdl: boolean,
+): Promise<SnapshotFile> => {
+  const parsed: unknown = JSON.parse(
+    await readFile(join(dir, fileName), "utf8"),
+  );
+  if (!isSnapshotEntryFile(parsed)) {
+    throw new Error("unexpected entry shape");
+  }
+  const file: SnapshotFile = {
+    date: parsed.date,
+    changes: parsed.changes,
+    fileName,
+  };
+  if (includeSdl) {
+    file.sdl = parsed.sdl;
+  }
+  return file;
+};
+
+/**
+ * Orders snapshot files by entry date, ties by file name (deterministic).
+ *
+ * @param a - The first file
+ * @param b - The second file
+ * @returns The sort comparison result
+ */
+const compareSnapshotFiles = (a: SnapshotFile, b: SnapshotFile): number => {
+  const byDate = compareEntryDates(a.date, b.date);
+  return byDate !== 0 ? byDate : a.fileName.localeCompare(b.fileName);
+};
+
+/**
  * Reads and parses the newest snapshot entry files of a directory, newest
  * first. Unreadable or malformed files are skipped with a warning.
  *
@@ -161,21 +204,7 @@ const readSnapshotFiles = async (
       break;
     }
     try {
-      const parsed: unknown = JSON.parse(
-        await readFile(join(dir, fileName), "utf8"),
-      );
-      if (!isSnapshotEntryFile(parsed)) {
-        throw new Error("unexpected entry shape");
-      }
-      const file: SnapshotFile = {
-        date: parsed.date,
-        changes: parsed.changes,
-        fileName,
-      };
-      if (includeSdl) {
-        file.sdl = parsed.sdl;
-      }
-      files.push(file);
+      files.push(await readSnapshotFile(dir, fileName, includeSdl));
     } catch (error: unknown) {
       log(
         `The snapshot entry "${fileName}" could not be read (${error instanceof Error ? error.message : String(error)}). It is skipped.`,
@@ -184,10 +213,7 @@ const readSnapshotFiles = async (
     }
   }
   return {
-    files: files.sort((a, b) => {
-      const byDate = compareEntryDates(a.date, b.date);
-      return byDate !== 0 ? byDate : a.fileName.localeCompare(b.fileName);
-    }),
+    files: files.sort(compareSnapshotFiles),
     truncated,
   };
 };

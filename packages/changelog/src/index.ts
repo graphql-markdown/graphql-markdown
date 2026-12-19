@@ -88,6 +88,62 @@ export const isWithinDirectory = (root: string, candidate: string): boolean => {
 };
 
 /**
+ * Warns about the git-only options (`since`, `labels`) set with the snapshot
+ * source, rather than silently ignoring them. (`changelog.diff` is not
+ * git-only: it configures the comparison `updateSnapshot` records snapshot
+ * entries with.)
+ *
+ * @param config - The normalized changelog configuration.
+ */
+const warnGitOnlyOptions = (config: ChangelogConfig): void => {
+  const gitOnlyOptions: string[] = [];
+  if (config.since !== undefined) {
+    gitOnlyOptions.push('"since"');
+  }
+  if (config.labels !== undefined) {
+    gitOnlyOptions.push('"labels"');
+  }
+  if (gitOnlyOptions.length === 0) {
+    return;
+  }
+  const plural = gitOnlyOptions.length > 1;
+  log(
+    `The changelog option${plural ? "s" : ""} ${gitOnlyOptions.join(" and ")} only apply to the "git" source and ${plural ? "are" : "is"} ignored for "source: snapshot".`,
+    LogLevel.warn,
+  );
+};
+
+/**
+ * Resolves the snapshot directory, rejecting escapes from untrusted sources.
+ *
+ * An untrusted configuration source (e.g. a `.graphqlrc.yml` data file) must
+ * not point the snapshot directory outside the project: no `..` traversal, no
+ * absolute paths escaping the project directory. Trusted sources (JS config
+ * files, `runtime.trusted`) may use any path.
+ *
+ * @param config - The normalized changelog configuration.
+ * @param cwd - The project directory.
+ * @param trusted - Whether the configuration source is trusted.
+ * @returns The absolute snapshot directory.
+ * @throws Error if an untrusted source points outside the project directory.
+ */
+const resolveSnapshotDir = (
+  config: ChangelogConfig,
+  cwd: string,
+  trusted: boolean,
+): string => {
+  const file = config.file ?? DEFAULT_SNAPSHOT_DIR;
+  // `resolve` keeps an absolute `changelog.file` as-is.
+  const dir = resolve(cwd, file);
+  if (!trusted && !isWithinDirectory(cwd, dir)) {
+    throw new Error(
+      `Invalid "changelog.file" ${JSON.stringify(file)}: the snapshot directory must stay inside the project directory (use a relative path without ".." traversal). Absolute paths outside the project are only allowed from a trusted configuration source.`,
+    );
+  }
+  return dir;
+};
+
+/**
  * Generates the changelog entries for a schema.
  *
  * - `source: "git"` (default): entries are built from the commits touching
@@ -125,34 +181,8 @@ export const generateChangelog = async (
   const compareOptions = config.diff?.options;
 
   if ((config.source ?? "git") === "snapshot") {
-    // `since` and `labels` are git-only options: warn rather than silently
-    // ignoring them. (`changelog.diff` is not git-only: it configures the
-    // comparison `updateSnapshot` records snapshot entries with.)
-    const gitOnlyOptions: string[] = [];
-    if (config.since !== undefined) {
-      gitOnlyOptions.push('"since"');
-    }
-    if (config.labels !== undefined) {
-      gitOnlyOptions.push('"labels"');
-    }
-    if (gitOnlyOptions.length > 0) {
-      log(
-        `The changelog option${gitOnlyOptions.length === 1 ? "" : "s"} ${gitOnlyOptions.join(" and ")} only apply to the "git" source and ${gitOnlyOptions.length === 1 ? "is" : "are"} ignored for "source: snapshot".`,
-        LogLevel.warn,
-      );
-    }
-    const file = config.file ?? DEFAULT_SNAPSHOT_DIR;
-    // `resolve` keeps an absolute `changelog.file` as-is.
-    const dir = resolve(cwd, file);
-    // An untrusted configuration source (e.g. a `.graphqlrc.yml` data file)
-    // must not point the snapshot directory outside the project: no `..`
-    // traversal, no absolute paths escaping the project directory. Trusted
-    // sources (JS config files, `runtime.trusted`) may use any path.
-    if (runtime.trusted !== true && !isWithinDirectory(cwd, dir)) {
-      throw new Error(
-        `Invalid "changelog.file" ${JSON.stringify(file)}: the snapshot directory must stay inside the project directory (use a relative path without ".." traversal). Absolute paths outside the project are only allowed from a trusted configuration source.`,
-      );
-    }
+    warnGitOnlyOptions(config);
+    const dir = resolveSnapshotDir(config, cwd, runtime.trusted === true);
     return readSnapshotEntries(dir, runtime.maxEntries ?? MAX_SNAPSHOT_ENTRIES);
   }
 

@@ -234,6 +234,31 @@ const listSchemaCommits = async (
 };
 
 /**
+ * Parses one `git for-each-ref` tag line (`objectname<TAB>peeled<TAB>name`).
+ *
+ * @param line - The output line
+ * @returns The tag name and the commit it points at (annotated tags are
+ *   peeled), or `undefined` for a blank or incomplete line
+ */
+const parseTagLine = (
+  line: string,
+): { target: string; name: string } | undefined => {
+  if (line.trim().length === 0) {
+    return undefined;
+  }
+  const parts = line.split("\t");
+  const objectName = parts.at(0) ?? "";
+  const peeledName = parts.at(1) ?? "";
+  const name = (parts.at(2) ?? "").trim();
+  // Annotated tags point at a tag object; the peeled name is the commit.
+  const target = peeledName.length > 0 ? peeledName : objectName;
+  if (target.length === 0 || name.length === 0) {
+    return undefined;
+  }
+  return { target, name };
+};
+
+/**
  * Lists every tag of the repository in a single `git for-each-ref` call,
  * mapped to the commit it points at (annotated tags are peeled to their
  * target commit with `%(*objectname)`). This replaces the previous
@@ -253,21 +278,13 @@ const listTagsByCommit = async (
   ]);
   const tagsByCommit = new Map<string, string[]>();
   for (const line of stdout.split("\n")) {
-    if (line.trim().length === 0) {
+    const parsed = parseTagLine(line);
+    if (parsed === undefined) {
       continue;
     }
-    const parts = line.split("\t");
-    const objectName = parts.at(0) ?? "";
-    const peeledName = parts.at(1) ?? "";
-    const name = (parts.at(2) ?? "").trim();
-    // Annotated tags point at a tag object; the peeled name is the commit.
-    const target = peeledName.length > 0 ? peeledName : objectName;
-    if (target.length === 0 || name.length === 0) {
-      continue;
-    }
-    const tags = tagsByCommit.get(target) ?? [];
-    tags.push(name);
-    tagsByCommit.set(target, tags);
+    const tags = tagsByCommit.get(parsed.target) ?? [];
+    tags.push(parsed.name);
+    tagsByCommit.set(parsed.target, tags);
   }
   for (const tags of tagsByCommit.values()) {
     tags.sort();
@@ -492,6 +509,27 @@ const hashConfig = (input: {
 };
 
 /**
+ * Tells whether a parsed cache file matches the current cache version, HEAD
+ * and configuration.
+ *
+ * @param parsed - The parsed cache file
+ * @param headSha - The current HEAD sha
+ * @param configHash - The current config hash
+ * @returns `true` when the cache can be reused
+ */
+const isCacheCurrent = (
+  parsed: Partial<ChangelogCacheFile>,
+  headSha: string,
+  configHash: string,
+): boolean => {
+  return (
+    parsed.version === CACHE_VERSION &&
+    parsed.headSha === headSha &&
+    parsed.configHash === configHash
+  );
+};
+
+/**
  * Reads the committed history cache. Any missing, unreadable, or mismatched
  * cache is a cache miss: the cache is disposable derived data, never a
  * source of truth. Entries that fail shape validation are skipped with a
@@ -516,9 +554,7 @@ const readCache = async (
       await readFile(cacheFile, "utf8"),
     ) as Partial<ChangelogCacheFile>;
     if (
-      parsed.version !== CACHE_VERSION ||
-      parsed.headSha !== headSha ||
-      parsed.configHash !== configHash ||
+      !isCacheCurrent(parsed, headSha, configHash) ||
       !Array.isArray(parsed.entries)
     ) {
       return undefined;
