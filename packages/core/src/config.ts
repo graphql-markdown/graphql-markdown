@@ -230,18 +230,28 @@ const describeInvalidValue = (value: unknown): string => {
 };
 
 /**
- * Formats unsupported setting names for an error message, appending a
- * "did you mean" suggestion when a supported setting looks like a typo.
+ * Finds the unsupported keys of a config object and formats them for an error
+ * message, appending a "did you mean" suggestion when a supported setting
+ * looks like a typo.
  *
- * @param unsupported - The unsupported setting names (non-empty).
+ * @param config - The config object to check.
  * @param supported - The supported setting names.
- * @returns The singular/plural `label` and the comma-separated `names`.
+ * @returns The singular/plural `label` and the comma-separated `names`, or
+ *   `undefined` when every key is supported.
  * @internal
  */
 const describeUnsupportedSettings = (
-  unsupported: string[],
+  config: unknown,
   supported: Set<string>,
-): { label: string; names: string } => {
+): { label: string; names: string } | undefined => {
+  const unsupported = Object.keys(config as Record<string, unknown>).filter(
+    (key) => {
+      return !supported.has(key);
+    },
+  );
+  if (unsupported.length === 0) {
+    return undefined;
+  }
   const label = unsupported.length === 1 ? "setting" : "settings";
   const names = unsupported
     .map((key) => {
@@ -278,15 +288,11 @@ export const assertSupportedOptions = (config: unknown): void => {
     ...Object.keys(CONFIG_OPTION_KEYS),
     ...GRAPHQL_CONFIG_PROJECT_KEYS,
   ]);
-  const unsupported = Object.keys(
-    (config ?? {}) as Record<string, unknown>,
-  ).filter((key) => {
-    return !supported.has(key);
-  });
-  if (unsupported.length === 0) {
+  const unsupported = describeUnsupportedSettings(config ?? {}, supported);
+  if (unsupported === undefined) {
     return;
   }
-  const { label, names } = describeUnsupportedSettings(unsupported, supported);
+  const { label, names } = unsupported;
   throw new Error(
     `Unsupported ${label} ${names}. See ${DOCS_URL}/reference/settings for the list of supported settings.`,
   );
@@ -1479,13 +1485,11 @@ const assertSupportedChangelogKeys = (
   record: Record<string, unknown>,
 ): void => {
   const supported = new Set<string>(CHANGELOG_OPTION_KEYS);
-  const unsupported = Object.keys(record).filter((key) => {
-    return !supported.has(key);
-  });
-  if (unsupported.length === 0) {
+  const unsupported = describeUnsupportedSettings(record, supported);
+  if (unsupported === undefined) {
     return;
   }
-  const { label, names } = describeUnsupportedSettings(unsupported, supported);
+  const { label, names } = unsupported;
   throw new Error(
     `Unsupported ${label} ${names} in "changelog". Supported settings: ${CHANGELOG_OPTION_KEYS.map(
       (key) => {
