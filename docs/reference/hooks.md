@@ -27,7 +27,7 @@ The hooks fall into three groups: generation hooks, a page transform, and printe
 | `beforeLoadSchemaHook`            | Called before loading the GraphQL schema                                                                                                                                                                 |
 | `afterLoadSchemaHook`             | Called after loading the GraphQL schema                                                                                                                                                                  |
 | `beforeCheckDiffHook`             | Called before checking schema differences                                                                                                                                                                |
-| `afterCheckDiffHook`              | Called after checking schema differences                                                                                                                                                                 |
+| `afterCheckDiffHook`              | Called after checking schema differences — receives the detected changes in `event.data.changes` (when the diff module reports them); can set `event.output = false` to skip regeneration                |
 | `beforeRenderRootTypesHook`       | Called before rendering root types                                                                                                                                                                       |
 | `afterRenderRootTypesHook`        | Called after rendering root types                                                                                                                                                                        |
 | `beforeRenderHomepageHook`        | Called before rendering the homepage                                                                                                                                                                     |
@@ -37,6 +37,27 @@ The hooks fall into three groups: generation hooks, a page transform, and printe
 | `beforeGenerateIndexMetafileHook` | Called before generating index metafiles                                                                                                                                                                 |
 | `afterGenerateIndexMetafileHook`  | Called after generating index metafiles                                                                                                                                                                  |
 | `afterRenderFilesHook`            | Called once after all pages have been written — receives the full pages collection                                                                                                                       |
+
+In `afterCheckDiffHook`, the mutable `event.output` holds the decision to regenerate the documentation (initially the result of the change check): set it to `false` to skip the generation, or to `true` to force it. The `event.data.schemaHasChanges` field is deprecated in favour of `event.output`. When the configured [diff module](/docs/customize/custom-diff-module) exports `getSchemaChanges`, the detected changes are passed in `event.data.changes` (see the [events API](/api/category/events) for the event payload); the field is `undefined` when the module does not report changes.
+
+```js title="custom-mdx.mjs"
+// Regenerate only when the diff reports breaking changes.
+export const afterCheckDiffHook = async (event) => {
+  const changes = event.data.changes;
+  if (changes === undefined) {
+    return; // the diff module does not report changes: keep the decision
+  }
+  const hasBreaking = changes.some(
+    (change) => change.criticality.level === "BREAKING",
+  );
+  if (changes.length > 0 && !hasBreaking) {
+    // only safe or dangerous changes: keep the current documentation
+    event.output = false;
+  }
+};
+```
+
+The schema reference is refreshed only after a generation runs: a run skipped this way reports the same changes again on the next run.
 
 ## Page transform
 

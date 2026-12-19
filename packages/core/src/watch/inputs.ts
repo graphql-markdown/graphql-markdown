@@ -4,7 +4,7 @@
  * @module watch/inputs
  */
 import { existsSync, statSync } from "node:fs";
-import { extname, isAbsolute, resolve } from "node:path";
+import { extname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export interface WatchedFile {
@@ -45,6 +45,11 @@ export interface WatchConfigInput {
   homepageLocation?: unknown;
   formatter?: unknown;
   loaders?: unknown;
+  /**
+   * The resolved diff method: a local `diffMethod.module` (object form) is
+   * restart-watched like the formatter and loader modules (L4).
+   */
+  diffMethod?: unknown;
   outputDir?: string;
   tmpDir?: string;
 }
@@ -133,13 +138,17 @@ const classifyPointer = (pointer: string, into: WatchInputs): void => {
   }
 };
 
+/**
+ * Matches a path relative to the current working directory (`./` or `../`,
+ * with `/` or `\` separators) — the only local form a module specifier can
+ * take. URL schemes (`file:`, `data:`, `http:`, …) and absolute paths are
+ * rejected at config parsing, so they are dead as config-file values and are
+ * no longer watched.
+ */
+const RELATIVE_MODULE_PATH = /^\.{1,2}[/\\]/;
+
 const isLocalModule = (value: string): boolean => {
-  return (
-    value.startsWith("./") ||
-    value.startsWith("../") ||
-    value.startsWith("file:") ||
-    isAbsolute(value)
-  );
+  return RELATIVE_MODULE_PATH.test(value);
 };
 
 const moduleValues = (value: unknown): string[] => {
@@ -201,9 +210,13 @@ export const resolveWatchInputs = (
 
   if (options.configFilepath) addConfigFile(options.configFilepath, inputs);
 
+  // Module specifiers that are local files require a restart to apply:
+  // editing them must not be served by the already-loaded module. This
+  // covers the formatter, the loaders and a custom diffMethod.module (L4).
   for (const value of [
     ...moduleValues(config.formatter),
     ...moduleValues(config.loaders),
+    ...moduleValues(config.diffMethod),
   ]) {
     if (isLocalModule(value)) inputs.restart.push(toAbsolute(value));
   }

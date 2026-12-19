@@ -148,7 +148,10 @@ export const getGraphQLMarkdownCli = (
     .option("--noSectionId", "Disable custom section header IDs for permalinks")
     .option("--index", "Enable generated index for categories")
     .option("-f, --force", "Force document generation")
-    .option("-d, --diff <diffMethod>", "Set diff method")
+    .option(
+      "-d, --diff <diffMethod>",
+      "Set diff method: `NONE`, `FORCE`, or a method name (object form `{ module, method, options? }` available via config file)",
+    )
     .option("-t, --tmp <tmpDir>", "Set temp dir for schema diff")
     .option(
       "--groupByDirective <@directive(field|=fallback)>",

@@ -104,6 +104,11 @@ export interface WatchSession {
 interface Snapshot {
   hash: string;
   fingerprint: string;
+  /**
+   * Serialized `diffMethod` of the run that produced this snapshot: the hash
+   * is only comparable against hashes produced by the same hasher (L10).
+   */
+  hasherKey: string;
 }
 
 interface SessionState {
@@ -117,12 +122,34 @@ interface SessionState {
   watcher?: FileWatcher;
   restartWatcher?: FileWatcher;
   restartRequested: Set<string>;
+  hasher?: SchemaHasher;
+  hasherKey?: string;
 }
 
 type LocationLike = string[] | string;
 
 const errorMessage = (error: unknown): string => {
   return error instanceof Error ? error.message : String(error);
+};
+
+/**
+ * Serializes a value into a cache key safely. `JSON.stringify` throws on
+ * circular structures, which would crash the watch session; fall back to a
+ * string representation in that case. A collision only means a cache is
+ * re-resolved one extra time, which is harmless.
+ *
+ * @internal
+ */
+const safeSerialize = (value: unknown): string => {
+  try {
+    return JSON.stringify(value);
+  } catch {
+    try {
+      return String(value);
+    } catch {
+      return Object.prototype.toString.call(value);
+    }
+  }
 };
 
 // `force` and `diffMethod` only matter to the first run; neither changes the pages.
@@ -304,7 +331,6 @@ export const startWatchSession = async (
     );
   }
 
-  const hasher: SchemaHasher = await resolveSchemaHasher();
   const state: SessionState = {
     previousPaths: new Set(),
     restartRequested: new Set(),
@@ -344,7 +370,16 @@ export const startWatchSession = async (
     };
     // Never prune after a failed load, a run without pages or an empty schema.
     if (outcome.noSchema) throw new Error("Cannot load the GraphQL schema.");
+    if (outcome.skipped) {
+      // M2: a run skipped because nothing changed is normal, not an error.
+      // Record the snapshot so the next run compares against it, and do not
+      // log the spurious "generated no page" warning.
+      state.last = snapshot;
+      return info;
+    }
     if (outcome.pages === 0) {
+      // Distinguish from a normal skip: the run went through generation but
+      // produced zero pages, which may indicate a misconfiguration.
       log("The run generated no page: the output was left as it is.", "warn");
       return info;
     }
@@ -364,7 +399,11 @@ export const startWatchSession = async (
 
   // Assigned below: runs bind the inputs they resolved, binding creates the
   // scheduler triggers that start runs.
-  let bind: (config: Options, inputs: WatchInputs) => void = () => {
+  let bind: (
+    config: Options,
+    inputs: WatchInputs,
+    hasher: SchemaHasher,
+  ) => void = () => {
     return undefined;
   };
 
@@ -374,13 +413,28 @@ export const startWatchSession = async (
   ): Promise<WatchRunInfo> => {
     const config = await sessionConfig(params, first);
     state.config = config;
+    // The hasher follows the configured diff module; re-resolve it when the
+    // configuration changes.
+    const hasherKey = safeSerialize(config.diffMethod);
+    if (state.hasher === undefined || state.hasherKey !== hasherKey) {
+      // L7: pass the same core diff options `hasChanges` will use later in
+      // the run, so the diff module's validation cache key matches and
+      // `validateOptions` runs once per (module, method, options) tuple.
+      // `buildConfig` always resolves `isDefaultTmpDir`, so it is passed
+      // through as-is.
+      state.hasher = await resolveSchemaHasher(config.diffMethod, {
+        isDefaultTmpDir: config.isDefaultTmpDir,
+      });
+      state.hasherKey = hasherKey;
+    }
+    const hasher = state.hasher;
     const inputs = resolveWatchInputs(config, {
       configFilepath,
       extraRestartPaths: params.watchPaths,
     });
     params.onWatchPaths?.(allLocalPaths(inputs));
     // Reruns bind first, so inputs added by a config edit are watched even if the run fails.
-    if (!first) bind(config, inputs);
+    if (!first) bind(config, inputs, hasher);
 
     const { schema, degraded } = await resolveSchema({
       config,
@@ -394,6 +448,7 @@ export const startWatchSession = async (
     const snapshot: Snapshot = {
       hash: degraded ? DEGRADED_HASH : hasher(schema),
       fingerprint: fingerprintOf(config),
+      hasherKey,
     };
     if (!first && isUnchanged(state.last, snapshot)) {
       log("No schema or configuration change: nothing to regenerate.");
@@ -407,7 +462,7 @@ export const startWatchSession = async (
       };
     }
     const info = await generate(config, schema, snapshot, reasons);
-    if (first) bind(config, inputs);
+    if (first) bind(config, inputs, hasher);
     return info;
   };
 
@@ -461,13 +516,21 @@ export const startWatchSession = async (
     },
   });
 
-  const bindPoller = (inputs: WatchInputs, config: Options): void => {
+  const bindPoller = (
+    inputs: WatchInputs,
+    config: Options,
+    hasher: SchemaHasher,
+  ): void => {
     const key =
       inputs.polled.length > 0
         ? fingerprintConfig({
             pointers: inputs.polled,
             loaders: config.loaders,
             intervalSec,
+            // The poller hashes schemas with the hasher resolved from
+            // `diffMethod`: a config edit that changes it must re-bind the
+            // poller with the new hasher.
+            diffMethod: config.diffMethod,
           })
         : undefined;
     if (key === state.pollKey) return;
@@ -475,13 +538,21 @@ export const startWatchSession = async (
     state.lease = undefined;
     state.pollKey = key;
     if (key === undefined) return;
+    // L10: seed the poller with the last run's hash only when that hash was
+    // produced by the same hasher (same `diffMethod`). On a re-bind caused
+    // by a diffMethod change the stored hash comes from the old hasher
+    // algorithm — seeding it would compare apples to oranges and fire a
+    // spurious change on the first poll — so the poller starts fresh.
+    const hasherKey = safeSerialize(config.diffMethod);
+    const initialHash =
+      state.last?.hasherKey === hasherKey ? state.last.hash : undefined;
     state.lease = leasePoller(
       key,
       (notify) => {
         return createPoller({
           pointers: inputs.polled,
           intervalSec,
-          initialHash: state.last?.hash,
+          initialHash,
           load: async () => {
             return loadSchema(state.config ?? config);
           },
@@ -507,8 +578,13 @@ export const startWatchSession = async (
     );
   };
 
-  bind = (config, inputs): void => {
-    const key = JSON.stringify(inputs);
+  bind = (config, inputs, hasher): void => {
+    // Bind the poller even when the watched inputs are unchanged: a config
+    // edit can change `diffMethod` (hence the hasher) without touching the
+    // inputs, and the poller must pick up the new hasher. bindPoller keeps
+    // its own fingerprint key and no-ops when nothing it depends on changed.
+    bindPoller(inputs, config, hasher);
+    const key = safeSerialize(inputs);
     if (key === state.inputsKey) return;
     const first = state.inputsKey === undefined;
     state.inputsKey = key;
@@ -535,7 +611,6 @@ export const startWatchSession = async (
             },
           })
         : undefined;
-    bindPoller(inputs, config);
     if (first) logStartup(inputs, intervalSec);
   };
 

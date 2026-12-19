@@ -90,13 +90,11 @@
         "@graphql-markdown/tooling-config": "workspace:^",
       },
       "peerDependencies": {
-        "@graphql-markdown/diff": "workspace:^",
         "@graphql-markdown/helpers": "workspace:^",
         "graphql": "catalog:",
         "graphql-config": "catalog:",
       },
       "optionalPeers": [
-        "@graphql-markdown/diff",
         "@graphql-markdown/helpers",
         "graphql-config",
       ],
@@ -129,6 +127,24 @@
         "@graphql-tools/graphql-file-loader": "catalog:graphql-tools",
         "@graphql-tools/load": "catalog:graphql-tools",
         "@graphql-tools/utils": "catalog:graphql-tools",
+      },
+      "devDependencies": {
+        "@graphql-markdown/tooling-config": "workspace:^",
+      },
+      "peerDependencies": {
+        "graphql": "catalog:",
+      },
+    },
+    "packages/diff-inspector": {
+      "name": "@graphql-markdown/diff-inspector",
+      "version": "1.0.0",
+      "dependencies": {
+        "@graphql-inspector/core": "^8.0.0",
+        "@graphql-markdown/diff": "workspace:^",
+        "@graphql-markdown/types": "workspace:^",
+        "@graphql-markdown/utils": "workspace:^",
+        "@graphql-tools/graphql-file-loader": "catalog:graphql-tools",
+        "@graphql-tools/load": "catalog:graphql-tools",
       },
       "devDependencies": {
         "@graphql-markdown/tooling-config": "workspace:^",
@@ -677,6 +693,8 @@
     "@graphql-markdown/core": ["@graphql-markdown/core@workspace:packages/core"],
 
     "@graphql-markdown/diff": ["@graphql-markdown/diff@workspace:packages/diff"],
+
+    "@graphql-markdown/diff-inspector": ["@graphql-markdown/diff-inspector@workspace:packages/diff-inspector"],
 
     "@graphql-markdown/docusaurus": ["@graphql-markdown/docusaurus@workspace:packages/docusaurus"],
 
