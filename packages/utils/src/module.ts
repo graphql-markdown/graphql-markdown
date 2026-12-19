@@ -34,11 +34,11 @@ const SPACE_CHAR_CODE = 0x20;
  * scheme regex in callers yet still execute as a `data:` URL. Such specifiers
  * are rejected outright, never normalized.
  *
- * Keep in sync with the same guard in `@graphql-markdown/core`'s
- * `validateModuleSpecifierScheme` and `@graphql-markdown/graphql`'s
- * `validateLoaderSpecifierScheme`.
+ * Shared with `@graphql-markdown/graphql`'s `validateLoaderSpecifierScheme`;
+ * keep in sync with the same guard in `@graphql-markdown/core`'s
+ * `validateModuleSpecifierScheme`.
  */
-const hasStrippableChars = (specifier: string): boolean => {
+export const hasStrippableChars = (specifier: string): boolean => {
   for (let index = 0; index < specifier.length; index++) {
     const code = specifier.charCodeAt(index);
     // C0 control: stripped at the edges; tab, LF and CR are removed anywhere.
