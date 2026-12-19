@@ -160,7 +160,7 @@ const execFileAsync = async (
  */
 export const runGit = async (cwd: string, args: string[]): Promise<string> => {
   const { stdout } = await execFileAsync("git", args, { cwd });
-  return stdout as string;
+  return (stdout as string).replace(/\r?\n$/, "");
 };
 
 /**

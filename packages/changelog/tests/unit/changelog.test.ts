@@ -936,7 +936,7 @@ describe("changelog", () => {
 
   describe("renderChangelog", () => {
     test("groups changes by criticality, newest entry first", () => {
-      expect.assertions(3);
+      expect.assertions(6);
       const entries: ChangelogEntry[] = [
         {
           ref: "old",
@@ -968,6 +968,9 @@ describe("changelog", () => {
       const dangerous = mdx.indexOf("### Dangerous");
       const safe = mdx.indexOf("### Safe");
       const other = mdx.indexOf("### Other");
+      expect(breaking).toBeGreaterThanOrEqual(0);
+      expect(dangerous).toBeGreaterThanOrEqual(0);
+      expect(safe).toBeGreaterThanOrEqual(0);
       expect(breaking < dangerous && dangerous < safe && safe < other).toBe(
         true,
       );
