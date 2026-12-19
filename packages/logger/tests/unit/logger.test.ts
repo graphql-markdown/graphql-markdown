@@ -60,6 +60,27 @@ describe("logger", () => {
       expect(globalScope.logger).toBeDefined();
     });
 
+    test.each([
+      ["data:text/javascript,export default {}", "data"],
+      ["https://example.com/logger.mjs", "https"],
+      ["node:fs", "node"],
+      ["file:///tmp/logger.mjs", "file"],
+    ])("rejects the URL scheme in module %s", async (moduleName, scheme) => {
+      expect.assertions(1);
+
+      await expect(Logger.Logger(moduleName)).rejects.toThrow(
+        `Invalid logger module specifier "${moduleName}": the "${scheme}:" URL scheme is not allowed.`,
+      );
+    });
+
+    test("does not treat a Windows drive letter as a URL scheme", async () => {
+      expect.assertions(1);
+
+      await expect(Logger.Logger("C:/missing-logger.mjs")).rejects.not.toThrow(
+        /URL scheme is not allowed/,
+      );
+    });
+
     test.each([[undefined], [""]])(
       "returns a NodeJS.console object is module is '%s'",
       async (moduleName) => {

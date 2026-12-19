@@ -198,7 +198,7 @@ Declare the custom module in GraphQL-Markdown configuration `formatter: "./custo
 
 :::info
 
-With the Nuxt theme, import the theme formatter instead: `import * as preset from "@graphql-markdown/nuxt-theme/formatter";`, and pass the module path with the `formatter` option of `createGenerateDocs` in `generate-docs.ts`: `formatter: new URL("./custom-mdx.mjs", import.meta.url).href`.
+With the Nuxt theme, import the theme formatter instead: `import * as preset from "@graphql-markdown/nuxt-theme/formatter";`, and pass the module path with the `formatter` option of `createGenerateDocs` in `generate-docs.ts`: `formatter: fileURLToPath(new URL("./custom-mdx.mjs", import.meta.url))` (with `import { fileURLToPath } from "node:url"`; `file:` URLs are rejected).
 
 :::
 

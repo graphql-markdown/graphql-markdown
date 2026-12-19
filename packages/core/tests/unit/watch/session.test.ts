@@ -426,6 +426,32 @@ describe("startWatchSession", () => {
       expect(mocks.pollers[0].close).toHaveBeenCalledTimes(1);
     });
 
+    test("re-binds the poller without the old hash when diffMethod changes (L10/L13c)", async () => {
+      // A config edit that changes diffMethod re-binds the poller with the
+      // new hasher. The stored hash was produced by the old hasher algorithm,
+      // so it must not seed the re-bound poller: the poller starts fresh
+      // (initialHash undefined) instead of comparing apples to oranges.
+      const session = await start({ intervalSec: 30 });
+
+      expect(mocks.pollers).toHaveLength(1);
+      expect(mocks.pollers[0].options.initialHash).toBe("one");
+
+      mocks.buildConfig.mockImplementation(async () => {
+        return {
+          ...remoteConfig(),
+          diffMethod: {
+            module: "@graphql-markdown/diff",
+            method: "SCHEMA-DIFF",
+          },
+        };
+      });
+      await touch();
+
+      expect(mocks.pollers).toHaveLength(2);
+      expect(mocks.pollers[1].options.initialHash).toBeUndefined();
+      await session.close();
+    });
+
     test("regenerates from the schema the poller loaded, without loading it again", async () => {
       const session = await start();
       mocks.loadSchema.mockClear();

@@ -3,6 +3,8 @@ import type { Mock } from "vitest";
 vi.useFakeTimers();
 
 import type {
+  DiffMethodConfig,
+  DiffModule,
   DirectiveName,
   GeneratorOptions,
   GraphQLSchema,
@@ -43,11 +45,14 @@ vi.mock("@graphql-markdown/graphql", () => {
 
 import { DiffMethod, TypeHierarchy } from "../../src/config";
 import * as CoreDiff from "../../src/diff";
+import type { SchemaChangeCheck } from "../../src/diff";
 
 vi.mock("../../src/diff");
 import * as CoreRenderer from "../../src/renderer";
+import type { DiffCheckEvent } from "../../src/events";
 import {
   ConfigBuildEvents,
+  DiffEvents,
   RenderFilesEvents,
   SchemaEvents,
 } from "../../src/events";
@@ -127,6 +132,35 @@ const mockRenderer = {
 } as unknown as CoreRenderer.Renderer;
 
 import { generateDocFromSchema } from "../../src";
+
+/**
+ * A diff module stub as returned by the mocked `hasChanges()`: the generator
+ * detects optional capabilities (e.g. `updateSchemaReference`) on this object,
+ * not on the `@graphql-markdown/diff` package itself.
+ */
+const diffModuleStub = (overrides: Partial<DiffModule> = {}): DiffModule => {
+  return {
+    checkSchemaChanges: vi.fn(),
+    ...overrides,
+  };
+};
+
+/** The object-form diffMethod used by the tests that exercise a diff module. */
+const diffMethodConfig: DiffMethodConfig = {
+  module: "@graphql-markdown/diff",
+  method: "SCHEMA-DIFF",
+};
+
+/** Queues a `hasChanges()` result for the automocked `../../src/diff` module. */
+const mockHasChanges = (
+  check: Partial<SchemaChangeCheck> & { changed: boolean },
+): void => {
+  vi.mocked(CoreDiff.hasChanges).mockResolvedValueOnce({
+    changes: undefined,
+    module: diffModuleStub(),
+    ...check,
+  } as SchemaChangeCheck);
+};
 
 describe("generator", () => {
   describe("generateDocFromSchema()", () => {
@@ -517,11 +551,15 @@ describe("generator", () => {
 
       mockSchemaLoad(mockSchema);
       // `checkSchemaDifferences()` is observed through `hasChanges()`, the
-      // cross-module dependency it delegates the comparison to. A non-NONE diff
-      // method is required for the delegation to happen at all.
+      // cross-module dependency it delegates the comparison to. A diff module
+      // config is required for the delegation to happen at all: `NONE`/`FORCE`
+      // short-circuit before any module is involved.
       const hasChangesSpy = vi
         .mocked(CoreDiff.hasChanges)
-        .mockResolvedValueOnce(true);
+        .mockResolvedValueOnce({
+          changed: true,
+          module: diffModuleStub(),
+        } as SchemaChangeCheck);
 
       vi.spyOn(GraphQL, "getSchemaMap").mockReturnValueOnce({
         objects: {},
@@ -529,13 +567,15 @@ describe("generator", () => {
       vi.spyOn(CoreRenderer, "getRenderer").mockResolvedValueOnce(mockRenderer);
       const loggerSpy = vi.spyOn(console, "info");
 
-      await generateDocFromSchema({ ...options, diffMethod: DiffMethod.FORCE });
+      await generateDocFromSchema({
+        ...options,
+        diffMethod: diffMethodConfig,
+      });
 
       expect(hasChangesSpy).toHaveBeenCalledWith(
         mockSchema,
         "temp dir",
-        DiffMethod.FORCE,
-        undefined,
+        diffMethodConfig,
         { isDefaultTmpDir: false },
       );
       expect(loggerSpy).not.toHaveBeenCalledWith(
@@ -894,12 +934,12 @@ describe("generator", () => {
         );
       };
       const generate = async (
-        diffMethod: string,
+        diffMethod: GeneratorOptions["diffMethod"],
         extra: Partial<GeneratorOptions> = {},
       ) => {
         return generateDocFromSchema({
           ...options,
-          diffMethod: diffMethod as DiffMethod,
+          diffMethod,
           ...extra,
         });
       };
@@ -912,11 +952,11 @@ describe("generator", () => {
         expect.assertions(6);
 
         setup();
-        vi.mocked(CoreDiff.hasChanges).mockResolvedValueOnce(false);
+        mockHasChanges({ changed: false });
         vi.mocked(readdir).mockResolvedValue([file] as never);
         const infoSpy = vi.spyOn(console, "info");
 
-        const outcome = await generate("SCHEMA-HASH");
+        const outcome = await generate(diffMethodConfig);
 
         expect(outcome).toStrictEqual({
           pages: 0,
@@ -940,10 +980,10 @@ describe("generator", () => {
         expect.assertions(1);
 
         setup();
-        vi.mocked(CoreDiff.hasChanges).mockResolvedValueOnce(false);
+        mockHasChanges({ changed: false });
         vi.mocked(readdir).mockResolvedValue([file] as never);
 
-        await generate("SCHEMA-DIFF");
+        await generate(diffMethodConfig);
 
         expect(CoreTelemetry.reportGeneration).toHaveBeenCalledWith(
           expect.objectContaining({ pages: 0, error: undefined }),
@@ -954,10 +994,15 @@ describe("generator", () => {
         expect.assertions(3);
 
         setup();
-        vi.mocked(CoreDiff.hasChanges).mockResolvedValueOnce(true);
+        // The reference refresh is gated on the loaded module exporting
+        // `updateSchemaReference`, so the stub must provide it.
+        mockHasChanges({
+          changed: true,
+          module: diffModuleStub({ updateSchemaReference: vi.fn() }),
+        });
         vi.mocked(readdir).mockResolvedValue([file] as never);
 
-        const outcome = await generate("SCHEMA-DIFF");
+        const outcome = await generate(diffMethodConfig);
 
         expect(outcome.skipped).toBe(false);
         expect(mockRenderer.renderHomepage).toHaveBeenCalledTimes(1);
@@ -971,10 +1016,10 @@ describe("generator", () => {
         expect.assertions(2);
 
         setup();
-        vi.mocked(CoreDiff.hasChanges).mockResolvedValueOnce(false);
+        mockHasChanges({ changed: false });
         vi.mocked(readdir).mockResolvedValue(entries as never);
 
-        const outcome = await generate("SCHEMA-HASH");
+        const outcome = await generate(diffMethodConfig);
 
         expect(outcome.skipped).toBe(false);
         expect(mockRenderer.renderHomepage).toHaveBeenCalledTimes(1);
@@ -984,10 +1029,10 @@ describe("generator", () => {
         expect.assertions(1);
 
         setup();
-        vi.mocked(CoreDiff.hasChanges).mockResolvedValueOnce(false);
+        mockHasChanges({ changed: false });
         vi.mocked(readdir).mockRejectedValue(new Error("ENOENT"));
 
-        const outcome = await generate("SCHEMA-HASH");
+        const outcome = await generate(diffMethodConfig);
 
         expect(outcome.skipped).toBe(false);
       });
@@ -996,10 +1041,10 @@ describe("generator", () => {
         expect.assertions(2);
 
         setup();
-        vi.mocked(CoreDiff.hasChanges).mockResolvedValueOnce(false);
+        mockHasChanges({ changed: false });
         vi.mocked(readdir).mockResolvedValue([file] as never);
 
-        const outcome = await generate("SCHEMA-HASH", {
+        const outcome = await generate(diffMethodConfig, {
           outputAdapter: {
             writeFile: vi.fn(),
             readFile: vi.fn(),
@@ -1011,15 +1056,91 @@ describe("generator", () => {
       });
 
       test.each(["NONE", "FORCE"])("never skips with %s", async (method) => {
+        expect.assertions(2);
+
+        setup();
+        const hasChangesSpy = vi.mocked(CoreDiff.hasChanges);
+        vi.mocked(readdir).mockResolvedValue([file] as never);
+
+        const outcome = await generate(method as DiffMethod);
+
+        expect(outcome.skipped).toBe(false);
+        // `NONE`/`FORCE` are core settings: no diff module is involved.
+        expect(hasChangesSpy).not.toHaveBeenCalled();
+      });
+    });
+
+    describe("diff hook decision", () => {
+      const setup = () => {
+        mockSchemaLoad({ getDirective } as unknown as GraphQLSchema);
+        vi.spyOn(GraphQL, "getSchemaMap").mockReturnValueOnce({} as SchemaMap);
+        vi.spyOn(CorePrinter, "getPrinter").mockResolvedValueOnce(
+          {} as unknown as typeof IPrinter,
+        );
+        vi.spyOn(CoreRenderer, "getRenderer").mockResolvedValueOnce(
+          mockRenderer,
+        );
+      };
+      const hookWith = (output: boolean) => {
+        getEvents().on(DiffEvents.AFTER_CHECK, (event: DiffCheckEvent) => {
+          event.output = output;
+        });
+      };
+      const run = async (diffMethod: GeneratorOptions["diffMethod"]) => {
+        return generateDocFromSchema({ ...options, diffMethod });
+      };
+
+      test("honors a veto with a module-backed diff and changes", async () => {
+        expect.assertions(3);
+
+        setup();
+        mockHasChanges({
+          changed: true,
+          module: diffModuleStub({ updateSchemaReference: vi.fn() }),
+        });
+        hookWith(false);
+
+        await run(diffMethodConfig);
+
+        expect(mockRenderer.renderHomepage).not.toHaveBeenCalled();
+        expect(mockRenderer.renderRootTypes).not.toHaveBeenCalled();
+        expect(CoreDiff.updateSchemaReference).not.toHaveBeenCalled();
+      });
+
+      test.each(["NONE", "FORCE"])("ignores a veto with %s", async (method) => {
+        expect.assertions(2);
+
+        setup();
+        const infoSpy = vi.spyOn(console, "info");
+        hookWith(false);
+
+        await run(method as DiffMethod);
+
+        expect(mockRenderer.renderHomepage).toHaveBeenCalledTimes(1);
+        expect(
+          infoSpy.mock.calls.filter(([message]) => {
+            return String(message).includes("diff hook decision");
+          }),
+        ).toHaveLength(1);
+      });
+
+      test("regenerates an unchanged schema when a hook sets output = true", async () => {
         expect.assertions(1);
 
         setup();
-        vi.mocked(CoreDiff.hasChanges).mockResolvedValueOnce(true);
-        vi.mocked(readdir).mockResolvedValue([file] as never);
+        mockHasChanges({ changed: false });
+        vi.mocked(readdir).mockResolvedValue([
+          {
+            isFile: () => {
+              return true;
+            },
+          },
+        ] as never);
+        hookWith(true);
 
-        const outcome = await generate(method);
+        await run(diffMethodConfig);
 
-        expect(outcome.skipped).toBe(false);
+        expect(mockRenderer.renderHomepage).toHaveBeenCalledTimes(1);
       });
     });
 
@@ -1039,20 +1160,36 @@ describe("generator", () => {
         expect.assertions(1);
 
         setup();
-        vi.mocked(CoreDiff.hasChanges).mockResolvedValueOnce(true);
+        mockHasChanges({
+          changed: true,
+          module: diffModuleStub({ updateSchemaReference: vi.fn() }),
+        });
 
         await generateDocFromSchema({
           ...options,
-          diffMethod: "SCHEMA-DIFF" as DiffMethod,
+          diffMethod: diffMethodConfig,
         });
 
         expect(CoreDiff.updateSchemaReference).toHaveBeenCalledWith(
           expect.anything(),
           "temp dir",
-          "SCHEMA-DIFF",
-          undefined,
+          diffMethodConfig,
           { isDefaultTmpDir: undefined, quiet: true },
         );
+      });
+
+      test("does not update the reference when the module has no updateSchemaReference export", async () => {
+        expect.assertions(1);
+
+        setup();
+        mockHasChanges({ changed: true });
+
+        await generateDocFromSchema({
+          ...options,
+          diffMethod: diffMethodConfig,
+        });
+
+        expect(CoreDiff.updateSchemaReference).not.toHaveBeenCalled();
       });
 
       test.each(["NONE", "FORCE"])(
@@ -1075,14 +1212,17 @@ describe("generator", () => {
         expect.assertions(1);
 
         setup();
-        vi.mocked(CoreDiff.hasChanges).mockResolvedValueOnce(true);
+        mockHasChanges({
+          changed: true,
+          module: diffModuleStub({ updateSchemaReference: vi.fn() }),
+        });
         getEvents().on(RenderFilesEvents.AFTER_RENDER, () => {
           throw new Error("SUMMARY.md write failed");
         });
 
         await generateDocFromSchema({
           ...options,
-          diffMethod: "SCHEMA-DIFF" as DiffMethod,
+          diffMethod: diffMethodConfig,
         });
 
         expect(CoreDiff.updateSchemaReference).not.toHaveBeenCalled();
@@ -1903,52 +2043,123 @@ describe("generator", () => {
     const mockSchema = {} as GraphQLSchema;
     const schemaLocation = "schema.graphql";
     const tmpDir = "/tmp";
+    const diffConfig: DiffMethodConfig = {
+      module: "@graphql-markdown/diff",
+      method: "SCHEMA-DIFF",
+    };
 
     beforeEach(() => {
       vi.clearAllMocks();
       vi.spyOn(console, "info").mockImplementation(() => {});
+      vi.spyOn(console, "warn").mockImplementation(() => {});
     });
 
-    test("returns true when diffMethod is NONE", async () => {
+    test.each([
+      ["NONE", DiffMethod.NONE],
+      ["FORCE", DiffMethod.FORCE],
+      ["undefined", undefined],
+      ["null", null],
+    ])(
+      "returns changed: true without calling hasChanges when diffMethod is %s",
+      async (_label, diffMethod) => {
+        expect.assertions(2);
+
+        const hasChangesSpy = vi.spyOn(CoreDiff, "hasChanges");
+
+        const result = await checkSchemaDifferences(
+          mockSchema,
+          schemaLocation,
+          diffMethod,
+          tmpDir,
+        );
+
+        expect(result).toStrictEqual({ changed: true });
+        expect(hasChangesSpy).not.toHaveBeenCalled();
+      },
+    );
+
+    test("calls hasChanges when diffMethod is a diff module config", async () => {
       expect.assertions(2);
 
-      const hasChangesSpy = vi.spyOn(CoreDiff, "hasChanges");
-
-      const result = await checkSchemaDifferences(
-        mockSchema,
-        schemaLocation,
-        DiffMethod.NONE,
-        tmpDir,
-      );
-
-      expect(result).toBe(true);
-      expect(hasChangesSpy).not.toHaveBeenCalled();
-    });
-
-    test("calls hasChanges when diffMethod is not NONE", async () => {
-      expect.assertions(2);
-
+      const module = diffModuleStub();
       const hasChangesSpy = vi
         .spyOn(CoreDiff, "hasChanges")
-        .mockResolvedValueOnce(true);
+        .mockResolvedValueOnce({ changed: true, module } as SchemaChangeCheck);
 
       const result = await checkSchemaDifferences(
         mockSchema,
         schemaLocation,
-        "FORCE" as DiffMethod,
+        diffConfig,
         tmpDir,
       );
 
       expect(hasChangesSpy).toHaveBeenCalledWith(
         mockSchema,
         tmpDir,
-        "FORCE",
-        undefined,
+        diffConfig,
         {
           isDefaultTmpDir: false,
         },
       );
-      expect(result).toBe(true);
+      expect(result).toStrictEqual({
+        changed: true,
+        changes: undefined,
+        diffModule: module,
+        diffConfig,
+      });
+    });
+
+    test("resolves a legacy string diffMethod to the legacy diff module config", async () => {
+      expect.assertions(2);
+
+      const module = diffModuleStub();
+      const hasChangesSpy = vi
+        .spyOn(CoreDiff, "hasChanges")
+        .mockResolvedValueOnce({ changed: true, module } as SchemaChangeCheck);
+
+      const result = await checkSchemaDifferences(
+        mockSchema,
+        schemaLocation,
+        "SCHEMA-DIFF" as DiffMethod,
+        tmpDir,
+      );
+
+      expect(hasChangesSpy).toHaveBeenCalledWith(
+        mockSchema,
+        tmpDir,
+        { module: "@graphql-markdown/diff", method: "SCHEMA-DIFF" },
+        { isDefaultTmpDir: false },
+      );
+      expect(result.diffConfig).toStrictEqual({
+        module: "@graphql-markdown/diff",
+        method: "SCHEMA-DIFF",
+      });
+    });
+
+    test("forwards the changes reported by the diff module", async () => {
+      expect.assertions(1);
+
+      const changes = [
+        {
+          type: "FIELD_REMOVED",
+          message: "Field 'a' was removed",
+          criticality: { level: "BREAKING" },
+        },
+      ];
+      vi.spyOn(CoreDiff, "hasChanges").mockResolvedValueOnce({
+        changed: true,
+        changes,
+        module: diffModuleStub(),
+      } as SchemaChangeCheck);
+
+      const result = await checkSchemaDifferences(
+        mockSchema,
+        schemaLocation,
+        diffConfig,
+        tmpDir,
+      );
+
+      expect(result.changes).toStrictEqual(changes);
     });
 
     // The "no changes" row is the #3829 regression guard: the generator logs
@@ -1958,13 +2169,16 @@ describe("generator", () => {
       async (changed) => {
         expect.assertions(1);
 
-        vi.spyOn(CoreDiff, "hasChanges").mockResolvedValueOnce(changed);
+        vi.spyOn(CoreDiff, "hasChanges").mockResolvedValueOnce({
+          changed,
+          module: diffModuleStub(),
+        } as SchemaChangeCheck);
         const infoSpy = vi.spyOn(console, "info");
 
         await checkSchemaDifferences(
           mockSchema,
           schemaLocation,
-          "FORCE" as DiffMethod,
+          diffConfig,
           tmpDir,
         );
 
@@ -1972,44 +2186,95 @@ describe("generator", () => {
       },
     );
 
-    test("passes correct parameters to hasChanges", async () => {
+    test("does not log when changes detected", async () => {
       expect.assertions(1);
 
-      const hasChangesSpy = vi
-        .spyOn(CoreDiff, "hasChanges")
-        .mockResolvedValueOnce(true);
+      vi.spyOn(CoreDiff, "hasChanges").mockResolvedValueOnce({
+        changed: true,
+        module: diffModuleStub(),
+      } as SchemaChangeCheck);
+      const infoSpy = vi.spyOn(console, "info");
 
       await checkSchemaDifferences(
         mockSchema,
         schemaLocation,
-        "FORCE" as DiffMethod,
+        diffConfig,
+        tmpDir,
+      );
+
+      expect(infoSpy).not.toHaveBeenCalled();
+    });
+
+    test("passes correct parameters to hasChanges", async () => {
+      expect.assertions(2);
+
+      const hasChangesSpy = vi
+        .spyOn(CoreDiff, "hasChanges")
+        .mockResolvedValueOnce({
+          changed: true,
+          module: diffModuleStub(),
+        } as SchemaChangeCheck)
+        .mockResolvedValueOnce({
+          changed: true,
+          module: diffModuleStub(),
+        } as SchemaChangeCheck);
+
+      await checkSchemaDifferences(
+        mockSchema,
+        schemaLocation,
+        diffConfig,
         tmpDir,
       );
 
       expect(hasChangesSpy).toHaveBeenCalledWith(
         mockSchema,
         tmpDir,
-        "FORCE",
-        undefined,
+        diffConfig,
         {
           isDefaultTmpDir: false,
         },
       );
+
+      await checkSchemaDifferences(
+        mockSchema,
+        schemaLocation,
+        diffConfig,
+        tmpDir,
+        true,
+      );
+
+      expect(hasChangesSpy).toHaveBeenCalledWith(
+        mockSchema,
+        tmpDir,
+        diffConfig,
+        {
+          isDefaultTmpDir: true,
+        },
+      );
     });
 
-    test("returns false when hasChanges returns false", async () => {
+    test("returns changed: false when hasChanges reports no changes", async () => {
       expect.assertions(1);
 
-      vi.spyOn(CoreDiff, "hasChanges").mockResolvedValueOnce(false);
+      const module = diffModuleStub();
+      vi.spyOn(CoreDiff, "hasChanges").mockResolvedValueOnce({
+        changed: false,
+        module,
+      } as SchemaChangeCheck);
 
       const result = await checkSchemaDifferences(
         mockSchema,
         schemaLocation,
-        "FORCE" as DiffMethod,
+        diffConfig,
         tmpDir,
       );
 
-      expect(result).toBe(false);
+      expect(result).toStrictEqual({
+        changed: false,
+        changes: undefined,
+        diffModule: module,
+        diffConfig,
+      });
     });
   });
 });

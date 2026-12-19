@@ -21,6 +21,36 @@ type GlobalWithLogger = typeof globalThis & { logger?: LoggerType | null };
 const globalScope = globalThis as GlobalWithLogger;
 
 /**
+ * Matches a URL scheme prefix (`data:`, `http:`, `node:`, …). A scheme makes
+ * `import()` execute inline code or fetch a remote module instead of
+ * resolving a package or a local file, which no caller should be able to
+ * trigger through a logger module name.
+ */
+const MODULE_SPECIFIER_SCHEME = /^([a-z][a-z0-9+.-]*):/i;
+
+/**
+ * Rejects a logger module specifier that uses a URL scheme (`data:`,
+ * `http:`, `https:`, `file:`, `node:`, …) as defense in depth (L9): a scheme
+ * would make `import()` execute inline code or fetch a remote module.
+ * Scheme-only check — the logger module is a programmatic option, so
+ * absolute paths and relative paths stay allowed. Checked on the raw
+ * specifier, before `runtimeModuleSpecifier` maps relative paths to `file:`
+ * URLs.
+ *
+ * @param specifier - The raw logger module name.
+ * @throws Error when the specifier uses a URL scheme.
+ */
+const validateLoggerModuleScheme = (specifier: string): void => {
+  const scheme = MODULE_SPECIFIER_SCHEME.exec(specifier)?.[1];
+  // A single letter is a Windows drive letter, not a URL scheme.
+  if (scheme !== undefined && scheme.length > 1) {
+    throw new Error(
+      `Invalid logger module specifier "${specifier}": the "${scheme}:" URL scheme is not allowed. Use a bare package name or a path relative to the current working directory, starting with "./" or "../".`,
+    );
+  }
+};
+
+/**
  * Log levels supported by the logger.
  *
  * @remarks
@@ -122,6 +152,9 @@ export const Logger = async (
 
   let moduleExports: Record<string, unknown> | undefined;
   if (typeof moduleName === "string" && moduleName !== "") {
+    // L9: defense in depth — no caller should make import() execute inline
+    // or remote code through a URL scheme.
+    validateLoggerModuleScheme(moduleName);
     const specifier = runtimeModuleSpecifier(moduleName);
     moduleExports = await import(specifier);
   } else if (typeof moduleName === "object") {
