@@ -1618,21 +1618,31 @@ export const buildConfig = async (
       validateModuleSpecifierScheme(formatter, "formatter");
     }
   }
-  // Trust is decided per loader key: an entry is untrusted only when the
-  // GraphQL Config data file provides it and the trusted config file does not
-  // define (and therefore override) the same key.
-  const hasLoaderKey = (loaders: unknown, key: string): boolean => {
-    return (
-      typeof loaders === "object" &&
+  // Trust is decided per loader key, from the source of the effective
+  // specifier: it is trusted only when the trusted config file itself provides
+  // it (a string, or an object with its own `module`). A specifier that the
+  // merge took from the GraphQL Config data file, even under a key the trusted
+  // file also defines (e.g. an object with only `options`), is untrusted.
+  const getLoaderEntry = (loaders: unknown, key: string): unknown => {
+    return typeof loaders === "object" &&
       loaders !== null &&
       Object.hasOwn(loaders, key)
-    );
+      ? (loaders as Record<string, unknown>)[key]
+      : undefined;
+  };
+  const getLoaderSpecifier = (entry: unknown): unknown => {
+    return typeof entry === "object" && entry !== null
+      ? (entry as { module?: unknown }).module
+      : entry;
   };
   validateLoadersSpecifiers(config.loaders, (specifier, option) => {
     const key = option.slice(LOADERS_OPTION_PREFIX.length);
-    const untrusted =
-      hasLoaderKey(graphqlConfigOpts?.loaders, key) &&
-      !hasLoaderKey(configFileOpts?.loaders, key);
+    const fromDataFile =
+      getLoaderEntry(graphqlConfigOpts?.loaders, key) !== undefined;
+    const trustedSpecifier = getLoaderSpecifier(
+      getLoaderEntry(configFileOpts?.loaders, key),
+    );
+    const untrusted = fromDataFile && trustedSpecifier !== specifier;
     (untrusted ? validateModuleSpecifier : validateModuleSpecifierScheme)(
       specifier,
       option,

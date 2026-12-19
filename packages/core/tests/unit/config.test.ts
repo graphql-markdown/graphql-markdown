@@ -1126,6 +1126,35 @@ describe("config", () => {
         ).rejects.toThrow("loaders.UrlLoader");
       });
 
+      test("accepts a trusted object loader with its own module", async () => {
+        expect.assertions(1);
+
+        await expect(
+          buildConfig(
+            {
+              loaders: { GraphQLFileLoader: { module: "/abs/trusted.mjs" } },
+            } as never,
+            undefined,
+          ),
+        ).resolves.toBeDefined();
+      });
+
+      test("rejects an untrusted module merged under a trusted object without module", async () => {
+        expect.assertions(1);
+        vi.mocked(graphqlConfigModule.loadConfiguration).mockResolvedValueOnce({
+          loaders: { GraphQLFileLoader: { module: "/abs/untrusted.mjs" } },
+        } as never);
+
+        await expect(
+          buildConfig(
+            {
+              loaders: { GraphQLFileLoader: { options: { a: 1 } } },
+            } as never,
+            undefined,
+          ),
+        ).rejects.toThrow("absolute paths are not allowed");
+      });
+
       test("accepts a trusted override of a same-key untrusted entry", async () => {
         expect.assertions(1);
         mockGraphql({ GraphQLFileLoader: "/abs/untrusted.mjs" });
