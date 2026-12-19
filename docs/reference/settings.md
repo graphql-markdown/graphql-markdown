@@ -31,29 +31,29 @@ Settings such as `loaders`, `formatter` and `diffMethod.module` name modules tha
 
 ## At a glance
 
-| Option                                  | Type                | Default             | Purpose                                                         |
-| :-------------------------------------- | :------------------ | :------------------ | :-------------------------------------------------------------- |
-| [`schema`](#schema)                     | `string`            | `./schema.graphql`  | Path, URL or introspection result of the schema                 |
-| [`loaders`](#loaders)                   | `object`            | _none (required)_   | GraphQL schema loaders                                          |
-| [`rootPath`](#rootpath)                 | `string`            | `./docs`            | Root folder for the generated documentation                     |
-| [`baseURL`](#baseurl)                   | `string`            | `schema`            | Base URL and output folder name under `rootPath`                |
-| [`linkRoot`](#linkroot)                 | `string`            | `/`                 | Root path used for type cross-links                             |
-| [`docOptions`](#docoptions)             | `object`            | -                   | Index pages, front matter, category sort, header IDs            |
-| [`printTypeOptions`](#printtypeoptions) | `object`            | -                   | Hierarchy, deprecated handling, badges, parent prefix           |
-| [`groupByDirective`](#groupbydirective) | `string \| object`  | `undefined`         | Group types by a directive: `@directive(field\|=fallback)`      |
-| [`homepage`](#homepage)                 | `string` \| `false` | `generated.md`      | Landing page file, `false` to disable                           |
-| [`id`](#id)                             | `string`            | `default`           | Identifier of the configuration instance                        |
-| [`onlyDocDirective`](#onlydocdirective) | `string[]`          | `[]`                | Include only types with these directives                        |
-| [`skipDocDirective`](#skipdocdirective) | `string[]`          | `[]`                | Exclude types with these directives                             |
-| [`decorators`](#decorators)             | `object`            | `undefined`         | Render custom content for schema nodes                          |
-| [`formatter`](#formatter)               | `string`            | `undefined`         | Package name or path to a formatter module                      |
-| [`outputAdapter`](#outputadapter)       | `object`            | local filesystem    | Write pages somewhere other than the filesystem                 |
-| [`metatags`](#metatags)                 | `object[]`          | `[]`                | Page `<head>` metadata                                          |
-| [`pretty`](#pretty)                     | `boolean`           | `false`             | Format generated files with Prettier                            |
-| [`force`](#force)                       | `boolean`           | `false`             | Force regeneration of all files                                 |
-| [`diffMethod`](#diffmethod)             | `string \| object`  | `NONE`              | Change detection: diff module `{ module, method, options? }`    |
-| [`tmpDir`](#tmpdir)                     | `string`            | _User cache folder_ | Folder for the schema copy and signature                        |
-| [`telemetry`](#telemetry)               | `boolean`           | _on_                | Anonymous usage telemetry                                       |
+| Option                                  | Type                | Default             | Purpose                                                      |
+| :-------------------------------------- | :------------------ | :------------------ | :----------------------------------------------------------- |
+| [`schema`](#schema)                     | `string`            | `./schema.graphql`  | Path, URL or introspection result of the schema              |
+| [`loaders`](#loaders)                   | `object`            | _none (required)_   | GraphQL schema loaders                                       |
+| [`rootPath`](#rootpath)                 | `string`            | `./docs`            | Root folder for the generated documentation                  |
+| [`baseURL`](#baseurl)                   | `string`            | `schema`            | Base URL and output folder name under `rootPath`             |
+| [`linkRoot`](#linkroot)                 | `string`            | `/`                 | Root path used for type cross-links                          |
+| [`docOptions`](#docoptions)             | `object`            | -                   | Index pages, front matter, category sort, header IDs         |
+| [`printTypeOptions`](#printtypeoptions) | `object`            | -                   | Hierarchy, deprecated handling, badges, parent prefix        |
+| [`groupByDirective`](#groupbydirective) | `string \| object`  | `undefined`         | Group types by a directive: `@directive(field\|=fallback)`   |
+| [`homepage`](#homepage)                 | `string` \| `false` | `generated.md`      | Landing page file, `false` to disable                        |
+| [`id`](#id)                             | `string`            | `default`           | Identifier of the configuration instance                     |
+| [`onlyDocDirective`](#onlydocdirective) | `string[]`          | `[]`                | Include only types with these directives                     |
+| [`skipDocDirective`](#skipdocdirective) | `string[]`          | `[]`                | Exclude types with these directives                          |
+| [`decorators`](#decorators)             | `object`            | `undefined`         | Render custom content for schema nodes                       |
+| [`formatter`](#formatter)               | `string`            | `undefined`         | Package name or path to a formatter module                   |
+| [`outputAdapter`](#outputadapter)       | `object`            | local filesystem    | Write pages somewhere other than the filesystem              |
+| [`metatags`](#metatags)                 | `object[]`          | `[]`                | Page `<head>` metadata                                       |
+| [`pretty`](#pretty)                     | `boolean`           | `false`             | Format generated files with Prettier                         |
+| [`force`](#force)                       | `boolean`           | `false`             | Force regeneration of all files                              |
+| [`diffMethod`](#diffmethod)             | `string \| object`  | `NONE`              | Change detection: diff module `{ module, method, options? }` |
+| [`tmpDir`](#tmpdir)                     | `string`            | _User cache folder_ | Folder for the schema copy and signature                     |
+| [`telemetry`](#telemetry)               | `boolean`           | _on_                | Anonymous usage telemetry                                    |
 
 ## CLI flags
 
