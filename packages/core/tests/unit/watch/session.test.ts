@@ -270,6 +270,62 @@ describe("startWatchSession", () => {
     await session.close();
   });
 
+  describe("credentials in log messages", () => {
+    const leaky = new Error(
+      "Failed to find any GraphQL type definitions in: http://user:pass@127.0.0.1:9/graphql?token=SECRET123#token=SECRET456; - connect ECONNREFUSED",
+    );
+    const expectMasked = (): void => {
+      const text = mocks.log.mock.calls
+        .map(([message]: [string]) => {
+          return message;
+        })
+        .join("\n");
+      expect(text).toContain("connect ECONNREFUSED");
+      for (const secret of ["user:pass", "SECRET123", "SECRET456"]) {
+        expect(text).not.toContain(secret);
+      }
+    };
+
+    test("masks the pointer in a failed run", async () => {
+      const session = await start();
+      mocks.buildConfig.mockRejectedValueOnce(leaky);
+      await touch();
+
+      expectMasked();
+      await session.close();
+    });
+
+    test("masks the pointer in the degraded start warning", async () => {
+      mocks.buildConfig.mockImplementation(async () => {
+        return {
+          ...baseConfig(),
+          schemaLocation: ["/p/schema.graphql", "http://127.0.0.1:9/graphql"],
+        };
+      });
+      mocks.loadSchema
+        .mockRejectedValueOnce(leaky)
+        .mockResolvedValueOnce(schema("local"));
+      const session = await start();
+
+      expectMasked();
+      await session.close();
+    });
+
+    test("masks the pointer when the poller reports the remote down", async () => {
+      mocks.buildConfig.mockImplementation(async () => {
+        return {
+          ...baseConfig(),
+          schemaLocation: "http://127.0.0.1:9/graphql",
+        };
+      });
+      const session = await start();
+      mocks.pollers[0].options.onStateChange("down", leaky, { gitHost: false });
+
+      expectMasked();
+      await session.close();
+    });
+  });
+
   test("keeps the output when a rerun throws, then recovers", async () => {
     const onAfterRun = vi.fn();
     const session = await start({ onAfterRun });

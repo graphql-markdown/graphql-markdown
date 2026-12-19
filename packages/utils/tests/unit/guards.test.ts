@@ -1,6 +1,5 @@
 /**
  * Unit tests for type guard utilities.
- * @module
  */
 
 import {
@@ -35,13 +34,6 @@ describe("Type Guard Utilities", () => {
       expect(isTypeObject("string")).toBe(false);
       expect(isTypeObject(true)).toBe(false);
     });
-
-    it("should narrow type correctly", () => {
-      const value: unknown = { name: "test" };
-      if (isTypeObject(value)) {
-        expect(Object.keys(value)).toBeDefined();
-      }
-    });
   });
 
   describe("hasProperty", () => {
@@ -68,14 +60,6 @@ describe("Type Guard Utilities", () => {
       expect(hasProperty(obj, "empty")).toBe(true);
       expect(hasProperty(obj, "zero")).toBe(true);
       expect(hasProperty(obj, "false")).toBe(true);
-    });
-
-    it("should narrow type correctly", () => {
-      const obj: unknown = { name: "test" };
-      if (hasProperty(obj, "name")) {
-        // Type is narrowed to Record<"name", unknown>, but the actual value is a string
-        expect(obj.name).toBe("test");
-      }
     });
   });
 
@@ -134,13 +118,6 @@ describe("Type Guard Utilities", () => {
       expect(hasArrayProperty(undefined, "prop")).toBe(false);
       expect(hasArrayProperty("string", "prop")).toBe(false);
     });
-
-    it("should narrow type to array", () => {
-      const obj: unknown = { items: [1, 2, 3] };
-      if (hasArrayProperty(obj, "items")) {
-        expect(Array.isArray(obj.items)).toBe(true);
-      }
-    });
   });
 
   describe("hasNonEmptyArrayProperty", () => {
@@ -169,13 +146,6 @@ describe("Type Guard Utilities", () => {
     it("should return false for non-objects", () => {
       expect(hasNonEmptyArrayProperty(null, "prop")).toBe(false);
       expect(hasNonEmptyArrayProperty(undefined, "prop")).toBe(false);
-    });
-
-    it("should narrow type to non-empty array", () => {
-      const obj: unknown = { items: [1, 2, 3] };
-      if (hasNonEmptyArrayProperty(obj, "items")) {
-        expect(obj.items.length).toBeGreaterThan(0);
-      }
     });
   });
 
@@ -208,13 +178,6 @@ describe("Type Guard Utilities", () => {
       expect(hasStringProperty(null, "prop")).toBe(false);
       expect(hasStringProperty(undefined, "prop")).toBe(false);
       expect(hasStringProperty(42, "prop")).toBe(false);
-    });
-
-    it("should narrow type to string", () => {
-      const obj: unknown = { name: "test" };
-      if (hasStringProperty(obj, "name")) {
-        expect(typeof obj.name).toBe("string");
-      }
     });
   });
 
@@ -249,17 +212,6 @@ describe("Type Guard Utilities", () => {
       expect(hasFunctionProperty(null, "prop")).toBe(false);
       expect(hasFunctionProperty(undefined, "prop")).toBe(false);
     });
-
-    it("should narrow type to function", () => {
-      const obj: unknown = {
-        callback: () => {
-          return "result";
-        },
-      };
-      if (hasFunctionProperty(obj, "callback")) {
-        expect(typeof obj.callback).toBe("function");
-      }
-    });
   });
 
   describe("isNonEmptyArray", () => {
@@ -286,21 +238,8 @@ describe("Type Guard Utilities", () => {
       expect(isNonEmptyArray({})).toBe(false);
     });
 
-    it("should narrow type to array with elements", () => {
-      const value: unknown = [1, 2, 3];
-      if (isNonEmptyArray(value)) {
-        expect(Array.isArray(value)).toBe(true);
-        expect(value.length).toBeGreaterThan(0);
-      }
-    });
-
     it("should handle arrays with mixed types", () => {
-      const value: unknown = [1, "string", true, null, {}];
-      if (isNonEmptyArray(value)) {
-        expect(value.length).toBe(5);
-        expect(value[0]).toBe(1);
-        expect(value[1]).toBe("string");
-      }
+      expect(isNonEmptyArray([1, "string", true, null, {}])).toBe(true);
     });
 
     it("should handle large arrays", () => {

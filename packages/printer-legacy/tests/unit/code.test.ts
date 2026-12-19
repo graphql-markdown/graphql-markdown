@@ -61,25 +61,11 @@ describe("code", () => {
       `);
     });
 
-    test("returns an empty string if args list empty", () => {
+    test.each([
+      ["args list empty", { name: "OperationName", args: [] }],
+      ["no args", { name: "OperationName" }],
+    ])("returns an empty string if %s", (_label, type) => {
       expect.hasAssertions();
-
-      const type = {
-        name: "OperationName",
-        args: [],
-      };
-
-      const code = printCodeArguments(type);
-
-      expect(code).toBe("");
-    });
-
-    test("returns an empty string if no args", () => {
-      expect.hasAssertions();
-
-      const type = {
-        name: "OperationName",
-      };
 
       const code = printCodeArguments(type);
 

@@ -450,6 +450,7 @@ describe("create-graphql-markdown-docs CLI", () => {
       const result = exec("--help");
       expect(result.status).toBe(0);
       expect(result.stdout).toContain("Usage");
+      expect(result.stdout).toContain("Examples:");
     });
 
     it("--version prints the package version", () => {
@@ -480,6 +481,35 @@ describe("create-graphql-markdown-docs CLI", () => {
       expect(`${result.stdout}${result.stderr}`).toContain(
         "Unexpected arguments: stray",
       );
+    });
+
+    it("--dir with an extra positional prints no welcome banner", () => {
+      const result = exec(
+        "--dir",
+        join(testDir, "banner"),
+        "stray",
+        "--yes",
+        "--no-install",
+        "--no-git",
+      );
+      expect(result.stdout).not.toContain("Welcome to GraphQL Markdown Docs");
+      expect(existsSync(join(testDir, "banner"))).toBe(false);
+    });
+
+    it("--install with --no-install exits 1 without scaffolding", () => {
+      const result = exec(
+        "--install",
+        "--no-install",
+        "--yes",
+        "--dir",
+        join(testDir, "install-conflict"),
+        "--no-git",
+      );
+      expect(result.status).toBe(1);
+      expect(`${result.stdout}${result.stderr}`).toContain(
+        "--install and --no-install cannot be used together.",
+      );
+      expect(existsSync(join(testDir, "install-conflict"))).toBe(false);
     });
 
     it("scaffolds into a positional directory", () => {

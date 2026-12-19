@@ -492,14 +492,26 @@ export interface ConfigPrintTypeOptions {
 }
 
 /**
+ * Output formats of the printed configuration.
+ */
+export type ConfigFormat = "inspect" | "json" | "mjs" | "yaml";
+
+/**
  * Command line interface options.
  * Maps CLI flags to their values.
  */
 export interface CliOptions {
   /** Base URL for documentation */
   base?: string;
-  /** Whether to output configuration */
+  /**
+   * Whether to output configuration
+   * @deprecated Use `printConfig`.
+   */
   config?: boolean;
+  /** Output format of the printed configuration (`inspect`, `json`, `yaml` or `mjs`) */
+  format?: ConfigFormat;
+  /** Whether to print the resolved configuration instead of generating the documentation */
+  printConfig?: boolean;
   /** How to handle deprecated items */
   deprecated?: TypeDeprecatedOption;
   /** Schema diff method to use */
@@ -612,6 +624,11 @@ export interface DiffOptions {
    * The diff module only checks the safety of the default folder.
    */
   isDefaultTmpDir?: boolean;
+  /**
+   * `true` to skip the warning about an unusable reference folder, because the check
+   * that ran earlier in the same run already logged it.
+   */
+  quiet?: boolean;
 }
 
 /**

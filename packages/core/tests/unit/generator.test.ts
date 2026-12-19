@@ -235,7 +235,7 @@ describe("generator", () => {
       return new GraphQLDirective({ name, locations: [] });
     };
 
-    test.each([[undefined], ["custom-mdx"]])(
+    test.each([[undefined], ["custom-mdx-parser"]])(
       "passes options to Printer and Renderer with formatter set to %s",
       async (formatter) => {
         expect.assertions(2);
@@ -246,8 +246,8 @@ describe("generator", () => {
           locations: [],
         });
 
-        // No MDX module is registered for the `custom-mdx` package name, so
-        // `loadMDXModule()` resolves to undefined. `checkSchemaDifferences()`
+        // The `custom-mdx-parser` virtual module exports nothing usable, so
+        // no formatter is derived from it. `checkSchemaDifferences()`
         // returns true because `diffMethod` is NONE, and
         // `resolveSkipAndOnlyDirectives()` runs for real against `mockSchema`,
         // resolving `skipDocDirective` to `mockDirective`.
@@ -303,7 +303,7 @@ describe("generator", () => {
             deprecated: options.printTypeOptions!.deprecated,
             hierarchy: options.printTypeOptions!.hierarchy,
           },
-          mdxExtension: ".md",
+          mdxExtension: formatter === undefined ? ".md" : ".mdx",
           // outputAdapter: unset, so the renderer falls back to the filesystem
           outputAdapter: undefined,
         });
@@ -686,6 +686,32 @@ describe("generator", () => {
 
       // Restore original function
       process.hrtime.bigint = originalHrtime;
+    });
+
+    test("separates several schema locations with a comma and a space", async () => {
+      expect.assertions(1);
+
+      const mockSchema = { getDirective } as unknown as GraphQLSchema;
+      mockSchemaLoad(mockSchema);
+      vi.spyOn(GraphQL, "getSchemaMap").mockReturnValueOnce({
+        objects: {},
+      } as SchemaMap);
+      vi.spyOn(CorePrinter, "getPrinter").mockResolvedValueOnce(
+        {} as unknown as typeof IPrinter,
+      );
+      mockRenderer.renderRootTypes.mockResolvedValueOnce([PAGE]);
+      vi.spyOn(CoreRenderer, "getRenderer").mockResolvedValueOnce(mockRenderer);
+
+      const loggerSpy = vi.spyOn(globalThis.console, "info");
+
+      await generateDocFromSchema({
+        ...options,
+        schemaLocation: ["./a.graphql", "./b.graphql"],
+      });
+
+      expect(loggerSpy).toHaveBeenCalledWith(
+        expect.stringContaining('schema "./a.graphql, ./b.graphql".'),
+      );
     });
 
     test("passes configuration to printer and renderer", async () => {
@@ -1072,7 +1098,7 @@ describe("generator", () => {
           expect.anything(),
           "temp dir",
           diffMethodConfig,
-          { isDefaultTmpDir: undefined },
+          { isDefaultTmpDir: undefined, quiet: true },
         );
       });
 
@@ -1125,6 +1151,19 @@ describe("generator", () => {
 
         expect(CoreDiff.updateSchemaReference).not.toHaveBeenCalled();
       });
+    });
+
+    test("rejects when the formatter cannot be imported", async () => {
+      expect.assertions(1);
+
+      mockSchemaLoad({ getDirective } as unknown as GraphQLSchema);
+
+      await expect(
+        generateDocFromSchema({
+          ...options,
+          formatter: "non-existent-formatter-xyz",
+        }),
+      ).rejects.toThrow('Cannot load formatter "non-existent-formatter-xyz"');
     });
 
     test("calls loadMDXModule with formatter option", async () => {
@@ -1530,35 +1569,31 @@ describe("generator", () => {
     });
 
     test("returns undefined when mdxParser is null", async () => {
-      expect.assertions(1);
+      expect.assertions(2);
 
       const result = await loadMDXModule(null);
 
       expect(result).toBeUndefined();
+      expect(console.warn).not.toHaveBeenCalled();
     });
 
     test("returns undefined when mdxParser is undefined", async () => {
-      expect.assertions(1);
+      expect.assertions(2);
 
       const result = await loadMDXModule(undefined);
 
       expect(result).toBeUndefined();
+      expect(console.warn).not.toHaveBeenCalled();
     });
 
-    test("logs warning and returns undefined on import error", async () => {
-      expect.assertions(2);
+    test("throws on import error", async () => {
+      expect.assertions(1);
 
-      const warnSpy = vi.spyOn(console, "warn");
       const invalidModule = "non-existent-module-xyz" as PackageName;
 
-      const result = await loadMDXModule(invalidModule);
-
-      expect(warnSpy).toHaveBeenCalledWith(
-        expect.stringContaining(
-          `An error occurred while loading formatter "${invalidModule}"`,
-        ),
+      await expect(loadMDXModule(invalidModule)).rejects.toThrow(
+        `Cannot load formatter "${invalidModule}"`,
       );
-      expect(result).toBeUndefined();
     });
 
     test("loads a relative formatter path from the current working directory", async () => {
@@ -2051,24 +2086,29 @@ describe("generator", () => {
       expect(result.changes).toStrictEqual(changes);
     });
 
-    test("does not log when no changes detected (the generator logs it)", async () => {
-      expect.assertions(1);
+    // The "no changes" row is the #3829 regression guard: the generator logs
+    // it, checkSchemaDifferences must not log a second time.
+    test.each([true, false])(
+      "does not log (the generator logs it) when hasChanges is %s",
+      async (changed) => {
+        expect.assertions(1);
 
-      vi.spyOn(CoreDiff, "hasChanges").mockResolvedValueOnce({
-        changed: false,
-        module: diffModuleStub(),
-      } as SchemaChangeCheck);
-      const infoSpy = vi.spyOn(console, "info");
+        vi.spyOn(CoreDiff, "hasChanges").mockResolvedValueOnce({
+          changed,
+          module: diffModuleStub(),
+        } as SchemaChangeCheck);
+        const infoSpy = vi.spyOn(console, "info");
 
-      await checkSchemaDifferences(
-        mockSchema,
-        schemaLocation,
-        diffConfig,
-        tmpDir,
-      );
+        await checkSchemaDifferences(
+          mockSchema,
+          schemaLocation,
+          diffConfig,
+          tmpDir,
+        );
 
-      expect(infoSpy).not.toHaveBeenCalled();
-    });
+        expect(infoSpy).not.toHaveBeenCalled();
+      },
+    );
 
     test("does not log when changes detected", async () => {
       expect.assertions(1);

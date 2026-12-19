@@ -16,6 +16,14 @@ describe("parseWatchInterval", () => {
   });
 });
 
+describe("parseWatchInterval errors", () => {
+  test("throws a commander InvalidArgumentError", () => {
+    expect(() => {
+      return parseWatchInterval("bad");
+    }).toThrow(expect.objectContaining({ code: "commander.invalidArgument" }));
+  });
+});
+
 describe("assertWatchFlags", () => {
   test("accepts no watch flag at all", () => {
     expect(() => {
@@ -47,6 +55,12 @@ describe("assertWatchFlags", () => {
     expect(() => {
       assertWatchFlags({ watch: true, config: true });
     }).toThrow("--watch cannot be used with --config.");
+  });
+
+  test("rejects --watch with --print-config", () => {
+    expect(() => {
+      assertWatchFlags({ watch: true, printConfig: true });
+    }).toThrow("--watch cannot be used with --print-config.");
   });
 
   test("rejects an interval below the minimum", () => {

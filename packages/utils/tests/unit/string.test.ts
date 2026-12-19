@@ -200,6 +200,53 @@ describe("string", () => {
       expect(escapeMDX(value)).toBe(value);
     });
 
+    test.each([
+      "[x](/search?q=1&page=2)",
+      "[x](/search?q=1&amp;page=2)",
+      "[x](/a?u=http://b.c&v=1)",
+    ])("keeps scheme-less link with query %j", (value) => {
+      expect(escapeMDX(value)).toBe(value);
+    });
+
+    test.each([
+      "[x](javascript&#58;alert(1))",
+      "[x](javascript&colon;alert(1))",
+      "[x](javascript&#x3a;alert(1))",
+      "[x](&#106;avascript:alert(1))",
+      "[x](java&Tab;script:alert(1))",
+      "[x](java&NewLine;script:alert(1))",
+      "[x](java\\script:alert(1))",
+      "[x](java\nscript:alert(1))",
+      "[x](java\r\nscript:alert(1))",
+      "[x](java\tscript:alert(1))",
+      "![x](data\n:text/html,x)",
+    ])("keeps unsafe obfuscated link as text %j", (value) => {
+      expect(escapeMDX(value)).toContain("[x\\](");
+    });
+
+    // Code is not told apart from text: MDX closes some fences earlier than
+    // CommonMark (indented closer, list item), so a link that only looks like
+    // code to a simpler parser must still be neutralized.
+    test.each([
+      "x\n```\n    ```\n[a](javascript:x)\n```",
+      "- x\n  ```\n[a](javascript:x)\n```",
+      "```\n[a](javascript:x)",
+      "`x\n[a](javascript:x)",
+    ])("neutralizes an unsafe link that looks like code %j", (value) => {
+      expect(escapeMDX(value)).toContain(String.raw`[a\](javascript:x)`);
+    });
+
+    test.each([
+      '[a](https://x\n"title")',
+      "[a](./b.md)\nnext line",
+      '[a](/b "title")',
+      '[a](./x\n"title")',
+      "[a](/x\n)",
+      '[a](/x\t"title")',
+    ])("keeps a safe link around a line break %j", (value) => {
+      expect(escapeMDX(value)).not.toContain(String.raw`[a\](`);
+    });
+
     test("keeps a safe definition in a blockquote", () => {
       expect(escapeMDX("> [a]: https://x")).toBe("&#x003E; [a]: https://x");
     });
@@ -226,6 +273,70 @@ describe("string", () => {
       expect(escapeMDX(">`{MDX}` `<special>` characters `_test_`")).toBe(
         "&#x003E;`{MDX}` `<special>` characters `_test_`",
       );
+    });
+
+    test("neutralises the MDC block component PoC", () => {
+      expect.hasAssertions();
+
+      const result = escapeMDX(
+        "Desc\n\n::iframe\n---\nsrc: https://evil.test/login\n---\n::",
+      );
+
+      expect(result).toBe(
+        "Desc\n\n&#x003A;:iframe\n---\nsrc: https://evil.test/login\n---\n::",
+      );
+      expect(result).toContain("&#x003A;");
+      expect(
+        result.split("\n").filter((l) => {
+          return /^\s*:+[A-Za-z]/.test(l);
+        }),
+      ).toHaveLength(0);
+    });
+
+    test.each([
+      [
+        "meta redirect",
+        "::meta\n---\nhttp-equiv: refresh\n---\n::",
+        "&#x003A;:meta\n---\nhttp-equiv: refresh\n---\n::",
+      ],
+      ["nested block", ":::nested", "&#x003A;::nested"],
+      ["indented block", "  ::iframe", "  &#x003A;:iframe"],
+      ["list item block", "- ::iframe", "- &#x003A;:iframe"],
+      ["line-only sugar", ":badge", "&#x003A;badge"],
+      ["inline after space", "text :badge[x]", "text &#x003A;badge[x]"],
+      ["inline after parenthesis", "(:icon)", "(&#x003A;icon)"],
+      ["inline after bracket", "[:icon]", "[&#x003A;icon]"],
+      ["inline after underscore", "_:icon", "&#x005F;&#x003A;icon"],
+      ["inline after asterisk", "*:icon", "&#x002A;&#x003A;icon"],
+      ["GFM table cell", "| a |:badge| b |", "| a |&#x003A;badge| b |"],
+    ])("escapes MDC component colon: %s", (_name, input, expected) => {
+      expect.hasAssertions();
+
+      expect(escapeMDX(input)).toBe(expected);
+    });
+
+    test.each([
+      "https://example.com",
+      "Note: value",
+      "10:30",
+      "a:b",
+      "std::string",
+      "a : 1",
+      ": 1",
+      ":1",
+    ])("does not escape non-component colon: %s", (input) => {
+      expect.hasAssertions();
+
+      expect(escapeMDX(input)).toBe(input);
+    });
+
+    test.each([
+      ["inline code span", "`::iframe`"],
+      ["trusted fenced code block", "x\n```\n::iframe\n```"],
+    ])("keeps MDC syntax unchanged in %s", (_name, input) => {
+      expect.hasAssertions();
+
+      expect(escapeMDX(input)).toBe(input);
     });
 
     test.each([
@@ -369,6 +480,54 @@ describe("string", () => {
       },
     );
 
+    test("escapes a fence opened with 3 backticks and closed with 4", () => {
+      expect.hasAssertions();
+
+      const result = escapeMDX(
+        "Fence trick:\n```\n<img src=x onerror=alert(document.domain)>\n````",
+      );
+
+      expect(result).toBe(
+        "Fence trick:\n```\n&#x003C;img src=x onerror=alert(document.domain)&#x003E;\n````",
+      );
+      expect(result).not.toContain("<");
+    });
+
+    test.each([
+      ["closer indented by 1 space", "x\n```\n<b>\n ```"],
+      ["closer indented by 3 spaces", "x\n```\n<b>\n   ```"],
+      ["closer with trailing tab", "x\n```\n<b>\n```\t"],
+      ["info string with braces", "x\n```js {x}\n<b>\n```"],
+      ["info string with angle brackets", "x\n```js<x>\n<b>\n```"],
+      ["info string with inner space", "x\n```a b\n<b>\n```"],
+      ["tab after fence", "x\n```\tjs\n<b>\n```"],
+      ["longer closer-like line before exact closer", "x\n```\n<b>\n````\n```"],
+      [
+        "indented closer-like line before exact closer",
+        "x\n```\n<b>\n  ```\n```",
+      ],
+    ])("escapes an untrusted fence (%s)", (_, value) => {
+      expect.hasAssertions();
+
+      const result = escapeMDX(value);
+
+      expect(result).toContain("&#x003C;b&#x003E;");
+      expect(result).not.toContain("<");
+    });
+
+    test.each([
+      ["js info string", "x\n```js\n<b>\n```"],
+      ["c++ info string", "x\n```c++\n<b>\n```"],
+      ["spaces around info string", "x\n``` python \n<b>\n```"],
+      ["c# info string", "x\n```c#\n<b>\n```"],
+      ["closer with trailing spaces", "x\n```\n<b>\n```  "],
+      ["4-backtick fence", "x\n````\n<b>\n````"],
+    ])("keeps a trusted fence content raw (%s)", (_, value) => {
+      expect.hasAssertions();
+
+      expect(escapeMDX(value)).toBe(value);
+    });
+
     test.each([
       [5, "5"],
       [{ five: 5 }, "[object Object]"],
@@ -414,10 +573,10 @@ describe("string", () => {
   });
 
   describe("kebabCase()", () => {
-    test("returns a kebabCase version", () => {
+    test("slugify is an alias of kebabCase", () => {
       expect.hasAssertions();
 
-      expect(kebabCase("the quick Brown Fox")).toBe("the-quick-brown-fox");
+      expect(slugify).toBe(kebabCase);
     });
   });
 

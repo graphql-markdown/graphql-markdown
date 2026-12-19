@@ -239,6 +239,21 @@ describe("sanitizeConfig masking table", () => {
     });
   });
 
+  test("cli rules keep printConfig as a plain scalar and mask format strings", () => {
+    expect(
+      sanitizeConfig({ printConfig: true, format: "json" }, CLI_RULES),
+    ).toEqual({
+      value: { printConfig: true, format: "<string>" },
+      unknownKeys: 0,
+    });
+  });
+
+  test("cli rules keep the deprecated config key as a plain scalar", () => {
+    expect(sanitizeConfig({ config: true }, CLI_RULES).value).toEqual({
+      config: true,
+    });
+  });
+
   test("allowlist exposes enums and mask tokens as plain data", () => {
     expect(JSON.parse(JSON.stringify(ALLOWLIST))).toMatchObject({
       maskTokens: [...MASK_TOKENS],

@@ -1,23 +1,23 @@
 // @ts-check
 
-// Installs every non-Docusaurus package tgz (cli included) into the current
-// project, mirroring the old Earthfile `INSTALL_GQLMD` UDC. cli must be
-// installed alongside the packages that depend on it (e.g. nuxt-theme) so
-// their `^x.y.z` ranges resolve to the local tarballs, not the registry.
-// Replaces install-gqlmd.sh:
-// consumes the workspace build order directly instead of word-splitting
-// `node build-packages.mts` stdout in the shell.
+// Installs the local tgz of the named packages' transitive
+// `@graphql-markdown/*` dependencies into the current project, so their
+// `^x.y.z` ranges resolve to local builds instead of the registry. Unrelated
+// workspace packages (e.g. nuxt-theme) are not installed. The named packages
+// themselves are skipped: callers install them afterwards, once the graphql
+// version is pinned. Consumes the workspace build order directly.
 //
 // Must be run from within the target project directory (the caller cd's into it).
 //
-// Usage: node install-gqlmd.mjs <package-tgz-dir>
+// Usage: node install-gqlmd.mjs <package-tgz-dir> <package>...
+//   <package> is a short name, e.g. `cli docusaurus`.
 
 import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
 
-const pkgDirArg = process.argv[2];
-if (!pkgDirArg) {
-  console.error("usage: install-gqlmd.mjs <package-tgz-dir>");
+const [pkgDirArg, ...packages] = process.argv.slice(2);
+if (!pkgDirArg || packages.length === 0) {
+  console.error("usage: install-gqlmd.mjs <package-tgz-dir> <package>...");
   process.exit(1);
 }
 
@@ -30,13 +30,17 @@ const pkgDir = resolve(projectDir, pkgDirArg);
 const { getBuildSequence } =
   await import("../../packages/tooling-config/scripts/build-packages.mts");
 
-const tarballs = getBuildSequence()
+const tarballs = getBuildSequence(packages)
   .filter((pkg) => {
-    return pkg !== "docusaurus";
+    return !packages.includes(pkg);
   })
   .map((pkg) => {
     return resolve(pkgDir, `graphql-markdown-${pkg}.tgz`);
   });
+
+if (tarballs.length === 0) {
+  process.exit(0);
+}
 
 const result = spawnSync("npm", ["install", "--save", ...tarballs], {
   cwd: projectDir,

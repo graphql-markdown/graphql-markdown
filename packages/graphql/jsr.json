@@ -1,13 +1,13 @@
 {
   "name": "@graphql-markdown/graphql",
-  "version": "1.4.2",
+  "version": "1.4.3",
   "license": "MIT",
   "exports": {
     ".": "./src/index.ts"
   },
   "imports": {
-    "@graphql-markdown/types": "jsr:@graphql-markdown/types@^1.19.1",
-    "@graphql-markdown/utils": "jsr:@graphql-markdown/utils@^1.14.6",
+    "@graphql-markdown/types": "jsr:@graphql-markdown/types@^1.20.0",
+    "@graphql-markdown/utils": "jsr:@graphql-markdown/utils@^1.15.0",
     "@graphql-tools/load": "npm:@graphql-tools/load@^9.0.6",
     "graphql": "npm:graphql@^17.0.0",
     "graphql/": "npm:/graphql@^17.0.0/"

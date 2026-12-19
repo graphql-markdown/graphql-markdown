@@ -79,7 +79,8 @@ export function applySourceSettings(ctx) {
       },
     };
   }
-  if (envVars.length > 0) ctx.envVars = envVars;
+  const all = [...(ctx.source?.urlEnvVars ?? []), ...envVars];
+  if (all.length > 0) ctx.envVars = all;
 }
 
 /** Warns before running a config that is code; asks first unless --yes. */

@@ -102,9 +102,9 @@ const NS_PER_MS = 1e6;
  *
  * @param formatter - The formatter package name or path to import. Can be null or undefined.
  *   A relative path is resolved from the current working directory.
- * @returns A promise that resolves to the imported module, or undefined if:
- *   - The formatter parameter is null or undefined
- *   - An error occurs during import (logs a warning and returns undefined)
+ * @returns A promise that resolves to the imported module, or undefined if the
+ *   formatter parameter is null or undefined.
+ * @throws Error if the configured formatter module cannot be imported.
  *
  * @throws Error when the formatter specifier uses a URL scheme: no caller
  *   should make `import()` execute inline or remote code. Absolute paths
@@ -129,11 +129,9 @@ export const loadMDXModule = async (
   const specifier = runtimeModuleSpecifier(formatter);
   return import(specifier).catch((error: unknown) => {
     const errorMessage = error instanceof Error ? error.message : String(error);
-    log(
-      `An error occurred while loading formatter "${formatter}": ${errorMessage}`,
-      LogLevel.warn,
-    );
-    return undefined;
+    throw new Error(`Cannot load formatter "${formatter}": ${errorMessage}`, {
+      cause: error,
+    });
   });
 };
 
@@ -754,6 +752,8 @@ const runGeneration = async (
   ) {
     await updateSchemaReference(schema, tmpDir, differences.diffConfig, {
       isDefaultTmpDir,
+      // the check above already warned about an unusable folder
+      quiet: true,
     });
   }
 
@@ -775,7 +775,7 @@ const runGeneration = async (
     );
   }
   log(
-    `${outcome.pages} pages generated in ${duration}s from schema "${toString(schemaLocation)}".`,
+    `${outcome.pages} pages generated in ${duration}s from schema "${formatSchemaLocation(schemaLocation as SchemaLocation)}".`,
   );
 };
 

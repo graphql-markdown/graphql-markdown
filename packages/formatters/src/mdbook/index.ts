@@ -15,13 +15,13 @@ import type {
   AdmonitionType,
   Badge,
   CollapsibleOption,
-  Formatter,
   FrontMatterOptions,
   Maybe,
   OutputAdapter,
   MDXString,
   MetaInfo,
   RenderFilesHook,
+  RenderTypeEntitiesHook,
   TransformRenderedPageHook,
   TypeLink,
 } from "@graphql-markdown/types";
@@ -40,7 +40,12 @@ import {
   formatMDXPermalink,
   formatMDXSpecifiedByLink,
 } from "../defaults.ts";
-import { createInternalLinksRewriter, writeOutput } from "../output.ts";
+import {
+  createDeprecatedRenderHook,
+  createInternalLinksRewriter,
+  writeOutput,
+} from "../output.ts";
+import type { RewritingFormatter } from "../output.ts";
 
 /**
  * Formats a badge as Markdown bold text — mdBook has no badge component.
@@ -161,12 +166,18 @@ export const transformRenderedPage: TransformRenderedPageHook = (
   );
 };
 
+/** @deprecated Use {@link transformRenderedPage}. Will be removed in a future version. */
+export const afterRenderTypeEntitiesHook: RenderTypeEntitiesHook =
+  createDeprecatedRenderHook("mdbook", transformRenderedPage);
+
 /**
  * Creates an mdBook formatter.
  * @param _meta - Unused metadata parameter
- * @returns A complete {@link Formatter} implementation for mdBook output
+ * @returns A complete {@link RewritingFormatter} implementation for mdBook output
  */
-export const createMDXFormatter = (_meta?: Maybe<MetaInfo>): Formatter => {
+export const createMDXFormatter = (
+  _meta?: Maybe<MetaInfo>,
+): RewritingFormatter => {
   return {
     formatMDXBadge,
     formatMDXAdmonition,
@@ -177,6 +188,7 @@ export const createMDXFormatter = (_meta?: Maybe<MetaInfo>): Formatter => {
     formatMDXNameEntity,
     formatMDXPermalink,
     formatMDXSpecifiedByLink,
+    transformRenderedPage,
     formatMDXTitle,
   };
 };

@@ -27,8 +27,6 @@ Defined in: [packages/graphql/src/introspection.ts:51](https://github.com/graphq
 new IntrospectionError(message?): IntrospectionError;
 ```
 
-Defined in: node\_modules/.bun/typescript@6.0.3/node\_modules/typescript/lib/lib.es5.d.ts:1080
-
 ###### Parameters
 
 ###### message?
@@ -48,8 +46,6 @@ Defined in: node\_modules/.bun/typescript@6.0.3/node\_modules/typescript/lib/lib
 ```ts
 new IntrospectionError(message?, options?): IntrospectionError;
 ```
-
-Defined in: node\_modules/.bun/typescript@6.0.3/node\_modules/typescript/lib/lib.es5.d.ts:1080
 
 ###### Parameters
 

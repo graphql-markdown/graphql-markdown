@@ -1,24 +1,13 @@
 // packages/utils/tests/unit/url.test.ts
+import { posix } from "node:path";
 import { join, resolve, toRelativeGeneratedDocLink } from "../../src/url";
 
 describe("url", () => {
-  describe("join()", () => {
-    test("correctly joins URL path segments", () => {
-      expect.assertions(3);
+  test("re-exports join and resolve from node:path/posix", () => {
+    expect.assertions(2);
 
-      expect(join("foo", "bar")).toBe("foo/bar");
-      expect(join("/foo", "bar")).toBe("/foo/bar");
-      expect(join("foo", "/bar")).toBe("foo/bar");
-    });
-  });
-
-  describe("resolve()", () => {
-    test("correctly resolves URL paths", () => {
-      expect.assertions(2);
-
-      expect(resolve("/foo/bar", "../baz")).toBe("/foo/baz");
-      expect(resolve("foo", "bar")).toBe(process.cwd() + "/foo/bar");
-    });
+    expect(join).toBe(posix.join);
+    expect(resolve).toBe(posix.resolve);
   });
 
   describe("toRelativeGeneratedDocLink()", () => {

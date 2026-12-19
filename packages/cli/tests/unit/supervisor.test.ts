@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import {
+  FAILURE_EXIT_CODE,
   RESTART_EXIT_CODE,
   superviseWatch,
   WATCH_RESTART_ENV,
@@ -20,7 +21,9 @@ vi.mock("@graphql-markdown/logger", () => {
 });
 
 // A tiny real child: reports its paths, then restarts, crashes, exits or stays
-// alive depending on the mode given in argv.
+// alive depending on the mode given in argv. A child that stays alive logs
+// "ready" once its signal handlers are installed: a signal sent before that
+// would kill it without logging "stopped".
 const CHILD = `
 import { appendFileSync, existsSync, writeFileSync } from "node:fs";
 const [, , log, mode] = process.argv;
@@ -31,13 +34,14 @@ if (mode === "restart-once" && !existsSync(log + ".restarted")) {
   writeFileSync(log + ".restarted", "");
   setTimeout(() => process.exit(${RESTART_EXIT_CODE}), 30);
 } else if (mode === "crash") {
-  setTimeout(() => process.exit(1), 30);
+  setTimeout(() => process.exit(${FAILURE_EXIT_CODE}), 30);
 } else if (mode === "exit") {
   setTimeout(() => process.exit(0), 30);
 } else {
   const stop = () => { appendFileSync(log, "stopped\\n"); process.exit(0); };
   process.on("SIGINT", stop);
   process.on("SIGTERM", stop);
+  appendFileSync(log, "ready\\n");
   setInterval(() => {}, 1000);
 }
 `;
@@ -58,14 +62,22 @@ const restartEnvs = (): string[] => {
     : [];
 };
 
-const starts = (): number => {
+const countLines = (prefix: string): number => {
   return existsSync(logFile)
     ? readFileSync(logFile, "utf8")
         .split("\n")
         .filter((line) => {
-          return line.startsWith("start ");
+          return line.startsWith(prefix);
         }).length
     : 0;
+};
+
+const starts = (): number => {
+  return countLines("start ");
+};
+
+const readyChildren = (): number => {
+  return countLines("ready");
 };
 
 const supervise = async (
@@ -99,6 +111,7 @@ describe("superviseWatch", () => {
     await vi.waitFor(
       () => {
         expect(starts()).toBe(2);
+        expect(readyChildren()).toBe(1);
       },
       { timeout: 5000 },
     );
@@ -110,7 +123,12 @@ describe("superviseWatch", () => {
   });
 
   test("exits 0 when the child exits 0 by itself", async () => {
-    await expect(supervise("exit")).resolves.toBe(0);
+    // With a watch path, a missing `code === 0` exit would hang on the watcher.
+    const watched = join(dir, "config.yml");
+    writeFileSync(watched, "a");
+
+    await expect(supervise("exit", [watched])).resolves.toBe(0);
+    expect(starts()).toBe(1);
   });
 
   test("returns the exit code of a crash when no path can bring it back", async () => {
@@ -153,7 +171,7 @@ describe("superviseWatch", () => {
     const done = supervise("stay");
     await vi.waitFor(
       () => {
-        expect(starts()).toBe(1);
+        expect(readyChildren()).toBe(1);
       },
       { timeout: 5000 },
     );

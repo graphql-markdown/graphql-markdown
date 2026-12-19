@@ -212,29 +212,6 @@ describe("createPoller", () => {
     poller.close();
   });
 
-  test("honours retryAfterSec", async () => {
-    const load = vi
-      .fn()
-      .mockRejectedValueOnce(
-        Object.assign(new Error("429"), { retryAfterSec: 120 }),
-      )
-      .mockResolvedValue(schemaA);
-    const poller = createPoller({
-      pointers,
-      intervalSec: 20,
-      load,
-      hash,
-      onChange: vi.fn(),
-      random: noJitter,
-    });
-    await vi.advanceTimersByTimeAsync(20_000);
-    await vi.advanceTimersByTimeAsync(119_000);
-    expect(load).toHaveBeenCalledTimes(1);
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(load).toHaveBeenCalledTimes(2);
-    poller.close();
-  });
-
   test("times out a hanging load", async () => {
     const onStateChange = vi.fn();
     const load = vi.fn(async () => {

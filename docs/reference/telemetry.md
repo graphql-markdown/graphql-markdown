@@ -77,7 +77,7 @@ One event is sent for each distinct configuration, at most once per process. The
 | `loader`                    | Kind of schema pointer: `url`, `git`, `github`, `file-sdl`, `file-json`, `code-file` (`.ts`, `.tsx`, `.js`, `.vue`, `.svelte`, `.astro`…), `glob`, `inline-sdl` or `unknown`. Several pointers of one kind give that single kind; mixed kinds give a list of distinct kinds. |
 | `config`, `cli`             | The settings used, from the config sources and from CLI flags, with custom values masked.                                                                                                                                                                                    |
 | `target`, `mode`            | `create_scaffold` and `create_wire` events only: the framework preset and the scaffolder mode.                                                                                                                                                                               |
-| `from`                      | `create_scaffold` and `create_wire` events only: the tool given to `--from` (`spectaql` or `magidoc`). Not sent without `--from`.                                                                                                                                            |
+| `from`                      | `create_scaffold` and `create_wire` events only: the tool imported, with `--from` or after you accept a detected one (`spectaql` or `magidoc`). Not sent when nothing is imported.                                                                                           |
 
 ### Watch mode
 
@@ -176,6 +176,14 @@ gqlmd telemetry status
 ```
 
 It prints, on stderr, whether telemetry is enabled, which source disabled it, the detected CI provider and the config directory.
+
+`gqlmd telemetry` has three subcommands; `gqlmd telemetry --help` lists them:
+
+| Command                   | Effect                                                  |
+| ------------------------- | ------------------------------------------------------- |
+| `gqlmd telemetry enable`  | Enable telemetry for the current user.                  |
+| `gqlmd telemetry disable` | Disable telemetry for the current user.                 |
+| `gqlmd telemetry status`  | Show whether telemetry is enabled and what disables it. |
 
 ### GitHub Actions
 
