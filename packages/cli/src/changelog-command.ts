@@ -277,6 +277,54 @@ const isDefaultId = (options: GraphQLMarkdownCliOptions): boolean => {
 };
 
 /**
+ * Loads the schema for `changelog update`. buildConfig already validated the
+ * loader specifiers while parsing the configuration, and this command always
+ * resolves its configuration through buildConfig, so the import-site
+ * re-validation core does for programmatic callers is not repeated here.
+ *
+ * @param config - The resolved configuration.
+ * @param deps - Injectable dependencies (graphql module loader).
+ * @returns The loaded schema.
+ * @throws Error when the GraphQL document loaders cannot be created.
+ */
+const loadUpdateSchema = async (
+  config: Awaited<ReturnType<typeof buildConfig>>,
+  deps: ChangelogCommandDeps,
+): Promise<GraphQLSchema> => {
+  const loadGraphqlModule = deps.loadGraphqlModule ?? defaultLoadGraphqlModule;
+  const graphql = await loadGraphqlModule();
+  const loaders = await graphql.getDocumentLoaders(config.loaders);
+  if (!loaders) {
+    throw new Error(
+      "An error occurred while loading GraphQL loader.\nCheck your dependencies and configuration.",
+    );
+  }
+  return graphql.loadSchema(config.schemaLocation, loaders);
+};
+
+/**
+ * Resolves the diff module for `changelog update`: the configured
+ * `changelog.diff` module, or none — the changelog package then falls back to
+ * the plain `@graphql-markdown/diff` comparison.
+ *
+ * @param diff - The configured `changelog.diff`, when any.
+ * @param cwd - The project directory.
+ * @param deps - Injectable dependencies (diff module loader).
+ * @returns The loaded diff module, or `null` for the default comparison.
+ */
+const loadUpdateDiffModule = async (
+  diff: DiffMethodConfig | undefined,
+  cwd: string,
+  deps: ChangelogCommandDeps,
+): Promise<DiffModule | null> => {
+  if (diff === undefined) {
+    return null;
+  }
+  const loadDiffModule = deps.loadDiffModule ?? defaultLoadDiffModule;
+  return loadDiffModule(diff, cwd);
+};
+
+/**
  * Runs `changelog update`: resolves the configuration, then records a new
  * snapshot entry when the changelog uses the snapshot source.
  *
@@ -348,28 +396,9 @@ export const runChangelogUpdate = async (
     return;
   }
 
-  // Load the schema. buildConfig already validated the loader specifiers
-  // while parsing the configuration, and this command always resolves its
-  // configuration through buildConfig, so the import-site re-validation core
-  // does for programmatic callers is not repeated here.
-  const loadGraphqlModule = deps.loadGraphqlModule ?? defaultLoadGraphqlModule;
-  const graphql = await loadGraphqlModule();
-  const loaders = await graphql.getDocumentLoaders(config.loaders);
-  if (!loaders) {
-    throw new Error(
-      "An error occurred while loading GraphQL loader.\nCheck your dependencies and configuration.",
-    );
-  }
-  const schema = await graphql.loadSchema(config.schemaLocation, loaders);
+  const schema = await loadUpdateSchema(config, deps);
 
-  // Resolve the diff module: the configured `changelog.diff` module, or none
-  // — the changelog package then falls back to the plain
-  // `@graphql-markdown/diff` comparison.
-  let diffModule: DiffModule | null = null;
-  if (changelog?.diff !== undefined) {
-    const loadDiffModule = deps.loadDiffModule ?? defaultLoadDiffModule;
-    diffModule = await loadDiffModule(changelog.diff, cwd);
-  }
+  const diffModule = await loadUpdateDiffModule(changelog?.diff, cwd, deps);
 
   const entry = await changelogModule.updateSnapshot(
     schema,
