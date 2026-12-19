@@ -48,13 +48,13 @@ Migrating with the same module and method keeps your stored schema reference in 
 
 ## Install the diff module you configure
 
-Core no longer declares `@graphql-markdown/diff` as an optional peer dependency, and a configured module that cannot be loaded now stops the generation with an error:
+`@graphql-markdown/diff` remains an optional peer dependency of core, used only by the deprecated string form. A module you configure with the object form that cannot be loaded now stops the generation with an error:
 
 ```text
 Cannot find module '@graphql-markdown/diff' from @graphql-markdown/core: ...
 ```
 
-Earlier releases logged a warning and always regenerated when the package was missing. If you keep the deprecated string form, install `@graphql-markdown/diff` explicitly. If you migrate to the object form, install the module you name:
+Earlier releases logged a warning and always regenerated when the package was missing; the deprecated string form still does. If you keep the deprecated string form, install `@graphql-markdown/diff` explicitly. If you migrate to the object form, install the module you name:
 
 ```shell
 npm install @graphql-markdown/diff
