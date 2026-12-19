@@ -4,7 +4,7 @@
  * @module watch/inputs
  */
 import { existsSync, statSync } from "node:fs";
-import { extname, resolve } from "node:path";
+import { extname, isAbsolute, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export interface WatchedFile {
@@ -139,16 +139,21 @@ const classifyPointer = (pointer: string, into: WatchInputs): void => {
 };
 
 /**
- * Matches a path relative to the current working directory (`./` or `../`,
- * with `/` or `\` separators) — the only local form a module specifier can
- * take. URL schemes (`file:`, `data:`, `http:`, …) and absolute paths are
- * rejected at config parsing, so they are dead as config-file values and are
- * no longer watched.
+ * Matches a module specifier that refers to a local file: a path relative to
+ * the current working directory (`./` or `../`, with `/` or `\` separators),
+ * an absolute path, or a `file:` URL. Other URL schemes (`data:`, `http:`,
+ * …) are never local files and are rejected. A single-letter scheme is a
+ * Windows drive letter, hence an absolute path.
  */
 const RELATIVE_MODULE_PATH = /^\.{1,2}[/\\]/;
 
 const isLocalModule = (value: string): boolean => {
-  return RELATIVE_MODULE_PATH.test(value);
+  if (RELATIVE_MODULE_PATH.test(value)) return true;
+  const scheme = SCHEME.exec(value)?.[1]?.toLowerCase();
+  if (scheme) {
+    return scheme === "file" || scheme.length === 1;
+  }
+  return isAbsolute(value);
 };
 
 const moduleValues = (value: unknown): string[] => {

@@ -314,12 +314,25 @@ const inspectDir = async (
 };
 
 /**
- * Checks the default folder `<root>/graphql-markdown[-uid]/diff/<id>`, from the outermost
- * level inwards: a folder is inspected (and tightened) only once its parent is trusted, so
- * nobody else can swap it between `lstat` and `chmod`. The outermost level is the cache
- * root (the user cache folder or the sticky OS temp folder): it is validated but never
- * tightened, as it is shared infrastructure the tool does not own. The inner levels are
- * the tool's own cache hierarchy and are tightened when found with loose permissions.
+ * Basename of the tool-owned cache folder: `graphql-markdown` or
+ * `graphql-markdown-<uid>`. The checked hierarchy is anchored on it, so
+ * folders at any depth below it (e.g. the changelog's extra `changelog`
+ * level) are checked with the correct per-level rules.
+ */
+const TOOL_BASE = /^graphql-markdown(-\d+)?$/;
+
+/**
+ * Checks the default folder `<root>/graphql-markdown[-uid]/diff/<id>` (or any
+ * deeper folder below the tool-owned base, e.g. `.../diff/<id>/changelog`),
+ * from the outermost level inwards: a folder is inspected (and tightened) only
+ * once its parent is trusted, so nobody else can swap it between `lstat` and
+ * `chmod`. The hierarchy is anchored on the tool-owned base folder: its parent
+ * is the cache root (the user cache folder or the sticky OS temp folder), which
+ * is validated but never tightened, as it is shared infrastructure the tool
+ * does not own. Every level below the cache root is part of the tool's own
+ * cache hierarchy and is tightened when found with loose permissions. When the
+ * path is not anchored on the tool-owned base (e.g. a relative folder resolving
+ * into the cwd), the walk falls back to the fixed 4-level hierarchy.
  *
  * Log messages identify a failing level by its basename only, so absolute paths
  * are not disclosed in logs.
@@ -334,12 +347,29 @@ const checkDirs = async (
   dir: string,
   allowChmod: boolean = true,
 ): Promise<{ safety: DirSafety; reason?: string }> => {
-  const levels = [
-    dirname(dirname(dirname(dir))),
-    dirname(dirname(dir)),
-    dirname(dir),
-    dir,
-  ];
+  // Walk up from `dir` to the tool-owned base folder; its parent is the
+  // cache root. Anchoring on the base (rather than a fixed depth) keeps the
+  // per-level rules correct at any depth below it.
+  const inner: string[] = [dir];
+  let cur = dir;
+  let baseFound = TOOL_BASE.test(basename(cur));
+  while (!baseFound) {
+    const parent = dirname(cur);
+    if (parent === cur) {
+      break; // filesystem root reached without finding the tool-owned base
+    }
+    inner.unshift(parent);
+    cur = parent;
+    baseFound = TOOL_BASE.test(basename(cur));
+  }
+  const levels = baseFound
+    ? [dirname(cur), ...inner]
+    : [
+        dirname(dirname(dirname(dir))),
+        dirname(dirname(dir)),
+        dirname(dir),
+        dir,
+      ];
   let tightened = false;
   for (const [index, level] of levels.entries()) {
     const inspection =

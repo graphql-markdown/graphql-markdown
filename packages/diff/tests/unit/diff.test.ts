@@ -490,6 +490,69 @@ describe("lib", () => {
         );
         expect(lstat).not.toHaveBeenCalled();
       });
+
+      // Deeper paths below the tool-owned base (e.g. the changelog's extra
+      // "changelog" level) must anchor the hierarchy on graphql-markdown[-uid],
+      // so the real cache root is checked and every inner level gets the
+      // strict rules.
+      describe("deeper paths below the tool-owned base", () => {
+        const deepDir = "/cache/graphql-markdown-1/diff/abc/changelog";
+
+        test("inspects every level from the real cache root inwards", async () => {
+          expect.assertions(2);
+          const lstat = vi.spyOn(fsp, "lstat").mockResolvedValue(stats());
+          await expect(ensureSafeDir(deepDir, true)).resolves.toBe("safe");
+          expect(
+            lstat.mock.calls.map(([path]) => {
+              return String(path);
+            }),
+          ).toEqual([
+            "/cache",
+            "/cache/graphql-markdown-1",
+            "/cache/graphql-markdown-1/diff",
+            "/cache/graphql-markdown-1/diff/abc",
+            deepDir,
+          ]);
+        });
+
+        test("validates the real cache root of a deeper path", async () => {
+          expect.assertions(3);
+          const chmod = vi.spyOn(fsp, "chmod");
+          const lstat = vi
+            .spyOn(fsp, "lstat")
+            .mockImplementation(async (path) => {
+              // 0o40777: world-writable, no sticky bit.
+              return stats(String(path) === "/cache" ? { mode: 0o40777 } : {});
+            });
+          await expect(ensureSafeDir(deepDir, true)).resolves.toBe("unsafe");
+          // The real cache root is checked...
+          expect(
+            lstat.mock.calls.some(([path]) => {
+              return String(path) === "/cache";
+            }),
+          ).toBe(true);
+          // ...and, as shared infrastructure, never chmod it.
+          expect(chmod).not.toHaveBeenCalled();
+        });
+
+        test("tightens a loose level at any depth of a deeper path", async () => {
+          expect.assertions(2);
+          // Seed the volume: the unionfs mkdir does not create a readable
+          // directory tree, and a "tightened" outcome reads the folder.
+          vol.fromJSON({ [`${deepDir}/keep.txt`]: "other" });
+          const loose = new Set([deepDir]);
+          const chmod = vi
+            .spyOn(fsp, "chmod")
+            .mockImplementation(async (path) => {
+              loose.delete(String(path));
+            });
+          vi.spyOn(fsp, "lstat").mockImplementation(async (path) => {
+            return stats(loose.has(String(path)) ? { mode: 0o40775 } : {});
+          });
+          await expect(ensureSafeDir(deepDir, true)).resolves.toBe("tightened");
+          expect(chmod).toHaveBeenCalledWith(deepDir, 0o700);
+        });
+      });
     });
 
     describe("writeReferenceAtomically()", () => {
