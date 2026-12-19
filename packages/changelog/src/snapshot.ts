@@ -119,10 +119,11 @@ interface ReadSnapshotFilesOptions {
  * Reads and parses the newest snapshot entry files of a directory, newest
  * first. Unreadable or malformed files are skipped with a warning.
  *
- * Only the newest `maxEntries` entry files are read: {@link updateSnapshot}
+ * Only the newest `maxEntries` valid entry files are kept: {@link updateSnapshot}
  * names files `<iso-date>-<hash>.json` with a fixed-width UTC date, so file
- * name order is chronological and the newest names are selected before any
- * file is read. The selected files are then ordered by their parsed date,
+ * name order is chronological and files are read newest name first until the
+ * cap is filled; unreadable or malformed files do not count toward the cap.
+ * The kept files are then ordered by their parsed date,
  * because entry dates can mix ISO formats (UTC offsets, `Z`, date-only),
  * which lexicographic order misorders across time zones. Ties keep the
  * deterministic file-name order.
@@ -150,12 +151,15 @@ const readSnapshotFiles = async (
       return fileName.endsWith(".json");
     })
     .sort();
-  const truncated = entryNames.length > maxEntries;
-  // `slice(-0)` would return the whole array, so a non-positive cap is
-  // handled explicitly.
-  const selected = maxEntries > 0 ? entryNames.slice(-maxEntries) : [];
   const files: SnapshotFile[] = [];
-  for (const fileName of selected) {
+  let truncated = false;
+  // Newest names first; the cap is applied after validation so skipped
+  // (malformed or foreign) files never consume a slot.
+  for (const fileName of [...entryNames].reverse()) {
+    if (files.length >= maxEntries) {
+      truncated = true;
+      break;
+    }
     try {
       const parsed: unknown = JSON.parse(
         await readFile(join(dir, fileName), "utf8"),

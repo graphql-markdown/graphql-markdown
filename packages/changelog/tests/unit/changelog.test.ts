@@ -690,6 +690,49 @@ describe("changelog", () => {
       expect(entries[1]?.changes[0]?.message).toBe("older");
     });
 
+    test("a foreign newest-sorted file does not consume the entry cap", async () => {
+      expect.assertions(2);
+      const dir = await mkdtemp(join(tmpdir(), "gqlmd-snapshot-"));
+      cleanup.push(dir);
+      await writeFile(
+        join(dir, "2024-01-01T00-00-00-000Z-abc123.json"),
+        JSON.stringify({
+          date: "2024-01-01T00:00:00.000Z",
+          changes: [change("valid")],
+          sdl: "type Query { a: String }",
+        }),
+      );
+      await writeFile(join(dir, "notes.json"), JSON.stringify({ todo: 1 }));
+
+      const entries = await readSnapshotEntries(dir, 1);
+
+      expect(entries).toHaveLength(1);
+      expect(entries[0]?.changes[0]?.message).toBe("valid");
+    });
+
+    test("a malformed newest entry falls back to the next valid one", async () => {
+      expect.assertions(2);
+      const dir = await mkdtemp(join(tmpdir(), "gqlmd-snapshot-"));
+      cleanup.push(dir);
+      await writeFile(
+        join(dir, "2024-01-01T00-00-00-000Z-abc123.json"),
+        JSON.stringify({
+          date: "2024-01-01T00:00:00.000Z",
+          changes: [change("valid")],
+          sdl: "type Query { a: String }",
+        }),
+      );
+      await writeFile(
+        join(dir, "2024-06-01T00-00-00-000Z-def456.json"),
+        "{ not json",
+      );
+
+      const entries = await readSnapshotEntries(dir, 1);
+
+      expect(entries).toHaveLength(1);
+      expect(entries[0]?.changes[0]?.message).toBe("valid");
+    });
+
     test("skips a malformed entry file with a warning", async () => {
       expect.assertions(2);
       const dir = await mkdtemp(join(tmpdir(), "gqlmd-snapshot-"));
