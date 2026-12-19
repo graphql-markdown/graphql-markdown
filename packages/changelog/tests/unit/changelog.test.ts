@@ -45,12 +45,14 @@ import {
   DEFAULT_SNAPSHOT_DIR,
   MAX_CHANGELOG_ENTRIES,
   MAX_MESSAGE_LENGTH,
+  MAX_SNAPSHOT_ENTRIES,
   generateChangelog,
   isWithinDirectory,
   readSnapshotEntries,
   renderChangelog,
   updateSnapshot,
 } from "../../src/index";
+import { emptySchema } from "../../src/schema-loader";
 import type { ChangelogEntry } from "../../src/index";
 
 const execFileMock = vi.mocked(execFile);
@@ -510,6 +512,120 @@ describe("changelog", () => {
         }),
       );
     });
+
+    test("reads a schema file marked export-ignore at every revision", async () => {
+      expect.assertions(4);
+      const dir = await realpath(
+        await mkdtemp(join(tmpdir(), "gqlmd-changelog-test-")),
+      );
+      cleanup.push(dir);
+      git(dir, "init", "-q", "-b", "main");
+      git(dir, "config", "user.email", "test@example.com");
+      git(dir, "config", "user.name", "Test");
+      // `git archive` respects export-ignore and would silently exclude the
+      // schema from the archive of every revision carrying the attribute.
+      await writeFile(
+        join(dir, ".gitattributes"),
+        "schema.graphql export-ignore\n",
+      );
+      await writeFile(
+        join(dir, "schema.graphql"),
+        "type Query { a: String }\n",
+      );
+      git(dir, "add", ".");
+      git(dir, "commit", "-qm", "c1");
+      const sha1 = git(dir, "rev-parse", "HEAD");
+      await writeFile(
+        join(dir, "schema.graphql"),
+        "type Query { a: String, b: Int }\n",
+      );
+      git(dir, "add", ".");
+      git(dir, "commit", "-qm", "c2");
+      const sha2 = git(dir, "rev-parse", "HEAD");
+      const tmpDir = await mkdtemp(join(tmpdir(), "gqlmd-changelog-cache-"));
+      cleanup.push(tmpDir);
+
+      const entries = await generateChangelog(
+        {},
+        await loadCurrentSchema(dir),
+        ["schema.graphql"],
+        tmpDir,
+        undefined,
+        { cwd: dir },
+      );
+
+      // Both revisions are read despite export-ignore, and the clean working
+      // tree produces no spurious all-additions "Unreleased" entry.
+      expect(
+        entries.map((entry) => {
+          return entry.ref;
+        }),
+      ).toEqual([sha2, sha1]);
+      // c2 is diffed against c1, not against an empty schema.
+      expect(
+        entries[0]?.changes.some((c) => {
+          return c.type.includes("TYPE_ADDED");
+        }),
+      ).toBe(false);
+      expect(
+        entries[0]?.changes.some((c) => {
+          return c.type.includes("FIELD_ADDED") && c.message.includes("b");
+        }),
+      ).toBe(true);
+      // c1 is the first schema revision: diffed against an empty baseline.
+      expect(
+        entries[1]?.changes.some((c) => {
+          return c.type.includes("TYPE_ADDED");
+        }),
+      ).toBe(true);
+    });
+
+    test("loads a revision without the schema file as an empty schema", async () => {
+      expect.assertions(3);
+      const dir = await realpath(
+        await mkdtemp(join(tmpdir(), "gqlmd-changelog-test-")),
+      );
+      cleanup.push(dir);
+      git(dir, "init", "-q", "-b", "main");
+      git(dir, "config", "user.email", "test@example.com");
+      git(dir, "config", "user.name", "Test");
+      await writeFile(join(dir, "README.md"), "hello\n");
+      git(dir, "add", ".");
+      git(dir, "commit", "-qm", "c1");
+      const sha1 = git(dir, "rev-parse", "HEAD");
+      await writeFile(
+        join(dir, "schema.graphql"),
+        "type Query { a: String }\n",
+      );
+      git(dir, "add", ".");
+      git(dir, "commit", "-qm", "c2");
+      const sha2 = git(dir, "rev-parse", "HEAD");
+      const tmpDir = await mkdtemp(join(tmpdir(), "gqlmd-changelog-cache-"));
+      cleanup.push(tmpDir);
+
+      // The since ref points at c1, where the schema file does not exist
+      // yet: the baseline loads as an empty schema.
+      const entries = await generateChangelog(
+        { since: sha1 },
+        await loadCurrentSchema(dir),
+        ["schema.graphql"],
+        tmpDir,
+        undefined,
+        { cwd: dir },
+      );
+
+      expect(
+        entries.map((entry) => {
+          return entry.ref;
+        }),
+      ).toEqual([sha2]);
+      expect(entries).toHaveLength(1);
+      expect(
+        entries[0]?.changes.some((c) => {
+          return c.type.includes("TYPE_ADDED");
+        }),
+      ).toBe(true);
+    });
   });
 
   describe("snapshot source", () => {
@@ -670,6 +786,133 @@ describe("changelog", () => {
           { cwd: dir },
         ),
       ).rejects.toThrow(/must stay inside the project directory/);
+    });
+
+    test("updateSnapshot falls back to an empty baseline when the newest SDL is unloadable", async () => {
+      expect.assertions(5);
+      const dir = await mkdtemp(join(tmpdir(), "gqlmd-snapshot-"));
+      cleanup.push(dir);
+      // A poisoned entry: SDL with an applied directive but no definition
+      // (programmatic schemas, transforms) cannot be reloaded.
+      await writeFile(
+        join(dir, "2024-01-01T00-00-00-000Z-poisoned.json"),
+        JSON.stringify({
+          date: "2024-01-01T00:00:00.000Z",
+          changes: [change("old change")],
+          sdl: "type Query { a: String @auth }",
+        }),
+      );
+      const schema = buildSchema("type Query { a: String, b: Int }");
+
+      const entry = await updateSnapshot(schema, dir);
+
+      // The update proceeds instead of throwing, with a warning...
+      expect(logMock).toHaveBeenCalledWith(
+        expect.stringContaining("could not be loaded"),
+        "warn",
+      );
+      expect(logMock).toHaveBeenCalledWith(
+        expect.stringContaining("empty baseline"),
+        "warn",
+      );
+      // ...and a new entry file is written next to the poisoned one.
+      expect(await readdir(dir)).toHaveLength(2);
+      // The baseline is treated as empty: the changes match a first run of
+      // the same schema against an empty directory.
+      const firstRunDir = await mkdtemp(join(tmpdir(), "gqlmd-snapshot-"));
+      cleanup.push(firstRunDir);
+      const firstRun = await updateSnapshot(schema, firstRunDir);
+      expect(entry.changes).toEqual(firstRun.changes);
+      expect(entry.changes.length).toBeGreaterThan(0);
+    });
+
+    test("updateSnapshot skips the write when nothing changed since the newest entry", async () => {
+      expect.assertions(4);
+      const dir = await mkdtemp(join(tmpdir(), "gqlmd-snapshot-"));
+      cleanup.push(dir);
+      const schema = buildSchema("type Query { a: String }");
+
+      const first = await updateSnapshot(schema, dir);
+      const second = await updateSnapshot(schema, dir);
+
+      // No new entry file is written...
+      expect(await readdir(dir)).toHaveLength(1);
+      // ...and the no-op result identifies the existing newest entry.
+      expect(second.ref).toBe(first.ref);
+      expect(second.date).toBe(first.date);
+      expect(second.changes).toHaveLength(0);
+    });
+
+    test("updateSnapshot still writes the initial entry when the first diff is empty", async () => {
+      expect.assertions(2);
+      const dir = await mkdtemp(join(tmpdir(), "gqlmd-snapshot-"));
+      cleanup.push(dir);
+
+      const entry = await updateSnapshot(emptySchema(), dir);
+
+      expect(await readdir(dir)).toHaveLength(1);
+      expect(entry.changes).toHaveLength(0);
+    });
+
+    test("readSnapshotEntries caps the entries at MAX_SNAPSHOT_ENTRIES, newest kept", async () => {
+      expect.assertions(7);
+      const dir = await mkdtemp(join(tmpdir(), "gqlmd-snapshot-"));
+      cleanup.push(dir);
+      const total = MAX_SNAPSHOT_ENTRIES + 5;
+      for (let index = 0; index < total; index++) {
+        const date = new Date(
+          Date.UTC(2024, 0, 1) + index * 86_400_000,
+        ).toISOString();
+        await writeFile(
+          join(dir, `${date.replaceAll(":", "-")}-hash${index}.json`),
+          JSON.stringify({
+            date,
+            changes: [change(`change ${index}`)],
+            sdl: "type Query { a: String }",
+          }),
+        );
+      }
+
+      const entries = await readSnapshotEntries(dir);
+
+      expect(MAX_SNAPSHOT_ENTRIES).toBe(100);
+      expect(entries).toHaveLength(MAX_SNAPSHOT_ENTRIES);
+      // The newest entries win: the oldest 5 are left unread.
+      expect(entries[0]?.changes[0]?.message).toBe(`change ${total - 1}`);
+      expect(entries.at(-1)?.changes[0]?.message).toBe(
+        `change ${total - MAX_SNAPSHOT_ENTRIES}`,
+      );
+      expect(logMock).toHaveBeenCalledWith(
+        expect.stringContaining("truncated"),
+        "info",
+      );
+
+      // An explicit lower cap is honored too.
+      const two = await readSnapshotEntries(dir, 2);
+      expect(two).toHaveLength(2);
+      expect(two[0]?.changes[0]?.message).toBe(`change ${total - 1}`);
+    });
+
+    test("generateChangelog warns when git-only options are set with the snapshot source", async () => {
+      expect.assertions(2);
+      const dir = await mkdtemp(join(tmpdir(), "gqlmd-snapshot-"));
+      cleanup.push(dir);
+      await updateSnapshot(buildSchema("type Query { a: String }"), dir);
+
+      const entries = await generateChangelog(
+        { source: "snapshot", file: dir, since: "v1.0.0", labels: "dates" },
+        buildSchema("type Query { a: String }"),
+        [],
+        join(dir, "unused-tmp"),
+        undefined,
+        { cwd: dir },
+      );
+
+      expect(entries).toHaveLength(1);
+      expect(logMock).toHaveBeenCalledWith(
+        expect.stringContaining('only apply to the "git" source'),
+        "warn",
+      );
     });
   });
 

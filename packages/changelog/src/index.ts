@@ -13,6 +13,7 @@
 import { isAbsolute, relative, resolve } from "node:path";
 
 import { compareSchemas as defaultCompareSchemas } from "@graphql-markdown/diff";
+import { log, LogLevel } from "@graphql-markdown/logger";
 import type {
   ChangelogConfig,
   DiffModule,
@@ -20,7 +21,11 @@ import type {
 } from "@graphql-markdown/types";
 
 import { MAX_CHANGELOG_ENTRIES, getGitSourceEntries } from "./git.ts";
-import { DEFAULT_SNAPSHOT_DIR, readSnapshotEntries } from "./snapshot.ts";
+import {
+  DEFAULT_SNAPSHOT_DIR,
+  MAX_SNAPSHOT_ENTRIES,
+  readSnapshotEntries,
+} from "./snapshot.ts";
 import { isUpwardRelative } from "./types.ts";
 import type {
   ChangelogEntry,
@@ -36,6 +41,7 @@ export {
 export { MAX_MESSAGE_LENGTH, renderChangelog } from "./render.ts";
 export {
   DEFAULT_SNAPSHOT_DIR,
+  MAX_SNAPSHOT_ENTRIES,
   readSnapshotEntries,
   updateSnapshot,
 } from "./snapshot.ts";
@@ -88,8 +94,10 @@ export const isWithinDirectory = (root: string, candidate: string): boolean => {
  *   `schemaPaths` (see `getGitSourceEntries`), plus an "Unreleased" entry
  *   when the working tree differs from HEAD.
  * - `source: "snapshot"`: entries are read from the snapshot directory
- *   (`changelog.file`, default `.graphql-markdown/changelog/`); recording a
- *   new entry is done separately with `updateSnapshot`.
+ *   (`changelog.file`, default `.graphql-markdown/changelog/`), capped at
+ *   `runtime.maxEntries` (default `MAX_SNAPSHOT_ENTRIES`, the newest entries
+ *   win); recording a new entry is done separately with `updateSnapshot`.
+ *   The git-only options `since` and `labels` are ignored with a warning.
  *
  * @param config - The normalized changelog configuration
  * @param schema - The current schema (the working-tree schema for the git
@@ -117,6 +125,22 @@ export const generateChangelog = async (
   const compareOptions = config.diff?.options;
 
   if ((config.source ?? "git") === "snapshot") {
+    // `since` and `labels` are git-only options: warn rather than silently
+    // ignoring them. (`changelog.diff` is not git-only: it configures the
+    // comparison `updateSnapshot` records snapshot entries with.)
+    const gitOnlyOptions: string[] = [];
+    if (config.since !== undefined) {
+      gitOnlyOptions.push('"since"');
+    }
+    if (config.labels !== undefined) {
+      gitOnlyOptions.push('"labels"');
+    }
+    if (gitOnlyOptions.length > 0) {
+      log(
+        `The changelog option${gitOnlyOptions.length === 1 ? "" : "s"} ${gitOnlyOptions.join(" and ")} only apply to the "git" source and ${gitOnlyOptions.length === 1 ? "is" : "are"} ignored for "source: snapshot".`,
+        LogLevel.warn,
+      );
+    }
     const file = config.file ?? DEFAULT_SNAPSHOT_DIR;
     // `resolve` keeps an absolute `changelog.file` as-is.
     const dir = resolve(cwd, file);
@@ -129,7 +153,7 @@ export const generateChangelog = async (
         `Invalid "changelog.file" ${JSON.stringify(file)}: the snapshot directory must stay inside the project directory (use a relative path without ".." traversal). Absolute paths outside the project are only allowed from a trusted configuration source.`,
       );
     }
-    return readSnapshotEntries(dir);
+    return readSnapshotEntries(dir, runtime.maxEntries ?? MAX_SNAPSHOT_ENTRIES);
   }
 
   return getGitSourceEntries(

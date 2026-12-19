@@ -100,7 +100,7 @@ export interface GitContext {
   labels: "dates" | "tags";
   /** Maximum number of committed history entries. */
   maxEntries: number;
-  /** Scratch directory for `git archive` extractions (per run). */
+  /** Scratch directory for the per-revision schema extractions (per run). */
   workDir: string;
   /** Function comparing two schemas, from the configured diff module. */
   compare: CompareSchemasFn;

@@ -22,12 +22,6 @@ const DEFAULT_MAX_BUFFER: number = 268_435_456;
 const BYTES_PER_MIB: number = 1_048_576;
 
 /**
- * Exit code git uses for fatal errors, including the expected "pathspec
- * matched no file at this revision" failure.
- */
-const GIT_FATAL_EXIT_CODE: number = 128;
-
-/**
  * Error thrown by {@link execFileAsync}, carrying the process stderr and exit
  * code so callers can distinguish expected failures (e.g. a pathspec matching
  * no file at a revision) from real ones.
@@ -100,7 +94,7 @@ const sanitizePaths = (text: string, paths: (string | undefined)[]): string => {
  *   when `encoding: "buffer"` is passed)
  * @throws ExecError when the process exits with a non-zero code
  */
-export const execFileAsync = async (
+const execFileAsync = async (
   file: string,
   args: string[],
   options: {
@@ -187,26 +181,4 @@ export const runGitBuffer = async (
     encoding: "buffer",
   });
   return stdout as Buffer;
-};
-
-/**
- * Checks whether an error is the expected "pathspec matched no file at this
- * revision" git failure, as opposed to a real error (not a repository,
- * corrupt object, ...). Git reports it on stderr with exit code 128.
- *
- * Both the exit code and the stderr message are required: the exit code
- * alone is generic (many fatal git errors exit 128), and the English stderr
- * message alone could match unrelated output. On localized systems the
- * message does not match, so the error is treated as real (thrown) rather
- * than misclassified — the safe direction.
- *
- * @param error - The error to classify
- * @returns `true` when the error is a pathspec mismatch
- */
-export const isPathspecMismatch = (error: unknown): boolean => {
-  return (
-    error instanceof ExecError &&
-    error.exitCode === GIT_FATAL_EXIT_CODE &&
-    /did not match any files|pathspec '.+' did not match/.test(error.stderr)
-  );
 };

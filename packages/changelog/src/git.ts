@@ -2,12 +2,15 @@
  * Git source for the changelog: builds entries from the commits touching the
  * schema files.
  *
- * For each revision the schema is extracted with
- * `git archive <sha> <paths> | tar -x -C <tmpdir>` (execFile, no shell) and
- * loaded with `GraphQLFileLoader`; consecutive revisions are diffed with the
- * configured diff module's `compareSchemas`. The committed history is cached
- * in `tmpDir`, keyed by repository root + HEAD sha + config hash (which
- * includes a hash of the tag list, so tag changes invalidate it); the
+ * For each revision the schema files are enumerated with
+ * `git ls-tree -r -z <sha> -- <paths>` and each blob is read with
+ * `git cat-file blob <sha>` (execFile, no shell) into a per-revision scratch
+ * directory, then loaded with `GraphQLFileLoader`. Unlike `git archive`, this
+ * ignores `.gitattributes` `export-ignore`, which would otherwise exclude a
+ * marked schema file from every revision. Consecutive revisions are diffed
+ * with the configured diff module's `compareSchemas`. The committed history
+ * is cached in `tmpDir`, keyed by repository root + HEAD sha + config hash
+ * (which includes a hash of the tag list, so tag changes invalidate it); the
  * "Unreleased" entry (HEAD vs the working tree) is computed on every run and
  * never cached.
  *
@@ -24,7 +27,7 @@ import {
   stat,
   writeFile,
 } from "node:fs/promises";
-import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import {
   ensureSafeDir,
@@ -34,13 +37,7 @@ import { log, LogLevel } from "@graphql-markdown/logger";
 import type { ChangelogConfig, GraphQLSchema } from "@graphql-markdown/types";
 import { fileExists } from "@graphql-markdown/utils";
 
-import {
-  ExecError,
-  execFileAsync,
-  isPathspecMismatch,
-  runGit,
-  runGitBuffer,
-} from "./exec.ts";
+import { ExecError, runGit, runGitBuffer } from "./exec.ts";
 import { emptySchema, loadSchemaFromDir } from "./schema-loader.ts";
 import {
   dateOnly,
@@ -298,40 +295,19 @@ const hashTagRefs = async (repoRoot: string): Promise<string> => {
 };
 
 /**
- * Extracts a tar buffer into a directory, via a temporary archive file so
- * both `git archive` and `tar` run through execFile (no shell, no pipe).
+ * Loads the schema at a git revision: the schema files are enumerated with
+ * `git ls-tree -r -z <ref> -- <paths>` and each blob is read with
+ * `git cat-file blob <sha>` into a per-revision scratch directory, then
+ * loaded with `GraphQLFileLoader`.
  *
- * @param tarBuffer - The tar archive content
- * @param extractDir - The directory to extract into
- * @param workDir - The scratch directory holding the temporary archive file
- * @param tag - A filesystem-safe tag naming the temporary archive file
- * @returns A promise resolving once the archive is extracted and removed
- */
-const extractTar = async (
-  tarBuffer: Buffer,
-  extractDir: string,
-  workDir: string,
-  tag: string,
-): Promise<void> => {
-  const archiveFile = join(workDir, `archive-${tag}.tar`);
-  await writeFile(archiveFile, tarBuffer);
-  try {
-    await execFileAsync("tar", ["-xf", archiveFile, "-C", extractDir]);
-  } finally {
-    await rm(archiveFile, { force: true });
-  }
-};
-
-/**
- * Loads the schema at a git revision: `git archive <ref> -- <paths>` piped
- * to `tar -x` into a per-revision scratch directory, then loaded with
- * `GraphQLFileLoader`.
- *
- * `git archive` fails when any pathspec matches no file at the revision
- * (e.g. a schema file added later, or deleted at that revision). On that
- * expected failure each pathspec is archived individually and the non
- * matching ones are skipped; a revision with no schema file at all loads as
- * an empty schema, so the diff reports the additions (or removals).
+ * `git ls-tree` + `git cat-file` is used instead of `git archive` because
+ * `git archive` respects `.gitattributes` `export-ignore`: a schema file
+ * marked export-ignore is silently excluded from the archive at every
+ * revision, making it look absent from the whole history (the changelog
+ * would list the entire schema as additions at every entry). A pathspec
+ * matching no file at the revision simply lists nothing, so a revision with
+ * no schema file at all loads as an empty schema, and the diff reports the
+ * additions (or removals).
  *
  * @param ctx - The git context
  * @param ref - The revision to load (commit sha, tag, or `HEAD`)
@@ -344,38 +320,41 @@ const loadSchemaAtRef = async (
   const extractDir = join(ctx.workDir, ref);
   await mkdir(extractDir, { recursive: true });
   try {
-    const tarBuffer = await runGitBuffer(ctx.repoRoot, [
-      "archive",
-      "--format=tar",
+    // `-z` null-terminates the records so unusual file names are never
+    // quoted; each record is "<mode> SP <type> SP <sha> TAB <path>".
+    const listing = await runGit(ctx.repoRoot, [
+      "ls-tree",
+      "-r",
+      "-z",
       ref,
       "--",
       ...ctx.schemaPaths,
     ]);
-    await extractTar(tarBuffer, extractDir, ctx.workDir, ref);
-  } catch (error: unknown) {
-    if (!isPathspecMismatch(error)) {
-      throw error;
-    }
-    // Expected: at least one pathspec matches no file at this revision.
-    // Archive each pathspec individually, skipping the non-matching ones.
-    for (const [index, schemaPath] of ctx.schemaPaths.entries()) {
-      try {
-        const tarBuffer = await runGitBuffer(ctx.repoRoot, [
-          "archive",
-          "--format=tar",
-          ref,
-          "--",
-          schemaPath,
-        ]);
-        await extractTar(tarBuffer, extractDir, ctx.workDir, `${ref}-${index}`);
-      } catch (innerError: unknown) {
-        if (!isPathspecMismatch(innerError)) {
-          throw innerError;
-        }
+    for (const record of listing.split("\0")) {
+      // Each record is "<mode> SP <type> SP <sha> TAB <path>"; `-z` keeps
+      // unusual file names unquoted, and the path may itself contain tabs,
+      // so the pattern anchors the metadata at the first tab. A record that
+      // does not match (including the trailing empty segment) is skipped.
+      const match = /^(\S+) (\S+) (\S+)\t([\s\S]+)$/.exec(record);
+      if (match === null) {
+        continue;
       }
+      const [, , type, sha, path] = match;
+      // Only blobs are files; commits (submodules) and trees are skipped.
+      // Tree entry paths are repository-relative and cannot escape upwards,
+      // so joining them under the scratch directory is safe.
+      if (type !== "blob") {
+        continue;
+      }
+      const content = await runGitBuffer(ctx.repoRoot, [
+        "cat-file",
+        "blob",
+        sha,
+      ]);
+      const destination = join(extractDir, path);
+      await mkdir(dirname(destination), { recursive: true });
+      await writeFile(destination, content);
     }
-  }
-  try {
     return await loadSchemaFromDir(extractDir);
   } finally {
     await rm(extractDir, { recursive: true, force: true });
@@ -653,7 +632,7 @@ const pruneCache = async (cacheDir: string): Promise<void> => {
  * The committed history is cached in `<tmpDir>/changelog/`, keyed by
  * repository root + HEAD sha + config hash (including a hash of the tag
  * list, so adding, removing, or moving a tag invalidates it): an unchanged
- * repository costs one `git archive` of HEAD (for the Unreleased entry)
+ * repository costs one schema load of HEAD (for the Unreleased entry)
  * instead of a full history walk. The cache directory is validated with the diff package's
  * `ensureSafeDir` when `tmpDir` is the default cache folder, and pruned to
  * the most recent cache files on every run. The "Unreleased" entry — the
