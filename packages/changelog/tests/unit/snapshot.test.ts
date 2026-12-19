@@ -1,0 +1,234 @@
+import { createHash } from "node:crypto";
+import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { buildSchema } from "graphql";
+
+vi.mock("@graphql-markdown/logger", () => {
+  return {
+    log: vi.fn(),
+    LogLevel: {
+      debug: "debug",
+      error: "error",
+      info: "info",
+      log: "log",
+      success: "success",
+      warn: "warn",
+    },
+  };
+});
+
+import { log } from "@graphql-markdown/logger";
+
+import { readSnapshotEntries, updateSnapshot } from "../../src/snapshot";
+
+const logMock = vi.mocked(log);
+
+/** Length of the hash part of a snapshot file name. */
+const HASH_LENGTH = 12;
+
+const change = {
+  type: "FIELD_ADDED",
+  message: "Object field 'Query.a' was added",
+  criticality: { level: "SAFE" },
+};
+
+const entryFile = (overrides: Record<string, unknown> = {}) => {
+  return JSON.stringify({
+    date: "2026-01-02T03:04:05.000Z",
+    sdl: "type Query { a: Int }\n",
+    changes: [change],
+    ...overrides,
+  });
+};
+
+describe("snapshot", () => {
+  let dir: string;
+
+  beforeEach(async () => {
+    dir = await mkdtemp(join(tmpdir(), "changelog-snapshot-"));
+  });
+
+  afterEach(async () => {
+    vi.clearAllMocks();
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  describe("readSnapshotEntries", () => {
+    test("returns no entries without warning for a missing directory", async () => {
+      expect(await readSnapshotEntries(join(dir, "missing"))).toEqual([]);
+      expect(logMock).not.toHaveBeenCalled();
+    });
+
+    test("strips the .json extension only once, at the end of the name", async () => {
+      await writeFile(join(dir, "a.json-b.json"), entryFile());
+      const [entry] = await readSnapshotEntries(dir);
+      expect(entry).toEqual({
+        ref: "a.json-b",
+        date: "2026-01-02T03:04:05.000Z",
+        label: "2026-01-02",
+        changes: [change],
+      });
+    });
+
+    test("ignores files that are not .json without warning", async () => {
+      await writeFile(join(dir, "notes.txt"), "text");
+      await writeFile(join(dir, "a.json.bak"), "{}");
+      await writeFile(join(dir, "b.json"), entryFile());
+      const entries = await readSnapshotEntries(dir);
+      expect(entries).toHaveLength(1);
+      expect(logMock).not.toHaveBeenCalled();
+    });
+
+    test.each([
+      ["null", "null", "unexpected entry shape"],
+      ["an array", "[]", "unexpected entry shape"],
+      ["a number", "1", "unexpected entry shape"],
+      [
+        "a numeric date",
+        entryFile({ date: 20_260_102 }),
+        "unexpected entry shape",
+      ],
+      [
+        "a free-text date",
+        entryFile({ date: "yesterday" }),
+        "unexpected entry shape",
+      ],
+      [
+        "a missing sdl",
+        entryFile({ sdl: undefined }),
+        "unexpected entry shape",
+      ],
+      ["a numeric sdl", entryFile({ sdl: 1 }), "unexpected entry shape"],
+      [
+        "non-array changes",
+        entryFile({ changes: {} }),
+        "unexpected entry shape",
+      ],
+      [
+        "a malformed change",
+        entryFile({ changes: [{}] }),
+        "unexpected entry shape",
+      ],
+    ])("skips an entry with %s", async (_name, content, reason) => {
+      await writeFile(join(dir, "bad.json"), content);
+      await writeFile(join(dir, "good.json"), entryFile());
+      const entries = await readSnapshotEntries(dir);
+      expect(
+        entries.map((entry) => {
+          return entry.ref;
+        }),
+      ).toEqual(["good"]);
+      expect(logMock).toHaveBeenCalledWith(
+        `The snapshot entry "bad.json" could not be read (${reason}). It is skipped.`,
+        "warn",
+      );
+    });
+
+    test("reports unparseable JSON with the parser message", async () => {
+      await writeFile(join(dir, "bad.json"), "{ nope");
+      await readSnapshotEntries(dir);
+      expect(logMock).toHaveBeenCalledWith(
+        expect.stringMatching(
+          /^The snapshot entry "bad\.json" could not be read \(.+\)\. It is skipped\.$/,
+        ),
+        "warn",
+      );
+    });
+
+    test("accepts a date-only entry date", async () => {
+      await writeFile(join(dir, "a.json"), entryFile({ date: "2026-05-06" }));
+      const [entry] = await readSnapshotEntries(dir);
+      expect(entry.label).toBe("2026-05-06");
+    });
+
+    test("orders by date, newest first, whatever the file names", async () => {
+      await writeFile(join(dir, "a.json"), entryFile({ date: "2026-03-01" }));
+      await writeFile(join(dir, "b.json"), entryFile({ date: "2026-01-01" }));
+      await writeFile(join(dir, "c.json"), entryFile({ date: "2026-02-01" }));
+      const entries = await readSnapshotEntries(dir);
+      expect(
+        entries.map((entry) => {
+          return entry.ref;
+        }),
+      ).toEqual(["a", "c", "b"]);
+    });
+
+    test("breaks date ties by ascending file name", async () => {
+      await writeFile(join(dir, "a-x.json"), entryFile());
+      await writeFile(join(dir, "a-y.json"), entryFile());
+      await writeFile(join(dir, "a-z.json"), entryFile());
+      const entries = await readSnapshotEntries(dir);
+      expect(
+        entries.map((entry) => {
+          return entry.ref;
+        }),
+      ).toEqual(["a-x", "a-y", "a-z"]);
+    });
+
+    test("logs the truncation only when the cap is exceeded", async () => {
+      await writeFile(join(dir, "a.json"), entryFile());
+      await writeFile(join(dir, "b.json"), entryFile());
+      await readSnapshotEntries(dir, 2);
+      expect(logMock).not.toHaveBeenCalled();
+      await readSnapshotEntries(dir, 1);
+      expect(logMock).toHaveBeenCalledWith(
+        "The changelog history is truncated to the newest 1 entries.",
+        "info",
+      );
+    });
+  });
+
+  describe("updateSnapshot", () => {
+    const schema = buildSchema("type Query { a: Int }");
+
+    test("writes a colon-free, hash-suffixed file holding the SDL", async () => {
+      const entry = await updateSnapshot(schema, dir);
+      const [name] = await readdir(dir);
+      expect(name).toMatch(
+        new RegExp(
+          `^\\d{4}-\\d{2}-\\d{2}T\\d{2}-\\d{2}-\\d{2}\\.\\d{3}Z-[0-9a-f]{${HASH_LENGTH}}\\.json$`,
+        ),
+      );
+      const stored = JSON.parse(
+        await readFile(join(dir, name as string), "utf8"),
+      ) as { sdl: string; date: string };
+      const hash = createHash("sha256").update(stored.sdl).digest("hex");
+      expect(name).toContain(`-${hash.slice(0, HASH_LENGTH)}.json`);
+      expect(entry.ref).toBe((name as string).replace(/\.json$/, ""));
+      expect(entry.date).toBe(stored.date);
+      expect(entry.label).toBe(stored.date.slice(0, 10));
+    });
+
+    test("returns the existing entry, without writing, when nothing changed", async () => {
+      await writeFile(
+        join(dir, "a.json-b.json"),
+        entryFile({ sdl: "type Query { a: Int }\n" }),
+      );
+      const entry = await updateSnapshot(schema, dir);
+      expect(entry).toEqual({
+        ref: "a.json-b",
+        date: "2026-01-02T03:04:05.000Z",
+        label: "2026-01-02",
+        changes: [],
+      });
+      expect(await readdir(dir)).toEqual(["a.json-b.json"]);
+    });
+
+    test("falls back to an empty baseline with a warning for an unloadable SDL", async () => {
+      await writeFile(
+        join(dir, "old.json"),
+        entryFile({ sdl: "type Query {" }),
+      );
+      const entry = await updateSnapshot(schema, dir);
+      expect(entry.changes.length).toBeGreaterThan(0);
+      expect(logMock).toHaveBeenCalledWith(
+        expect.stringMatching(
+          /^The newest snapshot entry "old\.json" could not be loaded \([\s\S]+\)\. The update continues against an empty baseline/,
+        ),
+        "warn",
+      );
+    });
+  });
+});
