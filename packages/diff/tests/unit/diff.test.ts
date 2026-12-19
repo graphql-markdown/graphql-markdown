@@ -20,8 +20,11 @@ import type { Change } from "@graphql-inspector/core/diff/changes/change";
 
 import {
   checkSchemaChanges,
+  compareSchemas,
   CompareMethod,
+  getSchemaChanges,
   getSchemaHash,
+  mapChangeToSchemaChange,
   printSchemaReference,
   ensureSafeDir,
   writeReferenceAtomically,
@@ -181,7 +184,11 @@ describe("lib", () => {
         vi.spyOn(fsp, "chmod").mockImplementation(async () => {
           loose = false;
         });
-        vi.spyOn(fsp, "lstat").mockImplementation(async () => {
+        vi.spyOn(fsp, "lstat").mockImplementation(async (path) => {
+          // The cache root is shared infrastructure, always reported safe.
+          if (String(path) === "/cache") {
+            return stats();
+          }
           return stats(loose ? { mode: 0o40775 } : {});
         });
         await expect(
@@ -212,6 +219,7 @@ describe("lib", () => {
             return String(path);
           }),
         ).toEqual([
+          "/cache",
           "/cache/graphql-markdown-1",
           "/cache/graphql-markdown-1/diff",
           dir,
@@ -225,7 +233,10 @@ describe("lib", () => {
         vi.spyOn(fsp, "chmod").mockImplementation(async () => {
           loose = false;
         });
-        vi.spyOn(fsp, "lstat").mockImplementation(async () => {
+        vi.spyOn(fsp, "lstat").mockImplementation(async (path) => {
+          if (String(path) === "/cache") {
+            return stats();
+          }
           return stats(loose ? { mode: 0o40775 } : {});
         });
         const read = vi.spyOn(fsp, "readFile");
@@ -262,7 +273,10 @@ describe("lib", () => {
         vi.spyOn(fsp, "chmod").mockImplementation(async () => {
           loose = false;
         });
-        vi.spyOn(fsp, "lstat").mockImplementation(async () => {
+        vi.spyOn(fsp, "lstat").mockImplementation(async (path) => {
+          if (String(path) === "/cache") {
+            return stats();
+          }
           return stats(loose ? { mode: 0o40775 } : {});
         });
         await expect(ensureSafeDir(dir, true)).resolves.toBe("tightened");
@@ -285,7 +299,10 @@ describe("lib", () => {
         vol.fromJSON({ [`${dir}/${SCHEMA_REF}`]: "planted" });
         vi.spyOn(fsp, "chmod").mockResolvedValue(undefined);
         let calls = 0;
-        vi.spyOn(fsp, "lstat").mockImplementation(async () => {
+        vi.spyOn(fsp, "lstat").mockImplementation(async (path) => {
+          if (String(path) === "/cache") {
+            return stats();
+          }
           return stats(calls++ === 0 ? { mode: 0o40775 } : {});
         });
         vi.spyOn(fsp, "unlink").mockRejectedValue(
@@ -309,14 +326,24 @@ describe("lib", () => {
 
       test("refuses when chmod throws", async () => {
         expect.assertions(1);
-        vi.spyOn(fsp, "lstat").mockResolvedValue(stats({ mode: 0o40775 }));
+        vi.spyOn(fsp, "lstat").mockImplementation(async (path) => {
+          if (String(path) === "/cache") {
+            return stats();
+          }
+          return stats({ mode: 0o40775 });
+        });
         vi.spyOn(fsp, "chmod").mockRejectedValue(new Error("EPERM"));
         await expect(ensureSafeDir(dir, true)).resolves.toBe("unsafe");
       });
 
       test("refuses when the folder is still loose after chmod", async () => {
         expect.assertions(1);
-        vi.spyOn(fsp, "lstat").mockResolvedValue(stats({ mode: 0o40775 }));
+        vi.spyOn(fsp, "lstat").mockImplementation(async (path) => {
+          if (String(path) === "/cache") {
+            return stats();
+          }
+          return stats({ mode: 0o40775 });
+        });
         vi.spyOn(fsp, "chmod").mockResolvedValue(undefined);
         await expect(ensureSafeDir(dir, true)).resolves.toBe("unsafe");
       });
@@ -331,6 +358,102 @@ describe("lib", () => {
           );
         });
         await expect(ensureSafeDir(dir, true)).resolves.toBe("unsafe");
+      });
+
+      // M2: the cache root (outermost level) is validated.
+      test("rejects when the cache root is a symlink", async () => {
+        expect.assertions(1);
+        vi.spyOn(fsp, "lstat").mockImplementation(async (path) => {
+          return stats(
+            String(path) === "/cache"
+              ? {
+                  isSymbolicLink: () => {
+                    return true;
+                  },
+                }
+              : {},
+          );
+        });
+        await expect(ensureSafeDir(dir, true)).resolves.toBe("unsafe");
+      });
+
+      test("rejects a world-writable cache root without the sticky bit", async () => {
+        expect.assertions(2);
+        const chmod = vi.spyOn(fsp, "chmod");
+        vi.spyOn(fsp, "lstat").mockImplementation(async (path) => {
+          // 0o40777: world-writable, no sticky bit.
+          return stats(String(path) === "/cache" ? { mode: 0o40777 } : {});
+        });
+        await expect(ensureSafeDir(dir, true)).resolves.toBe("unsafe");
+        // The cache root is shared infrastructure: never chmod it.
+        expect(chmod).not.toHaveBeenCalled();
+      });
+
+      test("accepts a world-writable cache root with the sticky bit", async () => {
+        expect.assertions(1);
+        vi.spyOn(fsp, "lstat").mockImplementation(async (path) => {
+          // 0o41777: world-writable with the sticky bit, like the OS temp folder.
+          return stats(String(path) === "/cache" ? { mode: 0o41777 } : {});
+        });
+        await expect(ensureSafeDir(dir, true)).resolves.toBe("safe");
+      });
+
+      // M2: skip chmod when the folder is swapped for a symlink between
+      // lstat and chmod (TOCTOU defense-in-depth).
+      test("skips chmod when the folder becomes a symlink before chmod", async () => {
+        expect.assertions(2);
+        const chmod = vi.spyOn(fsp, "chmod");
+        let lstatCalls = 0;
+        vi.spyOn(fsp, "lstat").mockImplementation(async (path) => {
+          if (String(path) === "/cache") {
+            return stats();
+          }
+          lstatCalls += 1;
+          // First lstat: loose directory. Second lstat (pre-chmod): symlink.
+          return stats(
+            lstatCalls === 1
+              ? { mode: 0o40775 }
+              : {
+                  isSymbolicLink: () => {
+                    return true;
+                  },
+                },
+          );
+        });
+        await expect(ensureSafeDir(dir, true)).resolves.toBe("unsafe");
+        expect(chmod).not.toHaveBeenCalled();
+      });
+
+      // L1: a single-segment relative dir resolves into the cwd; nothing is
+      // tightened because the hierarchy is not the tool's own.
+      test("does not chmod for a single-segment relative dir", async () => {
+        expect.assertions(2);
+        const chmod = vi.spyOn(fsp, "chmod");
+        let calls = 0;
+        vi.spyOn(fsp, "lstat").mockImplementation(async () => {
+          calls += 1;
+          // Cache root (first call) is safe; inner levels are loose.
+          return stats(calls === 1 ? {} : { mode: 0o40775 });
+        });
+        const result = await ensureSafeDir("output", true);
+        // Loose inner levels are reported as unsafe, not tightened.
+        expect(result).toBe("unsafe");
+        expect(chmod).not.toHaveBeenCalled();
+      });
+
+      test("resolves a relative dir to an absolute path before inspecting", async () => {
+        expect.assertions(1);
+        const lstat = vi.spyOn(fsp, "lstat").mockResolvedValue(stats());
+        await ensureSafeDir("output", true);
+        const paths = lstat.mock.calls.map(([path]) => {
+          return String(path);
+        });
+        // Every inspected path is absolute (no bare "." or relative segments).
+        expect(
+          paths.every((path) => {
+            return path.startsWith("/");
+          }),
+        ).toBe(true);
       });
 
       test("rejects when the folder cannot be inspected", async () => {
@@ -380,19 +503,84 @@ describe("lib", () => {
         );
         expect(lstat).not.toHaveBeenCalled();
       });
+
+      // Deeper paths below the tool-owned base (e.g. the changelog's extra
+      // "changelog" level) must anchor the hierarchy on graphql-markdown[-uid],
+      // so the real cache root is checked and every inner level gets the
+      // strict rules.
+      describe("deeper paths below the tool-owned base", () => {
+        const deepDir = "/cache/graphql-markdown-1/diff/abc/changelog";
+
+        test("inspects every level from the real cache root inwards", async () => {
+          expect.assertions(2);
+          const lstat = vi.spyOn(fsp, "lstat").mockResolvedValue(stats());
+          await expect(ensureSafeDir(deepDir, true)).resolves.toBe("safe");
+          expect(
+            lstat.mock.calls.map(([path]) => {
+              return String(path);
+            }),
+          ).toEqual([
+            "/cache",
+            "/cache/graphql-markdown-1",
+            "/cache/graphql-markdown-1/diff",
+            "/cache/graphql-markdown-1/diff/abc",
+            deepDir,
+          ]);
+        });
+
+        test("validates the real cache root of a deeper path", async () => {
+          expect.assertions(3);
+          const chmod = vi.spyOn(fsp, "chmod");
+          const lstat = vi
+            .spyOn(fsp, "lstat")
+            .mockImplementation(async (path) => {
+              // 0o40777: world-writable, no sticky bit.
+              return stats(String(path) === "/cache" ? { mode: 0o40777 } : {});
+            });
+          await expect(ensureSafeDir(deepDir, true)).resolves.toBe("unsafe");
+          // The real cache root is checked...
+          expect(
+            lstat.mock.calls.some(([path]) => {
+              return String(path) === "/cache";
+            }),
+          ).toBe(true);
+          // ...and, as shared infrastructure, never chmod it.
+          expect(chmod).not.toHaveBeenCalled();
+        });
+
+        test("tightens a loose level at any depth of a deeper path", async () => {
+          expect.assertions(2);
+          // Seed the volume: the unionfs mkdir does not create a readable
+          // directory tree, and a "tightened" outcome reads the folder.
+          vol.fromJSON({ [`${deepDir}/keep.txt`]: "other" });
+          const loose = new Set([deepDir]);
+          const chmod = vi
+            .spyOn(fsp, "chmod")
+            .mockImplementation(async (path) => {
+              loose.delete(String(path));
+            });
+          vi.spyOn(fsp, "lstat").mockImplementation(async (path) => {
+            return stats(loose.has(String(path)) ? { mode: 0o40775 } : {});
+          });
+          await expect(ensureSafeDir(deepDir, true)).resolves.toBe("tightened");
+          expect(chmod).toHaveBeenCalledWith(deepDir, 0o700);
+        });
+      });
     });
 
     describe("writeReferenceAtomically()", () => {
       test("writes through a temporary file renamed into place", async () => {
-        expect.assertions(3);
+        expect.assertions(4);
         const rename = vi.spyOn(fsp, "rename");
         await writeReferenceAtomically("/output/ref", "content");
         expect(vol.readFileSync("/output/ref", "utf8")).toBe("content");
-        expect(rename).toHaveBeenCalledWith(
-          `/output/ref.${process.pid}.tmp`,
-          "/output/ref",
+        const tmpPath = String(rename.mock.calls[0]?.[0]);
+        // The tmp file name carries a random suffix to avoid collisions.
+        expect(tmpPath).toMatch(
+          new RegExp(`^/output/ref\\.${process.pid}\\.[0-9a-f]{12}\\.tmp$`),
         );
-        expect(vol.existsSync(`/output/ref.${process.pid}.tmp`)).toBe(false);
+        expect(rename.mock.calls[0]?.[1]).toBe("/output/ref");
+        expect(vol.existsSync(tmpPath)).toBe(false);
       });
 
       test("replaces a symlink instead of following it", async () => {
@@ -410,7 +598,10 @@ describe("lib", () => {
         await expect(
           writeReferenceAtomically("/output/ref", "content"),
         ).rejects.toThrow("boom");
-        expect(vol.existsSync(`/output/ref.${process.pid}.tmp`)).toBe(false);
+        const leftovers = vol.readdirSync("/output").filter((name) => {
+          return name.endsWith(".tmp");
+        });
+        expect(leftovers).toHaveLength(0);
       });
     });
 
@@ -607,6 +798,370 @@ describe("lib", () => {
         );
 
         expect(check).toBeTruthy();
+      });
+    });
+
+    describe("mapChangeToSchemaChange()", () => {
+      test("maps a breaking change", () => {
+        expect.assertions(1);
+
+        const change: Change = {
+          message: "Field 'a' was removed",
+          type: "FIELD_REMOVED",
+          path: "Query.a",
+          meta: {},
+          criticality: { level: inspector.CriticalityLevel.Breaking },
+        };
+
+        expect(mapChangeToSchemaChange(change)).toEqual({
+          type: "FIELD_REMOVED",
+          message: "Field 'a' was removed",
+          path: "Query.a",
+          criticality: { level: "BREAKING" },
+        });
+      });
+
+      test("maps a dangerous change", () => {
+        expect.assertions(1);
+
+        const change: Change = {
+          message: "Field 'a' changed type",
+          type: "FIELD_TYPE_CHANGED",
+          path: "Query.a",
+          meta: {},
+          criticality: { level: inspector.CriticalityLevel.Dangerous },
+        };
+
+        expect(mapChangeToSchemaChange(change)).toEqual({
+          type: "FIELD_TYPE_CHANGED",
+          message: "Field 'a' changed type",
+          path: "Query.a",
+          criticality: { level: "DANGEROUS" },
+        });
+      });
+
+      test("maps a non-breaking change to SAFE", () => {
+        expect.assertions(1);
+
+        const change: Change = {
+          message: "Field 'b' was added",
+          type: "FIELD_ADDED",
+          path: "Query.b",
+          meta: {},
+          criticality: { level: inspector.CriticalityLevel.NonBreaking },
+        };
+
+        expect(mapChangeToSchemaChange(change)).toEqual({
+          type: "FIELD_ADDED",
+          message: "Field 'b' was added",
+          path: "Query.b",
+          criticality: { level: "SAFE" },
+        });
+      });
+
+      test("maps a change without a path", () => {
+        expect.assertions(1);
+
+        const change: Change = {
+          message: "Type 'User' was removed",
+          type: "TYPE_REMOVED",
+          meta: {},
+          criticality: { level: inspector.CriticalityLevel.Breaking },
+        };
+
+        expect(mapChangeToSchemaChange(change)).toEqual({
+          type: "TYPE_REMOVED",
+          message: "Type 'User' was removed",
+          criticality: { level: "BREAKING" },
+        });
+      });
+
+      // L3: an unrecognized criticality level maps to UNKNOWN, not SAFE.
+      test("maps an unrecognized criticality level to UNKNOWN", () => {
+        expect.assertions(1);
+
+        const change: Change = {
+          message: "Something changed",
+          type: "FIELD_ADDED",
+          path: "Query.b",
+          meta: {},
+          criticality: {
+            level: "SOME_FUTURE_LEVEL" as inspector.CriticalityLevel,
+          },
+        };
+
+        expect(mapChangeToSchemaChange(change)).toEqual({
+          type: "FIELD_ADDED",
+          message: "Something changed",
+          path: "Query.b",
+          criticality: { level: "UNKNOWN" },
+        });
+      });
+
+      // L3: the criticality reason is carried over when present.
+      test("maps the criticality reason when present", () => {
+        expect.assertions(1);
+
+        const change: Change = {
+          message: "Field 'a' was removed",
+          type: "FIELD_REMOVED",
+          path: "Query.a",
+          meta: {},
+          criticality: {
+            level: inspector.CriticalityLevel.Breaking,
+            reason: "Field 'a' is still in use",
+          },
+        };
+
+        expect(mapChangeToSchemaChange(change)).toEqual({
+          type: "FIELD_REMOVED",
+          message: "Field 'a' was removed",
+          path: "Query.a",
+          criticality: {
+            level: "BREAKING",
+            reason: "Field 'a' is still in use",
+          },
+        });
+      });
+
+      test("omits the criticality reason when absent", () => {
+        expect.assertions(1);
+
+        const change: Change = {
+          message: "Field 'a' was removed",
+          type: "FIELD_REMOVED",
+          path: "Query.a",
+          meta: {},
+          criticality: { level: inspector.CriticalityLevel.Breaking },
+        };
+
+        const mapped = mapChangeToSchemaChange(change);
+        expect(mapped.criticality).not.toHaveProperty("reason");
+      });
+    });
+
+    describe("compareSchemas()", () => {
+      test("returns the mapped changes between two schemas", async () => {
+        expect.assertions(2);
+
+        const oldSchema = buildSchema(`type Query { a: Int }`);
+        const newSchema = buildSchema(`type Query { a: Int b: Int }`);
+        const changes: Change[] = [
+          {
+            message: "Field 'b' was added",
+            type: "FIELD_ADDED",
+            path: "Query.b",
+            meta: {},
+            criticality: { level: inspector.CriticalityLevel.NonBreaking },
+          },
+        ];
+        const diffSpy = vi
+          .spyOn(inspector, "diff")
+          .mockResolvedValueOnce(changes);
+
+        const result = await compareSchemas(oldSchema, newSchema);
+
+        expect(diffSpy).toHaveBeenCalledWith(oldSchema, newSchema);
+        expect(result).toEqual([
+          {
+            type: "FIELD_ADDED",
+            message: "Field 'b' was added",
+            path: "Query.b",
+            criticality: { level: "SAFE" },
+          },
+        ]);
+      });
+
+      test("returns an empty list when the schemas are identical", async () => {
+        expect.assertions(1);
+
+        vi.spyOn(inspector, "diff").mockResolvedValueOnce([]);
+
+        const schema = buildSchema(`type Query { a: Int }`);
+        const result = await compareSchemas(schema, schema);
+
+        expect(result).toEqual([]);
+      });
+    });
+
+    describe("getSchemaChanges()", () => {
+      test("returns undefined when the method does not store a schema reference", async () => {
+        expect.assertions(1);
+
+        const result = await getSchemaChanges(
+          new GraphQLSchema({}),
+          "/output",
+          CompareMethod.HASH,
+        );
+
+        expect(result).toBeUndefined();
+      });
+
+      test("returns undefined when no schema reference exists", async () => {
+        expect.assertions(1);
+
+        const result = await getSchemaChanges(
+          new GraphQLSchema({}),
+          "/output",
+          CompareMethod.DIFF,
+        );
+
+        expect(result).toBeUndefined();
+      });
+
+      test("returns the mapped changes when a reference exists", async () => {
+        expect.assertions(1);
+
+        vi.spyOn(graphqlLoad, "loadSchema").mockResolvedValueOnce(
+          new GraphQLSchema({}),
+        );
+        vi.spyOn(inspector, "diff").mockResolvedValueOnce([
+          {
+            message: "Field 'a' was removed",
+            type: "FIELD_REMOVED",
+            path: "Query.a",
+            meta: {},
+            criticality: { level: inspector.CriticalityLevel.Breaking },
+          },
+        ]);
+        vol.fromJSON({
+          [`${"/output"}/${SCHEMA_REF}`]: "schema",
+        });
+
+        const result = await getSchemaChanges(
+          new GraphQLSchema({}),
+          "/output",
+          CompareMethod.DIFF,
+        );
+
+        expect(result).toEqual([
+          {
+            type: "FIELD_REMOVED",
+            message: "Field 'a' was removed",
+            path: "Query.a",
+            criticality: { level: "BREAKING" },
+          },
+        ]);
+      });
+
+      test("returns an empty list when the reference is identical", async () => {
+        expect.assertions(1);
+
+        vi.spyOn(graphqlLoad, "loadSchema").mockResolvedValueOnce(
+          new GraphQLSchema({}),
+        );
+        vi.spyOn(inspector, "diff").mockResolvedValueOnce([]);
+        vol.fromJSON({
+          [`${"/output"}/${SCHEMA_REF}`]: "schema",
+        });
+
+        const result = await getSchemaChanges(
+          new GraphQLSchema({}),
+          "/output",
+          CompareMethod.DIFF,
+        );
+
+        expect(result).toEqual([]);
+      });
+    });
+
+    describe("M3: SCHEMA-HASH reference read fail-open", () => {
+      test("returns true (changed) when the hash file cannot be read", async () => {
+        expect.assertions(2);
+
+        vol.fromJSON({
+          [`/output/${SCHEMA_HASH_FILE}`]: "somehash",
+        });
+        vi.spyOn(fsp, "readFile").mockRejectedValueOnce(
+          new Error("EACCES: permission denied"),
+        );
+        const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+        const result = await checkSchemaChanges(
+          new GraphQLSchema({}),
+          "/output",
+          CompareMethod.HASH as DiffMethodName,
+        );
+
+        expect(result).toBe(true);
+        expect(warnSpy).toHaveBeenCalledWith(
+          expect.stringContaining("could not be loaded"),
+        );
+      });
+    });
+
+    describe("L13b: poisoned reference fail-open", () => {
+      test("SCHEMA-DIFF: an unloadable stored reference reports changed and warns, instead of crashing", async () => {
+        expect.assertions(2);
+
+        // A reference printed from a schema with applied directives but no
+        // directive definitions is unloadable: loadSchema throws "Unknown
+        // directive". Without the guard, that poisoned reference would crash
+        // every subsequent run.
+        vol.fromJSON({
+          [`/output/${SCHEMA_REF}`]: "type Query { a: Int @tag }",
+        });
+        vi.spyOn(graphqlLoad, "loadSchema").mockRejectedValueOnce(
+          new Error("Unknown directive @tag"),
+        );
+        const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+        const result = await checkSchemaChanges(
+          buildSchema("type Query { a: Int }"),
+          "/output",
+          CompareMethod.DIFF as DiffMethodName,
+        );
+
+        expect(result).toBe(true);
+        expect(warnSpy).toHaveBeenCalledWith(
+          expect.stringContaining("could not be loaded"),
+        );
+      });
+
+      test("SCHEMA-DIFF: getSchemaChanges fails open to undefined on an unloadable reference", async () => {
+        expect.assertions(2);
+
+        vol.fromJSON({
+          [`/output/${SCHEMA_REF}`]: "type Query { a: Int @tag }",
+        });
+        vi.spyOn(graphqlLoad, "loadSchema").mockRejectedValueOnce(
+          new Error("Unknown directive @tag"),
+        );
+        const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+        const result = await getSchemaChanges(
+          buildSchema("type Query { a: Int }"),
+          "/output",
+          CompareMethod.DIFF as DiffMethodName,
+        );
+
+        expect(result).toBeUndefined();
+        expect(warnSpy).toHaveBeenCalledWith(
+          expect.stringContaining("could not be loaded"),
+        );
+      });
+
+      test("SCHEMA-HASH: an unreadable stored hash reports changed and warns, instead of crashing", async () => {
+        expect.assertions(2);
+
+        // The hash reference path exists but is not a readable file (here: a
+        // directory), so reading it fails: fail open toward regeneration,
+        // same as the M3 read-error case.
+        vol.fromJSON({
+          [`/output/${SCHEMA_HASH_FILE}`]: null,
+        });
+        const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+        const result = await checkSchemaChanges(
+          new GraphQLSchema({}),
+          "/output",
+          CompareMethod.HASH as DiffMethodName,
+        );
+
+        expect(result).toBe(true);
+        expect(warnSpy).toHaveBeenCalledWith(
+          expect.stringContaining("could not be loaded"),
+        );
       });
     });
   });

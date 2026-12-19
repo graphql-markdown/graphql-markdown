@@ -7,7 +7,10 @@
 import type { GraphQLObjectType } from "graphql";
 import { GraphQLSchema, OperationTypeNode } from "graphql";
 import { loadSchema as asyncLoadSchema } from "@graphql-tools/load";
-import { runtimeModuleSpecifier } from "@graphql-markdown/utils";
+import {
+  hasStrippableChars,
+  runtimeModuleSpecifier,
+} from "@graphql-markdown/utils";
 import type {
   GraphQLSchemaConfig,
   Loader,
@@ -20,6 +23,59 @@ import type {
 export interface LoadSchemaConfig extends LoadSchemaOptions {
   rootTypes?: Partial<Record<OperationTypeNode, string>>;
 }
+
+/**
+ * Matches a URL scheme prefix (`data:`, `http:`, `node:`, …). A scheme makes
+ * `import()` execute inline code or fetch a remote module instead of
+ * resolving a package or a local file, which a configuration file must never
+ * be able to trigger.
+ */
+const MODULE_SPECIFIER_SCHEME = /^([a-z][a-z0-9+.-]*):/i;
+
+/**
+ * Rejects a loader specifier that uses a URL scheme (`data:`, `http:`,
+ * `https:`, `file:`, `node:`, …): a scheme would make `import()` execute
+ * inline code or fetch a remote module.
+ *
+ * Also rejects specifiers containing characters the WHATWG URL parser removes
+ * before scheme detection (leading/trailing C0 controls or space, embedded
+ * tab/LF/CR): Node's `import()` normalizes them away, so they would bypass
+ * the anchored scheme regex while still executing (e.g.
+ * `" data:text/javascript,…"`).
+ *
+ * Defense in depth at the `import()` sink, for programmatic use that bypasses
+ * config parsing. It mirrors the scheme check `@graphql-markdown/core` applies
+ * at its own import sites; it is implemented locally because core depends on
+ * this package and cannot be imported from here. Config-file values are
+ * already restricted to bare package names and `./` / `../` relative paths at
+ * the config parsing boundary; absolute paths remain allowed here, as they
+ * are a supported programmatic pattern.
+ *
+ * @param specifier - The raw loader specifier, before {@link runtimeModuleSpecifier}.
+ * @param option - The configuration option the specifier comes from, used in
+ *   the error message (e.g. `loaders.GraphQLFileLoader`).
+ * @throws Error when the specifier uses a URL scheme, or contains leading/
+ *   trailing whitespace or control characters.
+ */
+const validateLoaderSpecifierScheme = (
+  specifier: string,
+  option: string,
+): void => {
+  // Guard first: characters the URL parser strips or removes would hide a
+  // scheme from the anchored regex below while import() still executes it.
+  if (hasStrippableChars(specifier)) {
+    throw new Error(
+      `Invalid module specifier "${specifier}" for "${option}": leading or trailing whitespace, or control characters, are not allowed. Use a bare package name or a path relative to the current working directory, starting with "./" or "../".`,
+    );
+  }
+  const scheme = MODULE_SPECIFIER_SCHEME.exec(specifier)?.[1];
+  // A single letter is a Windows drive letter, not a URL scheme.
+  if (scheme !== undefined && scheme.length > 1) {
+    throw new Error(
+      `Invalid module specifier "${specifier}" for "${option}": the "${scheme}:" URL scheme is not allowed. Use a bare package name or a path relative to the current working directory, starting with "./" or "../".`,
+    );
+  }
+};
 
 /**
  * Wrapper method for `@graphql-tools/load.loadSchema` to load asynchronously a GraphQL Schema from a source.
@@ -133,6 +189,10 @@ export const getDocumentLoaders = async (
     loadersList,
   )) {
     if (typeof graphqlDocumentLoader === "string") {
+      validateLoaderSpecifierScheme(
+        graphqlDocumentLoader,
+        `loaders.${className}`,
+      );
       // Resolved into a variable first: tsgo's CJS emit of `import(fn(x))` with
       // rewriteRelativeImportExtensions leaves `fn` unqualified (ReferenceError).
       const specifier = runtimeModuleSpecifier(graphqlDocumentLoader);
@@ -148,6 +208,10 @@ export const getDocumentLoaders = async (
           `Wrong format for plugin loader "${className}", it should be {module: String, options?: Object}`,
         );
       }
+      validateLoaderSpecifierScheme(
+        graphqlDocumentLoader.module,
+        `loaders.${className}`,
+      );
       const specifier = runtimeModuleSpecifier(graphqlDocumentLoader.module);
       entries.push({
         className,

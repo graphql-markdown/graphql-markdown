@@ -10,6 +10,7 @@ import type {
 
 import type { Maybe, MDXString, OutputAdapter } from "./utils.ts";
 import type { TelemetryTrigger } from "./telemetry.ts";
+import type { DiffMethodConfig } from "./diff.ts";
 import type {
   AdmonitionType,
   Badge,
@@ -406,10 +407,17 @@ export interface DecoratorDefinition {
  */
 export type Decorators = Record<string, DecoratorDefinition>;
 
-export type DiffMethodName = string & { _opaque: typeof DIFF_METHOD_NAME };
-// eslint-disable-next-line @typescript-eslint/no-unused-vars -- used in opaque type pattern
-declare const DIFF_METHOD_NAME: unique symbol;
-export type TypeDiffMethod = DiffMethodName | "FORCE" | "NONE";
+/**
+ * Name of a diff method (e.g. "SCHEMA-DIFF", "SCHEMA-HASH").
+ * Accepts any plain string — no casts required.
+ */
+export type DiffMethodName = string;
+
+/**
+ * Diff method as a plain string. Special values "FORCE" and "NONE"
+ * are core settings; any other string maps to the legacy diff module.
+ */
+export type TypeDiffMethod = DiffMethodName;
 
 export type Pointer = UnnormalizedTypeDefPointer;
 
@@ -423,7 +431,7 @@ export interface ConfigOptions {
    */
   decorators?: Maybe<Decorators>;
   /** Method to use for diffing schema changes */
-  diffMethod?: Maybe<TypeDiffMethod>;
+  diffMethod?: Maybe<DiffMethodConfig | TypeDiffMethod>;
   /** Documentation framework specific options */
   docOptions?: Maybe<ConfigDocOptions>;
   /** Forces regeneration of all files regardless of changes */
@@ -507,7 +515,7 @@ export interface CliOptions {
   /** How to handle deprecated items */
   deprecated?: TypeDeprecatedOption;
   /** Schema diff method to use */
-  diff?: TypeDiffMethod;
+  diff?: DiffMethodConfig | TypeDiffMethod;
   /** Force regeneration flag */
   force?: boolean;
   /** Directive for grouping */
@@ -556,12 +564,16 @@ export interface CliOptions {
  */
 export type Options = Omit<
   ConfigOptions,
-  "groupByDirective" | "homepage" | "linkRoot" | "pretty" | "rootPath"
+  | "diffMethod"
+  | "groupByDirective"
+  | "homepage"
+  | "linkRoot"
+  | "pretty"
+  | "rootPath"
 > &
   Required<
     Pick<
       ConfigOptions,
-      | "diffMethod"
       | "docOptions"
       | "metatags"
       | "onlyDocDirective"
@@ -570,6 +582,13 @@ export type Options = Omit<
     > & {
       /** Base URL for documentation */
       baseURL: string;
+      /**
+       * Method to use for diffing schema changes.
+       * Unlike {@link ConfigOptions.diffMethod}, this is never null nor
+       * undefined: `buildConfig` always resolves it (to `NONE`/`FORCE`, a
+       * legacy string, or a validated {@link DiffMethodConfig}).
+       */
+      diffMethod: DiffMethodConfig | TypeDiffMethod;
       /** Homepage file location */
       homepageLocation: Maybe<string | symbol>;
       /** Root for documentation links */
@@ -615,6 +634,11 @@ export interface DiffOptions {
 /**
  * Function type for checking schema changes.
  * Used to determine if documentation needs to be regenerated.
+ *
+ * @deprecated This legacy contract predates the pluggable diff module system
+ * and contradicts {@link DiffModule} (e.g. it lacks `dir`/`method`/
+ * `options` parameters and the optional exports). Use {@link DiffModule}'s
+ * `checkSchemaChanges` instead.
  */
 export type FunctionCheckSchemaChanges = (
   schema: GraphQLSchema,
@@ -626,6 +650,10 @@ export type FunctionCheckSchemaChanges = (
 /**
  * Function type for refreshing the stored schema reference.
  * Called after a successful generation so later runs compare against the latest schema.
+ *
+ * @deprecated This legacy contract predates the pluggable diff module system
+ * and contradicts {@link DiffModule}. Use {@link DiffModule}'s
+ * `updateSchemaReference` instead.
  */
 export type FunctionUpdateSchemaReference = (
   schema: GraphQLSchema,
@@ -716,6 +744,8 @@ declare const LOCATION_PATH: unique symbol;
 export type {
   BeforeComposePageTypeHook,
   DefaultAction,
+  DiffCheckEvent,
+  DiffCheckEventData,
   DiffCheckHook,
   GenerateIndexMetafileHook,
   ICancellableEvent,
@@ -727,6 +757,14 @@ export type {
   RenderTypeEntitiesHook,
   SchemaLoadHook,
 } from "./event.ts";
+
+// Re-export diff module types from diff.ts
+export type {
+  DiffMethodConfig,
+  DiffModule,
+  DiffModuleGuard,
+  SchemaChange,
+} from "./diff.ts";
 
 /**
  * Metadata information about the documentation generator framework.

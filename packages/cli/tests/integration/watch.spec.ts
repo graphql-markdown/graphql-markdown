@@ -10,7 +10,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { setTimeout as sleep } from "node:timers/promises";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 
 import type { WatchRunInfo } from "@graphql-markdown/core";
 import type * as LoggerModule from "@graphql-markdown/logger";
@@ -260,6 +260,11 @@ describe("watch mode on a remote schema", () => {
   };
 
   const start = async (): Promise<void> => {
+    // Module specifiers are validated at the config parsing boundary:
+    // absolute paths are rejected, so the loader is referenced relative to
+    // the working directory (the loader resolution resolves it back to an
+    // absolute file URL from the same working directory).
+    const loaderModule = relative(process.cwd(), join(dir, "loader.mjs"));
     handle = await watchGraphQLMarkdown(
       {
         id: "default",
@@ -269,7 +274,9 @@ describe("watch mode on a remote schema", () => {
         tmpDir: join(dir, ".tmp"),
         loaders: {
           HttpLoader: {
-            module: join(dir, "loader.mjs"),
+            module: loaderModule.startsWith(".")
+              ? loaderModule
+              : `./${loaderModule}`,
             options: { headers: { authorization: "Bearer secret" } },
           },
         },

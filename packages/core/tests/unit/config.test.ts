@@ -3,6 +3,7 @@ import type {
   CliOptions,
   ConfigOptions,
   Decorators,
+  DiffMethodConfig,
   DirectiveName,
   ExtensionProjectConfig,
   Maybe,
@@ -51,6 +52,7 @@ vi.mock(
     };
   },
 );
+import { log } from "@graphql-markdown/logger";
 
 vi.mock("@graphql-markdown/utils");
 import * as utils from "@graphql-markdown/utils";
@@ -476,7 +478,12 @@ describe("config", () => {
       expect(config).toStrictEqual({
         baseURL: configFileOpts.baseURL,
         decorators: DEFAULT_OPTIONS.decorators,
-        diffMethod: configFileOpts.diffMethod,
+        // The legacy string form resolves to the object form naming the
+        // implicitly loaded `@graphql-markdown/diff` module.
+        diffMethod: {
+          module: "@graphql-markdown/diff",
+          method: "NO-DIFF",
+        },
         docOptions: {
           ...configFileOpts.docOptions,
           categorySort: DEFAULT_OPTIONS.docOptions!.categorySort,
@@ -558,7 +565,9 @@ describe("config", () => {
       expect(config).toStrictEqual({
         id: DEFAULT_OPTIONS.id,
         baseURL: cliOpts.base,
-        diffMethod: cliOpts.diff,
+        // The legacy string form resolves to the object form naming the
+        // implicitly loaded `@graphql-markdown/diff` module.
+        diffMethod: { module: "@graphql-markdown/diff", method: "CLI" },
         force: DEFAULT_OPTIONS.force,
         groupByDirective: {
           directive: "group",
@@ -638,7 +647,12 @@ describe("config", () => {
       expect(config).toStrictEqual({
         id: DEFAULT_OPTIONS.id,
         baseURL: configFileOpts.baseURL,
-        diffMethod: configFileOpts.diffMethod,
+        // The legacy string form resolves to the object form naming the
+        // implicitly loaded `@graphql-markdown/diff` module.
+        diffMethod: {
+          module: "@graphql-markdown/diff",
+          method: "NO-DIFF",
+        },
         force: DEFAULT_OPTIONS.force,
         groupByDirective: {
           directive: "doc",
@@ -1034,6 +1048,243 @@ describe("config", () => {
 
       expect(config.formatter).toBe("from-cli");
       expect(config.outputDir).toContain("cli");
+    });
+  });
+
+  describe("buildConfig() M5: trusted vs untrusted module specifier validation", () => {
+    test("allows an absolute formatter path from a JS config file", async () => {
+      expect.assertions(1);
+
+      const config = await buildConfig(
+        { formatter: "/abs/path/to/formatter.mjs" } as ConfigOptions,
+        undefined,
+      );
+
+      expect(config.formatter).toBe("/abs/path/to/formatter.mjs");
+    });
+
+    test("allows an absolute formatter path from a CLI flag", async () => {
+      expect.assertions(1);
+
+      const config = await buildConfig(undefined, {
+        formatter: "/abs/path/to/formatter.mjs",
+      } as CliOptions);
+
+      expect(config.formatter).toBe("/abs/path/to/formatter.mjs");
+    });
+
+    test("rejects an absolute formatter path from graphql-config (untrusted data file)", async () => {
+      expect.assertions(1);
+
+      vi.mocked(graphqlConfigModule.loadConfiguration).mockResolvedValueOnce({
+        formatter: "/abs/path/to/formatter.mjs",
+      } as never);
+
+      await expect(buildConfig(undefined, undefined)).rejects.toThrow(
+        "absolute paths are not allowed",
+      );
+    });
+
+    describe("loaders trust per key", () => {
+      const mockGraphql = (loaders: Record<string, string>) => {
+        return vi
+          .mocked(graphqlConfigModule.loadConfiguration)
+          .mockResolvedValueOnce({
+            loaders,
+          } as never);
+      };
+
+      test("rejects an absolute path from an untrusted-only loader", async () => {
+        expect.assertions(1);
+        mockGraphql({ GraphQLFileLoader: "/abs/loader.mjs" });
+
+        await expect(buildConfig(undefined, undefined)).rejects.toThrow(
+          "absolute paths are not allowed",
+        );
+      });
+
+      test("accepts an absolute path from a trusted loader", async () => {
+        expect.assertions(1);
+
+        await expect(
+          buildConfig(
+            { loaders: { GraphQLFileLoader: "/abs/loader.mjs" } } as never,
+            undefined,
+          ),
+        ).resolves.toBeDefined();
+      });
+
+      test("validates each loader of a mixed config by its own source", async () => {
+        expect.assertions(1);
+        mockGraphql({ UrlLoader: "/abs/untrusted.mjs" });
+
+        await expect(
+          buildConfig(
+            { loaders: { GraphQLFileLoader: "/abs/trusted.mjs" } } as never,
+            undefined,
+          ),
+        ).rejects.toThrow("loaders.UrlLoader");
+      });
+
+      test("accepts a trusted object loader with its own module", async () => {
+        expect.assertions(1);
+
+        await expect(
+          buildConfig(
+            {
+              loaders: { GraphQLFileLoader: { module: "/abs/trusted.mjs" } },
+            } as never,
+            undefined,
+          ),
+        ).resolves.toBeDefined();
+      });
+
+      test("rejects an untrusted module merged under a trusted object without module", async () => {
+        expect.assertions(1);
+        vi.mocked(graphqlConfigModule.loadConfiguration).mockResolvedValueOnce({
+          loaders: { GraphQLFileLoader: { module: "/abs/untrusted.mjs" } },
+        } as never);
+
+        await expect(
+          buildConfig(
+            {
+              loaders: { GraphQLFileLoader: { options: { a: 1 } } },
+            } as never,
+            undefined,
+          ),
+        ).rejects.toThrow("absolute paths are not allowed");
+      });
+
+      test("accepts a trusted override of a same-key untrusted entry", async () => {
+        expect.assertions(1);
+        mockGraphql({ GraphQLFileLoader: "/abs/untrusted.mjs" });
+
+        await expect(
+          buildConfig(
+            { loaders: { GraphQLFileLoader: "/abs/trusted.mjs" } } as never,
+            undefined,
+          ),
+        ).resolves.toBeDefined();
+      });
+    });
+
+    test("rejects a URL scheme formatter from a JS config file (trusted, scheme-only)", async () => {
+      expect.assertions(1);
+
+      await expect(
+        buildConfig(
+          {
+            formatter: "data:text/javascript,export default {}",
+          } as ConfigOptions,
+          undefined,
+        ),
+      ).rejects.toThrow("URL scheme is not allowed");
+    });
+
+    test("rejects a URL scheme formatter from graphql-config (untrusted)", async () => {
+      expect.assertions(1);
+
+      vi.mocked(graphqlConfigModule.loadConfiguration).mockResolvedValueOnce({
+        formatter: "data:text/javascript,export default {}",
+      } as never);
+
+      await expect(buildConfig(undefined, undefined)).rejects.toThrow(
+        "URL scheme is not allowed",
+      );
+    });
+
+    test("allows an absolute diffMethod.module from a JS config file", async () => {
+      expect.assertions(1);
+
+      const config = await buildConfig(
+        {
+          diffMethod: {
+            module: "/abs/path/to/diff.mjs",
+            method: "SCHEMA-DIFF",
+          },
+        } as ConfigOptions,
+        undefined,
+      );
+
+      expect(config.diffMethod).toStrictEqual({
+        module: "/abs/path/to/diff.mjs",
+        method: "SCHEMA-DIFF",
+      });
+    });
+
+    test("rejects an absolute diffMethod.module from graphql-config (untrusted)", async () => {
+      expect.assertions(1);
+
+      vi.mocked(graphqlConfigModule.loadConfiguration).mockResolvedValueOnce({
+        diffMethod: {
+          module: "/abs/path/to/diff.mjs",
+          method: "SCHEMA-DIFF",
+        },
+      } as never);
+
+      await expect(buildConfig(undefined, undefined)).rejects.toThrow(
+        "absolute paths are not allowed",
+      );
+    });
+  });
+
+  describe("diffMethod module trust per source", () => {
+    const abs = "/abs/path/to/diff.mjs";
+    const mockData = (diffMethod: unknown): void => {
+      vi.mocked(graphqlConfigModule.loadConfiguration).mockResolvedValueOnce({
+        diffMethod,
+      } as never);
+    };
+
+    test("allows an absolute module from a trusted object with module", async () => {
+      expect.assertions(1);
+      mockData({ options: { a: 1 } });
+      const config = await buildConfig(
+        { diffMethod: { module: abs, method: "CLI" } } as ConfigOptions,
+        undefined,
+      );
+      expect((config.diffMethod as { module: string }).module).toBe(abs);
+    });
+
+    test("rejects an untrusted absolute module under a trusted object without module", async () => {
+      expect.assertions(1);
+      mockData({ module: abs, method: "CLI" });
+      await expect(
+        buildConfig(
+          { diffMethod: { options: { a: 1 } } } as unknown as ConfigOptions,
+          undefined,
+        ),
+      ).rejects.toThrow("absolute paths are not allowed");
+    });
+
+    test("rejects an untrusted-only absolute module", async () => {
+      expect.assertions(1);
+      mockData({ module: abs, method: "CLI" });
+      await expect(buildConfig(undefined, undefined)).rejects.toThrow(
+        "absolute paths are not allowed",
+      );
+    });
+
+    test("allows a trusted absolute module overriding an untrusted one", async () => {
+      expect.assertions(1);
+      mockData({ module: "some-pkg", method: "CLI" });
+      const config = await buildConfig(
+        { diffMethod: { module: abs, method: "CLI" } } as ConfigOptions,
+        undefined,
+      );
+      expect((config.diffMethod as { module: string }).module).toBe(abs);
+    });
+
+    test("leaves the string form unaffected", async () => {
+      expect.assertions(1);
+      const config = await buildConfig(
+        { diffMethod: "NO-DIFF" as TypeDiffMethod },
+        undefined,
+      );
+      expect(config.diffMethod).toStrictEqual({
+        module: "@graphql-markdown/diff",
+        method: "NO-DIFF",
+      });
     });
   });
 
@@ -1777,6 +2028,141 @@ describe("getDiffMethod", () => {
 
     expect(result).toBe(DiffMethod.FORCE);
   });
+
+  test("maps a legacy string method to the implicit diff module", () => {
+    expect.assertions(1);
+
+    const result = getDiffMethod("SCHEMA-DIFF" as TypeDiffMethod);
+
+    expect(result).toStrictEqual({
+      module: "@graphql-markdown/diff",
+      method: "SCHEMA-DIFF",
+    });
+  });
+
+  test("normalizes a legacy string method to uppercase", () => {
+    expect.assertions(1);
+
+    const result = getDiffMethod("schema-diff" as TypeDiffMethod);
+
+    expect(result).toStrictEqual({
+      module: "@graphql-markdown/diff",
+      method: "SCHEMA-DIFF",
+    });
+  });
+
+  test.each([["SCHEMA-DIFF"], ["SCHEMA-HASH"]])(
+    "logs a deprecation warning for the legacy string method %s",
+    (method) => {
+      expect.assertions(1);
+
+      vi.mocked(log).mockClear();
+
+      getDiffMethod(method as TypeDiffMethod);
+
+      expect(log).toHaveBeenCalledWith(
+        expect.stringContaining(
+          `The string diffMethod "${method}" implicitly loads the @graphql-markdown/diff module. This is deprecated`,
+        ),
+        "warn",
+      );
+    },
+  );
+
+  test("does not log a deprecation warning for NONE or FORCE", () => {
+    expect.assertions(1);
+
+    vi.mocked(log).mockClear();
+
+    getDiffMethod(DiffMethod.NONE);
+    getDiffMethod(DiffMethod.FORCE);
+
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  test("passes the object form through, validated", () => {
+    expect.assertions(1);
+
+    const config: DiffMethodConfig = {
+      module: "@graphql-markdown/diff",
+      method: "SCHEMA-DIFF",
+      options: { foo: "bar" },
+    };
+
+    expect(getDiffMethod(config)).toStrictEqual(config);
+  });
+
+  // M1: object-form method is passed through as-is, not uppercased.
+  test("preserves the case of a custom object-form method", () => {
+    expect.assertions(1);
+
+    const config: DiffMethodConfig = {
+      module: "@graphql-markdown/diff",
+      method: "my-Custom-Method",
+    };
+
+    expect(getDiffMethod(config)).toStrictEqual({
+      module: "@graphql-markdown/diff",
+      method: "my-Custom-Method",
+    });
+  });
+
+  test("still rejects NONE and FORCE case-insensitively in the object form", () => {
+    expect.assertions(2);
+
+    expect(() => {
+      return getDiffMethod({
+        module: "@graphql-markdown/diff",
+        method: "none",
+      });
+    }).toThrow('Diff method "NONE" cannot be used in the object form');
+    expect(() => {
+      return getDiffMethod({
+        module: "@graphql-markdown/diff",
+        method: "force",
+      });
+    }).toThrow('Diff method "FORCE" cannot be used in the object form');
+  });
+
+  test("throws a TypeError on values that are neither a string nor an object", () => {
+    expect.assertions(2);
+
+    expect(() => {
+      return getDiffMethod(null as unknown as DiffMethodConfig);
+    }).toThrow(TypeError);
+    expect(() => {
+      return getDiffMethod(42 as unknown as DiffMethodConfig);
+    }).toThrow(TypeError);
+  });
+
+  test("throws when the object form misses module or method", () => {
+    expect.assertions(2);
+
+    expect(() => {
+      return getDiffMethod({ method: "SCHEMA-DIFF" } as DiffMethodConfig);
+    }).toThrow("Option 'diffMethod' requires a non-empty 'module' string.");
+    expect(() => {
+      return getDiffMethod({
+        module: "@graphql-markdown/diff",
+      } as DiffMethodConfig);
+    }).toThrow("Option 'diffMethod' requires a non-empty 'method' string.");
+  });
+
+  test.each([["NONE"], ["FORCE"]])(
+    "rejects %s in the object form of diffMethod",
+    (method) => {
+      expect.assertions(1);
+
+      expect(() => {
+        return getDiffMethod({
+          module: "@graphql-markdown/diff",
+          method,
+        });
+      }).toThrow(
+        `Diff method "${method}" cannot be used in the object form of 'diffMethod'`,
+      );
+    },
+  );
 });
 
 describe("getVisibilityDirectives additional validation", () => {

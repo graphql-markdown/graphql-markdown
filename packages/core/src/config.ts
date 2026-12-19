@@ -29,7 +29,9 @@ import type {
   DecoratorPosition,
   Decorators,
   DirectiveName,
+  DiffMethodConfig,
   GroupByDirectiveOptions,
+  LoaderOption,
   Maybe,
   Options,
   Pointer,
@@ -40,6 +42,7 @@ import type {
   TypeHierarchyValueType,
 } from "@graphql-markdown/types";
 
+import { log, LogLevel } from "@graphql-markdown/logger";
 import { getDefaultDiffDir } from "@graphql-markdown/utils";
 import { RESERVED_SECTION_NAMES as PrinterReservedSectionNames } from "@graphql-markdown/printer-legacy";
 
@@ -530,12 +533,460 @@ export const getForcedDiffMethod = (): TypeDiffMethod => {
 };
 
 const getNormalizedDiffMethod = (diff: TypeDiffMethod): TypeDiffMethod => {
-  return diff.toLocaleUpperCase() as TypeDiffMethod;
+  return diff.toUpperCase() as TypeDiffMethod;
 };
 
+/**
+ * Diff module implicitly loaded by the legacy string form of `diffMethod`.
+ * Kept for backward compatibility only: the string form is deprecated in
+ * favour of the explicit {@link DiffMethodConfig} object form.
+ * @internal
+ */
+const LEGACY_DIFF_MODULE = "@graphql-markdown/diff";
+
+/**
+ * Diff method configs produced by the legacy string form mapping, tracked by
+ * identity. The string form implicitly loads {@link LEGACY_DIFF_MODULE}, an
+ * optional package: users who never installed it must keep the historical
+ * warn-and-regenerate behavior instead of a hard crash (see `hasChanges`),
+ * while an explicitly configured module keeps the throw behavior. A WeakSet
+ * leaves the config shape untouched, so the marker stays invisible to
+ * serialization, fingerprints and equality checks.
+ * @internal
+ */
+const legacyDiffMethodConfigs = new WeakSet<DiffMethodConfig>();
+
+/**
+ * Name of the non-enumerable backup marker property set on legacy diff
+ * method configs (L11). The WeakSet marker is identity-based: a clone that
+ * copies property descriptors drops it. The property backup survives such
+ * clones while staying invisible to JSON serialization, spreads,
+ * fingerprints and equality checks (non-enumerable).
+ * @internal
+ */
+const LEGACY_DIFF_METHOD_MARKER = "legacy";
+
+/**
+ * Records a diff method config as produced by the legacy string form mapping.
+ * @internal
+ */
+const markLegacyDiffMethodConfig = (
+  config: DiffMethodConfig,
+): DiffMethodConfig => {
+  legacyDiffMethodConfigs.add(config);
+  // L11: backup marker, checked by isLegacyDiffMethodConfig alongside the
+  // WeakSet. Non-enumerable so the config shape is untouched for
+  // serialization, fingerprints and equality checks.
+  Object.defineProperty(config, LEGACY_DIFF_METHOD_MARKER, {
+    value: true,
+    enumerable: false,
+    configurable: true,
+    writable: false,
+  });
+  return config;
+};
+
+/**
+ * Tells whether a diff method config was produced by the legacy string form
+ * mapping of {@link getDiffMethod}, rather than explicitly configured in the
+ * object form.
+ *
+ * @param config - The diff method config to check.
+ * @returns `true` when the config comes from a legacy string `diffMethod`.
+ * @internal
+ */
+export const isLegacyDiffMethodConfig = (config: DiffMethodConfig): boolean => {
+  // L11: check both the WeakSet (identity) and the non-enumerable backup
+  // property (survives descriptor-copying clones).
+  return (
+    legacyDiffMethodConfigs.has(config) ||
+    (config as unknown as Record<string, unknown>)[
+      LEGACY_DIFF_METHOD_MARKER
+    ] === true
+  );
+};
+
+/**
+ * Normalized legacy method names for which {@link buildConfig} already
+ * logged the deprecation warning in this process (L5). Watch mode rebuilds
+ * the configuration on every run; without this dedup the warning would
+ * repeat on every rerun. Direct calls to {@link getDiffMethod} always log.
+ * @internal
+ */
+const legacyDiffWarningLogged = new Set<string>();
+
+/**
+ * Scoped suppression of the legacy deprecation warning (L5), set by
+ * {@link getDiffMethodWithDedupedWarning} around a {@link getDiffMethod}
+ * call whose warning was already logged by {@link buildConfig}. Config
+ * building is sequential and the wrapped call is synchronous, so a simple
+ * flag with try/finally is safe.
+ * @internal
+ */
+let suppressLegacyDiffWarning = false;
+
+/**
+ * Matches a URL scheme prefix (`data:`, `http:`, `node:`, …). A scheme makes
+ * `import()` execute inline code or fetch a remote module instead of
+ * resolving a package or a local file, which a configuration file must never
+ * be able to trigger.
+ * @internal
+ */
+const MODULE_SPECIFIER_SCHEME = /^([a-z][a-z0-9+.-]*):/i;
+
+/**
+ * Returns the URL scheme of a module specifier, if any. A single letter is a
+ * Windows drive letter, not a URL scheme.
+ * @internal
+ */
+const moduleSchemeOf = (specifier: string): string | undefined => {
+  const scheme = MODULE_SPECIFIER_SCHEME.exec(specifier)?.[1];
+  return scheme !== undefined && scheme.length > 1 ? scheme : undefined;
+};
+
+const MODULE_SPECIFIER_HINT =
+  'Use a bare package name or a path relative to the current working directory, starting with "./" or "../".';
+
+/**
+ * Char code below which characters are C0 controls (U+0000–U+001F), which
+ * WHATWG URL parsing strips anywhere in a module specifier.
+ */
+const C0_CONTROL_CHAR_CODE_BOUND = 0x20;
+/** Char code of the space (U+0020), stripped at a specifier's edges. */
+const SPACE_CHAR_CODE = 0x20;
+
+/**
+ * Tells whether a specifier contains characters that WHATWG URL parsing
+ * removes before scheme detection: any C0 control (U+0000–U+001F) anywhere in
+ * the string — tab, LF and CR are removed even mid-string — or a space
+ * (U+0020) at either end. Node's `import()` applies this normalization to the
+ * specifier, so `" data:text/javascript,…"` or `"da\tta:…"` evade the anchored
+ * {@link MODULE_SPECIFIER_SCHEME} regex yet still execute as a `data:` URL.
+ * Such specifiers are rejected outright, never normalized.
+ *
+ * Keep in sync with the same guard in `@graphql-markdown/graphql`'s
+ * `validateLoaderSpecifierScheme` and `@graphql-markdown/utils`'s
+ * `runtimeModuleSpecifier`.
+ * @internal
+ */
+const hasStrippableChars = (specifier: string): boolean => {
+  for (let index = 0; index < specifier.length; index++) {
+    const code = specifier.codePointAt(index) ?? 0;
+    // C0 control: stripped at the edges; tab, LF and CR are removed anywhere.
+    if (code < C0_CONTROL_CHAR_CODE_BOUND) {
+      return true;
+    }
+    // Leading or trailing space: stripped before scheme detection. A space
+    // inside the specifier is left untouched by the URL parser and remains
+    // valid in a path.
+    if (
+      code === SPACE_CHAR_CODE &&
+      (index === 0 || index === specifier.length - 1)
+    ) {
+      return true;
+    }
+  }
+  return false;
+};
+
+/**
+ * Rejects a module specifier that uses a URL scheme (`data:`, `http:`,
+ * `https:`, `file:`, `node:`, …): a scheme would make `import()` execute
+ * inline code or fetch a remote module.
+ *
+ * Also rejects specifiers containing characters the WHATWG URL parser removes
+ * before scheme detection (leading/trailing C0 controls or space, embedded
+ * tab/LF/CR): Node's `import()` normalizes them away, so they would bypass
+ * the anchored scheme regex while still executing (e.g.
+ * `" data:text/javascript,…"`).
+ *
+ * This is the check applied at the import sites, as defense in depth for
+ * programmatic use that bypasses {@link buildConfig}: programmatic callers
+ * are trusted code, but no caller should be able to smuggle inline or remote
+ * code through a specifier. Absolute paths remain allowed here — they are a
+ * supported programmatic pattern — and are rejected only at the config
+ * parsing boundary, by {@link validateModuleSpecifier}.
+ *
+ * @param specifier - The module specifier to validate.
+ * @param option - The configuration option the specifier comes from, used in
+ *   the error message (e.g. `diffMethod.module`, `formatter`, `loaders`).
+ * @throws Error when the specifier uses a URL scheme, or contains leading/
+ *   trailing whitespace or control characters.
+ */
+export const validateModuleSpecifierScheme = (
+  specifier: string,
+  option: string,
+): void => {
+  // Guard first: characters the URL parser strips or removes would hide a
+  // scheme from the anchored regex below while import() still executes it.
+  if (hasStrippableChars(specifier)) {
+    throw new Error(
+      `Invalid module specifier "${specifier}" for "${option}": leading or trailing whitespace, or control characters, are not allowed. ${MODULE_SPECIFIER_HINT}`,
+    );
+  }
+  const scheme = moduleSchemeOf(specifier);
+  if (scheme !== undefined) {
+    throw new Error(
+      `Invalid module specifier "${specifier}" for "${option}": the "${scheme}:" URL scheme is not allowed. ${MODULE_SPECIFIER_HINT}`,
+    );
+  }
+};
+
+/**
+ * Validates a user-configured module specifier at the config parsing
+ * boundary, before it can reach `import()`.
+ *
+ * Only bare package names (e.g. `@graphql-markdown/diff`) and paths relative
+ * to the current working directory (starting with `./` or `../`) are allowed.
+ * URL schemes (`data:`, `http:`, `https:`, `file:`, `node:`, …) and absolute
+ * paths are rejected: a configuration file — which may be a plain data file
+ * such as `.graphqlrc.yml` rather than code — must not be able to make
+ * `import()` execute inline code, fetch a remote module, or load an arbitrary
+ * absolute path.
+ *
+ * @param specifier - The module specifier to validate.
+ * @param option - The configuration option the specifier comes from, used in
+ *   the error message (e.g. `diffMethod.module`, `formatter`, `loaders`).
+ * @throws Error when the specifier uses a URL scheme, an absolute path, or
+ *   leading/trailing whitespace or control characters.
+ */
+export const validateModuleSpecifier = (
+  specifier: string,
+  option: string,
+): void => {
+  validateModuleSpecifierScheme(specifier, option);
+  // A single-letter scheme is a Windows drive letter; a leading slash is a
+  // POSIX or UNC absolute path.
+  if (
+    MODULE_SPECIFIER_SCHEME.test(specifier) ||
+    specifier.startsWith("/") ||
+    specifier.startsWith("\\")
+  ) {
+    throw new Error(
+      `Invalid module specifier "${specifier}" for "${option}": absolute paths are not allowed. ${MODULE_SPECIFIER_HINT}`,
+    );
+  }
+};
+
+/** Prefix of the option name reported for each loader entry. */
+const LOADERS_OPTION_PREFIX = "loaders.";
+
+/**
+ * Validates every module specifier of a `loaders` option, whether declared as
+ * a plain package name or as a `{ module, options }` object.
+ *
+ * A configuration file is untrusted runtime JavaScript: values the types
+ * cannot express are left to the downstream loader resolution, which reports
+ * them, and only string specifiers are validated here.
+ *
+ * @param loaders - The `loaders` option to validate.
+ * @param validate - The specifier check to apply: {@link validateModuleSpecifier}
+ *   at the config parsing boundary (the default), or
+ *   {@link validateModuleSpecifierScheme} at an import site.
+ * @throws Error when a loader specifier is rejected by `validate`.
+ */
+export const validateLoadersSpecifiers = (
+  loaders: Maybe<LoaderOption>,
+  validate: (
+    specifier: string,
+    option: string,
+  ) => void = validateModuleSpecifier,
+): void => {
+  if (typeof loaders !== "object" || loaders === null) {
+    return;
+  }
+  for (const [className, loader] of Object.entries(loaders)) {
+    const option = `${LOADERS_OPTION_PREFIX}${className}`;
+    // A configuration file is untrusted runtime JavaScript: guard against
+    // values the types cannot express (null, numbers...).
+    const candidate: unknown = loader;
+    if (typeof candidate === "string") {
+      validate(candidate, option);
+    } else if (typeof candidate === "object" && candidate !== null) {
+      const module = (candidate as { module?: unknown }).module;
+      if (typeof module === "string") {
+        validate(module, option);
+      }
+    }
+  }
+};
+
+/** Non-object values a configuration file can hold at runtime. */
+type Primitive = bigint | boolean | number | string | symbol | null | undefined;
+
+/**
+ * Validates the `options` of the object form of `diffMethod`.
+ *
+ * A configuration file is untrusted runtime JavaScript: `options` can be
+ * null at runtime, which {@link DiffMethodConfig} cannot express.
+ *
+ * @param options - The raw `options` value.
+ * @throws TypeError when `options` is defined but not a plain object.
+ * @internal
+ */
+const assertDiffOptions = (options: unknown): void => {
+  if (
+    options !== undefined &&
+    (typeof options !== "object" || options === null || Array.isArray(options))
+  ) {
+    throw new TypeError(
+      `Option 'diffMethod' requires 'options' to be a plain object, got ${Array.isArray(options) ? "an array" : String(options as Primitive)}.`,
+    );
+  }
+};
+
+/**
+ * Rejects `NONE` / `FORCE` as the method of the object form of `diffMethod`.
+ *
+ * M1: matched case-insensitively, but the method is passed through as-is by
+ * the caller: case-sensitive custom diff modules must not be uppercased.
+ *
+ * @param method - The object form `method`.
+ * @throws Error when the method is `NONE` or `FORCE`.
+ * @internal
+ */
+const assertObjectFormMethod = (method: string): void => {
+  const normalized = method.toUpperCase();
+  if (normalized === "NONE") {
+    throw new Error(
+      `Diff method "NONE" cannot be used in the object form of 'diffMethod': use the string form "NONE" or omit the option.`,
+    );
+  }
+  if (normalized === "FORCE") {
+    throw new Error(
+      `Diff method "FORCE" cannot be used in the object form of 'diffMethod': use the 'force' option instead.`,
+    );
+  }
+};
+
+/**
+ * Resolves a string `diffMethod` to a core setting or the legacy module form.
+ *
+ * @internal
+ */
+const resolveStringDiffMethod = (
+  diff: TypeDiffMethod,
+): DiffMethodConfig | TypeDiffMethod => {
+  const method = getNormalizedDiffMethod(diff);
+  // "NONE" / "FORCE" (DiffMethod.NONE / DiffMethod.FORCE): core settings,
+  // not diff module methods.
+  if (method === "NONE" || method === "FORCE") {
+    return method;
+  }
+  if (method === "SCHEMA-DIFF" || method === "SCHEMA-HASH") {
+    // L5: buildConfig suppresses the warning on reruns (see
+    // getDiffMethodWithDedupedWarning); direct calls always log.
+    if (!suppressLegacyDiffWarning) {
+      log(
+        `The string diffMethod "${method}" implicitly loads the ${LEGACY_DIFF_MODULE} module. This is deprecated: set \`diffMethod\` to the object form, e.g. { module: "${LEGACY_DIFF_MODULE}", method: "${method}" }, or configure another diff module.`,
+        LogLevel.warn,
+      );
+    }
+  }
+  return markLegacyDiffMethodConfig({ module: LEGACY_DIFF_MODULE, method });
+};
+
+/**
+ * Resolves the configured diff method, accepting both the legacy string form
+ * and the pluggable {@link DiffMethodConfig} object form.
+ *
+ * - String form: `NONE` and `FORCE` are returned as-is (normalized to upper
+ *   case). Any other method name is mapped to the legacy
+ *   `@graphql-markdown/diff` module, exactly like previous versions that
+ *   defaulted to it; `SCHEMA-DIFF` and `SCHEMA-HASH` additionally log a
+ *   deprecation warning with a migration hint.
+ * - Object form: `{ module, method }` are validated and `options` are passed
+ *   through untouched. `NONE` and `FORCE` are rejected: they are core
+ *   settings, not diff module methods. The `module` specifier must be a bare
+ *   package name or a path relative to the current working directory
+ *   (`./` or `../`): URL schemes (`data:`, `http:`, `file:`, `node:`, …) and
+ *   absolute paths are rejected, so a configuration file cannot make
+ *   `import()` execute inline or remote code.
+ *
+ * @param diff - The diff method as a string or a {@link DiffMethodConfig}.
+ * @param trusted - Whether the value comes from a trusted source (CLI flag,
+ *   JS config file, entry-point defaults). Trusted sources allow absolute
+ *   paths (only URL schemes are rejected); untrusted data config files
+ *   (`.graphqlrc.yml`) reject absolute paths too. Defaults to `false` (strict).
+ * @returns The normalized string (`NONE`/`FORCE`) or the validated object form.
+ * @throws TypeError if the object form misses `module` or `method`.
+ * @throws Error if the object form uses `NONE` or `FORCE`, or a `module`
+ *   specifier with a URL scheme or an absolute path (untrusted sources only).
+ */
 // Used only by unit tests for direct whitebox coverage; not part of the production public API.
-export const getDiffMethod = (diff: TypeDiffMethod): TypeDiffMethod => {
-  return getNormalizedDiffMethod(diff);
+export const getDiffMethod = (
+  diff: DiffMethodConfig | TypeDiffMethod,
+  trusted: boolean = false,
+): DiffMethodConfig | TypeDiffMethod => {
+  if (typeof diff === "string") {
+    return resolveStringDiffMethod(diff);
+  }
+
+  // A configuration file is untrusted runtime JavaScript: guard against
+  // values the types cannot express (null, arrays, numbers...).
+  const candidate: unknown = diff;
+  if (typeof candidate !== "object" || candidate === null) {
+    throw new TypeError(`Invalid "diffMethod": ${String(candidate)}`);
+  }
+
+  const { module, method, options } = candidate as DiffMethodConfig;
+  if (typeof module !== "string" || module.length === 0) {
+    throw new TypeError(
+      `Option 'diffMethod' requires a non-empty 'module' string.`,
+    );
+  }
+  // M5: trusted sources (CLI flags, JS config files) allow absolute paths;
+  // untrusted data config files (.graphqlrc.yml) get the strict rejection.
+  if (trusted) {
+    validateModuleSpecifierScheme(module, "diffMethod.module");
+  } else {
+    validateModuleSpecifier(module, "diffMethod.module");
+  }
+  if (typeof method !== "string" || method.length === 0) {
+    throw new TypeError(
+      `Option 'diffMethod' requires a non-empty 'method' string.`,
+    );
+  }
+  assertDiffOptions(options);
+  assertObjectFormMethod(method);
+
+  return {
+    module,
+    method,
+    ...(options === undefined ? {} : { options }),
+  };
+};
+
+/**
+ * Resolves the diff method like {@link getDiffMethod}, but logs the legacy
+ * string form's deprecation warning only once per process and per method
+ * (L5). Watch mode calls {@link buildConfig} on every run, and the warning
+ * must not repeat on each rerun; direct {@link getDiffMethod} calls (unit
+ * tests, programmatic use) keep logging on every call.
+ *
+ * @internal
+ */
+const getDiffMethodWithDedupedWarning = (
+  diff: DiffMethodConfig | TypeDiffMethod,
+  trusted: boolean = false,
+): DiffMethodConfig | TypeDiffMethod => {
+  if (typeof diff !== "string") {
+    return getDiffMethod(diff, trusted);
+  }
+  const method = getNormalizedDiffMethod(diff);
+  if (method !== "SCHEMA-DIFF" && method !== "SCHEMA-HASH") {
+    return getDiffMethod(diff, trusted);
+  }
+  if (!legacyDiffWarningLogged.has(method)) {
+    legacyDiffWarningLogged.add(method);
+    return getDiffMethod(diff, trusted);
+  }
+  suppressLegacyDiffWarning = true;
+  try {
+    return getDiffMethod(diff, trusted);
+  } finally {
+    suppressLegacyDiffWarning = false;
+  }
 };
 
 // Used only by unit tests for direct whitebox coverage; not part of the production public API.
@@ -1075,6 +1526,207 @@ interface BuildConfigOptions extends Record<string, unknown> {
   tmpDir?: string;
 }
 
+/**
+ * Tells whether a value comes from an untrusted source: only when the
+ * highest-precedence source that provided it is the GraphQL Config data file.
+ * CLI flags and JS config files are code, not data: they are trusted.
+ *
+ * M5: trusted sources (CLI flags, JS config files, entry-point defaults) only
+ * get scheme validation (absolute paths allowed); untrusted data config files
+ * (.graphqlrc.yml / graphql-config) get the strict absolute-path rejection.
+ * Each import site still validates schemes as defense in depth for
+ * programmatic use that bypasses buildConfig.
+ *
+ * @internal
+ */
+const isUntrustedSource = (
+  cliValue: unknown,
+  configFileValue: unknown,
+  graphqlConfigValue: unknown,
+): boolean => {
+  return (
+    cliValue === undefined &&
+    configFileValue === undefined &&
+    graphqlConfigValue !== undefined
+  );
+};
+
+/**
+ * Validates a string `formatter` specifier according to its source trust.
+ *
+ * @internal
+ */
+const validateFormatterSpecifier = (
+  formatter: unknown,
+  cliOpts: CliOptions,
+  configFileOpts: Maybe<ConfigOptions>,
+  graphqlConfigOpts: Maybe<ConfigOptions>,
+): void => {
+  if (typeof formatter !== "string") {
+    return;
+  }
+  if (
+    isUntrustedSource(
+      cliOpts.formatter,
+      configFileOpts?.formatter,
+      graphqlConfigOpts?.formatter,
+    )
+  ) {
+    validateModuleSpecifier(formatter, "formatter");
+  } else {
+    validateModuleSpecifierScheme(formatter, "formatter");
+  }
+};
+
+/**
+ * Reads the entry of a `loaders` option for a key, ignoring inherited keys.
+ *
+ * @internal
+ */
+const getLoaderEntry = (loaders: unknown, key: string): unknown => {
+  return typeof loaders === "object" &&
+    loaders !== null &&
+    Object.hasOwn(loaders, key)
+    ? (loaders as Record<string, unknown>)[key]
+    : undefined;
+};
+
+/**
+ * Reads the specifier of a `loaders` entry (a string, or an object `module`).
+ *
+ * @internal
+ */
+const getLoaderSpecifier = (entry: unknown): unknown => {
+  return typeof entry === "object" && entry !== null
+    ? (entry as { module?: unknown }).module
+    : entry;
+};
+
+/**
+ * Validates every loader specifier. Trust is decided per loader key, from the
+ * source of the effective specifier: it is trusted only when the trusted config
+ * file itself provides it (a string, or an object with its own `module`). A
+ * specifier that the merge took from the GraphQL Config data file, even under a
+ * key the trusted file also defines (e.g. an object with only `options`), is
+ * untrusted.
+ *
+ * @internal
+ */
+const validateConfigLoaders = (
+  loaders: ConfigOptions["loaders"],
+  configFileOpts: Maybe<ConfigOptions>,
+  graphqlConfigOpts: Maybe<ConfigOptions>,
+): void => {
+  validateLoadersSpecifiers(loaders, (specifier, option) => {
+    const key = option.slice(LOADERS_OPTION_PREFIX.length);
+    const fromDataFile =
+      getLoaderEntry(graphqlConfigOpts?.loaders, key) !== undefined;
+    const trustedSpecifier = getLoaderSpecifier(
+      getLoaderEntry(configFileOpts?.loaders, key),
+    );
+    const untrusted = fromDataFile && trustedSpecifier !== specifier;
+    (untrusted ? validateModuleSpecifier : validateModuleSpecifierScheme)(
+      specifier,
+      option,
+    );
+  });
+};
+
+/**
+ * Takes the output adapter from the raw sources: deepmerge strips the methods
+ * off a class-based adapter. An `undefined` adapter counts as unset; `??` is
+ * not used as it would also skip `null`, which a config file sets to disable
+ * an adapter inherited from GraphQL Config.
+ *
+ * @internal
+ */
+const resolveOutputAdapter = (
+  configFileOpts: Maybe<ConfigOptions>,
+  graphqlConfig: unknown,
+): ConfigOptions["outputAdapter"] => {
+  return configFileOpts?.outputAdapter === undefined
+    ? (graphqlConfig as Maybe<ConfigOptions>)?.outputAdapter
+    : configFileOpts.outputAdapter;
+};
+
+/**
+ * Reads the `module` specifier of a `diffMethod` option, if it is an object.
+ *
+ * @internal
+ */
+const getDiffModuleSpecifier = (diffMethod: unknown): unknown => {
+  return typeof diffMethod === "object" && diffMethod !== null
+    ? (diffMethod as { module?: unknown }).module
+    : undefined;
+};
+
+/**
+ * Tells whether the effective `diffMethod` comes from untrusted data. Trust is
+ * decided from the source of the effective `module`: it is trusted only when
+ * the CLI or the trusted config file itself provides that exact specifier. A
+ * `module` supplied by the GraphQL Config data file, even merged under a
+ * trusted object that has no `module` (e.g. only `options`), is untrusted.
+ *
+ * @internal
+ */
+const isUntrustedDiffMethod = (
+  cliOpts: CliOptions,
+  config: ConfigOptions,
+  configFileOpts: Maybe<ConfigOptions>,
+  graphqlConfigOpts: Maybe<ConfigOptions>,
+): boolean => {
+  if (
+    cliOpts.diff !== undefined ||
+    graphqlConfigOpts?.diffMethod === undefined
+  ) {
+    return false;
+  }
+  return (
+    getDiffModuleSpecifier(config.diffMethod) !==
+    getDiffModuleSpecifier(configFileOpts?.diffMethod)
+  );
+};
+
+/**
+ * Resolves the diff method option: forced, or CLI over config.
+ *
+ * @internal
+ */
+const resolveDiffMethodOption = (
+  force: boolean,
+  cliOpts: CliOptions,
+  config: ConfigOptions,
+  configFileOpts: Maybe<ConfigOptions>,
+  graphqlConfigOpts: Maybe<ConfigOptions>,
+): DiffMethodConfig | TypeDiffMethod => {
+  if (force) {
+    return getForcedDiffMethod();
+  }
+  return getDiffMethodWithDedupedWarning(
+    cliOpts.diff ?? config.diffMethod!,
+    // M5: trusted unless the effective module comes from the GraphQL Config
+    // data file (.graphqlrc.yml).
+    !isUntrustedDiffMethod(cliOpts, config, configFileOpts, graphqlConfigOpts),
+  );
+};
+
+/**
+ * Resolves `groupByDirective`: CLI over config (string or parsed object).
+ *
+ * @internal
+ */
+const resolveGroupByDirective = (
+  cliOpts: CliOptions,
+  config: ConfigOptions,
+): Options["groupByDirective"] => {
+  return (
+    parseGroupByOption(cliOpts.groupByDirective) ??
+    (typeof config.groupByDirective === "string"
+      ? parseGroupByOption(config.groupByDirective)
+      : config.groupByDirective)
+  );
+};
+
 export const buildConfig = async (
   configFileOpts: Maybe<ConfigOptions>,
   cliOpts?: Maybe<CliOptions>,
@@ -1109,10 +1761,7 @@ export const buildConfig = async (
   // Like the merge above, an `undefined` adapter counts as unset. `??` is not
   // used: it would also skip `null`, which a config file sets to disable an
   // adapter inherited from GraphQL Config.
-  const outputAdapter =
-    configFileOpts?.outputAdapter === undefined
-      ? (graphqlConfig as Maybe<ConfigOptions>)?.outputAdapter
-      : configFileOpts.outputAdapter;
+  const outputAdapter = resolveOutputAdapter(configFileOpts, graphqlConfig);
 
   const { onlyDocDirective, skipDocDirective } = getVisibilityDirectives(
     cliOpts,
@@ -1163,6 +1812,17 @@ export const buildConfig = async (
     config.printTypeOptions,
   );
 
+  const graphqlConfigOpts = graphqlConfig as Maybe<ConfigOptions>;
+
+  const formatter = cliOpts.formatter ?? config.formatter;
+  validateFormatterSpecifier(
+    formatter,
+    cliOpts,
+    configFileOpts,
+    graphqlConfigOpts,
+  );
+  validateConfigLoaders(config.loaders, configFileOpts, graphqlConfigOpts);
+
   const telemetryReport = {
     configFileOpts,
     extension: graphqlConfig as Maybe<ConfigOptions>,
@@ -1176,21 +1836,21 @@ export const buildConfig = async (
   return {
     baseURL,
     decorators: getDecoratorsOption(config.decorators),
-    diffMethod: force
-      ? getForcedDiffMethod()
-      : getDiffMethod(cliOpts.diff ?? config.diffMethod!),
+    diffMethod: resolveDiffMethodOption(
+      force,
+      cliOpts,
+      config,
+      configFileOpts,
+      graphqlConfigOpts,
+    ),
     docOptions: getDocOptions(cliOpts, config.docOptions),
     force,
-    groupByDirective:
-      parseGroupByOption(cliOpts.groupByDirective) ??
-      (typeof config.groupByDirective === "string"
-        ? parseGroupByOption(config.groupByDirective)
-        : config.groupByDirective),
+    groupByDirective: resolveGroupByDirective(cliOpts, config),
     homepageLocation: parseHomepageOption(cliOpts.homepage, config.homepage),
     id: id ?? DEFAULT_OPTIONS.id,
     linkRoot,
     loaders: config.loaders,
-    formatter: cliOpts.formatter ?? config.formatter,
+    formatter,
     metatags: config.metatags ?? DEFAULT_OPTIONS.metatags,
     onlyDocDirective,
     outputAdapter,

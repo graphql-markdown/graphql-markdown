@@ -20,31 +20,40 @@ The CLI runs as `npx docusaurus graphql-to-doc` (Docusaurus plugin) or `npx gqlm
 
 The CLI rejects any setting not listed on this page. The error names each unsupported setting and suggests the closest supported one for a likely typo. If you are upgrading from an earlier version, see [Upgrade to 1.44](/docs/guides/upgrade-1-44).
 
+:::caution Configuration files are code-equivalent
+
+Settings such as `loaders`, `formatter` and `diffMethod.module` name modules that are loaded with `import()`. Treat every configuration file as code: only use configuration files you trust, and review changes to them like code changes. To limit what a configuration file can load, module specifiers are restricted based on the source:
+
+- **JavaScript config files** (`docusaurus.config.js`, `graphql-markdown.config.js`) and **CLI flags** (`--formatter`, `--diff`) are trusted code: absolute paths are allowed, only URL schemes (`data:`, `http:`, `https:`, `file:`, `node:`, …) are rejected.
+- **Data config files** (`.graphqlrc.yml` / GraphQL Config) are untrusted data: module specifiers are restricted to bare package names and `./` / `../` relative paths — URL schemes and absolute paths are rejected.
+
+:::
+
 ## At a glance
 
-| Option                                  | Type                | Default             | Purpose                                                         |
-| :-------------------------------------- | :------------------ | :------------------ | :-------------------------------------------------------------- |
-| [`schema`](#schema)                     | `string`            | `./schema.graphql`  | Path, URL or introspection result of the schema                 |
-| [`loaders`](#loaders)                   | `object`            | _none (required)_   | GraphQL schema loaders                                          |
-| [`rootPath`](#rootpath)                 | `string`            | `./docs`            | Root folder for the generated documentation                     |
-| [`baseURL`](#baseurl)                   | `string`            | `schema`            | Base URL and output folder name under `rootPath`                |
-| [`linkRoot`](#linkroot)                 | `string`            | `/`                 | Root path used for type cross-links                             |
-| [`docOptions`](#docoptions)             | `object`            | -                   | Index pages, front matter, category sort, header IDs            |
-| [`printTypeOptions`](#printtypeoptions) | `object`            | -                   | Hierarchy, deprecated handling, badges, parent prefix           |
-| [`groupByDirective`](#groupbydirective) | `string \| object`  | `undefined`         | Group types by a directive: `@directive(field\|=fallback)`      |
-| [`homepage`](#homepage)                 | `string` \| `false` | `generated.md`      | Landing page file, `false` to disable                           |
-| [`id`](#id)                             | `string`            | `default`           | Identifier of the configuration instance                        |
-| [`onlyDocDirective`](#onlydocdirective) | `string[]`          | `[]`                | Include only types with these directives                        |
-| [`skipDocDirective`](#skipdocdirective) | `string[]`          | `[]`                | Exclude types with these directives                             |
-| [`decorators`](#decorators)             | `object`            | `undefined`         | Render custom content for schema nodes                          |
-| [`formatter`](#formatter)               | `string`            | `undefined`         | Package name or path to a formatter module                      |
-| [`outputAdapter`](#outputadapter)       | `object`            | local filesystem    | Write pages somewhere other than the filesystem                 |
-| [`metatags`](#metatags)                 | `object[]`          | `[]`                | Page `<head>` metadata                                          |
-| [`pretty`](#pretty)                     | `boolean`           | `false`             | Format generated files with Prettier                            |
-| [`force`](#force)                       | `boolean`           | `false`             | Force regeneration of all files                                 |
-| [`diffMethod`](#diffmethod)             | `string`            | `NONE`              | Change detection: `NONE`, `FORCE`, `SCHEMA-DIFF`, `SCHEMA-HASH` |
-| [`tmpDir`](#tmpdir)                     | `string`            | _User cache folder_ | Folder for the schema copy and signature                        |
-| [`telemetry`](#telemetry)               | `boolean`           | _on_                | Anonymous usage telemetry                                       |
+| Option                                  | Type                | Default             | Purpose                                                      |
+| :-------------------------------------- | :------------------ | :------------------ | :----------------------------------------------------------- |
+| [`schema`](#schema)                     | `string`            | `./schema.graphql`  | Path, URL or introspection result of the schema              |
+| [`loaders`](#loaders)                   | `object`            | _none (required)_   | GraphQL schema loaders                                       |
+| [`rootPath`](#rootpath)                 | `string`            | `./docs`            | Root folder for the generated documentation                  |
+| [`baseURL`](#baseurl)                   | `string`            | `schema`            | Base URL and output folder name under `rootPath`             |
+| [`linkRoot`](#linkroot)                 | `string`            | `/`                 | Root path used for type cross-links                          |
+| [`docOptions`](#docoptions)             | `object`            | -                   | Index pages, front matter, category sort, header IDs         |
+| [`printTypeOptions`](#printtypeoptions) | `object`            | -                   | Hierarchy, deprecated handling, badges, parent prefix        |
+| [`groupByDirective`](#groupbydirective) | `string \| object`  | `undefined`         | Group types by a directive: `@directive(field\|=fallback)`   |
+| [`homepage`](#homepage)                 | `string` \| `false` | `generated.md`      | Landing page file, `false` to disable                        |
+| [`id`](#id)                             | `string`            | `default`           | Identifier of the configuration instance                     |
+| [`onlyDocDirective`](#onlydocdirective) | `string[]`          | `[]`                | Include only types with these directives                     |
+| [`skipDocDirective`](#skipdocdirective) | `string[]`          | `[]`                | Exclude types with these directives                          |
+| [`decorators`](#decorators)             | `object`            | `undefined`         | Render custom content for schema nodes                       |
+| [`formatter`](#formatter)               | `string`            | `undefined`         | Package name or path to a formatter module                   |
+| [`outputAdapter`](#outputadapter)       | `object`            | local filesystem    | Write pages somewhere other than the filesystem              |
+| [`metatags`](#metatags)                 | `object[]`          | `[]`                | Page `<head>` metadata                                       |
+| [`pretty`](#pretty)                     | `boolean`           | `false`             | Format generated files with Prettier                         |
+| [`force`](#force)                       | `boolean`           | `false`             | Force regeneration of all files                              |
+| [`diffMethod`](#diffmethod)             | `string \| object`  | `NONE`              | Change detection: diff module `{ module, method, options? }` |
+| [`tmpDir`](#tmpdir)                     | `string`            | _User cache folder_ | Folder for the schema copy and signature                     |
+| [`telemetry`](#telemetry)               | `boolean`           | _on_                | Anonymous usage telemetry                                    |
 
 ## CLI flags
 
@@ -58,7 +67,7 @@ Every flag below works with `npx docusaurus graphql-to-doc` (Docusaurus plugin) 
 | `-l, --link <linkRoot>`     | [`linkRoot`](#linkroot)                                  | Root path for cross-links                          |
 | `--homepage <file>`         | [`homepage`](#homepage)                                  | Custom homepage file                               |
 | `-f, --force`               | [`force`](#force)                                        | Skip diff, always regenerate                       |
-| `-d, --diff <method>`       | [`diffMethod`](#diffmethod)                              | Diff method (`NONE`, `SCHEMA-DIFF`, etc.)          |
+| `-d, --diff <method>`       | [`diffMethod`](#diffmethod)                              | Diff method name; object form in config file       |
 | `-t, --tmp <dir>`           | [`tmpDir`](#tmpdir)                                      | Temp dir for schema diffing                        |
 | `--index`                   | [`docOptions.index`](#docoptions)                        | Generate category index pages                      |
 | `--hierarchy <type>`        | [`printTypeOptions.hierarchy`](#printtypeoptions)        | Folder structure: `api`, `entity`, `flat`          |
@@ -97,7 +106,7 @@ The GraphQL schema location: a path, a glob pattern or a URL. In a GraphQL Confi
 
 GraphQL schema loaders to use (see [schema loading](/docs/guides/schema-loading)). There is no default loader: at least one loader matching the schema source is required. The Nuxt theme's `createGenerateDocs` is the exception: it defaults to `@graphql-tools/graphql-file-loader`.
 
-Each loader is a package name, an absolute path or file URL, or a path relative to the current working directory (for example `./lib/my-loader.mjs`). Relative paths must start with `./` or `../`, and resolve from the current working directory, not from the configuration file's folder. A path without that prefix is read as a package name.
+Each loader is a bare package name or a path to a module (for example `./lib/my-loader.mjs`). Relative paths must start with `./` or `../`, and resolve from the current working directory, not from the configuration file's folder. A path without that prefix is read as a package name. URL schemes (`data:`, `http:`, `https:`, `file:`, `node:`, …) are always rejected. Absolute paths are allowed in JavaScript config files but rejected in data config files (`.graphqlrc.yml`): a data file must not be able to make `import()` load an arbitrary absolute path.
 
 | Setting   | CLI flag        | Default           |
 | --------- | --------------- | ----------------- |
@@ -403,7 +412,7 @@ How pages are formatted, written and decorated.
 
 Provide a custom module for formatting output content. You can also use built-in formatter presets from [`@graphql-markdown/formatters`](https://github.com/graphql-markdown/graphql-markdown/tree/main/packages/formatters). `@graphql-markdown/docusaurus` comes with `@graphql-markdown/formatters/docusaurus` by default.
 
-The value is a package name, an absolute path or file URL, or a path relative to the current working directory (for example `./lib/custom-mdx.cjs`). Relative paths must start with `./` or `../`, and resolve from the current working directory, not from the configuration file's folder. A path without that prefix is read as a package name.
+The value is a bare package name or a path to a module (for example `./lib/custom-mdx.cjs`). Relative paths must start with `./` or `../`, and resolve from the current working directory, not from the configuration file's folder. A path without that prefix is read as a package name. URL schemes (`data:`, `http:`, `https:`, `file:`, `node:`, …) are always rejected. Absolute paths are allowed when set from a JavaScript config file (e.g. `docusaurus.config.js`) or the `--formatter` CLI flag, but rejected when set from a data config file (`.graphqlrc.yml`).
 
 | Setting     | CLI flag      | Default     |
 | ----------- | ------------- | ----------- |
@@ -550,14 +559,54 @@ Force generating documentation in an empty folder and set [`diffMethod`](#diffme
 
 ### `diffMethod`
 
-The method to be used for identifying changes in the schema for triggering the documentation generation.
+The method used to identify changes in the schema and decide whether the documentation is regenerated. It accepts two forms: an object that names a diff module to load (recommended), or a string.
 
-The possible values are:
+#### Object form
 
-- `FORCE`: skip diff, always generate documentation, also triggered by [`force`](#force) setting.
-- `NONE`: skip diff (same as `FORCE`).
-- `SCHEMA-DIFF`: use [GraphQL Inspector](https://graphql-inspector.com) to identify changes in the schema (including description).
-- `SCHEMA-HASH`: use the schema SHA-256 hash for identifying changes in the schema. The hash covers applied directives and the order of definitions, as the generated pages follow that order.
+```js
+diffMethod: {
+  module: "@graphql-markdown/diff", // required: package name or path
+  method: "SCHEMA-DIFF",            // required: method name within the module
+  options: {},                      // optional: passed to the module untouched
+},
+```
+
+- `module`: the diff module to load — a bare package name or a path to a module (for example `./lib/my-diff.mjs`). Relative paths must start with `./` or `../`, and resolve from the current working directory, not from the configuration file's folder. A path without that prefix is read as a package name. URL schemes (`data:`, `http:`, `https:`, `file:`, `node:`, …) are always rejected. Absolute paths are allowed when set from a JavaScript config file but rejected when set from a data config file (`.graphqlrc.yml`). The module is loaded lazily on the first check; a module that cannot be loaded, or that does not export a `checkSchemaChanges` function, stops the generation with an error.
+- `method`: the comparison method name, interpreted by the module. `NONE` and `FORCE` are rejected in the object form: they are core settings, not module methods. Omit `diffMethod` (or use the string `"NONE"`) to skip diffing, and use [`force`](#force) to always regenerate.
+- `options`: optional, passed to the module untouched.
+
+Examples:
+
+```js
+// @graphql-markdown/diff, "SCHEMA-DIFF": compare schemas with GraphQL Inspector
+// (identifies changes in the schema, including descriptions)
+diffMethod: { module: "@graphql-markdown/diff", method: "SCHEMA-DIFF" },
+
+// @graphql-markdown/diff, "SCHEMA-HASH": compare the SHA-256 hash of the schema
+// (the hash covers applied directives and the order of definitions)
+diffMethod: { module: "@graphql-markdown/diff", method: "SCHEMA-HASH" },
+
+// @graphql-markdown/diff-inspector: GraphQL Inspector with rules,
+// here ignoring description-only changes
+diffMethod: {
+  module: "@graphql-markdown/diff-inspector",
+  method: "SCHEMA-DIFF",
+  options: { rules: ["ignoreDescriptionChanges"] },
+},
+
+// your own diff module, see [custom diff module](/docs/customize/custom-diff-module)
+diffMethod: { module: "./lib/my-diff.mjs", method: "MY-METHOD" },
+```
+
+`@graphql-markdown/diff-inspector` supports the `SCHEMA-DIFF` method and these `options.rules` names: `ignoreDescriptionChanges`, `safeUnreachable`, `suppressRemovalOfDeprecatedField`, `dangerousBreaking`, `simplifyChanges` and `ignoreDirectives`. The `ignoreDirectives` rule requires `options.config.directives`, a non-empty array of directive names. An unknown rule, or a method the module does not support, stops the generation with an error.
+
+#### String form
+
+The string form still works, but module method strings are deprecated:
+
+- `"NONE"` (default): no diff module is loaded and the documentation is always regenerated. Omit the setting, or keep the string.
+- `"FORCE"`: same as `"NONE"`; use [`force`](#force) instead.
+- any other value, such as `"SCHEMA-DIFF"` or `"SCHEMA-HASH"`: core maps it to `{ module: "@graphql-markdown/diff", method: "<value>" }`. This implicit mapping is deprecated — `SCHEMA-DIFF` and `SCHEMA-HASH` log a deprecation warning with a migration hint. Install `@graphql-markdown/diff` and migrate to the object form (see [Upgrade to 1.47](/docs/guides/upgrade-1-47)).
 
 With `SCHEMA-DIFF` and `SCHEMA-HASH`, the schema reference is saved in [`tmpDir`](#tmpdir) after each successful generation (never after a failed one). When the schema is unchanged and the output folder already contains files, generation is skipped and a message says so. The documentation is generated when the schema changed, when there is no reference yet, or when the output folder is empty or missing. A custom `outputAdapter` is never skipped.
 
@@ -569,13 +618,17 @@ The comparison only looks at the schema. After changing a setting that affects t
 | ------------ | ------------------------- | ------- |
 | `diffMethod` | `-d, --diff <diffMethod>` | `NONE`  |
 
-The package `@graphql-markdown/diff` is required for using `diffMethod`. If the package is missing, then the change detection is always skipped.
+The CLI flag takes a method name only; the object form is available in the configuration file.
+
+Core does not bundle a diff module: install the one you configure. A configured module that cannot be loaded stops the generation with an error.
 
 <Tabs groupId="package-manager" queryString>
 <TabItem value="npm" label="npm" default>
 
 ```shell
 npm install @graphql-markdown/diff
+# or the Inspector module with configurable rules:
+npm install @graphql-markdown/diff-inspector
 ```
 
 </TabItem>
@@ -583,6 +636,8 @@ npm install @graphql-markdown/diff
 
 ```shell
 pnpm add @graphql-markdown/diff
+# or the Inspector module with configurable rules:
+pnpm add @graphql-markdown/diff-inspector
 ```
 
 </TabItem>
@@ -590,6 +645,8 @@ pnpm add @graphql-markdown/diff
 
 ```shell
 yarn add @graphql-markdown/diff
+# or the Inspector module with configurable rules:
+yarn add @graphql-markdown/diff-inspector
 ```
 
 </TabItem>
@@ -597,6 +654,8 @@ yarn add @graphql-markdown/diff
 
 ```shell
 bun add @graphql-markdown/diff
+# or the Inspector module with configurable rules:
+bun add @graphql-markdown/diff-inspector
 ```
 
 </TabItem>

@@ -139,6 +139,24 @@
         "graphql": "catalog:",
       },
     },
+    "packages/diff-inspector": {
+      "name": "@graphql-markdown/diff-inspector",
+      "version": "1.0.0",
+      "dependencies": {
+        "@graphql-inspector/core": "^8.0.0",
+        "@graphql-markdown/diff": "workspace:^",
+        "@graphql-markdown/types": "workspace:^",
+        "@graphql-markdown/utils": "workspace:^",
+        "@graphql-tools/graphql-file-loader": "catalog:graphql-tools",
+        "@graphql-tools/load": "catalog:graphql-tools",
+      },
+      "devDependencies": {
+        "@graphql-markdown/tooling-config": "workspace:^",
+      },
+      "peerDependencies": {
+        "graphql": "catalog:",
+      },
+    },
     "packages/docusaurus": {
       "name": "@graphql-markdown/docusaurus",
       "version": "1.40.0",
@@ -679,6 +697,8 @@
     "@graphql-markdown/core": ["@graphql-markdown/core@workspace:packages/core"],
 
     "@graphql-markdown/diff": ["@graphql-markdown/diff@workspace:packages/diff"],
+
+    "@graphql-markdown/diff-inspector": ["@graphql-markdown/diff-inspector@workspace:packages/diff-inspector"],
 
     "@graphql-markdown/docusaurus": ["@graphql-markdown/docusaurus@workspace:packages/docusaurus"],
 
@@ -3500,6 +3520,8 @@
 
     "@graphql-inspector/core/tslib": ["tslib@2.6.3", "", {}, "sha512-xNvxJEOUiWPGhUuUdQgAJPKOOJfGnIyKySOc09XkKsgdUV/3E2zvwZYdejjmRgPCgcym1juLH3226yA7sEFJKQ=="],
 
+    "@graphql-markdown/diff-inspector/@graphql-inspector/core": ["@graphql-inspector/core@8.2.0", "", { "dependencies": { "dependency-graph": "^1.0.0", "object-inspect": "^1.13.2", "tslib": "~2.6.2" }, "peerDependencies": { "graphql": "^16.0.0 || ^17.0.0" } }, "sha512-yQgBy+1a+P5cYrP+k3aipSQfo0mfA++eH7RSU/uSW2OHssaGbyeg3O5V023AgnlrbeAeG4zkqdLJr8P93pwYIA=="],
+
     "@graphql-tools/batch-execute/@graphql-tools/utils": ["@graphql-tools/utils@12.1.0", "", { "dependencies": { "@graphql-typed-document-node/core": "^3.1.1", "@whatwg-node/promise-helpers": "^2.0.0", "cross-inspect": "1.0.1", "tslib": "^2.4.0" }, "peerDependencies": { "graphql": "^14.0.0 || ^15.0.0 || ^16.0.0 || ^17.0.0" } }, "sha512-+mOuIX7u83/BHG0L9JviMzKid1j35cxOWhLoox47TXHAJ6Tnn30RgrmEQPmk1FhmaQbhJEcwYBDVyieUvZopJw=="],
 
     "@graphql-tools/batch-execute/@whatwg-node/promise-helpers": ["@whatwg-node/promise-helpers@1.3.2", "", { "dependencies": { "tslib": "^2.6.3" } }, "sha512-Nst5JdK47VIl9UcGwtv2Rcgyn5lWtZ0/mhRQ4G8NN2isxpq2TO30iqHzmwoJycjWuyUfg3GFXqP/gFHXeV57IA=="],
@@ -4097,6 +4119,8 @@
     "@docusaurus/utils/globby/ignore": ["ignore@5.3.2", "", {}, "sha512-hsBTNUqQTDwkWtcdYI2i06Y/nUBEsNEDJKjWdigLvegy8kDuJAS8uRlpkkcQpyEXL0Z/pjDy5HBmMjRCJ2gq+g=="],
 
     "@docusaurus/utils/globby/slash": ["slash@3.0.0", "", {}, "sha512-g9Q1haeby36OSStwb4ntCGGGaKsaVSjQ68fBxoQcutl5fS1vuY18H3wSt3jFyFtrkx+Kz0V1G85A4MyAdDMi2Q=="],
+
+    "@graphql-markdown/diff-inspector/@graphql-inspector/core/tslib": ["tslib@2.6.3", "", {}, "sha512-xNvxJEOUiWPGhUuUdQgAJPKOOJfGnIyKySOc09XkKsgdUV/3E2zvwZYdejjmRgPCgcym1juLH3226yA7sEFJKQ=="],
 
     "@graphql-tools/batch-execute/@graphql-tools/utils/@whatwg-node/promise-helpers": ["@whatwg-node/promise-helpers@2.0.1", "", { "dependencies": { "tslib": "^2.6.3" } }, "sha512-ziVgm01A9irPLVBaUFei64qp771BrDXldbv5pY6kgFgNtA+7zq8ux6nj/6w8bELGH/+Ttnc76ox04HIjU8nqvg=="],
 
