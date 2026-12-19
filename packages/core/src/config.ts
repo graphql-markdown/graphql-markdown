@@ -43,7 +43,7 @@ import type {
 } from "@graphql-markdown/types";
 
 import { log, LogLevel } from "@graphql-markdown/logger";
-import { getDefaultDiffDir } from "@graphql-markdown/utils";
+import { getDefaultDiffDir, hasStrippableChars } from "@graphql-markdown/utils";
 import { RESERVED_SECTION_NAMES as PrinterReservedSectionNames } from "@graphql-markdown/printer-legacy";
 
 import { loadConfiguration } from "./graphql-config.ts";
@@ -646,48 +646,6 @@ const moduleSchemeOf = (specifier: string): string | undefined => {
 
 const MODULE_SPECIFIER_HINT =
   'Use a bare package name or a path relative to the current working directory, starting with "./" or "../".';
-
-/**
- * Char code below which characters are C0 controls (U+0000–U+001F), which
- * WHATWG URL parsing strips anywhere in a module specifier.
- */
-const C0_CONTROL_CHAR_CODE_BOUND = 0x20;
-/** Char code of the space (U+0020), stripped at a specifier's edges. */
-const SPACE_CHAR_CODE = 0x20;
-
-/**
- * Tells whether a specifier contains characters that WHATWG URL parsing
- * removes before scheme detection: any C0 control (U+0000–U+001F) anywhere in
- * the string — tab, LF and CR are removed even mid-string — or a space
- * (U+0020) at either end. Node's `import()` applies this normalization to the
- * specifier, so `" data:text/javascript,…"` or `"da\tta:…"` evade the anchored
- * {@link MODULE_SPECIFIER_SCHEME} regex yet still execute as a `data:` URL.
- * Such specifiers are rejected outright, never normalized.
- *
- * Keep in sync with the same guard in `@graphql-markdown/graphql`'s
- * `validateLoaderSpecifierScheme` and `@graphql-markdown/utils`'s
- * `runtimeModuleSpecifier`.
- * @internal
- */
-const hasStrippableChars = (specifier: string): boolean => {
-  for (let index = 0; index < specifier.length; index++) {
-    const code = specifier.codePointAt(index) ?? 0;
-    // C0 control: stripped at the edges; tab, LF and CR are removed anywhere.
-    if (code < C0_CONTROL_CHAR_CODE_BOUND) {
-      return true;
-    }
-    // Leading or trailing space: stripped before scheme detection. A space
-    // inside the specifier is left untouched by the URL parser and remains
-    // valid in a path.
-    if (
-      code === SPACE_CHAR_CODE &&
-      (index === 0 || index === specifier.length - 1)
-    ) {
-      return true;
-    }
-  }
-  return false;
-};
 
 /**
  * Rejects a module specifier that uses a URL scheme (`data:`, `http:`,
