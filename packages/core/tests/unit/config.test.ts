@@ -2206,6 +2206,10 @@ describe("validateModuleSpecifier (untrusted boundary)", () => {
     "a\\b",
     "..",
     "@scope/../x",
+    ".\\x.mjs",
+    ".\\sub\\x.mjs",
+    "..\\x.mjs",
+    "./a\\b.mjs",
   ])("rejects %s", (specifier) => {
     expect.assertions(1);
 
@@ -2221,6 +2225,8 @@ describe("validateModuleSpecifier (untrusted boundary)", () => {
     "some-package/dist/mod.mjs",
     "./local-module.mjs",
     "./nested/mod.mjs",
+    "./x.mjs",
+    "./sub/x.mjs",
   ])("accepts %s", (specifier) => {
     expect.assertions(1);
 

@@ -751,9 +751,11 @@ export const validateModuleSpecifier = (
       `Invalid module specifier "${specifier}" for "${option}": ".." path traversal is not allowed. ${MODULE_SPECIFIER_HINT}`,
     );
   }
+  // Check the raw specifier: `normalized` rewrites backslashes, so a `.\x.mjs`
+  // would otherwise pass as `./x.mjs` while the raw value is what gets imported.
   if (
-    !normalized.startsWith("./") &&
-    (specifier.includes("\\") || !BARE_MODULE_SPECIFIER.test(specifier))
+    specifier.includes("\\") ||
+    (!normalized.startsWith("./") && !BARE_MODULE_SPECIFIER.test(specifier))
   ) {
     throw new Error(
       `Invalid module specifier "${specifier}" for "${option}": expected a package name or a "./" relative path. ${MODULE_SPECIFIER_HINT}`,
