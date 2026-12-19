@@ -278,23 +278,17 @@ const filterIgnoredDirectiveChanges = (
 };
 
 /**
- * Diffs two schemas with the configured rules applied.
+ * Validates rule names and the `ignoreDirectives` config requirement at run
+ * time, for callers that bypass `validateOptions`.
  *
- * The supported rules are passed to Inspector's `diff()`, except
- * `ignoreDirectives`, which is broken upstream and replaced by the local
- * {@link filterIgnoredDirectiveChanges} post-processing step.
- *
- * @param oldSchema - The baseline GraphQL schema
- * @param newSchema - The GraphQL schema to compare against the baseline
- * @param options - The module options (`rules` and `config`)
- * @returns A promise resolving to the Inspector changes, after the rules ran
+ * @param ruleNames - The configured rule names
+ * @param options - The module options
+ * @throws Error on an unknown rule, or `ignoreDirectives` without directives
  */
-const diffWithRules = async (
-  oldSchema: GraphQLSchema,
-  newSchema: GraphQLSchema,
+const assertRulesUsable = (
+  ruleNames: readonly string[],
   options?: DiffInspectorOptions,
-): Promise<Change[]> => {
-  const ruleNames = options?.rules ?? [];
+): void => {
   // Runtime validation of rule names: `compareSchemas` and direct consumers
   // bypass `validateOptions`, and the cast in the `.map()` below disables type
   // checking, so an unknown rule would otherwise reach Inspector's `diff()`
@@ -318,6 +312,27 @@ const diffWithRules = async (
       `The "ignoreDirectives" rule requires "config.directives" to be a non-empty array of directive names.`,
     );
   }
+};
+
+/**
+ * Diffs two schemas with the configured rules applied.
+ *
+ * The supported rules are passed to Inspector's `diff()`, except
+ * `ignoreDirectives`, which is broken upstream and replaced by the local
+ * {@link filterIgnoredDirectiveChanges} post-processing step.
+ *
+ * @param oldSchema - The baseline GraphQL schema
+ * @param newSchema - The GraphQL schema to compare against the baseline
+ * @param options - The module options (`rules` and `config`)
+ * @returns A promise resolving to the Inspector changes, after the rules ran
+ */
+const diffWithRules = async (
+  oldSchema: GraphQLSchema,
+  newSchema: GraphQLSchema,
+  options?: DiffInspectorOptions,
+): Promise<Change[]> => {
+  const ruleNames = options?.rules ?? [];
+  assertRulesUsable(ruleNames, options);
   const rules = ruleNames
     .filter((name) => {
       return name !== "ignoreDirectives";

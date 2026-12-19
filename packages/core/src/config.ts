@@ -860,6 +860,33 @@ const assertObjectFormMethod = (method: string): void => {
 };
 
 /**
+ * Resolves a string `diffMethod` to a core setting or the legacy module form.
+ *
+ * @internal
+ */
+const resolveStringDiffMethod = (
+  diff: TypeDiffMethod,
+): DiffMethodConfig | TypeDiffMethod => {
+  const method = getNormalizedDiffMethod(diff);
+  // "NONE" / "FORCE" (DiffMethod.NONE / DiffMethod.FORCE): core settings,
+  // not diff module methods.
+  if (method === "NONE" || method === "FORCE") {
+    return method;
+  }
+  if (method === "SCHEMA-DIFF" || method === "SCHEMA-HASH") {
+    // L5: buildConfig suppresses the warning on reruns (see
+    // getDiffMethodWithDedupedWarning); direct calls always log.
+    if (!suppressLegacyDiffWarning) {
+      log(
+        `The string diffMethod "${method}" implicitly loads the ${LEGACY_DIFF_MODULE} module. This is deprecated: set \`diffMethod\` to the object form, e.g. { module: "${LEGACY_DIFF_MODULE}", method: "${method}" }, or configure another diff module.`,
+        LogLevel.warn,
+      );
+    }
+  }
+  return markLegacyDiffMethodConfig({ module: LEGACY_DIFF_MODULE, method });
+};
+
+/**
  * Resolves the configured diff method, accepting both the legacy string form
  * and the pluggable {@link DiffMethodConfig} object form.
  *
@@ -892,23 +919,7 @@ export const getDiffMethod = (
   trusted: boolean = false,
 ): DiffMethodConfig | TypeDiffMethod => {
   if (typeof diff === "string") {
-    const method = getNormalizedDiffMethod(diff);
-    // "NONE" / "FORCE" (DiffMethod.NONE / DiffMethod.FORCE): core settings,
-    // not diff module methods.
-    if (method === "NONE" || method === "FORCE") {
-      return method;
-    }
-    if (method === "SCHEMA-DIFF" || method === "SCHEMA-HASH") {
-      // L5: buildConfig suppresses the warning on reruns (see
-      // getDiffMethodWithDedupedWarning); direct calls always log.
-      if (!suppressLegacyDiffWarning) {
-        log(
-          `The string diffMethod "${method}" implicitly loads the ${LEGACY_DIFF_MODULE} module. This is deprecated: set \`diffMethod\` to the object form, e.g. { module: "${LEGACY_DIFF_MODULE}", method: "${method}" }, or configure another diff module.`,
-          LogLevel.warn,
-        );
-      }
-    }
-    return markLegacyDiffMethodConfig({ module: LEGACY_DIFF_MODULE, method });
+    return resolveStringDiffMethod(diff);
   }
 
   // A configuration file is untrusted runtime JavaScript: guard against
@@ -1515,6 +1526,173 @@ interface BuildConfigOptions extends Record<string, unknown> {
   tmpDir?: string;
 }
 
+/**
+ * Tells whether a value comes from an untrusted source: only when the
+ * highest-precedence source that provided it is the GraphQL Config data file.
+ * CLI flags and JS config files are code, not data: they are trusted.
+ *
+ * M5: trusted sources (CLI flags, JS config files, entry-point defaults) only
+ * get scheme validation (absolute paths allowed); untrusted data config files
+ * (.graphqlrc.yml / graphql-config) get the strict absolute-path rejection.
+ * Each import site still validates schemes as defense in depth for
+ * programmatic use that bypasses buildConfig.
+ *
+ * @internal
+ */
+const isUntrustedSource = (
+  cliValue: unknown,
+  configFileValue: unknown,
+  graphqlConfigValue: unknown,
+): boolean => {
+  return (
+    cliValue === undefined &&
+    configFileValue === undefined &&
+    graphqlConfigValue !== undefined
+  );
+};
+
+/**
+ * Validates a string `formatter` specifier according to its source trust.
+ *
+ * @internal
+ */
+const validateFormatterSpecifier = (
+  formatter: unknown,
+  cliOpts: CliOptions,
+  configFileOpts: Maybe<ConfigOptions>,
+  graphqlConfigOpts: Maybe<ConfigOptions>,
+): void => {
+  if (typeof formatter !== "string") {
+    return;
+  }
+  if (
+    isUntrustedSource(
+      cliOpts.formatter,
+      configFileOpts?.formatter,
+      graphqlConfigOpts?.formatter,
+    )
+  ) {
+    validateModuleSpecifier(formatter, "formatter");
+  } else {
+    validateModuleSpecifierScheme(formatter, "formatter");
+  }
+};
+
+/**
+ * Reads the entry of a `loaders` option for a key, ignoring inherited keys.
+ *
+ * @internal
+ */
+const getLoaderEntry = (loaders: unknown, key: string): unknown => {
+  return typeof loaders === "object" &&
+    loaders !== null &&
+    Object.hasOwn(loaders, key)
+    ? (loaders as Record<string, unknown>)[key]
+    : undefined;
+};
+
+/**
+ * Reads the specifier of a `loaders` entry (a string, or an object `module`).
+ *
+ * @internal
+ */
+const getLoaderSpecifier = (entry: unknown): unknown => {
+  return typeof entry === "object" && entry !== null
+    ? (entry as { module?: unknown }).module
+    : entry;
+};
+
+/**
+ * Validates every loader specifier. Trust is decided per loader key, from the
+ * source of the effective specifier: it is trusted only when the trusted config
+ * file itself provides it (a string, or an object with its own `module`). A
+ * specifier that the merge took from the GraphQL Config data file, even under a
+ * key the trusted file also defines (e.g. an object with only `options`), is
+ * untrusted.
+ *
+ * @internal
+ */
+const validateConfigLoaders = (
+  loaders: ConfigOptions["loaders"],
+  configFileOpts: Maybe<ConfigOptions>,
+  graphqlConfigOpts: Maybe<ConfigOptions>,
+): void => {
+  validateLoadersSpecifiers(loaders, (specifier, option) => {
+    const key = option.slice(LOADERS_OPTION_PREFIX.length);
+    const fromDataFile =
+      getLoaderEntry(graphqlConfigOpts?.loaders, key) !== undefined;
+    const trustedSpecifier = getLoaderSpecifier(
+      getLoaderEntry(configFileOpts?.loaders, key),
+    );
+    const untrusted = fromDataFile && trustedSpecifier !== specifier;
+    (untrusted ? validateModuleSpecifier : validateModuleSpecifierScheme)(
+      specifier,
+      option,
+    );
+  });
+};
+
+/**
+ * Takes the output adapter from the raw sources: deepmerge strips the methods
+ * off a class-based adapter. An `undefined` adapter counts as unset; `??` is
+ * not used as it would also skip `null`, which a config file sets to disable
+ * an adapter inherited from GraphQL Config.
+ *
+ * @internal
+ */
+const resolveOutputAdapter = (
+  configFileOpts: Maybe<ConfigOptions>,
+  graphqlConfig: unknown,
+): ConfigOptions["outputAdapter"] => {
+  return configFileOpts?.outputAdapter === undefined
+    ? (graphqlConfig as Maybe<ConfigOptions>)?.outputAdapter
+    : configFileOpts.outputAdapter;
+};
+
+/**
+ * Resolves the diff method option: forced, or CLI over config.
+ *
+ * @internal
+ */
+const resolveDiffMethodOption = (
+  force: boolean,
+  cliOpts: CliOptions,
+  config: ConfigOptions,
+  configFileOpts: Maybe<ConfigOptions>,
+  graphqlConfigOpts: Maybe<ConfigOptions>,
+): DiffMethodConfig | TypeDiffMethod => {
+  if (force) {
+    return getForcedDiffMethod();
+  }
+  return getDiffMethodWithDedupedWarning(
+    cliOpts.diff ?? config.diffMethod!,
+    // M5: trusted unless the value comes from the GraphQL Config
+    // data file (.graphqlrc.yml).
+    !isUntrustedSource(
+      cliOpts.diff,
+      configFileOpts?.diffMethod,
+      graphqlConfigOpts?.diffMethod,
+    ),
+  );
+};
+
+/**
+ * Resolves `groupByDirective`: CLI over config (string or parsed object).
+ *
+ * @internal
+ */
+const resolveGroupByDirective = (
+  cliOpts: CliOptions,
+  config: ConfigOptions,
+): Options["groupByDirective"] => {
+  return (
+    parseGroupByOption(cliOpts.groupByDirective) ??
+    (typeof config.groupByDirective === "string"
+      ? parseGroupByOption(config.groupByDirective)
+      : config.groupByDirective)
+  );
+};
+
 export const buildConfig = async (
   configFileOpts: Maybe<ConfigOptions>,
   cliOpts?: Maybe<CliOptions>,
@@ -1549,10 +1727,7 @@ export const buildConfig = async (
   // Like the merge above, an `undefined` adapter counts as unset. `??` is not
   // used: it would also skip `null`, which a config file sets to disable an
   // adapter inherited from GraphQL Config.
-  const outputAdapter =
-    configFileOpts?.outputAdapter === undefined
-      ? (graphqlConfig as Maybe<ConfigOptions>)?.outputAdapter
-      : configFileOpts.outputAdapter;
+  const outputAdapter = resolveOutputAdapter(configFileOpts, graphqlConfig);
 
   const { onlyDocDirective, skipDocDirective } = getVisibilityDirectives(
     cliOpts,
@@ -1603,73 +1778,16 @@ export const buildConfig = async (
     config.printTypeOptions,
   );
 
-  // M5: Distinguish trusted sources (CLI flags, JS config files, entry-point
-  // defaults) from untrusted data config files (.graphqlrc.yml /
-  // graphql-config). Only untrusted sources get the strict absolute-path
-  // rejection; trusted sources only get scheme validation (absolute paths
-  // allowed). Each import site still validates schemes as defense in depth
-  // for programmatic use that bypasses buildConfig.
   const graphqlConfigOpts = graphqlConfig as Maybe<ConfigOptions>;
 
-  // A value is untrusted only when the highest-precedence source that
-  // provided it is the GraphQL Config data file. CLI flags and JS config
-  // files are code, not data: they are trusted.
-  const isUntrusted = (
-    cliValue: unknown,
-    configFileValue: unknown,
-    graphqlConfigValue: unknown,
-  ): boolean => {
-    return (
-      cliValue === undefined &&
-      configFileValue === undefined &&
-      graphqlConfigValue !== undefined
-    );
-  };
-
   const formatter = cliOpts.formatter ?? config.formatter;
-  if (typeof formatter === "string") {
-    if (
-      isUntrusted(
-        cliOpts.formatter,
-        configFileOpts?.formatter,
-        graphqlConfigOpts?.formatter,
-      )
-    ) {
-      validateModuleSpecifier(formatter, "formatter");
-    } else {
-      validateModuleSpecifierScheme(formatter, "formatter");
-    }
-  }
-  // Trust is decided per loader key, from the source of the effective
-  // specifier: it is trusted only when the trusted config file itself provides
-  // it (a string, or an object with its own `module`). A specifier that the
-  // merge took from the GraphQL Config data file, even under a key the trusted
-  // file also defines (e.g. an object with only `options`), is untrusted.
-  const getLoaderEntry = (loaders: unknown, key: string): unknown => {
-    return typeof loaders === "object" &&
-      loaders !== null &&
-      Object.hasOwn(loaders, key)
-      ? (loaders as Record<string, unknown>)[key]
-      : undefined;
-  };
-  const getLoaderSpecifier = (entry: unknown): unknown => {
-    return typeof entry === "object" && entry !== null
-      ? (entry as { module?: unknown }).module
-      : entry;
-  };
-  validateLoadersSpecifiers(config.loaders, (specifier, option) => {
-    const key = option.slice(LOADERS_OPTION_PREFIX.length);
-    const fromDataFile =
-      getLoaderEntry(graphqlConfigOpts?.loaders, key) !== undefined;
-    const trustedSpecifier = getLoaderSpecifier(
-      getLoaderEntry(configFileOpts?.loaders, key),
-    );
-    const untrusted = fromDataFile && trustedSpecifier !== specifier;
-    (untrusted ? validateModuleSpecifier : validateModuleSpecifierScheme)(
-      specifier,
-      option,
-    );
-  });
+  validateFormatterSpecifier(
+    formatter,
+    cliOpts,
+    configFileOpts,
+    graphqlConfigOpts,
+  );
+  validateConfigLoaders(config.loaders, configFileOpts, graphqlConfigOpts);
 
   const telemetryReport = {
     configFileOpts,
@@ -1684,25 +1802,16 @@ export const buildConfig = async (
   return {
     baseURL,
     decorators: getDecoratorsOption(config.decorators),
-    diffMethod: force
-      ? getForcedDiffMethod()
-      : getDiffMethodWithDedupedWarning(
-          cliOpts.diff ?? config.diffMethod!,
-          // M5: trusted unless the value comes from the GraphQL Config
-          // data file (.graphqlrc.yml).
-          !isUntrusted(
-            cliOpts.diff,
-            configFileOpts?.diffMethod,
-            graphqlConfigOpts?.diffMethod,
-          ),
-        ),
+    diffMethod: resolveDiffMethodOption(
+      force,
+      cliOpts,
+      config,
+      configFileOpts,
+      graphqlConfigOpts,
+    ),
     docOptions: getDocOptions(cliOpts, config.docOptions),
     force,
-    groupByDirective:
-      parseGroupByOption(cliOpts.groupByDirective) ??
-      (typeof config.groupByDirective === "string"
-        ? parseGroupByOption(config.groupByDirective)
-        : config.groupByDirective),
+    groupByDirective: resolveGroupByDirective(cliOpts, config),
     homepageLocation: parseHomepageOption(cliOpts.homepage, config.homepage),
     id: id ?? DEFAULT_OPTIONS.id,
     linkRoot,
