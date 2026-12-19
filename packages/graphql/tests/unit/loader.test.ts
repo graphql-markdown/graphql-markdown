@@ -186,10 +186,12 @@ describe("loader", () => {
     });
 
     describe("module specifier validation", () => {
-      const controlCharMessage = (spec: string): string =>
-        `Invalid module specifier "${spec}" for "loaders.X": leading or trailing whitespace, or control characters, are not allowed. Use a bare package name or a path relative to the current working directory, starting with "./" or "../".`;
-      const schemeMessage = (spec: string, scheme: string): string =>
-        `Invalid module specifier "${spec}" for "loaders.X": the "${scheme}:" URL scheme is not allowed. Use a bare package name or a path relative to the current working directory, starting with "./" or "../".`;
+      const controlCharMessage = (spec: string): string => {
+        return `Invalid module specifier "${spec}" for "loaders.X": leading or trailing whitespace, or control characters, are not allowed. Use a bare package name or a path relative to the current working directory, starting with "./" or "../".`;
+      };
+      const schemeMessage = (spec: string, scheme: string): string => {
+        return `Invalid module specifier "${spec}" for "loaders.X": the "${scheme}:" URL scheme is not allowed. Use a bare package name or a path relative to the current working directory, starting with "./" or "../".`;
+      };
 
       test.each([
         [" data:text/javascript,1"],
