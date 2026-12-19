@@ -33,6 +33,7 @@ import type {
 import { Command } from "commander";
 
 import { buildConfig, type BuildConfigContext } from "@graphql-markdown/core";
+import { hasStrippableChars } from "@graphql-markdown/utils";
 
 /** Name of the `changelog` command (default project id). */
 const COMMAND = "changelog" as const;
@@ -66,6 +67,13 @@ const GIT_SOURCE_MESSAGE =
 interface ChangelogModule {
   /** Default snapshot directory, relative to the project root. */
   DEFAULT_SNAPSHOT_DIR: string;
+  /**
+   * Checks whether a path stays inside the project directory (see
+   * `@graphql-markdown/changelog`). Applied to the resolved snapshot
+   * directory so an untrusted configuration cannot write outside the
+   * project.
+   */
+  isWithinDirectory: (root: string, candidate: string) => boolean;
   /** Records a new snapshot entry (see `@graphql-markdown/changelog`). */
   updateSnapshot: (
     schema: GraphQLSchema,
@@ -130,49 +138,6 @@ const RELATIVE_PATH = /^\.{1,2}[/\\]/;
 
 const MODULE_SPECIFIER_HINT =
   'Use a bare package name or a path relative to the current working directory, starting with "./" or "../".';
-
-/**
- * Char code below which characters are C0 controls (U+0000–U+001F), which
- * WHATWG URL parsing strips anywhere in a module specifier.
- */
-const C0_CONTROL_CHAR_CODE_BOUND = 0x20;
-/** Char code of the space (U+0020), stripped at a specifier's edges. */
-const SPACE_CHAR_CODE = 0x20;
-
-/**
- * Tells whether a specifier contains characters that WHATWG URL parsing
- * removes before scheme detection: any C0 control (U+0000–U+001F) anywhere in
- * the string — tab, LF and CR are removed even mid-string — or a space
- * (U+0020) at either end. Node's `import()` applies this normalization to the
- * specifier, so `" data:text/javascript,…"` or `"da\\tta:…"` evade the anchored
- * {@link MODULE_SPECIFIER_SCHEME} regex yet still execute as a `data:` URL.
- *
- * Such specifiers are rejected outright, never normalized.
- *
- * Keep in sync with the same guard in `@graphql-markdown/core`'s
- * `validateModuleSpecifierScheme` and `@graphql-markdown/utils`'s
- * `runtimeModuleSpecifier`.
- * @internal
- */
-const hasStrippableChars = (specifier: string): boolean => {
-  for (let index = 0; index < specifier.length; index++) {
-    const code = specifier.charCodeAt(index);
-    // C0 control: stripped at the edges; tab, LF and CR are removed anywhere.
-    if (code < C0_CONTROL_CHAR_CODE_BOUND) {
-      return true;
-    }
-    // Leading or trailing space: stripped before scheme detection. A space
-    // inside the specifier is left untouched by the URL parser and remains
-    // valid in a path.
-    if (
-      code === SPACE_CHAR_CODE &&
-      (index === 0 || index === specifier.length - 1)
-    ) {
-      return true;
-    }
-  }
-  return false;
-};
 
 /**
  * Rejects a module specifier that uses a URL scheme (`data:`, `http:`,
@@ -355,6 +320,23 @@ export const runChangelogUpdate = async (
     cwd,
     changelog?.file ?? changelogModule.DEFAULT_SNAPSHOT_DIR,
   );
+
+  // Same guard as the changelog package's `generateChangelog`: an untrusted
+  // configuration source (e.g. a `.graphqlrc.yml` data file) must not point
+  // the snapshot directory outside the project — no `..` traversal, no
+  // absolute paths escaping the project directory — or this command would
+  // write snapshot JSON files outside the project. Trusted sources (JS
+  // config files, `changelogTrusted` from `buildConfig`) may use any path,
+  // mirroring what documentation generation allows. Fail closed: without
+  // the flag, the configuration is treated as untrusted.
+  if (
+    config.changelogTrusted !== true &&
+    !changelogModule.isWithinDirectory(cwd, dir)
+  ) {
+    throw new Error(
+      `Invalid "changelog.file" ${JSON.stringify(changelog?.file ?? changelogModule.DEFAULT_SNAPSHOT_DIR)}: the snapshot directory must stay inside the project directory (use a relative path without ".." traversal). Absolute paths outside the project are only allowed from a trusted configuration source.`,
+    );
+  }
 
   // No changelog configured: update only when a snapshot directory already
   // exists; otherwise explain how to enable the snapshot source.

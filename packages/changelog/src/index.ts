@@ -21,6 +21,7 @@ import type {
 
 import { MAX_CHANGELOG_ENTRIES, getGitSourceEntries } from "./git.ts";
 import { DEFAULT_SNAPSHOT_DIR, readSnapshotEntries } from "./snapshot.ts";
+import { isUpwardRelative } from "./types.ts";
 import type {
   ChangelogEntry,
   ChangelogRuntimeOptions,
@@ -63,15 +64,21 @@ const resolveCompare = (
 
 /**
  * Checks whether `candidate` stays inside `root` (the project directory):
- * the relative path from `root` to `candidate` must not escape upwards.
+ * the relative path from `root` to `candidate` must not escape upwards. A
+ * name merely starting with two dots (e.g. a directory named `..config`)
+ * stays inside; only a real `..` segment escapes.
+ *
+ * Exported so entry points that write to the snapshot directory outside
+ * `generateChangelog` (the CLI's `changelog update` command) apply the same
+ * project-directory guard against untrusted configuration sources.
  *
  * @param root - The project directory (absolute)
  * @param candidate - The path to check (absolute)
  * @returns `true` when `candidate` is `root` itself or inside it
  */
-const isWithinDirectory = (root: string, candidate: string): boolean => {
+export const isWithinDirectory = (root: string, candidate: string): boolean => {
   const rel = relative(root, candidate);
-  return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
+  return rel === "" || (!isUpwardRelative(rel) && !isAbsolute(rel));
 };
 
 /**

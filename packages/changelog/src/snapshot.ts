@@ -26,6 +26,7 @@ import type { DiffModule, GraphQLSchema } from "@graphql-markdown/types";
 
 import { emptySchema, loadSchemaFromSdl } from "./schema-loader.ts";
 import {
+  compareEntryDates,
   dateOnly,
   isSchemaChange,
   isValidEntryDate,
@@ -109,10 +110,12 @@ const readSnapshotFiles = async (dir: string): Promise<SnapshotFile[]> => {
       );
     }
   }
-  // Newest first; the file name starts with the ISO date, so ties keep the
-  // deterministic file-name order.
+  // Newest first by parsed timestamp: entry dates can mix ISO formats (UTC
+  // offsets, `Z`, date-only), which lexicographic order misorders across time
+  // zones. Ties keep the deterministic file-name order.
   return files.sort((a, b) => {
-    return b.date.localeCompare(a.date);
+    const byDate = compareEntryDates(a.date, b.date);
+    return byDate !== 0 ? byDate : a.fileName.localeCompare(b.fileName);
   });
 };
 

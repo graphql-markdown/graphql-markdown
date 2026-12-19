@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 import * as core from "@graphql-markdown/core";
+import type * as ChangelogPackage from "@graphql-markdown/changelog";
 import type {
   GraphQLSchema,
   Options,
@@ -26,6 +27,15 @@ vi.mock("@graphql-markdown/core", () => {
 vi.mock("@graphql-markdown/changelog", () => {
   throw new Error("Cannot find package '@graphql-markdown/changelog'");
 });
+
+// The real `isWithinDirectory` guard, loaded from the aliased workspace
+// source with `importActual` (which bypasses the throwing mock above). The
+// injected `loadChangelogModule` mocks below expose it so the
+// project-directory guard under test is the production one, not a
+// reimplementation.
+const { isWithinDirectory } = await vi.importActual<typeof ChangelogPackage>(
+  "@graphql-markdown/changelog",
+);
 
 describe("changelog update command", () => {
   let output: string[];
@@ -98,6 +108,7 @@ describe("changelog update command", () => {
       loadChangelogModule: async () => {
         return {
           DEFAULT_SNAPSHOT_DIR: ".graphql-markdown/changelog",
+          isWithinDirectory,
           updateSnapshot,
         };
       },
@@ -124,6 +135,89 @@ describe("changelog update command", () => {
     expect(process.exitCode).toBeUndefined();
   });
 
+  test.each([
+    [".. traversal", "../../outside"],
+    ["an absolute path", "/outside"],
+  ])(
+    "rejects a snapshot directory outside the project (%s) from an untrusted config",
+    async (_label, file) => {
+      expect.assertions(3);
+
+      // No `changelogTrusted`: the configuration is treated as untrusted
+      // (e.g. it comes from a `.graphqlrc.yml` data file).
+      mockConfig({
+        changelog: { source: "snapshot", file },
+        loaders: {},
+        schemaLocation: "./schema.graphql",
+      });
+      const updateSnapshot = vi.fn();
+      const loadGraphqlModule = vi.fn();
+
+      await expect(
+        runChangelogUpdate({}, undefined, {
+          cwd: "/project",
+          write,
+          loadChangelogModule: async () => {
+            return {
+              DEFAULT_SNAPSHOT_DIR: ".graphql-markdown/changelog",
+              isWithinDirectory,
+              updateSnapshot,
+            };
+          },
+          loadGraphqlModule,
+        }),
+      ).rejects.toThrow(/must stay inside the project directory/);
+
+      // Rejected before any schema load or snapshot write.
+      expect(loadGraphqlModule).not.toHaveBeenCalled();
+      expect(updateSnapshot).not.toHaveBeenCalled();
+    },
+  );
+
+  test("allows an out-of-project snapshot directory from a trusted config", async () => {
+    expect.assertions(2);
+
+    // `changelogTrusted` set by buildConfig: the changelog option comes from
+    // a JS config file, which may point the snapshot directory anywhere.
+    mockConfig({
+      changelog: { source: "snapshot", file: "/outside" },
+      changelogTrusted: true,
+      loaders: {},
+      schemaLocation: "./schema.graphql",
+    });
+    const schema = { kind: "fake-schema" } as unknown as GraphQLSchema;
+    const updateSnapshot = vi.fn().mockResolvedValue({
+      ref: "v1.2.3",
+      date: "2025-01-01",
+      changes: [],
+    });
+    const getDocumentLoaders = vi.fn().mockResolvedValue({ loaders: true });
+    const loadSchema = vi.fn().mockResolvedValue(schema);
+
+    await runChangelogUpdate({}, undefined, {
+      cwd: "/project",
+      write,
+      loadChangelogModule: async () => {
+        return {
+          DEFAULT_SNAPSHOT_DIR: ".graphql-markdown/changelog",
+          isWithinDirectory,
+          updateSnapshot,
+        };
+      },
+      loadGraphqlModule: async () => {
+        return { getDocumentLoaders, loadSchema };
+      },
+    });
+
+    expect(updateSnapshot).toHaveBeenCalledWith(
+      schema,
+      "/outside",
+      null,
+      undefined,
+    );
+    expect(process.exitCode).toBeUndefined();
+  });
+
   test("no changelog and no snapshot directory exits 1 with guidance", async () => {
     mockConfig({});
     const cwd = mkdtempSync(join(tmpdir(), "gqlmd-changelog-test-"));
@@ -136,6 +230,7 @@ describe("changelog update command", () => {
         loadChangelogModule: async () => {
           return {
             DEFAULT_SNAPSHOT_DIR: "snapshot",
+            isWithinDirectory,
             updateSnapshot,
           };
         },

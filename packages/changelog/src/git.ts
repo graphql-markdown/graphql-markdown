@@ -6,7 +6,8 @@
  * `git archive <sha> <paths> | tar -x -C <tmpdir>` (execFile, no shell) and
  * loaded with `GraphQLFileLoader`; consecutive revisions are diffed with the
  * configured diff module's `compareSchemas`. The committed history is cached
- * in `tmpDir`, keyed by repository root + HEAD sha + config hash; the
+ * in `tmpDir`, keyed by repository root + HEAD sha + config hash (which
+ * includes a hash of the tag list, so tag changes invalidate it); the
  * "Unreleased" entry (HEAD vs the working tree) is computed on every run and
  * never cached.
  *
@@ -44,6 +45,7 @@ import { emptySchema, loadSchemaFromDir } from "./schema-loader.ts";
 import {
   dateOnly,
   isChangelogEntry,
+  isUpwardRelative,
   type ChangelogEntry,
   type CompareSchemasFn,
   type GitCommit,
@@ -189,7 +191,9 @@ const resolveRepoPaths = (
     }
     const absolute = resolve(cwd, schemaPath);
     const rel = relative(repoRoot, absolute);
-    if (rel.startsWith("..") || isAbsolute(rel)) {
+    // Only a real ".." segment escapes the repository: a name merely
+    // starting with two dots (e.g. a directory named "..config") is inside.
+    if (isUpwardRelative(rel) || isAbsolute(rel)) {
       throw new Error(
         `The schema path "${schemaPath}" is outside the git repository. The "git" changelog source requires schema files committed to the repository; use "source: snapshot" otherwise.`,
       );
@@ -272,6 +276,25 @@ const listTagsByCommit = async (
     tags.sort();
   }
   return tagsByCommit;
+};
+
+/**
+ * Hashes the repository tag list (`git for-each-ref refs/tags`, ref name +
+ * object name) for the history cache key. Entry labels come from tags, so
+ * adding a tag at an unchanged HEAD, tagging an older commit afterwards,
+ * moving, or deleting a tag must invalidate the cached history and relabel
+ * the entries — the HEAD sha alone cannot detect any of those.
+ *
+ * @param repoRoot - The repository root
+ * @returns A promise resolving to the hex hash of the tag list
+ */
+const hashTagRefs = async (repoRoot: string): Promise<string> => {
+  const stdout = await runGit(repoRoot, [
+    "for-each-ref",
+    "--format=%(refname) %(objectname)",
+    "refs/tags",
+  ]);
+  return createHash("sha256").update(stdout).digest("hex");
 };
 
 /**
@@ -390,6 +413,11 @@ const computeLabel = (
  * truncated, or an empty schema when the listed commit is the first schema
  * revision ever.
  *
+ * Schemas are loaded and diffed pairwise, oldest revision first: only the
+ * previous schema and the current one are held in memory at any time (two
+ * schemas at peak instead of one per revision). Entries are collected oldest
+ * first and reversed once at the end.
+ *
  * @param ctx - The git context
  * @param commits - The commits to build entries from (newest first, at most
  *   `maxEntries + 1`)
@@ -410,41 +438,38 @@ const computeCommittedEntries = async (
       ? commits.at(ctx.maxEntries)?.sha
       : ctx.sinceSha;
 
-  const schemas = new Map<string, GraphQLSchema>();
-  const refsToLoad = entryCommits.map((commit) => {
-    return commit.sha;
-  });
-  if (baselineRef !== undefined) {
-    refsToLoad.push(baselineRef);
-  }
-  for (const ref of refsToLoad) {
-    schemas.set(ref, await loadSchemaAtRef(ctx, ref));
-  }
-
   // One batched tag listing for all entries (none needed in "dates" mode).
   const tagsByCommit =
     ctx.labels === "tags"
       ? await listTagsByCommit(ctx.repoRoot)
       : new Map<string, string[]>();
 
+  // Walk the revisions oldest first, diffing each against the previous one.
+  // The previous schema is discarded as soon as the next one is loaded, so
+  // at most two schemas are held in memory regardless of the history length.
   const entries: ChangelogEntry[] = [];
-  for (const [index, commit] of entryCommits.entries()) {
-    const newSchema = schemas.get(commit.sha) ?? emptySchema();
-    const olderCommit = entryCommits.at(index + 1);
-    const oldSchema =
-      olderCommit !== undefined
-        ? (schemas.get(olderCommit.sha) ?? emptySchema())
-        : baselineRef !== undefined
-          ? (schemas.get(baselineRef) ?? emptySchema())
-          : emptySchema();
-    const changes = await ctx.compare(oldSchema, newSchema, ctx.compareOptions);
+  let previousSchema: GraphQLSchema =
+    baselineRef !== undefined
+      ? await loadSchemaAtRef(ctx, baselineRef)
+      : emptySchema();
+  for (let index = entryCommits.length - 1; index >= 0; index--) {
+    const commit = entryCommits[index] as GitCommit;
+    const currentSchema = await loadSchemaAtRef(ctx, commit.sha);
+    const changes = await ctx.compare(
+      previousSchema,
+      currentSchema,
+      ctx.compareOptions,
+    );
     entries.push({
       ref: commit.sha,
       date: commit.date,
       label: computeLabel(ctx, commit, tagsByCommit),
       changes,
     });
+    previousSchema = currentSchema;
   }
+  // Entries were collected oldest first; the output is newest first.
+  entries.reverse();
   return entries;
 };
 
@@ -462,7 +487,8 @@ interface ChangelogCacheFile {
  * cache file name; the resolved `since` sha is hashed so a moved tag
  * invalidates too. The repository root is part of the hash so two
  * repositories sharing the same `tmpDir` never collide on a cache file
- * (cross-repo cache poisoning).
+ * (cross-repo cache poisoning). The tag list hash makes adding, removing, or
+ * moving a tag invalidate the cache, since labels come from tags.
  *
  * @param input - The cache key inputs
  * @returns The hex config hash
@@ -474,6 +500,7 @@ const hashConfig = (input: {
   schemaPaths: string[];
   maxEntries: number;
   diff: ChangelogConfig["diff"];
+  tagsHash: string;
 }): string => {
   return createHash("sha256")
     .update(
@@ -624,14 +651,21 @@ const pruneCache = async (cacheDir: string): Promise<void> => {
  * Builds the changelog entries from the git history of the schema files.
  *
  * The committed history is cached in `<tmpDir>/changelog/`, keyed by
- * repository root + HEAD sha + config hash: an unchanged repository costs
- * one `git archive` of HEAD (for the Unreleased entry) instead of a full
- * history walk. The cache directory is validated with the diff package's
+ * repository root + HEAD sha + config hash (including a hash of the tag
+ * list, so adding, removing, or moving a tag invalidates it): an unchanged
+ * repository costs one `git archive` of HEAD (for the Unreleased entry)
+ * instead of a full history walk. The cache directory is validated with the diff package's
  * `ensureSafeDir` when `tmpDir` is the default cache folder, and pruned to
  * the most recent cache files on every run. The "Unreleased" entry — the
  * diff of HEAD against the current working-tree schema — is computed on
  * every run and never cached; it is omitted when the working tree
  * introduces no change.
+ *
+ * @remarks
+ * The Unreleased entry compares HEAD (loaded with GraphQLFileLoader)
+ * against the working schema (loaded with configured loaders). Schemas
+ * using custom loaders or transforms may produce spurious changes in this
+ * entry.
  *
  * @param config - The normalized changelog configuration
  * @param schema - The current (working-tree) schema
@@ -687,6 +721,10 @@ export const getGitSourceEntries = async (
 
   try {
     const labels = config.labels ?? "tags";
+    // Labels come from tags: hash the tag list into the cache key so adding,
+    // removing, or moving a tag (even at an unchanged HEAD) invalidates the
+    // cached history and relabels the entries.
+    const tagsHash = await hashTagRefs(repoRoot);
     const configHash = hashConfig({
       repoRoot,
       sinceSha,
@@ -694,6 +732,7 @@ export const getGitSourceEntries = async (
       schemaPaths: resolvedPaths,
       maxEntries,
       diff: config.diff,
+      tagsHash,
     });
     // The repository identity is part of the cache file name, so two
     // repositories sharing the same tmpDir never collide on a cache file.
@@ -741,7 +780,10 @@ export const getGitSourceEntries = async (
     }
 
     // The Unreleased entry is never cached: it diffs HEAD against the
-    // current working-tree schema on every run.
+    // current working-tree schema on every run. HEAD is loaded with
+    // GraphQLFileLoader while the working schema comes from the caller's
+    // configured loaders, so custom loaders or transforms can produce
+    // spurious changes here (see the @remarks of getGitSourceEntries).
     const headSchema = await loadSchemaAtRef(ctx, "HEAD");
     const unreleasedChanges = await compare(headSchema, schema, compareOptions);
     if (unreleasedChanges.length > 0) {

@@ -66,6 +66,7 @@
     "@graphql-markdown/logger": "workspace:^",
     "@graphql-markdown/telemetry": "workspace:^",
     "@graphql-markdown/types": "workspace:^",
+    "@graphql-markdown/utils": "workspace:^",
     "commander": "^15.0.0",
     "graphql-config": "catalog:"
   },

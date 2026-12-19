@@ -591,6 +591,23 @@ interface GenerateChangelogPageOptions {
   tmpDir: string;
   /** Whether `tmpDir` is the default cache folder, so the changelog package validates it before reading or writing its cache */
   isDefaultTmpDir: boolean;
+  /**
+   * The project root directory, against which the changelog package resolves
+   * `changelog.file` and checks that an untrusted configuration stays inside
+   * the project. Core resolves every relative path (schema location, output
+   * directory, tmp directory) against the process working directory, so that
+   * is the project root passed here.
+   */
+  cwd: string;
+  /**
+   * Whether the `changelog` configuration comes from a trusted source (a JS
+   * config file or CLI flags) rather than an untrusted data config file
+   * (`.graphqlrc.yml`), as computed by `buildConfig` (`changelogTrusted`).
+   * Forwarded to the changelog package as `runtime.trusted`: untrusted
+   * configurations must keep `changelog.file` inside the project directory.
+   * Defaults to `false` (strict) when unknown — fail closed.
+   */
+  trusted: boolean;
   /** The active formatter, when any */
   formatter: Partial<Formatter> | undefined;
   /** The configured front matter option (`false` disables front matter) */
@@ -627,6 +644,8 @@ const generateChangelogPage = async ({
   schemaLocation,
   tmpDir,
   isDefaultTmpDir,
+  cwd,
+  trusted,
   formatter,
   frontMatter,
   writePage,
@@ -653,7 +672,12 @@ const generateChangelogPage = async ({
       schemaPaths,
       tmpDir,
       diffModule,
-      { isDefaultTmpDir },
+      // Wire the runtime options core computes: the project root (so
+      // `changelog.file` resolves against the same base as every other
+      // relative path) and the trusted flag from config parsing (so a JS
+      // config file may use an out-of-project `changelog.file` while a
+      // `.graphqlrc.yml` data file may not).
+      { cwd, trusted, isDefaultTmpDir },
     );
     let content = changelogModule.renderChangelog(
       entries,
@@ -750,6 +774,7 @@ const runGeneration = async (
   const {
     baseURL,
     changelog,
+    changelogTrusted,
     decorators,
     diffMethod,
     docOptions,
@@ -902,6 +927,14 @@ const runGeneration = async (
       schemaLocation: location,
       tmpDir,
       isDefaultTmpDir,
+      // The project root: core resolves every relative path against the
+      // process working directory, so that is the base the changelog package
+      // must resolve `changelog.file` against too.
+      cwd: process.cwd(),
+      // Fail closed: without the flag from `buildConfig` (programmatic
+      // options that bypass it), the changelog configuration is treated as
+      // untrusted and `changelog.file` must stay inside the project.
+      trusted: changelogTrusted ?? false,
       formatter: mdxFormatter,
       frontMatter: docOptions?.frontMatter,
       writePage: async (content: string): Promise<void> => {

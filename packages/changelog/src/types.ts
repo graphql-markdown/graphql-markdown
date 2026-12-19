@@ -129,6 +129,49 @@ export const dateOnly = (date: string): string => {
 };
 
 /**
+ * Compares two entry date strings for "newest first" ordering, by parsed
+ * timestamp rather than string comparison. Entry dates come in mixed ISO
+ * 8601 formats — commit dates with a local UTC offset (`%cI`, e.g.
+ * `+02:00`), UTC timestamps (`Z`), or date-only values — and lexicographic
+ * comparison misorders them across time zones. Unparseable dates sort after
+ * any valid date.
+ *
+ * @param aDate - The first entry date
+ * @param bDate - The second entry date
+ * @returns A negative number when `aDate` is newer, a positive number when
+ *   `bDate` is newer, and `0` for equal instants (or two invalid dates), so
+ *   callers can break ties stably (e.g. on the original index)
+ */
+export const compareEntryDates = (aDate: string, bDate: string): number => {
+  const aTime = Date.parse(aDate);
+  const bTime = Date.parse(bDate);
+  const aValid = !Number.isNaN(aTime);
+  const bValid = !Number.isNaN(bTime);
+  if (aValid && bValid) {
+    // Newest first.
+    return bTime - aTime;
+  }
+  if (aValid !== bValid) {
+    // Invalid dates sort to the end.
+    return aValid ? -1 : 1;
+  }
+  return 0;
+};
+
+/**
+ * Checks whether a relative path escapes upwards out of its base directory:
+ * it is exactly `..` or starts with a `..` path segment (`../` on POSIX,
+ * `..\` on Windows). A name that merely starts with two dots (e.g. a
+ * directory named `..config`) is *not* an escape and stays inside.
+ *
+ * @param rel - The relative path to check
+ * @returns `true` when the path escapes upwards
+ */
+export const isUpwardRelative = (rel: string): boolean => {
+  return rel === ".." || rel.startsWith("../") || rel.startsWith("..\\");
+};
+
+/**
  * A date accepted for a changelog entry: `YYYY-MM-DD` or a strict ISO 8601
  * date-time (`YYYY-MM-DDTHH:mm:ss(.fff)?(Z|±HH:mm)?`). Anything else
  * (free text, newlines, control characters) is rejected so a hostile date

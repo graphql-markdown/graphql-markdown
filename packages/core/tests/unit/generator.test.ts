@@ -1130,6 +1130,55 @@ describe("generator", () => {
         expect(mockRenderer.renderHomepage).toHaveBeenCalledTimes(1);
       });
 
+      test("passes the project root and the trusted flag to the changelog package", async () => {
+        expect.assertions(2);
+
+        setupGeneration();
+
+        await generateDocFromSchema({
+          ...options,
+          changelog: { source: "snapshot" },
+          changelogTrusted: true,
+        });
+
+        expect(changelogStub.generateChangelog).toHaveBeenCalledWith(
+          expect.objectContaining({ source: "snapshot" }),
+          expect.anything(),
+          expect.any(Array),
+          "temp dir",
+          null,
+          {
+            cwd: process.cwd(),
+            trusted: true,
+            isDefaultTmpDir: undefined,
+          },
+        );
+        expect(CoreRenderer.writePageOutput).toHaveBeenCalledTimes(1);
+      });
+
+      test("treats the changelog config as untrusted when the flag is unknown", async () => {
+        expect.assertions(1);
+
+        setupGeneration();
+
+        // No `changelogTrusted`: programmatic options that bypass buildConfig
+        // fail closed, so an untrusted `changelog.file` stays inside the
+        // project directory.
+        await generateDocFromSchema({
+          ...options,
+          changelog: { source: "snapshot" },
+        });
+
+        expect(changelogStub.generateChangelog).toHaveBeenCalledWith(
+          expect.objectContaining({ source: "snapshot" }),
+          expect.anything(),
+          expect.any(Array),
+          "temp dir",
+          null,
+          expect.objectContaining({ trusted: false }),
+        );
+      });
+
       test("passes the prettify option through to the write pipeline", async () => {
         expect.assertions(1);
 
@@ -1264,7 +1313,11 @@ describe("generator", () => {
           expect.objectContaining({
             compareSchemas: expect.any(Function),
           }),
-          { isDefaultTmpDir: undefined },
+          {
+            cwd: process.cwd(),
+            trusted: false,
+            isDefaultTmpDir: undefined,
+          },
         );
         expect(CoreRenderer.writePageOutput).toHaveBeenCalledTimes(1);
       });

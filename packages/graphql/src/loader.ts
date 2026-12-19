@@ -7,7 +7,10 @@
 import type { GraphQLObjectType } from "graphql";
 import { GraphQLSchema, OperationTypeNode } from "graphql";
 import { loadSchema as asyncLoadSchema } from "@graphql-tools/load";
-import { runtimeModuleSpecifier } from "@graphql-markdown/utils";
+import {
+  hasStrippableChars,
+  runtimeModuleSpecifier,
+} from "@graphql-markdown/utils";
 import type {
   GraphQLSchemaConfig,
   Loader,
@@ -28,47 +31,6 @@ export interface LoadSchemaConfig extends LoadSchemaOptions {
  * be able to trigger.
  */
 const MODULE_SPECIFIER_SCHEME = /^([a-z][a-z0-9+.-]*):/i;
-
-/**
- * Char code below which characters are C0 controls (U+0000–U+001F), which
- * WHATWG URL parsing strips anywhere in a module specifier.
- */
-const C0_CONTROL_CHAR_CODE_BOUND = 0x20;
-/** Char code of the space (U+0020), stripped at a specifier's edges. */
-const SPACE_CHAR_CODE = 0x20;
-
-/**
- * Tells whether a specifier contains characters that WHATWG URL parsing
- * removes before scheme detection: any C0 control (U+0000–U+001F) anywhere in
- * the string — tab, LF and CR are removed even mid-string — or a space
- * (U+0020) at either end. Node's `import()` applies this normalization to the
- * specifier, so `" data:text/javascript,…"` or `"da\tta:…"` evade the anchored
- * {@link MODULE_SPECIFIER_SCHEME} regex yet still execute as a `data:` URL.
- * Such specifiers are rejected outright, never normalized.
- *
- * Keep in sync with the same guard in `@graphql-markdown/core`'s
- * `validateModuleSpecifierScheme` and `@graphql-markdown/utils`'s
- * `runtimeModuleSpecifier`.
- */
-const hasStrippableChars = (specifier: string): boolean => {
-  for (let index = 0; index < specifier.length; index++) {
-    const code = specifier.charCodeAt(index);
-    // C0 control: stripped at the edges; tab, LF and CR are removed anywhere.
-    if (code < C0_CONTROL_CHAR_CODE_BOUND) {
-      return true;
-    }
-    // Leading or trailing space: stripped before scheme detection. A space
-    // inside the specifier is left untouched by the URL parser and remains
-    // valid in a path.
-    if (
-      code === SPACE_CHAR_CODE &&
-      (index === 0 || index === specifier.length - 1)
-    ) {
-      return true;
-    }
-  }
-  return false;
-};
 
 /**
  * Rejects a loader specifier that uses a URL scheme (`data:`, `http:`,

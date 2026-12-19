@@ -46,6 +46,7 @@ import {
   MAX_CHANGELOG_ENTRIES,
   MAX_MESSAGE_LENGTH,
   generateChangelog,
+  isWithinDirectory,
   readSnapshotEntries,
   renderChangelog,
   updateSnapshot,
@@ -614,6 +615,80 @@ describe("changelog", () => {
       expect(entries).toHaveLength(1);
       expect(DEFAULT_SNAPSHOT_DIR).toBe(".graphql-markdown/changelog");
     });
+
+    test("generateChangelog rejects an out-of-project snapshot directory for an untrusted config", async () => {
+      expect.assertions(1);
+      const dir = await mkdtemp(join(tmpdir(), "gqlmd-snapshot-"));
+      cleanup.push(dir);
+      const outside = await mkdtemp(join(tmpdir(), "gqlmd-outside-"));
+      cleanup.push(outside);
+
+      await expect(
+        generateChangelog(
+          { source: "snapshot", file: outside },
+          buildSchema("type Query { a: String }"),
+          [],
+          join(dir, "unused-tmp"),
+          undefined,
+          { cwd: dir },
+        ),
+      ).rejects.toThrow(/must stay inside the project directory/);
+    });
+
+    test("generateChangelog allows an out-of-project snapshot directory for a trusted config", async () => {
+      expect.assertions(1);
+      const dir = await mkdtemp(join(tmpdir(), "gqlmd-snapshot-"));
+      cleanup.push(dir);
+      const outside = await mkdtemp(join(tmpdir(), "gqlmd-outside-"));
+      cleanup.push(outside);
+      await updateSnapshot(buildSchema("type Query { a: String }"), outside);
+
+      const entries = await generateChangelog(
+        { source: "snapshot", file: outside },
+        buildSchema("type Query { a: String }"),
+        [],
+        join(dir, "unused-tmp"),
+        undefined,
+        { cwd: dir, trusted: true },
+      );
+
+      expect(entries).toHaveLength(1);
+    });
+
+    test("generateChangelog rejects a .. traversal snapshot directory for an untrusted config", async () => {
+      expect.assertions(1);
+      const dir = await mkdtemp(join(tmpdir(), "gqlmd-snapshot-"));
+      cleanup.push(dir);
+
+      await expect(
+        generateChangelog(
+          { source: "snapshot", file: "../outside" },
+          buildSchema("type Query { a: String }"),
+          [],
+          join(dir, "unused-tmp"),
+          undefined,
+          { cwd: dir },
+        ),
+      ).rejects.toThrow(/must stay inside the project directory/);
+    });
+  });
+
+  describe("isWithinDirectory", () => {
+    test.each([
+      ["the root itself", "/project", "/project", true],
+      ["a direct child", "/project", "/project/snapshots", true],
+      ["a nested child", "/project", "/project/a/b/c", true],
+      ["a name starting with two dots", "/project", "/project/..config", true],
+      ["a parent escape", "/project", "/outside", false],
+      ["a .. traversal", "/project", "/project/../outside", false],
+      ["the root itself as ..", "/project", "/project/..", false],
+      ["a sibling", "/project", "/project-other", false],
+    ])(
+      "returns %s (root %s, candidate %s, expected %s)",
+      (_label, root, candidate, expected) => {
+        expect(isWithinDirectory(root, candidate)).toBe(expected);
+      },
+    );
   });
 
   describe("renderChangelog", () => {

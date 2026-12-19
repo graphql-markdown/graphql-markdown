@@ -15,7 +15,12 @@
 import type { Formatter, SchemaChange } from "@graphql-markdown/types";
 import { escapeMDX } from "@graphql-markdown/utils";
 
-import { dateOnly, sanitizeLabel, type ChangelogEntry } from "./types.ts";
+import {
+  compareEntryDates,
+  dateOnly,
+  sanitizeLabel,
+  type ChangelogEntry,
+} from "./types.ts";
 
 /**
  * Maximum length of a rendered change message. Longer messages are truncated
@@ -80,9 +85,22 @@ export const renderChangelog = (
   const title = formatter?.formatMDXTitle?.(PAGE_TITLE) ?? `# ${PAGE_TITLE}`;
   lines.push(title, "");
 
-  const sorted = [...entries].sort((a, b) => {
-    return b.date.localeCompare(a.date);
-  });
+  // Sort by parsed timestamp, not string comparison: commit dates carry a
+  // local UTC offset (%cI), the Unreleased entry uses UTC (Z), and snapshot
+  // dates can be date-only — lexicographic order misorders those across time
+  // zones. Invalid dates sort to the end; equal instants keep the original
+  // order (stable tie-break on the original index).
+  const sorted = entries
+    .map((entry, index) => {
+      return { entry, index };
+    })
+    .sort((a, b) => {
+      const byDate = compareEntryDates(a.entry.date, b.entry.date);
+      return byDate !== 0 ? byDate : a.index - b.index;
+    })
+    .map(({ entry }) => {
+      return entry;
+    });
   if (sorted.length === 0) {
     lines.push("_No schema changes recorded._", "");
     return lines.join("\n");
