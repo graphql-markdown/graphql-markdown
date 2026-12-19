@@ -78,8 +78,6 @@ export interface SnapshotEntryFile {
 
 /**
  * A commit touching the schema files, as listed by `git log`.
- *
- * @internal
  */
 export interface GitCommit {
   /** Full commit sha. */
@@ -90,8 +88,6 @@ export interface GitCommit {
 
 /**
  * The resolved context shared by the git source helpers.
- *
- * @internal
  */
 export interface GitContext {
   /** Absolute path of the repository root. */
