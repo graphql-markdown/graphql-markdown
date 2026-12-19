@@ -36,6 +36,8 @@ import { assertWatchFlags, parseWatchInterval } from "./watch-flags";
 export { watchGraphQLMarkdown } from "./watch";
 export type { WatchHandle, WatchHooks } from "./watch";
 export type { WatchRunInfo } from "@graphql-markdown/core";
+export { getChangelogCommand, runChangelogUpdate } from "./changelog-command";
+export type { ChangelogCommandDeps } from "./changelog-command";
 
 const COMMAND = "graphql-to-doc" as const;
 const DESCRIPTION = "Generate GraphQL Schema Documentation" as const;

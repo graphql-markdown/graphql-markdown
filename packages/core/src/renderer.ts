@@ -289,6 +289,36 @@ export const logHandlerErrors = (eventName: string, errors: Error[]): void => {
 };
 
 /**
+ * The shared page-write pipeline: prettify (when enabled), then the optional
+ * transform, then the adapter write.
+ *
+ * Type pages reach it through {@link Renderer.writeOutput} (which additionally
+ * bounds concurrent writes); standalone pages generated outside the renderer,
+ * such as the changelog page, call it directly. Every page therefore reaches
+ * the destination through the same path, so a custom output adapter receives
+ * identical, prettified content regardless of the page kind.
+ *
+ * @param outputAdapter - The resolved destination adapter
+ * @param filePath - Absolute path of the page, rooted at `outputDir`
+ * @param content - Rendered page content
+ * @param prettify - Whether to format the content before writing
+ * @param transform - Optional rewrite applied after prettifying, before the write
+ */
+export const writePageOutput = async (
+  outputAdapter: OutputAdapter,
+  filePath: string,
+  content: string,
+  prettify: boolean,
+  transform?: (text: string) => string,
+): Promise<void> => {
+  const prettified = prettify
+    ? ((await prettifyMarkdown(content)) ?? content)
+    : content;
+  const output = transform ? transform(prettified) : prettified;
+  await outputAdapter.writeFile(filePath, output);
+};
+
+/**
  * Constructor options for {@link Renderer}, and input to {@link getRenderer}.
  */
 export interface RendererOptions {
@@ -1288,11 +1318,13 @@ export class Renderer {
     transform?: (text: string) => string,
   ): Promise<void> {
     return this.writeLimiter(async () => {
-      const prettified = this.prettify
-        ? ((await prettifyMarkdown(content)) ?? content)
-        : content;
-      const output = transform ? transform(prettified) : prettified;
-      await this.outputAdapter.writeFile(filePath, output);
+      await writePageOutput(
+        this.outputAdapter,
+        filePath,
+        content,
+        this.prettify,
+        transform,
+      );
     });
   }
 }

@@ -1,6 +1,7 @@
 // generate.ts
 import { rename } from "node:fs/promises";
 import { basename, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { useLogger } from "@nuxt/kit";
 
@@ -100,7 +101,7 @@ export const createGenerateDocs = (
   const defaults: NonNullable<RunContext["defaults"]> = {
     rootPath: DEFAULT_ROOT_PATH,
     baseURL: DEFAULT_BASE_URL,
-    formatter: new URL("./formatter.mjs", import.meta.url).href,
+    formatter: fileURLToPath(new URL("./formatter.mjs", import.meta.url)),
     loaders: DEFAULT_LOADERS,
     printTypeOptions: { parentTypePrefix: false, typeBadges: true },
   };

@@ -81,6 +81,7 @@ import {
   getRenderer,
   getApiGroupFolder,
   getMaxConcurrentWrites,
+  writePageOutput,
 } from "../../src/renderer";
 import {
   ASSET_HOMEPAGE_LOCATION,
@@ -4261,6 +4262,64 @@ describe("renderer", () => {
         expect(rootCategories.has("queries")).toBe(true);
         expect(rootCategories.has("mutations")).toBe(true);
       });
+    });
+  });
+
+  describe("writePageOutput()", () => {
+    const makeAdapter = (): OutputAdapter & { writeFile: Mock } => {
+      return { writeFile: vi.fn() };
+    };
+
+    test("writes the content unchanged when prettify is false and no transform is set", async () => {
+      expect.assertions(1);
+
+      const adapter = makeAdapter();
+
+      await writePageOutput(adapter, "/output/page.md", "content", false);
+
+      expect(adapter.writeFile).toHaveBeenCalledWith(
+        "/output/page.md",
+        "content",
+      );
+    });
+
+    test("prettifies the content before writing when prettify is true", async () => {
+      expect.assertions(2);
+
+      vi.spyOn(Utils, "prettifyMarkdown").mockResolvedValueOnce("prettified");
+      const adapter = makeAdapter();
+
+      await writePageOutput(adapter, "/output/page.md", "content", true);
+
+      expect(Utils.prettifyMarkdown).toHaveBeenCalledWith("content");
+      expect(adapter.writeFile).toHaveBeenCalledWith(
+        "/output/page.md",
+        "prettified",
+      );
+    });
+
+    test("applies the transform after prettifying, before the write", async () => {
+      expect.assertions(2);
+
+      vi.spyOn(Utils, "prettifyMarkdown").mockResolvedValueOnce("prettified");
+      const adapter = makeAdapter();
+      const transform = vi.fn((text: string) => {
+        return `${text} transformed`;
+      });
+
+      await writePageOutput(
+        adapter,
+        "/output/page.md",
+        "content",
+        true,
+        transform,
+      );
+
+      expect(transform).toHaveBeenCalledWith("prettified");
+      expect(adapter.writeFile).toHaveBeenCalledWith(
+        "/output/page.md",
+        "prettified transformed",
+      );
     });
   });
 });

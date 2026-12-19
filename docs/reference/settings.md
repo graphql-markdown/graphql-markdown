@@ -54,6 +54,7 @@ Settings such as `loaders`, `formatter` and `diffMethod.module` name modules tha
 | [`diffMethod`](#diffmethod)             | `string \| object`  | `NONE`              | Change detection: diff module `{ module, method, options? }`    |
 | [`tmpDir`](#tmpdir)                     | `string`            | _User cache folder_ | Folder for the schema copy and signature                        |
 | [`telemetry`](#telemetry)               | `boolean`           | _on_                | Anonymous usage telemetry                                       |
+| [`changelog`](#changelog)               | `object`            | _off_               | "Schema changes" page from git history or snapshots          |
 
 ## CLI flags
 
@@ -838,6 +839,7 @@ bunx gqlmd config show --id admin --format yaml
 
 </TabItem>
 </Tabs>
+=======
 
 - `--id <id>` selects the project (default: `default`). An unknown id fails with the list of known ids.
 - `--format <format>` sets the [output format](#output-format).
@@ -868,3 +870,105 @@ Replace it with `--print-config` on Docusaurus, or with `gqlmd config show` on t
 | Setting | CLI flag   | Default |
 | :------ | :--------- | :------ |
 |         | `--config` | `false` |
+## Schema changelog
+
+Publish a "what changed in the API" page next to the generated documentation, built from git history or from snapshot files. See [Publish a schema changelog](/docs/guides/schema-changelog) for a setup guide.
+
+### `changelog`
+
+Opt-in setting, off by default: the changelog page is generated only when this option is set. It requires the optional `@graphql-markdown/changelog` package; when the package is not installed, a warning is logged and the documentation is generated without the changelog page. There is no CLI flag: set it in your configuration file.
+
+| Setting     | CLI flag        | Default |
+| ----------- | --------------- | ------- |
+| `changelog` | _not supported_ | _off_   |
+
+The value is an object. Unknown keys throw an error that names each unsupported key and suggests the closest supported one for a likely typo.
+
+| Key      | Type                  | Default                        | Purpose                                                                         |
+| -------- | --------------------- | ------------------------------ | ------------------------------------------------------------------------------- |
+| `source` | `"git" \| "snapshot"` | `"git"`                        | History source: commits touching the schema files, or snapshot files            |
+| `since`  | `string`              | _none_                         | Oldest git ref (tag or commit sha) to include; refs only, a date throws         |
+| `labels` | `"tags" \| "dates"`   | `"tags"`                       | Entry label: the tag pointing at the commit (else the commit date), or the date |
+| `diff`   | `object`              | plain `@graphql-markdown/diff` | Diff module comparing schema revisions, see [`changelog.diff`](#changelogdiff)  |
+| `file`   | `string`              | `.graphql-markdown/changelog/` | Snapshot directory, for `source: "snapshot"`                                    |
+
+```js title="docusaurus.config.js"
+plugins: [
+    [
+      "@graphql-markdown/docusaurus",
+       /** @type {import('@graphql-markdown/types').ConfigOptions} */
+       {
+        schema: "./schema/swapi.graphql",
+        rootPath: "./docs",
+        baseURL: "swapi",
+        // highlight-start
+        changelog: {
+          source: "git",
+          since: "v1.0.0",
+          labels: "tags",
+        },
+        // highlight-end
+        loaders: {
+          GraphQLFileLoader: "@graphql-tools/graphql-file-loader" // local file schema
+        },
+      },
+    ],
+  ],
+```
+
+With `source: "git"` (default), the schema must be SDL files committed to the git repository: a URL, introspection or code-first schema is rejected with an error pointing to `source: "snapshot"` (logged as a warning, as described below). The commits touching the schema files are listed newest first (at most 100 entries, bounded by `since`), the schema is loaded at each revision and consecutive revisions are diffed. Uncommitted working-tree changes appear as an **Unreleased** entry, computed on every run and never cached; the committed history is cached in [`tmpDir`](#tmpdir), keyed by HEAD sha and configuration. A shallow clone is detected and logged once with the `fetch-depth: 0` fix.
+
+With `source: "snapshot"`, entries are read from the `file` directory: one JSON file per entry (`<date>-<hash>.json`), each holding the changes and the full SDL of that schema version. The newest entry is the baseline of the next update. Entries are recorded only by [`gqlmd changelog update`](#gqlmd-changelog-update), never by a docs build, so CI builds stay read-only and reproducible.
+
+The generated page is written at the output root, after the homepage, through the configured [`outputAdapter`](#outputadapter): entries newest first, changes grouped into Breaking / Dangerous / Safe / Other, all messages and labels MDX-escaped like descriptions and long messages truncated. A changelog failure is logged as a warning and never fails the documentation generation.
+
+#### `changelog.diff`
+
+The diff module used to compare two schema revisions. It takes the same object form as [`diffMethod`](#diffmethod) — `{ module, method, options? }`, the string form is not accepted — with the same module specifier rules. It defaults to the plain `@graphql-markdown/diff` comparison (no rules), **independently of `diffMethod`**: the rules chosen to skip regeneration (for example `ignoreDescriptionChanges`) are often not what a changelog should hide.
+
+```js
+changelog: {
+  // highlight-start
+  diff: {
+    module: "@graphql-markdown/diff-inspector",
+    method: "SCHEMA-DIFF",
+    options: { rules: ["ignoreDescriptionChanges"] },
+  },
+  // highlight-end
+},
+```
+
+### `gqlmd changelog update`
+
+Record a new snapshot entry for a [`source: "snapshot"`](#changelog) changelog. The current schema is diffed against the newest existing entry (the baseline), and one JSON file (`<date>-<hash>.json`) holding the changes and the full SDL of this schema version is written to the [`changelog.file`](#changelog) directory. Run it locally, or as a pull-request step, and commit the snapshot folder: a docs build never writes snapshot files. The command reads the `changelog` option from your configuration file; there is no matching setting.
+
+<Tabs groupId="package-manager" queryString>
+<TabItem value="npm" label="npm" default>
+
+```shell
+npx gqlmd changelog update
+```
+
+</TabItem>
+<TabItem value="pnpm" label="pnpm">
+
+```shell
+pnpm exec gqlmd changelog update
+```
+
+</TabItem>
+<TabItem value="yarn" label="yarn">
+
+```shell
+yarn gqlmd changelog update
+```
+
+</TabItem>
+<TabItem value="bun" label="bun">
+
+```shell
+bunx gqlmd changelog update
+```
+
+</TabItem>
+</Tabs>

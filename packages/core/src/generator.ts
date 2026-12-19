@@ -8,10 +8,12 @@
  * @packageDocumentation
  */
 import type {
+  ChangelogConfig,
   DiffMethodConfig,
   DiffModule,
   DirectiveName,
   Formatter,
+  FrontMatterOptions,
   GeneratorOptions,
   GraphQLDirective,
   GraphQLSchema,
@@ -36,19 +38,29 @@ import {
   loadSchema,
 } from "@graphql-markdown/graphql";
 
-import { runtimeModuleSpecifier, toString } from "@graphql-markdown/utils";
+import {
+  formatFrontMatterObject,
+  fsOutputAdapter,
+  MARKDOWN_EOP,
+  runtimeModuleSpecifier,
+  toString,
+} from "@graphql-markdown/utils";
 
 import { readdir } from "node:fs/promises";
-import { dirname } from "node:path";
+import { dirname, join } from "node:path";
 
 import {
   getDiffMethod,
   validateLoadersSpecifiers,
   validateModuleSpecifierScheme,
 } from "./config.ts";
-import { hasChanges, updateSchemaReference } from "./diff.ts";
+import {
+  hasChanges,
+  DiffModuleLoadError,
+  updateSchemaReference,
+} from "./diff.ts";
 import { getPrinter } from "./printer.ts";
-import { getRenderer, logHandlerErrors } from "./renderer.ts";
+import { getRenderer, logHandlerErrors, writePageOutput } from "./renderer.ts";
 import { getEvents } from "./event-emitter.ts";
 import {
   ConfigBuildEvent,
@@ -133,6 +145,131 @@ export const loadMDXModule = async (
       cause: error,
     });
   });
+};
+
+/**
+ * The diff module contract as consumed by the changelog package: only
+ * `compareSchemas`, which the changelog reads to compare schema revisions
+ * (falling back to the plain `@graphql-markdown/diff` comparison when the
+ * module is absent or has none). Unlike the generation skip decision, the
+ * changelog never calls `checkSchemaChanges`, so a module exporting only
+ * `compareSchemas` is valid for the changelog.
+ */
+type ChangelogDiffModule = Pick<DiffModule, "compareSchemas">;
+
+/**
+ * The optional `@graphql-markdown/changelog` package, loaded dynamically.
+ * Only the exports core consumes are typed here; the package is an optional
+ * peer dependency, so it is imported at runtime only when `changelog` is set.
+ */
+interface ChangelogModule {
+  generateChangelog: (
+    config: ChangelogConfig,
+    schema: GraphQLSchema,
+    schemaPaths: string[],
+    tmpDir: string,
+    diffModule?: ChangelogDiffModule | null,
+    runtime?: {
+      cwd?: string;
+      maxEntries?: number;
+      isDefaultTmpDir?: boolean;
+      trusted?: boolean;
+    },
+  ) => Promise<ChangelogEntryLike[]>;
+  renderChangelog: (
+    entries: ChangelogEntryLike[],
+    formatter?: Formatter,
+  ) => string;
+}
+
+/** Structural view of a changelog entry, as returned by `generateChangelog`. */
+interface ChangelogEntryLike {
+  ref: string;
+  date: string;
+  label?: string;
+  changes: SchemaChange[];
+}
+
+/** Package name of the optional changelog package. */
+const CHANGELOG_MODULE = "@graphql-markdown/changelog";
+
+/** Output file name of the generated changelog page (without extension). */
+const CHANGELOG_PAGE_NAME = "changelog";
+
+/** Front matter title and sidebar label of the generated changelog page. */
+const CHANGELOG_PAGE_TITLE = "Changelog";
+
+/**
+ * Asynchronously loads the optional `@graphql-markdown/changelog` module.
+ *
+ * @returns A promise that resolves to the imported module, or undefined when
+ *   the package is not installed (logs a warning and returns undefined).
+ *
+ * @internal
+ */
+export const loadChangelogModule = async (): Promise<
+  ChangelogModule | undefined
+> => {
+  // Specifier is a constant, but resolved into a variable first: tsgo's CJS
+  // emit of `import(fn(x))` with rewriteRelativeImportExtensions leaves `fn`
+  // unqualified (ReferenceError).
+  const specifier = runtimeModuleSpecifier(CHANGELOG_MODULE);
+  return import(specifier).catch((error: unknown) => {
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    log(
+      `An error occurred while loading the changelog package "${CHANGELOG_MODULE}": ${errorMessage}. Install it to enable the changelog feature.`,
+      LogLevel.warn,
+    );
+    return undefined;
+  }) as Promise<ChangelogModule | undefined>;
+};
+
+/**
+ * Loads the diff module configured for the changelog (`changelog.diff`).
+ *
+ * This is a deliberately lighter loader than the `loadDiffModule` of
+ * `./diff.ts`: the changelog only consumes the module's `compareSchemas`
+ * export to compare schema revisions, so that is the only export required
+ * here. The generation skip decision needs `checkSchemaChanges`, but the
+ * changelog has its own notion of change (git history) and never calls it —
+ * a module exporting only `compareSchemas` is valid for the changelog and
+ * must not be rejected.
+ *
+ * @param config - The diff method configuration naming the module to load.
+ * @returns The loaded module, typed against the {@link ChangelogDiffModule} contract.
+ * @throws Error when the module cannot be loaded or does not export `compareSchemas`.
+ *
+ * @internal
+ */
+export const loadChangelogDiffModule = async (
+  config: DiffMethodConfig,
+): Promise<ChangelogDiffModule> => {
+  // Defense in depth: buildConfig validates the specifier during config
+  // parsing, but GeneratorOptions can be passed programmatically, bypassing
+  // it. A URL scheme would make import() execute inline or remote code;
+  // absolute paths stay allowed for programmatic use.
+  validateModuleSpecifierScheme(config.module, "changelog.diff.module");
+
+  // Specifier is only known at runtime (user-configured diff module).
+  // Resolved into a variable first: tsgo's CJS emit of `import(fn(x))` with
+  // rewriteRelativeImportExtensions leaves `fn` unqualified (ReferenceError).
+  const specifier = runtimeModuleSpecifier(config.module);
+
+  let mod: ChangelogDiffModule;
+  try {
+    mod = (await import(specifier)) as ChangelogDiffModule;
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new DiffModuleLoadError(config.module, message, { cause: error });
+  }
+
+  if (typeof mod.compareSchemas !== "function") {
+    throw new Error(
+      `Module '${config.module}' does not export a 'compareSchemas' function: it is not a valid changelog diff module.`,
+    );
+  }
+
+  return mod;
 };
 
 /**
@@ -406,6 +543,173 @@ export const resolveSkipAndOnlyDirectives = (
 };
 
 /**
+ * Normalizes a schema location to a list of file path strings, for the
+ * changelog's git source. Non-string entries (e.g. pointer objects) are
+ * dropped, and URL locations are filtered out with a warning: the git source
+ * only supports SDL files committed to the repository, and a single URL
+ * mixed into the locations must not kill the whole changelog.
+ *
+ * @param schemaLocation - The schema location as configured
+ * @returns The schema file paths as a string array
+ *
+ * @internal
+ */
+const schemaLocationToPaths = (schemaLocation: SchemaLocation): string[] => {
+  const locations = Array.isArray(schemaLocation)
+    ? schemaLocation
+    : [schemaLocation];
+  const paths: string[] = [];
+  for (const entry of locations) {
+    if (typeof entry !== "string") {
+      continue;
+    }
+    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(entry)) {
+      log(
+        `The changelog "git" source skips the URL schema location "${entry}": only schema files committed to the repository are supported. Use "source: snapshot" for remote schemas.`,
+        LogLevel.warn,
+      );
+      continue;
+    }
+    paths.push(entry);
+  }
+  return paths;
+};
+
+/**
+ * Options for {@link generateChangelogPage}.
+ */
+interface GenerateChangelogPageOptions {
+  /** The resolved changelog configuration */
+  config: ChangelogConfig;
+  /** The loaded GraphQL schema */
+  schema: GraphQLSchema;
+  /** The schema location (for the git source paths) */
+  schemaLocation: SchemaLocation;
+  /** The temporary directory for the changelog cache */
+  tmpDir: string;
+  /** Whether `tmpDir` is the default cache folder, so the changelog package validates it before reading or writing its cache */
+  isDefaultTmpDir: boolean;
+  /**
+   * The project root directory, against which the changelog package resolves
+   * `changelog.file` and checks that an untrusted configuration stays inside
+   * the project. Core resolves every relative path (schema location, output
+   * directory, tmp directory) against the process working directory, so that
+   * is the project root passed here.
+   */
+  cwd: string;
+  /**
+   * Whether the `changelog` configuration comes from a trusted source (a JS
+   * config file or CLI flags) rather than an untrusted data config file
+   * (`.graphqlrc.yml`), as computed by `buildConfig` (`changelogTrusted`).
+   * Forwarded to the changelog package as `runtime.trusted`: untrusted
+   * configurations must keep `changelog.file` inside the project directory.
+   * Defaults to `false` (strict) when unknown — fail closed.
+   */
+  trusted: boolean;
+  /** The active formatter, when any */
+  formatter: Partial<Formatter> | undefined;
+  /** The configured front matter option (`false` disables front matter) */
+  frontMatter: Maybe<FrontMatterOptions>;
+  /**
+   * Writes the final page content to the output destination. Supplied by the
+   * caller so the changelog page goes through the same write pipeline as type
+   * pages (prettify, `transformRenderedPage` hook, adapter write).
+   */
+  writePage: (content: string) => Promise<void>;
+}
+
+/**
+ * Generates the changelog page and writes it to the output directory.
+ *
+ * The changelog package is an optional peer dependency: when it is not
+ * installed, or when any step fails, a warning is logged and the generation
+ * continues without the changelog page. A changelog failure must never fail
+ * the documentation generation itself.
+ *
+ * The page carries front matter (title, sidebar_label) formatted through the
+ * active formatter — like type pages, skipped when front matter is disabled
+ * or the formatter cannot format it — and is written through the
+ * caller-supplied `writePage`, which routes it through the shared write
+ * pipeline (prettify, `transformRenderedPage` hook, adapter write).
+ *
+ * @param options - The changelog page options
+ *
+ * @internal
+ */
+const generateChangelogPage = async ({
+  config,
+  schema,
+  schemaLocation,
+  tmpDir,
+  isDefaultTmpDir,
+  cwd,
+  trusted,
+  formatter,
+  frontMatter,
+  writePage,
+}: GenerateChangelogPageOptions): Promise<void> => {
+  const changelogModule = await loadChangelogModule();
+  if (!changelogModule) {
+    return;
+  }
+
+  try {
+    // Resolve the diff module for the changelog: the configured
+    // `changelog.diff` module, or none (the changelog package falls back to
+    // the plain `@graphql-markdown/diff` comparison). Loaded through the
+    // lightweight changelog loader, which only requires `compareSchemas`.
+    let diffModule: ChangelogDiffModule | null = null;
+    if (config.diff !== undefined) {
+      diffModule = await loadChangelogDiffModule(config.diff);
+    }
+
+    const schemaPaths = schemaLocationToPaths(schemaLocation);
+    const entries = await changelogModule.generateChangelog(
+      config,
+      schema,
+      schemaPaths,
+      tmpDir,
+      diffModule,
+      // Wire the runtime options core computes: the project root (so
+      // `changelog.file` resolves against the same base as every other
+      // relative path) and the trusted flag from config parsing (so a JS
+      // config file may use an out-of-project `changelog.file` while a
+      // `.graphqlrc.yml` data file may not).
+      { cwd, trusted, isDefaultTmpDir },
+    );
+    let content = changelogModule.renderChangelog(
+      entries,
+      formatter as Formatter | undefined,
+    );
+
+    // Front matter, as on type pages: skipped when disabled in the
+    // configuration or when the formatter cannot format it.
+    if (
+      frontMatter !== false &&
+      typeof formatter?.formatMDXFrontmatter === "function"
+    ) {
+      const props = { sidebar_label: CHANGELOG_PAGE_TITLE };
+      const formatted = formatFrontMatterObject(
+        { ...props, title: CHANGELOG_PAGE_TITLE },
+        -1,
+      );
+      const frontMatterBlock = formatter.formatMDXFrontmatter(props, formatted);
+      if (frontMatterBlock) {
+        content = `${frontMatterBlock}${MARKDOWN_EOP}${content}`;
+      }
+    }
+
+    await writePage(content);
+  } catch (error: unknown) {
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    log(
+      `An error occurred while generating the changelog: ${errorMessage}. The documentation is generated without the changelog page.`,
+      LogLevel.warn,
+    );
+  }
+};
+
+/**
  * Tells whether the output folder already holds at least one file, in which case
  * an unchanged schema can skip generation. Only the default file system output is
  * checked: a custom `outputAdapter` has no way to tell, so it is never skipped.
@@ -467,6 +771,8 @@ const runGeneration = async (
 
   const {
     baseURL,
+    changelog,
+    changelogTrusted,
     decorators,
     diffMethod,
     docOptions,
@@ -489,6 +795,34 @@ const runGeneration = async (
 
   // The configuration loader keeps a string or a list of strings.
   const location = schemaLocation as SchemaLocation;
+
+  // MDX module-derived values, extracted up front (before the diff check) so
+  // the changelog page can be generated even when the diff decision skips
+  // type page generation.
+  const mdxFormatter = getFormatterFromMDXModule(mdxModule, docOptions);
+
+  // allow mdxModule to specify custom extension
+  const mdxExtensionFromModule = getMDXModuleProperty<string>(
+    mdxModule,
+    "mdxExtension",
+  );
+  let mdxExtension: string;
+  if (mdxExtensionFromModule) {
+    mdxExtension = mdxExtensionFromModule;
+  } else if (mdxModule) {
+    mdxExtension = FILE_EXTENSION.MDX;
+  } else {
+    mdxExtension = FILE_EXTENSION.MD;
+  }
+
+  const transformRenderedPage = getMDXModuleProperty<TransformRenderedPageHook>(
+    mdxModule,
+    "transformRenderedPage",
+  );
+
+  // The resolved destination adapter, shared by the renderer and by the
+  // changelog page write.
+  const resolvedOutputAdapter = outputAdapter ?? fsOutputAdapter;
 
   await events.emitAsync(
     SchemaEvents.BEFORE_LOAD,
@@ -565,6 +899,55 @@ const runGeneration = async (
   // honored regardless of the diff result or the output directory state.
   const hookVetoed = hookOutput === false;
 
+  // The changelog page writer, shared by the skip path and the generation
+  // path so the page goes through the same write pipeline either way:
+  // front matter, prettify, the transformRenderedPage hook, then the adapter
+  // write (see writePageOutput, also used by Renderer.writeOutput).
+  const writeChangelogPage = async (): Promise<void> => {
+    if (changelog === undefined || changelog === null) {
+      return;
+    }
+    const filePath = join(outputDir, `${CHANGELOG_PAGE_NAME}${mdxExtension}`);
+    const transform =
+      transformRenderedPage === undefined
+        ? undefined
+        : (text: string): string => {
+            return transformRenderedPage(text, {
+              filePath,
+              outputDir,
+              baseURL,
+              linkRoot,
+            });
+          };
+    await generateChangelogPage({
+      config: changelog,
+      schema,
+      schemaLocation: location,
+      tmpDir,
+      isDefaultTmpDir,
+      // The project root: core resolves every relative path against the
+      // process working directory, so that is the base the changelog package
+      // must resolve `changelog.file` against too.
+      cwd: process.cwd(),
+      // Fail closed: without the flag from `buildConfig` (programmatic
+      // options that bypass it), the changelog configuration is treated as
+      // untrusted and `changelog.file` must stay inside the project.
+      trusted: changelogTrusted ?? false,
+      formatter: mdxFormatter,
+      frontMatter: docOptions?.frontMatter,
+      writePage: async (content: string): Promise<void> => {
+        await writePageOutput(
+          resolvedOutputAdapter,
+          filePath,
+          content,
+          prettify,
+          transform,
+        );
+      },
+    });
+  };
+
+  let skipTypePages = false;
   if (!schemaHasChanges) {
     const schemaName = formatSchemaLocation(location);
     // Decision 2A: a hook setting event.output = false is an authoritative
@@ -576,19 +959,41 @@ const runGeneration = async (
       log(
         `Generation skipped for schema "${schemaName}" by a diff hook decision (event.output = false).`,
       );
-      outcome.skipped = true;
-      return;
-    }
-    if (await hasExistingOutput(outputDir, outputAdapter)) {
+      skipTypePages = true;
+    } else if (await hasExistingOutput(outputDir, outputAdapter)) {
       log(
         `No changes detected in schema "${schemaName}": documentation not regenerated. Use --force to regenerate.`,
       );
-      outcome.skipped = true;
+      skipTypePages = true;
+    } else {
+      log(
+        `No changes detected in schema "${schemaName}", but "${outputDir}" has no documentation yet: generating it.`,
+      );
+    }
+  }
+
+  if (skipTypePages) {
+    outcome.skipped = true;
+    // Tech lead decision (adversarial review, Finding 5): the changelog page
+    // is always generated, regardless of the diff skip decision — the
+    // changelog has its own notion of change (git history). Only type page
+    // generation is skipped: the homepage, the render-files event and the
+    // schema reference refresh stay skipped, and the renderer is never
+    // created (its ensureDir could empty the output directory).
+    //
+    // Tech lead decision 2C: a hook veto can opt the changelog page into
+    // the skip by setting event.data.skipChangelogOnVeto = true on the
+    // AFTER_CHECK event. Default false: the changelog page is written even
+    // when the hook vetoes. The flag only applies to a hook veto, not to a
+    // plain "no changes" diff skip.
+    if (hookVetoed && afterCheckEvent.data.skipChangelogOnVeto === true) {
+      log(
+        `Changelog page skipped for schema "${formatSchemaLocation(location)}": the diff hook vetoed generation with skipChangelogOnVeto set.`,
+      );
       return;
     }
-    log(
-      `No changes detected in schema "${schemaName}", but "${outputDir}" has no documentation yet: generating it.`,
-    );
+    await writeChangelogPage();
+    return;
   }
 
   const [onlyDocDirectives, skipDocDirectives] = resolveSkipAndOnlyDirectives(
@@ -602,9 +1007,6 @@ const runGeneration = async (
   events.emit(SchemaEvents.AFTER_MAP, new SchemaEvent({ schema, rootTypes }));
 
   const groups = getGroups(rootTypes, groupByDirective);
-
-  // Extract formatter from the MDX module (for direct function calls)
-  const mdxFormatter = getFormatterFromMDXModule(mdxModule, docOptions);
 
   // Extract mdxDeclaration from the MDX module (if available)
   const mdxDeclaration = getMDXModuleProperty<string>(
@@ -638,25 +1040,6 @@ const runGeneration = async (
     mdxDeclaration,
     // Pass event emitter to enable print events
     events,
-  );
-
-  // allow mdxModule to specify custom extension
-  const mdxExtensionFromModule = getMDXModuleProperty<string>(
-    mdxModule,
-    "mdxExtension",
-  );
-  let mdxExtension: string;
-  if (mdxExtensionFromModule) {
-    mdxExtension = mdxExtensionFromModule;
-  } else if (mdxModule) {
-    mdxExtension = FILE_EXTENSION.MDX;
-  } else {
-    mdxExtension = FILE_EXTENSION.MD;
-  }
-
-  const transformRenderedPage = getMDXModuleProperty<TransformRenderedPageHook>(
-    mdxModule,
-    "transformRenderedPage",
   );
 
   const renderer = await getRenderer({
@@ -724,6 +1107,11 @@ const runGeneration = async (
     RenderHomepageEvents.AFTER_RENDER,
     afterRenderHomepageEvent,
   );
+
+  // Changelog page, written at the output root after the homepage. Errors are
+  // logged as warnings and never fail the generation. Written after the
+  // renderer exists: its ensureDir (force-empty) must not wipe the page.
+  await writeChangelogPage();
 
   const { errors: renderFilesErrors } = await events.emitAsync(
     RenderFilesEvents.AFTER_RENDER,
