@@ -15,15 +15,15 @@ The [`diffMethod`](/docs/reference/settings#diffmethod) object form delegates sc
 
 ## How core loads your module
 
-- `module` is a bare package name or a path relative to the current working directory (for example `./lib/my-diff.mjs`). Relative paths must start with `./` or `../`, and resolve from the current working directory, not from the configuration file's folder. A path without that prefix is read as a package name. URL schemes (`data:`, `http:`, `https:`, `file:`, `node:`, …) and absolute paths are rejected: a configuration file must not be able to make `import()` execute inline or remote code.
+- `module` is a bare package name or a path relative to the current working directory (for example `./lib/my-diff.mjs`). Relative paths must start with `./` or `../`, and resolve from the current working directory, not from the configuration file's folder. A path without that prefix is read as a package name. URL schemes (`data:`, `http:`, `https:`, `file:`, `node:`, …) are always rejected. A data config file (`.graphqlrc.yml`) is further limited to bare package names and `./` paths: it cannot use absolute paths or `..` traversal, so it cannot load a module from outside the project and its installed packages.
 - The module is loaded lazily, on the first diff check, and once per module: later checks reuse the loaded module.
 - The module must export a `checkSchemaChanges` function. A module that cannot be loaded, or that does not export it, stops the generation with an error — there is no silent fallback.
 - When the module exports `validateOptions`, core calls it once before the first comparison of each (`module`, `method`, `options`) combination. Throw from it to reject an unsupported method or invalid options.
-- Every export receives `(schema, dir, method, options?)`. `dir` is the [`tmpDir`](/docs/reference/settings#tmpdir) folder where the module keeps its reference, `method` is the configured method name, and `options` is your `diffMethod.options` merged with the core-level diff options. Core adds `isDefaultTmpDir: true` when `dir` is the default folder (see the note below).
+- Every export receives `(schema, dir, method, options?)`. `dir` is the [`tmpDir`](/docs/reference/settings#tmpdir) folder where the module keeps its reference, `method` is the configured method name, and `options` is your `diffMethod.options` merged with the core-level diff options. Core adds `isDefaultTmpDir: true` when `dir` is the default folder (see the note below). Because `method` and `options` from a `.graphqlrc.yml` merge into the options of a module configured from a trusted source, your module must validate `options` in `validateOptions` and treat them as untrusted input.
 
 :::caution Configuration files are code-equivalent
 
-`diffMethod.module` is loaded with `import()`, so a configuration file — including a plain-data `.graphqlrc.yml` — can execute the module it names. Treat configuration files as code: only use ones you trust, and review changes to them like code changes.
+`diffMethod.module` is loaded with `import()`, so a configuration file — including a plain-data `.graphqlrc.yml` — can execute the module it names (a repo-local `./x.js` or an installed package). Treat configuration files as code: only use ones you trust, and review changes to them like code changes.
 
 :::
 

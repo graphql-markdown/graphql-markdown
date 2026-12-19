@@ -25,7 +25,7 @@ The CLI rejects any setting not listed on this page. The error names each unsupp
 Settings such as `loaders`, `formatter` and `diffMethod.module` name modules that are loaded with `import()`. Treat every configuration file as code: only use configuration files you trust, and review changes to them like code changes. To limit what a configuration file can load, module specifiers are restricted based on the source:
 
 - **JavaScript config files** (`docusaurus.config.js`, `graphql-markdown.config.js`) and **CLI flags** (`--formatter`, `--diff`) are trusted code: absolute paths are allowed, only URL schemes (`data:`, `http:`, `https:`, `file:`, `node:`, …) are rejected.
-- **Data config files** (`.graphqlrc.yml` / GraphQL Config) are untrusted data: module specifiers are restricted to bare package names and `./` / `../` relative paths — URL schemes and absolute paths are rejected.
+- **Data config files** (`.graphqlrc.yml` / GraphQL Config) are untrusted data: module specifiers are restricted to bare package names and `./` relative paths. URL schemes, absolute paths and `..` path traversal are rejected. A data file can still reference repo-local JavaScript (`./x.js`) or an installed package, and that code runs, so review changes to it like code.
 
 :::
 
@@ -412,7 +412,7 @@ How pages are formatted, written and decorated.
 
 Provide a custom module for formatting output content. You can also use built-in formatter presets from [`@graphql-markdown/formatters`](https://github.com/graphql-markdown/graphql-markdown/tree/main/packages/formatters). `@graphql-markdown/docusaurus` comes with `@graphql-markdown/formatters/docusaurus` by default.
 
-The value is a bare package name or a path to a module (for example `./lib/custom-mdx.cjs`). Relative paths must start with `./` or `../`, and resolve from the current working directory, not from the configuration file's folder. A path without that prefix is read as a package name. URL schemes (`data:`, `http:`, `https:`, `file:`, `node:`, …) are always rejected. Absolute paths are allowed when set from a JavaScript config file (e.g. `docusaurus.config.js`) or the `--formatter` CLI flag, but rejected when set from a data config file (`.graphqlrc.yml`).
+The value is a bare package name or a path to a module (for example `./lib/custom-mdx.cjs`). Relative paths must start with `./` or `../`, and resolve from the current working directory, not from the configuration file's folder. A path without that prefix is read as a package name. URL schemes (`data:`, `http:`, `https:`, `file:`, `node:`, …) are always rejected. Absolute paths are allowed when set from a JavaScript config file (e.g. `docusaurus.config.js`) or the `--formatter` CLI flag, but rejected when set from a data config file (`.graphqlrc.yml`), which also rejects `..` path traversal.
 
 | Setting     | CLI flag      | Default     |
 | ----------- | ------------- | ----------- |
@@ -573,7 +573,7 @@ diffMethod: {
 
 - `module`: the diff module to load — a bare package name or a path to a module (for example `./lib/my-diff.mjs`). Relative paths must start with `./` or `../`, and resolve from the current working directory, not from the configuration file's folder. A path without that prefix is read as a package name. URL schemes (`data:`, `http:`, `https:`, `file:`, `node:`, …) are always rejected. Absolute paths are allowed when set from a JavaScript config file but rejected when set from a data config file (`.graphqlrc.yml`). The module is loaded lazily on the first check; a module that cannot be loaded, or that does not export a `checkSchemaChanges` function, stops the generation with an error.
 - `method`: the comparison method name, interpreted by the module. `NONE` and `FORCE` are rejected in the object form: they are core settings, not module methods. Omit `diffMethod` (or use the string `"NONE"`) to skip diffing, and use [`force`](#force) to always regenerate.
-- `options`: optional, passed to the module untouched.
+- `options`: optional, passed to the module untouched. `method` and `options` set in a `.graphqlrc.yml` merge into the options of a module configured from a trusted source, so a third-party diff module must validate `options` in `validateOptions` and treat them as untrusted input.
 
 Examples:
 

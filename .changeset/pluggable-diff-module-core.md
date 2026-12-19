@@ -8,4 +8,4 @@ Install and configure a diff module explicitly (for example `@graphql-markdown/d
 
 `BEFORE_CHECK` now receives the real `outputDir` instead of `tmpDir`. A diff hook decision (`event.output`) is ignored under `NONE` and `FORCE`, which always regenerate.
 
-⚠️ Breaking change: `formatter`, `loaders` and the diff `module` reject `file:` URLs and other URL schemes, and reject absolute paths coming from data config files (`.graphqlrc.yml`). Use a bare package name, a relative path starting with `./` or `../`, or an absolute path from a JavaScript config file.
+⚠️ Breaking change: `formatter`, `loaders` and the diff `module` reject `file:` URLs and other URL schemes, and reject absolute paths coming from data config files (`.graphqlrc.yml`). Data config files also reject `..` path traversal and malformed package names: use a bare package name or a `./` relative path there. From a JavaScript config file or CLI flag, a relative path starting with `./` or `../`, or an absolute path, is still accepted.
