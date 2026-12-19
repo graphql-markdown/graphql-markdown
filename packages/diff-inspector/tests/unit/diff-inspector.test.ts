@@ -19,6 +19,7 @@ import * as inspector from "@graphql-inspector/core";
 import {
   checkSchemaChanges as diffCheckSchemaChanges,
   printSchemaReference,
+  resetUnloadableReferenceWarnings,
   SCHEMA_REF,
   updateSchemaReference as diffUpdateSchemaReference,
 } from "@graphql-markdown/diff";
@@ -41,6 +42,7 @@ const diffMock = vi.mocked(inspector.diff);
 
 describe("diff-inspector", () => {
   afterEach(() => {
+    resetUnloadableReferenceWarnings();
     vi.clearAllMocks();
   });
 
@@ -621,6 +623,22 @@ describe("diff-inspector", () => {
         await expect(
           checkSchemaChanges(schemaV2, dir, SCHEMA_DIFF),
         ).resolves.toBe(true);
+      });
+
+      test("an unloadable reference warns once across getSchemaChanges and checkSchemaChanges", async () => {
+        expect.assertions(3);
+        await updateSchemaReference(schemaV1, dir, SCHEMA_DIFF);
+        await import("node:fs/promises").then(async (fs) => {
+          return fs.writeFile(join(dir, SCHEMA_REF), "invalid graphql sdl {{{");
+        });
+        const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+        const changes = await getSchemaChanges(schemaV2, dir, SCHEMA_DIFF);
+        const changed = await checkSchemaChanges(schemaV2, dir, SCHEMA_DIFF);
+
+        expect(changes).toBeUndefined();
+        expect(changed).toBe(true);
+        expect(warnSpy).toHaveBeenCalledTimes(1);
       });
     });
   });

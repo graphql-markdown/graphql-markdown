@@ -26,6 +26,7 @@ import {
   getSchemaHash,
   mapChangeToSchemaChange,
   printSchemaReference,
+  resetUnloadableReferenceWarnings,
   ensureSafeDir,
   writeReferenceAtomically,
   SCHEMA_HASH_FILE,
@@ -42,6 +43,7 @@ describe("lib", () => {
     });
 
     afterEach(() => {
+      resetUnloadableReferenceWarnings();
       vol.reset();
       vi.restoreAllMocks();
       vi.resetAllMocks();
@@ -1139,6 +1141,34 @@ describe("lib", () => {
         expect(warnSpy).toHaveBeenCalledWith(
           expect.stringContaining("could not be loaded"),
         );
+      });
+
+      test("SCHEMA-DIFF: an unloadable reference warns once across getSchemaChanges and checkSchemaChanges", async () => {
+        expect.assertions(3);
+
+        vol.fromJSON({
+          [`/output/${SCHEMA_REF}`]: "type Query { a: Int @tag }",
+        });
+        vi.spyOn(graphqlLoad, "loadSchema").mockRejectedValue(
+          new Error("Unknown directive @tag"),
+        );
+        const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+        const schema = buildSchema("type Query { a: Int }");
+
+        const changes = await getSchemaChanges(
+          schema,
+          "/output",
+          CompareMethod.DIFF as DiffMethodName,
+        );
+        const changed = await checkSchemaChanges(
+          schema,
+          "/output",
+          CompareMethod.DIFF as DiffMethodName,
+        );
+
+        expect(changes).toBeUndefined();
+        expect(changed).toBe(true);
+        expect(warnSpy).toHaveBeenCalledTimes(1);
       });
 
       test("SCHEMA-HASH: an unreadable stored hash reports changed and warns, instead of crashing", async () => {

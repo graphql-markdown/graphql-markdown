@@ -505,8 +505,34 @@ export const writeReferenceAtomically = async (
   }
 };
 
+// References already reported as unloadable, so one run warns once even when
+// both `getSchemaChanges` and `checkSchemaChanges` hit the same reference.
+// Cleared when the reference is rewritten.
+const warnedReferences = new Set<string>();
+
+/**
+ * Forgets the unloadable-reference warnings, so the next failure to load a
+ * reference warns again. Called when a reference is rewritten (the previous
+ * failure no longer applies); without an argument, forgets all of them.
+ *
+ * Public so other diff modules can reset the state they share through
+ * {@link warnUnloadableReference}.
+ *
+ * @param schemaRef - The reference file to forget; all references when omitted
+ */
+export const resetUnloadableReferenceWarnings = (schemaRef?: string): void => {
+  if (schemaRef === undefined) {
+    warnedReferences.clear();
+    return;
+  }
+  warnedReferences.delete(schemaRef);
+};
+
 /**
  * Logs a warning when a stored schema reference cannot be loaded.
+ * The warning is logged once per reference until it is rewritten, because a
+ * run can load the same reference twice (`getSchemaChanges`, then
+ * `checkSchemaChanges`).
  *
  * A reference printed from a schema with applied directives but no directive
  * definitions (programmatic schemas, `mapSchema` transforms) is unloadable:
@@ -525,6 +551,10 @@ export const warnUnloadableReference = (
   schemaRef: string,
   error: unknown,
 ): void => {
+  if (warnedReferences.has(schemaRef)) {
+    return;
+  }
+  warnedReferences.add(schemaRef);
   const reason = error instanceof Error ? error.message : String(error);
   // Log the basename only: absolute paths must not be disclosed in logs.
   log(
@@ -698,6 +728,8 @@ export const updateSchemaReference = async (
     return;
   }
 
+  resetUnloadableReferenceWarnings(join(outputDir, SCHEMA_REF));
+  resetUnloadableReferenceWarnings(join(outputDir, SCHEMA_HASH_FILE));
   if (method.valueOf() === CompareMethod.DIFF.valueOf()) {
     await writeReferenceAtomically(
       join(outputDir, SCHEMA_REF),

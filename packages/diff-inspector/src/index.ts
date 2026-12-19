@@ -34,6 +34,7 @@ import {
   mapChangeToSchemaChange,
   printSchemaReference,
   SCHEMA_REF,
+  resetUnloadableReferenceWarnings,
   warnUnloadableReference,
   writeReferenceAtomically,
 } from "@graphql-markdown/diff";
@@ -466,6 +467,7 @@ export const updateSchemaReference = async (
   if ((await ensureSafeDir(dir, opts?.isDefaultTmpDir)) === "unsafe") {
     return;
   }
+  resetUnloadableReferenceWarnings(join(dir, SCHEMA_REF));
   await writeReferenceAtomically(
     join(dir, SCHEMA_REF),
     printSchemaReference(schema),
