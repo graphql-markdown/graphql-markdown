@@ -24,28 +24,42 @@ const globalScope = globalThis as GlobalWithLogger;
  * Matches a URL scheme prefix (`data:`, `http:`, `node:`, …). A scheme makes
  * `import()` execute inline code or fetch a remote module instead of
  * resolving a package or a local file, which no caller should be able to
- * trigger through a logger module name.
+ * trigger through a logger module name. `file:` is the exception: it only
+ * resolves a local file, and the logger module is loaded programmatically
+ * (never from an untrusted config file), so trusted programmatic callers may
+ * pass `file://` URLs (e.g. a resolved consola entry point).
  */
 const MODULE_SPECIFIER_SCHEME = /^([a-z][a-z0-9+.-]*):/i;
 
 /**
+ * Scheme allowed in a logger module specifier because it only resolves a
+ * local file and the logger module is always provided by trusted
+ * programmatic code, not by untrusted configuration.
+ */
+const ALLOWED_LOGGER_MODULE_SCHEME = "file";
+
+/**
  * Rejects a logger module specifier that uses a URL scheme (`data:`,
- * `http:`, `https:`, `file:`, `node:`, …) as defense in depth (L9): a scheme
+ * `http:`, `https:`, `node:`, …) as defense in depth (L9): a scheme
  * would make `import()` execute inline code or fetch a remote module.
- * Scheme-only check — the logger module is a programmatic option, so
- * absolute paths and relative paths stay allowed. Checked on the raw
- * specifier, before `runtimeModuleSpecifier` maps relative paths to `file:`
- * URLs.
+ * `file:` URLs are allowed because the logger module is a programmatic-only
+ * option, so they always come from trusted code (absolute and relative paths
+ * stay allowed too). Checked on the raw specifier, before
+ * `runtimeModuleSpecifier` maps relative paths to `file:` URLs.
  *
  * @param specifier - The raw logger module name.
- * @throws Error when the specifier uses a URL scheme.
+ * @throws Error when the specifier uses a disallowed URL scheme.
  */
 const validateLoggerModuleScheme = (specifier: string): void => {
   const scheme = MODULE_SPECIFIER_SCHEME.exec(specifier)?.[1];
   // A single letter is a Windows drive letter, not a URL scheme.
-  if (scheme !== undefined && scheme.length > 1) {
+  if (
+    scheme !== undefined &&
+    scheme.length > 1 &&
+    scheme.toLowerCase() !== ALLOWED_LOGGER_MODULE_SCHEME
+  ) {
     throw new Error(
-      `Invalid logger module specifier "${specifier}": the "${scheme}:" URL scheme is not allowed. Use a bare package name or a path relative to the current working directory, starting with "./" or "../".`,
+      `Invalid logger module specifier "${specifier}": the "${scheme}:" URL scheme is not allowed. Use a bare package name, a "file://" URL, or a path relative to the current working directory, starting with "./" or "../".`,
     );
   }
 };

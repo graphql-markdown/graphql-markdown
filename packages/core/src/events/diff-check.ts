@@ -29,6 +29,11 @@ export type { DiffCheckEventData } from "@graphql-markdown/types";
  *   is empty — and even when the diff itself reported no changes: the veto
  *   is detected from the hook *writing* `output`, not from a value change
  *   (L3), so writing `false` on an already-`false` decision still vetoes.
+ *   By default the veto skips only type page generation: the changelog page
+ *   is still written (it has its own notion of change). A hook handler may
+ *   set `event.data.skipChangelogOnVeto = true` to make the changelog page
+ *   respect the veto too, skipping both the changelog page and the type
+ *   pages (tech lead decision 2C).
  * - **BEFORE_CHECK**: `output` is read-only in practice. It defaults to
  *   `true` and any value a hook assigns is discarded — the decision is
  *   carried by a fresh event constructed for AFTER_CHECK. Hooks should not

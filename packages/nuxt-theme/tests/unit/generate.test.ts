@@ -219,10 +219,12 @@ describe("createGenerateDocs", () => {
       loaders: { GraphQLFileLoader: "@graphql-tools/graphql-file-loader" },
       printTypeOptions: { parentTypePrefix: false, typeBadges: true },
     });
+    // Absolute path (no file:// scheme) passes core's scheme validation.
     // Loaded by a native import() from node_modules, where Node will not strip
     // types — the default must stay plain JS.
     expect(context.defaults.formatter).toMatch(/formatter\.mjs$/);
-    expect(context.defaults.formatter).toMatch(/^file:\/\//);
+    expect(context.defaults.formatter).not.toMatch(/^file:\/\//);
+    expect(context.defaults.formatter).toMatch(/^\//);
   });
 
   it("forwards only the user printTypeOptions (defaults are merged by core)", async () => {

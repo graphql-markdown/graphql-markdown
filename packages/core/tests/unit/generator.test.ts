@@ -51,9 +51,11 @@ vi.mock("../../src/diff");
 import * as CoreRenderer from "../../src/renderer";
 import {
   ConfigBuildEvents,
+  DiffEvents,
   RenderFilesEvents,
   SchemaEvents,
 } from "../../src/events";
+import type { DiffCheckEvent } from "../../src/events";
 
 vi.mock("../../src/renderer");
 import * as CorePrinter from "../../src/printer";
@@ -85,6 +87,7 @@ const { mdxParserStub } = vi.hoisted(() => {
     mdxParserStub: {
       createMDXFormatter: undefined,
       default: undefined,
+      formatMDXFrontmatter: undefined,
       mdxDeclaration: undefined,
       mdxExtension: undefined,
       transformRenderedPage: undefined,
@@ -93,6 +96,42 @@ const { mdxParserStub } = vi.hoisted(() => {
 });
 vi.mock("custom-mdx-parser", () => {
   return mdxParserStub;
+});
+
+/**
+ * Virtual mock of the optional `@graphql-markdown/changelog` package. Every
+ * export core consumes must be declared: Vitest throws when a mocked module
+ * is asked for an export its factory did not declare.
+ */
+const { changelogStub } = vi.hoisted(() => {
+  return {
+    changelogStub: {
+      generateChangelog: vi.fn(),
+      renderChangelog: vi.fn(),
+    },
+  };
+});
+vi.mock("@graphql-markdown/changelog", () => {
+  return changelogStub;
+});
+
+/**
+ * Virtual mock of `@graphql-markdown/diff` exporting ONLY `compareSchemas`:
+ * valid for the changelog (which never calls `checkSchemaChanges`) but not a
+ * full diff module for the generation skip decision.
+ */
+vi.mock("@graphql-markdown/diff", () => {
+  return { compareSchemas: vi.fn() };
+});
+
+/**
+ * Virtual mock of a diff module WITHOUT a `compareSchemas` export:
+ * invalid for the changelog. `compareSchemas` is declared as `undefined`
+ * because Vitest throws when a mocked module is asked for an export its
+ * factory did not declare.
+ */
+vi.mock("@graphql-markdown/diff-inspector", () => {
+  return { checkSchemaChanges: vi.fn(), compareSchemas: undefined };
 });
 
 /**
@@ -115,6 +154,7 @@ const {
   resolveSkipAndOnlyDirectives,
   getFormatterFromMDXModule,
   getMDXModuleProperty,
+  loadChangelogDiffModule,
 } = GeneratorModule;
 
 const PAGE = { category: "Objects", filePath: "objects/x.md", name: "X" };
@@ -1042,6 +1082,302 @@ describe("generator", () => {
       });
     });
 
+    describe("changelog page", () => {
+      const file = {
+        isFile: () => {
+          return true;
+        },
+      };
+
+      beforeEach(() => {
+        changelogStub.generateChangelog.mockResolvedValue([]);
+        changelogStub.renderChangelog.mockReturnValue("rendered changelog");
+        vi.mocked(readdir).mockResolvedValue([] as never);
+      });
+
+      /** Sets up a run that reaches the render phase (schema changed). */
+      const setupGeneration = () => {
+        mockSchemaLoad({ getDirective } as unknown as GraphQLSchema);
+        vi.spyOn(GraphQL, "getSchemaMap").mockReturnValueOnce({} as SchemaMap);
+        vi.spyOn(CorePrinter, "getPrinter").mockResolvedValueOnce(
+          {} as unknown as typeof IPrinter,
+        );
+        vi.spyOn(CoreRenderer, "getRenderer").mockResolvedValueOnce(
+          mockRenderer,
+        );
+      };
+
+      test("writes the changelog page through the shared write pipeline", async () => {
+        expect.assertions(3);
+
+        setupGeneration();
+
+        await generateDocFromSchema({
+          ...options,
+          changelog: { source: "snapshot" },
+        });
+
+        expect(changelogStub.generateChangelog).toHaveBeenCalledTimes(1);
+        // Same pipeline as type pages: resolved adapter, page path, content,
+        // prettify flag, transform (none without a formatter module).
+        expect(CoreRenderer.writePageOutput).toHaveBeenCalledWith(
+          expect.anything(),
+          join("output dir", "changelog.md"),
+          "rendered changelog",
+          true,
+          undefined,
+        );
+        expect(mockRenderer.renderHomepage).toHaveBeenCalledTimes(1);
+      });
+
+      test("passes the prettify option through to the write pipeline", async () => {
+        expect.assertions(1);
+
+        setupGeneration();
+
+        await generateDocFromSchema({
+          ...options,
+          prettify: false,
+          changelog: { source: "snapshot" },
+        });
+
+        expect(CoreRenderer.writePageOutput).toHaveBeenCalledWith(
+          expect.anything(),
+          expect.any(String),
+          expect.any(String),
+          false,
+          undefined,
+        );
+      });
+
+      test("generates the changelog page even when the diff skips type page generation", async () => {
+        expect.assertions(6);
+
+        mockSchemaLoad({ getDirective } as unknown as GraphQLSchema);
+        mockHasChanges({ changed: false });
+        vi.mocked(readdir).mockResolvedValue([file] as never);
+
+        const outcome = await generateDocFromSchema({
+          ...options,
+          diffMethod: diffMethodConfig,
+          changelog: { source: "snapshot" },
+        });
+
+        expect(outcome.skipped).toBe(true);
+        expect(outcome.pages).toBe(0);
+        // The changelog has its own notion of change (git history): it is
+        // generated regardless of the diff skip decision.
+        expect(changelogStub.generateChangelog).toHaveBeenCalledTimes(1);
+        expect(CoreRenderer.writePageOutput).toHaveBeenCalledTimes(1);
+        // Type page generation stays skipped.
+        expect(mockRenderer.renderRootTypes).not.toHaveBeenCalled();
+        expect(mockRenderer.renderHomepage).not.toHaveBeenCalled();
+      });
+
+      test("generates the changelog page even when a diff hook vetoes generation", async () => {
+        expect.assertions(4);
+
+        mockSchemaLoad({ getDirective } as unknown as GraphQLSchema);
+        mockHasChanges({ changed: true });
+        getEvents().on(DiffEvents.AFTER_CHECK, (event: DiffCheckEvent) => {
+          event.output = false;
+        });
+
+        const outcome = await generateDocFromSchema({
+          ...options,
+          diffMethod: diffMethodConfig,
+          changelog: { source: "snapshot" },
+        });
+
+        expect(outcome.skipped).toBe(true);
+        expect(changelogStub.generateChangelog).toHaveBeenCalledTimes(1);
+        expect(CoreRenderer.writePageOutput).toHaveBeenCalledTimes(1);
+        expect(mockRenderer.renderRootTypes).not.toHaveBeenCalled();
+      });
+
+      test("skips the changelog page when a vetoing hook sets skipChangelogOnVeto", async () => {
+        expect.assertions(4);
+
+        mockSchemaLoad({ getDirective } as unknown as GraphQLSchema);
+        mockHasChanges({ changed: true });
+        getEvents().on(DiffEvents.AFTER_CHECK, (event: DiffCheckEvent) => {
+          event.output = false;
+          event.data.skipChangelogOnVeto = true;
+        });
+
+        const outcome = await generateDocFromSchema({
+          ...options,
+          diffMethod: diffMethodConfig,
+          changelog: { source: "snapshot" },
+        });
+
+        expect(outcome.skipped).toBe(true);
+        // Tech lead decision 2C: the hook opted the changelog page into the
+        // veto, so neither the changelog page nor the type pages are written.
+        expect(changelogStub.generateChangelog).not.toHaveBeenCalled();
+        expect(CoreRenderer.writePageOutput).not.toHaveBeenCalled();
+        expect(mockRenderer.renderRootTypes).not.toHaveBeenCalled();
+      });
+
+      test("still generates the changelog page on a plain diff skip when skipChangelogOnVeto is set without a veto", async () => {
+        expect.assertions(4);
+
+        mockSchemaLoad({ getDirective } as unknown as GraphQLSchema);
+        mockHasChanges({ changed: false });
+        vi.mocked(readdir).mockResolvedValue([file] as never);
+        getEvents().on(DiffEvents.AFTER_CHECK, (event: DiffCheckEvent) => {
+          // The flag alone, without an output veto, must not skip the
+          // changelog: it only modifies how a hook veto is honored.
+          event.data.skipChangelogOnVeto = true;
+        });
+
+        const outcome = await generateDocFromSchema({
+          ...options,
+          diffMethod: diffMethodConfig,
+          changelog: { source: "snapshot" },
+        });
+
+        expect(outcome.skipped).toBe(true);
+        expect(changelogStub.generateChangelog).toHaveBeenCalledTimes(1);
+        expect(CoreRenderer.writePageOutput).toHaveBeenCalledTimes(1);
+        expect(mockRenderer.renderRootTypes).not.toHaveBeenCalled();
+      });
+
+      test("accepts a changelog diff module exporting only compareSchemas", async () => {
+        expect.assertions(2);
+
+        setupGeneration();
+
+        await generateDocFromSchema({
+          ...options,
+          changelog: {
+            source: "snapshot",
+            diff: { module: "@graphql-markdown/diff", method: "SCHEMA-DIFF" },
+          },
+        });
+
+        expect(changelogStub.generateChangelog).toHaveBeenCalledWith(
+          expect.objectContaining({ source: "snapshot" }),
+          expect.anything(),
+          expect.any(Array),
+          "temp dir",
+          expect.objectContaining({
+            compareSchemas: expect.any(Function),
+          }),
+          { isDefaultTmpDir: undefined },
+        );
+        expect(CoreRenderer.writePageOutput).toHaveBeenCalledTimes(1);
+      });
+
+      test("skips the changelog page when the diff module has no compareSchemas export", async () => {
+        expect.assertions(2);
+
+        setupGeneration();
+
+        await generateDocFromSchema({
+          ...options,
+          changelog: {
+            source: "snapshot",
+            diff: {
+              module: "@graphql-markdown/diff-inspector",
+              method: "SCHEMA-DIFF",
+            },
+          },
+        });
+
+        // The failure is caught and logged as a warning: the documentation
+        // generation itself continues without the changelog page.
+        expect(changelogStub.generateChangelog).not.toHaveBeenCalled();
+        expect(CoreRenderer.writePageOutput).not.toHaveBeenCalled();
+      });
+
+      test("adds front matter through the formatter", async () => {
+        expect.assertions(3);
+
+        const formatMDXFrontmatter = vi
+          .fn()
+          .mockReturnValue(
+            "---\ntitle: Changelog\nsidebar_label: Changelog\n---",
+          );
+        mdxParserStub.createMDXFormatter = vi.fn().mockReturnValue({});
+        mdxParserStub.formatMDXFrontmatter = formatMDXFrontmatter;
+        setupGeneration();
+
+        await generateDocFromSchema({
+          ...options,
+          formatter: "custom-mdx-parser",
+          changelog: { source: "snapshot" },
+        });
+
+        expect(formatMDXFrontmatter).toHaveBeenCalledWith(
+          { sidebar_label: "Changelog" },
+          expect.arrayContaining([
+            expect.stringContaining("title"),
+            expect.stringContaining("sidebar_label"),
+          ]),
+        );
+        const content = vi.mocked(CoreRenderer.writePageOutput).mock
+          .calls[0]![2];
+        expect(content).toMatch(/^---\ntitle: Changelog/);
+        expect(content).toContain("rendered changelog");
+      });
+
+      test("omits front matter when disabled in the configuration", async () => {
+        expect.assertions(2);
+
+        const formatMDXFrontmatter = vi.fn();
+        mdxParserStub.createMDXFormatter = vi.fn().mockReturnValue({});
+        mdxParserStub.formatMDXFrontmatter = formatMDXFrontmatter;
+        setupGeneration();
+
+        await generateDocFromSchema({
+          ...options,
+          formatter: "custom-mdx-parser",
+          docOptions: { ...options.docOptions, frontMatter: false },
+          changelog: { source: "snapshot" },
+        });
+
+        expect(formatMDXFrontmatter).not.toHaveBeenCalled();
+        expect(CoreRenderer.writePageOutput).toHaveBeenCalledWith(
+          expect.anything(),
+          join("output dir", "changelog.mdx"),
+          "rendered changelog",
+          true,
+          undefined,
+        );
+      });
+
+      test("applies the transformRenderedPage hook to the changelog page", async () => {
+        expect.assertions(4);
+
+        const transform = vi.fn((text: string) => {
+          return `${text} transformed`;
+        });
+        mdxParserStub.createMDXFormatter = vi.fn().mockReturnValue({});
+        mdxParserStub.transformRenderedPage = transform;
+        setupGeneration();
+
+        await generateDocFromSchema({
+          ...options,
+          formatter: "custom-mdx-parser",
+          changelog: { source: "snapshot" },
+        });
+
+        const call = vi.mocked(CoreRenderer.writePageOutput).mock.calls[0]!;
+        expect(call[1]).toBe(join("output dir", "changelog.mdx"));
+        const boundTransform = call[4];
+        expect(boundTransform).toBeTypeOf("function");
+        // The bound transform hands the page to the hook with its context.
+        expect(boundTransform!("content")).toBe("content transformed");
+        expect(transform).toHaveBeenCalledWith("content", {
+          filePath: join("output dir", "changelog.mdx"),
+          outputDir: "output dir",
+          baseURL: "base URL",
+          linkRoot: "link root",
+        });
+      });
+    });
+
     describe("schema reference refresh", () => {
       const setup = () => {
         mockSchemaLoad({ getDirective } as unknown as GraphQLSchema);
@@ -1925,6 +2261,66 @@ describe("generator", () => {
       await loadGraphqlSchema(schemaLocation, undefined);
 
       expect(loadSchemaSpy).toHaveBeenCalledWith(schemaLocation, loaders);
+    });
+  });
+
+  describe("loadChangelogDiffModule()", () => {
+    test("accepts a module exporting only compareSchemas", async () => {
+      expect.assertions(1);
+
+      // The `@graphql-markdown/diff` mock of this file exports only
+      // `compareSchemas`: no `checkSchemaChanges`. That is valid for the
+      // changelog, which never calls `checkSchemaChanges` — the full
+      // `loadDiffModule` loader would reject this module.
+      const mod = await loadChangelogDiffModule(diffMethodConfig);
+
+      expect(typeof mod.compareSchemas).toBe("function");
+    });
+
+    test("rejects a module without a compareSchemas export", async () => {
+      expect.assertions(1);
+
+      await expect(
+        loadChangelogDiffModule({
+          module: "@graphql-markdown/diff-inspector",
+          method: "SCHEMA-DIFF",
+        }),
+      ).rejects.toThrow(
+        "Module '@graphql-markdown/diff-inspector' does not export a 'compareSchemas' function: it is not a valid changelog diff module.",
+      );
+    });
+
+    test("rejects an unloadable module", async () => {
+      expect.assertions(2);
+
+      // `../../src/diff` is automocked in this file, so the thrown
+      // `DiffModuleLoadError` is the mocked class: assert on the type, not
+      // on the message the real constructor would set.
+      const error: unknown = await loadChangelogDiffModule({
+        module: "@graphql-markdown/does-not-exist",
+        method: "SCHEMA-DIFF",
+      }).then(
+        () => {
+          return undefined;
+        },
+        (caught: unknown) => {
+          return caught;
+        },
+      );
+
+      expect(error).toBeInstanceOf(CoreDiff.DiffModuleLoadError);
+      expect(error).toBeDefined();
+    });
+
+    test("rejects a URL scheme specifier", async () => {
+      expect.assertions(1);
+
+      await expect(
+        loadChangelogDiffModule({
+          module: "https://example.com/diff.js",
+          method: "SCHEMA-DIFF",
+        }),
+      ).rejects.toThrow();
     });
   });
 

@@ -1,0 +1,20 @@
+{
+  "name": "@graphql-markdown/changelog",
+  "version": "1.0.0",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "imports": {
+    "@graphql-markdown/diff": "jsr:@graphql-markdown/diff@^1.1.28",
+    "@graphql-markdown/logger": "jsr:@graphql-markdown/logger@^1.1.8",
+    "@graphql-markdown/types": "jsr:@graphql-markdown/types@^1.19.1",
+    "@graphql-markdown/utils": "jsr:@graphql-markdown/utils@^1.14.6",
+    "@graphql-tools/graphql-file-loader": "npm:@graphql-tools/graphql-file-loader@^9.0.6",
+    "@graphql-tools/load": "npm:@graphql-tools/load@^9.0.6"
+  },
+  "publish": {
+    "include": ["src", "README.md", "LICENSE*"],
+    "exclude": ["**/*.test.ts", "**/__tests__"]
+  }
+}

@@ -16,6 +16,7 @@ import { Command } from "commander";
 import { loadConfig } from "graphql-config";
 
 import { getGraphQLMarkdownCli } from ".";
+import { getChangelogCommand } from "./changelog-command";
 import { getTelemetryCommand } from "./telemetry-command";
 
 /**
@@ -49,6 +50,9 @@ void (async (): Promise<void> => /* NOSONAR */ {
       trigger: "cli",
     });
     program.addCommand(cmd);
+    program.addCommand(
+      getChangelogCommand({ id: project }, { trigger: "cli" }),
+    );
   }
   program.addCommand(getTelemetryCommand());
 

@@ -72,6 +72,18 @@
   "devDependencies": {
     "@graphql-markdown/tooling-config": "workspace:^"
   },
+  "peerDependencies": {
+    "@graphql-markdown/changelog": "workspace:^",
+    "@graphql-markdown/graphql": "workspace:^"
+  },
+  "peerDependenciesMeta": {
+    "@graphql-markdown/changelog": {
+      "optional": true
+    },
+    "@graphql-markdown/graphql": {
+      "optional": true
+    }
+  },
   "directories": {
     "test": "tests"
   },

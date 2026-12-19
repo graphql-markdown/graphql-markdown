@@ -10,6 +10,7 @@ import type {
 
 import type { Maybe, MDXString, OutputAdapter } from "./utils.ts";
 import type { TelemetryTrigger } from "./telemetry.ts";
+import type { ChangelogConfig } from "./changelog.ts";
 import type { DiffMethodConfig } from "./diff.ts";
 import type {
   AdmonitionType,
@@ -424,6 +425,8 @@ export type Pointer = UnnormalizedTypeDefPointer;
 export interface ConfigOptions {
   /** Base URL for the documentation links */
   baseURL?: Maybe<string>;
+  /** Schema changelog ("what changed in the API") configuration */
+  changelog?: Maybe<ChangelogConfig>;
   /**
    * Decorators: selects nodes with a predicate (a directive, an entity kind, or
    * any combination) and renders a titled section, a badge, or appended
@@ -740,6 +743,9 @@ export type {
   RenderTypeEntitiesHook,
   SchemaLoadHook,
 } from "./event.ts";
+
+// Re-export changelog types from changelog.ts
+export type { ChangelogConfig } from "./changelog.ts";
 
 // Re-export diff module types from diff.ts
 export type {
