@@ -49,8 +49,10 @@ import type { SchemaChangeCheck } from "../../src/diff";
 
 vi.mock("../../src/diff");
 import * as CoreRenderer from "../../src/renderer";
+import type { DiffCheckEvent } from "../../src/events";
 import {
   ConfigBuildEvents,
+  DiffEvents,
   RenderFilesEvents,
   SchemaEvents,
 } from "../../src/events";
@@ -1065,6 +1067,80 @@ describe("generator", () => {
         expect(outcome.skipped).toBe(false);
         // `NONE`/`FORCE` are core settings: no diff module is involved.
         expect(hasChangesSpy).not.toHaveBeenCalled();
+      });
+    });
+
+    describe("diff hook decision", () => {
+      const setup = () => {
+        mockSchemaLoad({ getDirective } as unknown as GraphQLSchema);
+        vi.spyOn(GraphQL, "getSchemaMap").mockReturnValueOnce({} as SchemaMap);
+        vi.spyOn(CorePrinter, "getPrinter").mockResolvedValueOnce(
+          {} as unknown as typeof IPrinter,
+        );
+        vi.spyOn(CoreRenderer, "getRenderer").mockResolvedValueOnce(
+          mockRenderer,
+        );
+      };
+      const hookWith = (output: boolean) => {
+        getEvents().on(DiffEvents.AFTER_CHECK, (event: DiffCheckEvent) => {
+          event.output = output;
+        });
+      };
+      const run = async (diffMethod: GeneratorOptions["diffMethod"]) => {
+        return generateDocFromSchema({ ...options, diffMethod });
+      };
+
+      test("honors a veto with a module-backed diff and changes", async () => {
+        expect.assertions(3);
+
+        setup();
+        mockHasChanges({
+          changed: true,
+          module: diffModuleStub({ updateSchemaReference: vi.fn() }),
+        });
+        hookWith(false);
+
+        await run(diffMethodConfig);
+
+        expect(mockRenderer.renderHomepage).not.toHaveBeenCalled();
+        expect(mockRenderer.renderRootTypes).not.toHaveBeenCalled();
+        expect(CoreDiff.updateSchemaReference).not.toHaveBeenCalled();
+      });
+
+      test.each(["NONE", "FORCE"])("ignores a veto with %s", async (method) => {
+        expect.assertions(2);
+
+        setup();
+        const infoSpy = vi.spyOn(console, "info");
+        hookWith(false);
+
+        await run(method as DiffMethod);
+
+        expect(mockRenderer.renderHomepage).toHaveBeenCalledTimes(1);
+        expect(
+          infoSpy.mock.calls.filter(([message]) => {
+            return String(message).includes("diff hook decision");
+          }),
+        ).toHaveLength(1);
+      });
+
+      test("regenerates an unchanged schema when a hook sets output = true", async () => {
+        expect.assertions(1);
+
+        setup();
+        mockHasChanges({ changed: false });
+        vi.mocked(readdir).mockResolvedValue([
+          {
+            isFile: () => {
+              return true;
+            },
+          },
+        ] as never);
+        hookWith(true);
+
+        await run(diffMethodConfig);
+
+        expect(mockRenderer.renderHomepage).toHaveBeenCalledTimes(1);
       });
     });
 

@@ -87,6 +87,13 @@ const FILE_EXTENSION = {
  *
  */
 const NS_PER_SEC = 1e9;
+
+/**
+ * Logged once when a diff hook writes `event.output` under `NONE`/`FORCE`:
+ * those settings always regenerate, so the hook decision cannot veto them.
+ */
+const HOOK_DECISION_IGNORED_MESSAGE =
+  'A diff hook decision (event.output) was ignored: "diffMethod" is NONE or FORCE, which always regenerates.';
 /**
  * The number of decimal places to display when reporting times in seconds.
  *
@@ -560,10 +567,19 @@ const runGeneration = async (
   // Hooks may override the mutable output decision (e.g. an afterCheckDiffHook
   // setting event.output = false skips generation); it replaces the raw check
   // result from here on.
-  const schemaHasChanges = afterCheckEvent.output;
+  // `NONE`/`FORCE` involve no diff module (no `diffConfig`): they always
+  // regenerate, so the hook decision is ignored there.
+  const hookCanDecide = differences.diffConfig !== undefined;
+  if (!hookCanDecide && hookOutput !== undefined) {
+    log(HOOK_DECISION_IGNORED_MESSAGE);
+  }
+  const schemaHasChanges = hookCanDecide
+    ? afterCheckEvent.output
+    : differences.changed;
   // A hook wrote `output = false`: an authoritative veto (Decision 2A),
-  // honored regardless of the diff result or the output directory state.
-  const hookVetoed = hookOutput === false;
+  // honored regardless of the diff result or the output directory state,
+  // except under `NONE`/`FORCE`.
+  const hookVetoed = hookCanDecide && hookOutput === false;
 
   if (!schemaHasChanges) {
     const schemaName = formatSchemaLocation(location);
