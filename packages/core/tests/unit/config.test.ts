@@ -37,6 +37,8 @@ import {
   parseHomepageOption,
   TypeHierarchy,
   getDecoratorsOption,
+  validateModuleSpecifier,
+  validateModuleSpecifierScheme,
 } from "../../src/config";
 
 import * as graphqlConfigModule from "../../src/graphql-config";
@@ -2190,5 +2192,48 @@ describe("getVisibilityDirectives additional validation", () => {
     }).toThrow(
       "The same directive cannot be declared in 'onlyDocDirective' and 'skipDocDirective'.",
     );
+  });
+});
+
+describe("validateModuleSpecifier (untrusted boundary)", () => {
+  test.each([
+    "../x.mjs",
+    "./a/../../x.mjs",
+    ".\\a\\..\\..\\x.mjs",
+    "foo/../../evil.mjs",
+    "%2e%2e/x",
+    "./%2E%2E/x",
+    "a\\b",
+    "..",
+    "@scope/../x",
+  ])("rejects %s", (specifier) => {
+    expect.assertions(1);
+
+    expect(() => {
+      return validateModuleSpecifier(specifier, "formatter");
+    }).toThrow("Invalid module specifier");
+  });
+
+  test.each([
+    "@graphql-markdown/diff",
+    "@graphql-markdown/diff-inspector",
+    "some-package",
+    "some-package/dist/mod.mjs",
+    "./local-module.mjs",
+    "./nested/mod.mjs",
+  ])("accepts %s", (specifier) => {
+    expect.assertions(1);
+
+    expect(() => {
+      return validateModuleSpecifier(specifier, "formatter");
+    }).not.toThrow();
+  });
+
+  test("trusted sources still accept a parent-relative path", () => {
+    expect.assertions(1);
+
+    expect(() => {
+      return validateModuleSpecifierScheme("../x.mjs", "formatter");
+    }).not.toThrow();
   });
 });

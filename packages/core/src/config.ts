@@ -691,22 +691,43 @@ export const validateModuleSpecifierScheme = (
 };
 
 /**
+ * Strict shape of a bare module specifier: an npm package name, optionally
+ * scoped (`@scope/name`), followed by optional subpath segments. Names and
+ * scopes start with an alphanumeric or `~`; subpath segments never start with
+ * `.`, so `.` and `..` segments cannot appear, and `%` (percent-encoded
+ * dots), `\` and empty segments are excluded.
+ */
+const BARE_MODULE_SPECIFIER =
+  /^(?:@[a-z0-9~][a-z0-9._~-]*\/)?[a-z0-9~][a-z0-9._~-]*(?:\/[^./\\%][^/\\%]*)*$/i;
+
+/** Matches a `..` path segment, or a percent-encoded dot, in a relative path. */
+const MODULE_SPECIFIER_TRAVERSAL = /(?:^|\/)\.\.(?:\/|$)|%2e/i;
+
+/**
  * Validates a user-configured module specifier at the config parsing
  * boundary, before it can reach `import()`.
  *
- * Only bare package names (e.g. `@graphql-markdown/diff`) and paths relative
- * to the current working directory (starting with `./` or `../`) are allowed.
- * URL schemes (`data:`, `http:`, `https:`, `file:`, `node:`, …) and absolute
- * paths are rejected: a configuration file — which may be a plain data file
- * such as `.graphqlrc.yml` rather than code — must not be able to make
- * `import()` execute inline code, fetch a remote module, or load an arbitrary
- * absolute path.
+ * Only two forms are allowed: a bare package name matching
+ * {@link BARE_MODULE_SPECIFIER} (e.g. `@graphql-markdown/diff`), and a path
+ * relative to the current working directory starting with `./`. URL schemes
+ * (`data:`, `http:`, `https:`, `file:`, `node:`, …), absolute paths and `..`
+ * path traversal (also percent-encoded, or hidden behind a package name) are
+ * rejected: a configuration file — which may be a plain data file such as
+ * `.graphqlrc.yml` rather than code — must not be able to make `import()`
+ * fetch a remote module, execute inline code, or load a file outside the
+ * project and its installed packages. A `./x.js` path or an installed
+ * package may still run repo-local code: that is the same trust level as the
+ * repository itself, and is not blocked here.
+ *
+ * Trusted sources (CLI flags, JS config files) use the permissive
+ * {@link validateModuleSpecifierScheme} instead.
  *
  * @param specifier - The module specifier to validate.
  * @param option - The configuration option the specifier comes from, used in
  *   the error message (e.g. `diffMethod.module`, `formatter`, `loaders`).
- * @throws Error when the specifier uses a URL scheme, an absolute path, or
- *   leading/trailing whitespace or control characters.
+ * @throws Error when the specifier uses a URL scheme, an absolute path, `..`
+ *   traversal, is not a valid package name, or contains leading/trailing
+ *   whitespace or control characters.
  */
 export const validateModuleSpecifier = (
   specifier: string,
@@ -722,6 +743,20 @@ export const validateModuleSpecifier = (
   ) {
     throw new Error(
       `Invalid module specifier "${specifier}" for "${option}": absolute paths are not allowed. ${MODULE_SPECIFIER_HINT}`,
+    );
+  }
+  const normalized = specifier.replaceAll("\\", "/");
+  if (MODULE_SPECIFIER_TRAVERSAL.test(normalized)) {
+    throw new Error(
+      `Invalid module specifier "${specifier}" for "${option}": ".." path traversal is not allowed. ${MODULE_SPECIFIER_HINT}`,
+    );
+  }
+  if (
+    !normalized.startsWith("./") &&
+    (specifier.includes("\\") || !BARE_MODULE_SPECIFIER.test(specifier))
+  ) {
+    throw new Error(
+      `Invalid module specifier "${specifier}" for "${option}": expected a package name or a "./" relative path. ${MODULE_SPECIFIER_HINT}`,
     );
   }
 };
