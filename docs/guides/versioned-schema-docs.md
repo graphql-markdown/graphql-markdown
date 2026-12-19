@@ -56,7 +56,7 @@ bun run docusaurus docs:version 1.0
 </TabItem>
 </Tabs>
 
-This copies the generated pages into `versioned_docs/version-1.0/` and records the version in `versions.json`. Docusaurus then serves the frozen version at `/docs/1.0/...` alongside the current ("next") version, with a version dropdown in the navbar.
+This copies the generated pages into `versioned_docs/version-1.0/` and records the version in `versions.json`. Docusaurus then serves the latest released version at `/docs/...` and the current ("next") version at `/docs/next/...`. Add a `docsVersionDropdown` item to `themeConfig.navbar.items` to get a version dropdown in the navbar.
 
 Keep a **single plugin instance** pointing at the current schema and the regular docs folder. Frozen versions are **not** regenerated: they are plain MDX snapshots, so they stay valid even when the schema moves on. When you release a new schema version, regenerate the current docs and take a new snapshot.
 
