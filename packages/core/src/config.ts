@@ -768,6 +768,9 @@ export const validateModuleSpecifier = (
   }
 };
 
+/** Prefix of the option name reported for each loader entry. */
+const LOADERS_OPTION_PREFIX = "loaders.";
+
 /**
  * Validates every module specifier of a `loaders` option, whether declared as
  * a plain package name or as a `{ module, options }` object.
@@ -793,7 +796,7 @@ export const validateLoadersSpecifiers = (
     return;
   }
   for (const [className, loader] of Object.entries(loaders)) {
-    const option = `loaders.${className}`;
+    const option = `${LOADERS_OPTION_PREFIX}${className}`;
     // A configuration file is untrusted runtime JavaScript: guard against
     // values the types cannot express (null, numbers...).
     const candidate: unknown = loader;
@@ -1615,12 +1618,26 @@ export const buildConfig = async (
       validateModuleSpecifierScheme(formatter, "formatter");
     }
   }
-  validateLoadersSpecifiers(
-    config.loaders,
-    isUntrusted(undefined, configFileOpts?.loaders, graphqlConfigOpts?.loaders)
-      ? validateModuleSpecifier
-      : validateModuleSpecifierScheme,
-  );
+  // Trust is decided per loader key: an entry is untrusted only when the
+  // GraphQL Config data file provides it and the trusted config file does not
+  // define (and therefore override) the same key.
+  const hasLoaderKey = (loaders: unknown, key: string): boolean => {
+    return (
+      typeof loaders === "object" &&
+      loaders !== null &&
+      Object.hasOwn(loaders, key)
+    );
+  };
+  validateLoadersSpecifiers(config.loaders, (specifier, option) => {
+    const key = option.slice(LOADERS_OPTION_PREFIX.length);
+    const untrusted =
+      hasLoaderKey(graphqlConfigOpts?.loaders, key) &&
+      !hasLoaderKey(configFileOpts?.loaders, key);
+    (untrusted ? validateModuleSpecifier : validateModuleSpecifierScheme)(
+      specifier,
+      option,
+    );
+  });
 
   const telemetryReport = {
     configFileOpts,

@@ -1085,6 +1085,60 @@ describe("config", () => {
       );
     });
 
+    describe("loaders trust per key", () => {
+      const mockGraphql = (loaders: Record<string, string>) => {
+        return vi
+          .mocked(graphqlConfigModule.loadConfiguration)
+          .mockResolvedValueOnce({
+            loaders,
+          } as never);
+      };
+
+      test("rejects an absolute path from an untrusted-only loader", async () => {
+        expect.assertions(1);
+        mockGraphql({ GraphQLFileLoader: "/abs/loader.mjs" });
+
+        await expect(buildConfig(undefined, undefined)).rejects.toThrow(
+          "absolute paths are not allowed",
+        );
+      });
+
+      test("accepts an absolute path from a trusted loader", async () => {
+        expect.assertions(1);
+
+        await expect(
+          buildConfig(
+            { loaders: { GraphQLFileLoader: "/abs/loader.mjs" } } as never,
+            undefined,
+          ),
+        ).resolves.toBeDefined();
+      });
+
+      test("validates each loader of a mixed config by its own source", async () => {
+        expect.assertions(1);
+        mockGraphql({ UrlLoader: "/abs/untrusted.mjs" });
+
+        await expect(
+          buildConfig(
+            { loaders: { GraphQLFileLoader: "/abs/trusted.mjs" } } as never,
+            undefined,
+          ),
+        ).rejects.toThrow("loaders.UrlLoader");
+      });
+
+      test("accepts a trusted override of a same-key untrusted entry", async () => {
+        expect.assertions(1);
+        mockGraphql({ GraphQLFileLoader: "/abs/untrusted.mjs" });
+
+        await expect(
+          buildConfig(
+            { loaders: { GraphQLFileLoader: "/abs/trusted.mjs" } } as never,
+            undefined,
+          ),
+        ).resolves.toBeDefined();
+      });
+    });
+
     test("rejects a URL scheme formatter from a JS config file (trusted, scheme-only)", async () => {
       expect.assertions(1);
 
