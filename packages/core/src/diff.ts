@@ -240,7 +240,7 @@ export const loadDiffModule = async (
   }
 
   if (typeof mod.checkSchemaChanges !== "function") {
-    throw new Error(
+    throw new TypeError(
       `Module '${config.module}' does not export a 'checkSchemaChanges' function: it is not a valid diff module.`,
     );
   }
@@ -258,6 +258,47 @@ export const loadDiffModule = async (
   }
 
   return mod;
+};
+
+/**
+ * Logs a legacy diff module failure and falls back to regeneration.
+ *
+ * @param config - The diff method configuration.
+ * @param error - The error raised by the diff computation.
+ * @returns A check result flagging the schema as changed.
+ * @internal
+ */
+const legacyFallback = (
+  config: DiffMethodConfig,
+  error: unknown,
+): SchemaChangeCheck => {
+  const message = error instanceof Error ? error.message : String(error);
+  log(
+    `The legacy diff module '${config.module}' failed to check the schema (${message}). The documentation is regenerated as if the schema had changed.`,
+    LogLevel.warn,
+  );
+  return { changed: true };
+};
+
+/**
+ * M6: fail toward regeneration, not staleness. A non-boolean return means the
+ * module is broken; treating it as "changed" triggers a regeneration rather
+ * than silently serving stale docs.
+ *
+ * @param rawChanged - The value returned by `checkSchemaChanges`.
+ * @param moduleName - The diff module name, for the warning.
+ * @returns The boolean result, or `true` when the value is not a boolean.
+ * @internal
+ */
+const normalizeChanged = (rawChanged: unknown, moduleName: string): boolean => {
+  if (typeof rawChanged === "boolean") {
+    return rawChanged;
+  }
+  log(
+    `Diff module '${moduleName}' checkSchemaChanges returned a non-boolean value (${typeof rawChanged}): treating the schema as changed.`,
+    LogLevel.warn,
+  );
+  return true;
 };
 
 /**
@@ -346,14 +387,6 @@ export const hasChanges = async (
   // (not just module load failures) also fall back to warn-and-regenerate.
   // Explicit object-form configs keep the throw behavior.
   const isLegacy = isLegacyDiffMethodConfig(config);
-  const legacyFallback = (error: unknown): SchemaChangeCheck => {
-    const message = error instanceof Error ? error.message : String(error);
-    log(
-      `The legacy diff module '${config.module}' failed to check the schema (${message}). The documentation is regenerated as if the schema had changed.`,
-      LogLevel.warn,
-    );
-    return { changed: true };
-  };
 
   // M4: avoid running the diff twice. When the module exports
   // getSchemaChanges, call it first. A non-undefined result (an array of
@@ -375,7 +408,7 @@ export const hasChanges = async (
       );
     } catch (error: unknown) {
       if (isLegacy) {
-        return legacyFallback(error);
+        return legacyFallback(config, error);
       }
       throw error;
     }
@@ -394,7 +427,7 @@ export const hasChanges = async (
     );
   } catch (error: unknown) {
     if (isLegacy) {
-      return legacyFallback(error);
+      return legacyFallback(config, error);
     }
     throw error;
   }
@@ -402,16 +435,7 @@ export const hasChanges = async (
   // M6: fail toward regeneration, not staleness. A non-boolean return means
   // the module is broken; treating it as "changed" triggers a regeneration
   // rather than silently serving stale docs.
-  let changed: boolean;
-  if (typeof rawChanged !== "boolean") {
-    log(
-      `Diff module '${config.module}' checkSchemaChanges returned a non-boolean value (${typeof rawChanged}): treating the schema as changed.`,
-      LogLevel.warn,
-    );
-    changed = true;
-  } else {
-    changed = rawChanged;
-  }
+  const changed = normalizeChanged(rawChanged, config.module);
 
   return { changed, changes, module: mod };
 };

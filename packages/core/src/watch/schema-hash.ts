@@ -43,6 +43,31 @@ const printedHasher: SchemaHasher = (schema) => {
 };
 
 /**
+ * L1: describes why a diff module could not provide a hasher, so the warning
+ * points at the actual problem instead of a generic message.
+ *
+ * DiffModuleLoadError always prefixes its message with "Cannot find module",
+ * so message matching cannot tell "not installed" apart from other load
+ * failures: classify on the error type and the cause's code
+ * (ERR_MODULE_NOT_FOUND) instead.
+ *
+ * @param error - The error thrown while loading the module.
+ * @returns A human-readable reason.
+ * @internal
+ */
+const describeLoadFailure = (error: unknown): string => {
+  const message = error instanceof Error ? error.message : String(error);
+  const cause = error instanceof DiffModuleLoadError ? error.cause : undefined;
+  const causeCode =
+    cause !== null && typeof cause === "object"
+      ? (cause as { code?: unknown }).code
+      : undefined;
+  return causeCode === "ERR_MODULE_NOT_FOUND"
+    ? `the module is not installed (${message})`
+    : `the module failed to load (${message})`;
+};
+
+/**
  * Resolves the schema hash function from the configured diff module.
  *
  * When `diffMethod` is a {@link DiffMethodConfig} whose module exports
@@ -85,27 +110,7 @@ export const resolveSchemaHasher = async (
       }
       fallbackReason = `the module does not export a 'getSchemaHash' function`;
     } catch (error: unknown) {
-      // L1: distinguish why the module could not provide a hasher, so the
-      // warning points at the actual problem instead of a generic message.
-      // DiffModuleLoadError always prefixes its message with "Cannot find
-      // module", so message matching cannot tell "not installed" apart from
-      // other load failures: classify on the error type and the cause's
-      // code (ERR_MODULE_NOT_FOUND) instead.
-      const message = error instanceof Error ? error.message : String(error);
-      const causeCode =
-        error instanceof DiffModuleLoadError &&
-        error.cause !== null &&
-        typeof error.cause === "object"
-          ? (error.cause as { code?: unknown }).code
-          : undefined;
-      if (
-        error instanceof DiffModuleLoadError &&
-        causeCode === "ERR_MODULE_NOT_FOUND"
-      ) {
-        fallbackReason = `the module is not installed (${message})`;
-      } else {
-        fallbackReason = `the module failed to load (${message})`;
-      }
+      fallbackReason = describeLoadFailure(error);
     }
     log(
       `Watch mode hashes the printed schema because ${fallbackReason}: changes that only touch applied directives are not detected. Configure a diff module exporting \`getSchemaHash\` (e.g. @graphql-markdown/diff) to detect them.`,

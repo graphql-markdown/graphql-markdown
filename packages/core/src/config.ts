@@ -671,7 +671,7 @@ const SPACE_CHAR_CODE = 0x20;
  */
 const hasStrippableChars = (specifier: string): boolean => {
   for (let index = 0; index < specifier.length; index++) {
-    const code = specifier.charCodeAt(index);
+    const code = specifier.codePointAt(index) ?? 0;
     // C0 control: stripped at the edges; tab, LF and CR are removed anywhere.
     if (code < C0_CONTROL_CHAR_CODE_BOUND) {
       return true;
@@ -811,6 +811,54 @@ export const validateLoadersSpecifiers = (
   }
 };
 
+/** Non-object values a configuration file can hold at runtime. */
+type Primitive = bigint | boolean | number | string | symbol | null | undefined;
+
+/**
+ * Validates the `options` of the object form of `diffMethod`.
+ *
+ * A configuration file is untrusted runtime JavaScript: `options` can be
+ * null at runtime, which {@link DiffMethodConfig} cannot express.
+ *
+ * @param options - The raw `options` value.
+ * @throws TypeError when `options` is defined but not a plain object.
+ * @internal
+ */
+const assertDiffOptions = (options: unknown): void => {
+  if (
+    options !== undefined &&
+    (typeof options !== "object" || options === null || Array.isArray(options))
+  ) {
+    throw new TypeError(
+      `Option 'diffMethod' requires 'options' to be a plain object, got ${Array.isArray(options) ? "an array" : String(options as Primitive)}.`,
+    );
+  }
+};
+
+/**
+ * Rejects `NONE` / `FORCE` as the method of the object form of `diffMethod`.
+ *
+ * M1: matched case-insensitively, but the method is passed through as-is by
+ * the caller: case-sensitive custom diff modules must not be uppercased.
+ *
+ * @param method - The object form `method`.
+ * @throws Error when the method is `NONE` or `FORCE`.
+ * @internal
+ */
+const assertObjectFormMethod = (method: string): void => {
+  const normalized = method.toUpperCase();
+  if (normalized === "NONE") {
+    throw new Error(
+      `Diff method "NONE" cannot be used in the object form of 'diffMethod': use the string form "NONE" or omit the option.`,
+    );
+  }
+  if (normalized === "FORCE") {
+    throw new Error(
+      `Diff method "FORCE" cannot be used in the object form of 'diffMethod': use the 'force' option instead.`,
+    );
+  }
+};
+
 /**
  * Resolves the configured diff method, accepting both the legacy string form
  * and the pluggable {@link DiffMethodConfig} object form.
@@ -888,34 +936,8 @@ export const getDiffMethod = (
       `Option 'diffMethod' requires a non-empty 'method' string.`,
     );
   }
-  // A configuration file is untrusted runtime JavaScript: `options` can be
-  // null at runtime, which {@link DiffMethodConfig} cannot express.
-  if (
-    options !== undefined &&
-    (typeof options !== "object" ||
-      (options as unknown) === null ||
-      Array.isArray(options))
-  ) {
-    // Stringify an `unknown` view: at runtime the value may be anything.
-    const raw: unknown = options;
-    throw new TypeError(
-      `Option 'diffMethod' requires 'options' to be a plain object, got ${Array.isArray(raw) ? "an array" : String(raw)}.`,
-    );
-  }
-
-  // M1: Reject NONE/FORCE case-insensitively, but pass the method through
-  // as-is — case-sensitive custom diff modules must not be silently uppercased.
-  const normalized = method.toUpperCase();
-  if (normalized === "NONE") {
-    throw new Error(
-      `Diff method "NONE" cannot be used in the object form of 'diffMethod': use the string form "NONE" or omit the option.`,
-    );
-  }
-  if (normalized === "FORCE") {
-    throw new Error(
-      `Diff method "FORCE" cannot be used in the object form of 'diffMethod': use the 'force' option instead.`,
-    );
-  }
+  assertDiffOptions(options);
+  assertObjectFormMethod(method);
 
   return {
     module,

@@ -181,7 +181,7 @@ export const validateOptions = (
   }
   if (rules !== undefined) {
     if (!Array.isArray(rules)) {
-      throw new Error(
+      throw new TypeError(
         `"@graphql-markdown/diff-inspector" option "rules" must be an array of rule names.`,
       );
     }
