@@ -32,20 +32,8 @@ describe("scalar", () => {
 `);
     });
 
-    test("does not print specification link if directive specified by is not present", () => {
-      expect.hasAssertions();
-
-      const type = new GraphQLScalarType({
-        name: "LoremScalar",
-        description: "Lorem Ipsum",
-      });
-
-      const deprecation = printSpecification(type, DEFAULT_OPTIONS);
-
-      expect(deprecation).toBeUndefined();
-    });
-
     test.each([
+      [undefined],
       ["javascript:alert(1)"],
       ["data:text/html,x"],
       ["not a url"],
@@ -117,14 +105,6 @@ describe("scalar", () => {
   });
 
   describe("printScalarMetadata()", () => {
-    test("returns undefined if not specifiedByUrl", () => {
-      expect.hasAssertions();
-
-      const metadata = printScalarMetadata(type, DEFAULT_OPTIONS);
-
-      expect(metadata).toBeUndefined();
-    });
-
     test("returns specifiedBy tag if specifiedByUrl", () => {
       expect.hasAssertions();
 

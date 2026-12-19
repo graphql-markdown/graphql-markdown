@@ -1,13 +1,13 @@
 {
   "name": "@graphql-markdown/telemetry",
-  "version": "0.2.4",
+  "version": "0.3.0",
   "license": "MIT",
   "exports": {
     ".": "./src/index.ts",
     "./schema": "./src/schema.ts"
   },
   "imports": {
-    "@graphql-markdown/types": "jsr:@graphql-markdown/types@^1.19.1"
+    "@graphql-markdown/types": "jsr:@graphql-markdown/types@^1.20.0"
   },
   "publish": {
     "include": ["src", "README.md", "LICENSE*"],

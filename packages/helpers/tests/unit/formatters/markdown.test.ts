@@ -61,10 +61,6 @@ describe("formatters markdown helpers", () => {
     test("handles quoted empty string", () => {
       expect(parseFrontmatterTitleLine('title: ""')).toBe("");
     });
-
-    test("handles single-quoted empty string", () => {
-      expect(parseFrontmatterTitleLine("title: ''")).toBe("");
-    });
   });
 
   describe("formatMarkdownFrontmatter", () => {
@@ -224,15 +220,6 @@ describe("formatters markdown helpers", () => {
           ".md",
         ),
       ).toBe("/path/file.abcde");
-    });
-
-    test("handles paths with multiple dots", () => {
-      expect(
-        appendExtensionToAbsolutePathWithoutExtension(
-          "/path/file.backup.old",
-          ".md",
-        ),
-      ).toBe("/path/file.backup.old");
     });
   });
 

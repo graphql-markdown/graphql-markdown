@@ -27,13 +27,13 @@ import type {
   AdmonitionType,
   Badge,
   CollapsibleOption,
-  Formatter,
   FrontMatterOptions,
   Maybe,
   MDXString,
   MetaInfo,
   OutputAdapter,
   RenderFilesHook,
+  RenderTypeEntitiesHook,
   TransformRenderedPageHook,
   TypeLink,
 } from "@graphql-markdown/types";
@@ -51,7 +51,8 @@ import {
   formatMDXPermalink,
   formatMDXSpecifiedByLink,
 } from "../defaults.ts";
-import { writeOutput } from "../output.ts";
+import { createDeprecatedRenderHook, writeOutput } from "../output.ts";
+import type { RewritingFormatter } from "../output.ts";
 
 /** File extension used for generated pages. */
 export const mdxExtension = ".md" as const;
@@ -283,6 +284,10 @@ export const transformRenderedPage: TransformRenderedPageHook = (content) => {
   return toYardMarkdown(content);
 };
 
+/** @deprecated Use {@link transformRenderedPage}. Will be removed in a future version. */
+export const afterRenderTypeEntitiesHook: RenderTypeEntitiesHook =
+  createDeprecatedRenderHook("yard", transformRenderedPage);
+
 /**
  * Switches the run to the flat hierarchy.
  *
@@ -327,9 +332,11 @@ export const afterConfigBuildHook = (event: unknown): void => {
 /**
  * Creates a YARD formatter.
  * @param _meta - Unused metadata parameter
- * @returns A complete {@link Formatter} implementation for YARD output
+ * @returns A complete {@link RewritingFormatter} implementation for YARD output
  */
-export const createMDXFormatter = (_meta?: Maybe<MetaInfo>): Formatter => {
+export const createMDXFormatter = (
+  _meta?: Maybe<MetaInfo>,
+): RewritingFormatter => {
   return {
     formatMDXBadge,
     formatMDXAdmonition,
@@ -340,6 +347,7 @@ export const createMDXFormatter = (_meta?: Maybe<MetaInfo>): Formatter => {
     formatMDXNameEntity,
     formatMDXPermalink,
     formatMDXSpecifiedByLink,
+    transformRenderedPage,
     formatMDXTitle,
   };
 };

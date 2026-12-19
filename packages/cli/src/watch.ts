@@ -16,6 +16,7 @@ import type {
 import Logger, { log, LogLevel } from "@graphql-markdown/logger";
 
 import {
+  FAILURE_EXIT_CODE,
   RESTART_EXIT_CODE,
   superviseWatch,
   WATCH_CHILD_ENV,
@@ -156,7 +157,8 @@ const runWatchChild = async (
     await started;
   } catch (error) {
     log(error instanceof Error ? error.message : String(error), "error");
-    process.exitCode = 1;
+    // Exit, or the IPC channel and the listeners keep the process alive and the supervisor never waits for a change.
+    stop(FAILURE_EXIT_CODE);
   }
 };
 

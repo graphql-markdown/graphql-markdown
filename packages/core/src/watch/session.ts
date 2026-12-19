@@ -23,7 +23,7 @@ import type { BuildConfigContext } from "../telemetry.ts";
 import { createFileWatcher, type FileWatcher } from "./file-watcher.ts";
 import { fingerprintConfig } from "./fingerprint.ts";
 import { resolveWatchInputs, type WatchInputs } from "./inputs.ts";
-import { maskPointer } from "./mask.ts";
+import { maskPointer, maskUrlsInText } from "./mask.ts";
 import {
   createPoller,
   DEFAULT_POLL_INTERVAL_SEC,
@@ -129,7 +129,7 @@ interface SessionState {
 type LocationLike = string[] | string;
 
 const errorMessage = (error: unknown): string => {
-  return error instanceof Error ? error.message : String(error);
+  return maskUrlsInText(error instanceof Error ? error.message : String(error));
 };
 
 /**
@@ -567,7 +567,7 @@ export const startWatchSession = async (
             );
           },
           onNotice: (message) => {
-            log(message, LogLevel.warn);
+            log(maskUrlsInText(message), LogLevel.warn);
           },
         });
       },

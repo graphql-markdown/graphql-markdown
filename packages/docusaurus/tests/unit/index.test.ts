@@ -101,37 +101,11 @@ describe("pluginGraphQLDocGenerator", () => {
       );
     });
 
-    test("passes categorySort through docOptions", async () => {
-      const optionsWithCategorySort = {
-        docOptions: {
-          frontMatter: { draft: true },
-          categorySort: "natural" as const,
-        },
-      };
-      const plugin = await pluginGraphQLDocGenerator(
-        {} as LoadContext,
-        optionsWithCategorySort,
-      );
-      plugin.extendCli!(mockCli);
-      expect(getGraphQLMarkdownCli).toHaveBeenCalledWith(
-        expect.objectContaining({
-          docOptions: {
-            categorySort: "natural",
-            frontMatter: { draft: true },
-            generatorFrameworkName: "docusaurus",
-            generatorFrameworkVersion: expect.any(String),
-          },
-        }),
-        "@docusaurus/logger",
-        "@graphql-markdown/docusaurus/mdx",
-        expect.objectContaining({ trigger: "docusaurus" }),
-      );
-    });
-
-    test("passes sectionHeaderId through docOptions", async () => {
+    test("passes categorySort and falsy sectionHeaderId through docOptions", async () => {
       const optionsWithSectionHeaderId = {
         docOptions: {
           frontMatter: { draft: true },
+          categorySort: "natural" as const,
           sectionHeaderId: false,
         },
       };
@@ -143,6 +117,7 @@ describe("pluginGraphQLDocGenerator", () => {
       expect(getGraphQLMarkdownCli).toHaveBeenCalledWith(
         expect.objectContaining({
           docOptions: {
+            categorySort: "natural",
             frontMatter: { draft: true },
             generatorFrameworkName: "docusaurus",
             generatorFrameworkVersion: expect.any(String),

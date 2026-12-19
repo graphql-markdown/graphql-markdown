@@ -11,9 +11,10 @@
 // so it must stay within erasable syntax: no enums, no parameter properties, no
 // namespaces.
 
-import { readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import ts from "typescript";
 
 export const JSR_PACKAGES = [
   "types",
@@ -51,6 +52,12 @@ export const JSR_RANGE_OVERRIDES: Record<string, string> = {
 };
 
 const SCOPE = "@graphql-markdown/";
+
+// Sources scanned for bare specifiers (tests are not published).
+const SOURCE_DIR = "src";
+const SOURCE_FILE = /\.[cm]?tsx?$/;
+const TEST_FILE = /\.(test|spec)\.[cm]?tsx?$|(^|\/)__(tests|mocks)__\//;
+const NODE_PREFIX = "node:";
 
 type Json = Record<string, unknown>;
 type Resolved = { value?: string; problem?: string };
@@ -380,6 +387,105 @@ const syncOptional = (
     : [{ file, text, diffs: diffOptionalRanges(source, text, keys) }];
 };
 
+// Import map key for a specifier: `pkg/sub` -> `pkg`, `@scope/pkg/sub` -> `@scope/pkg`.
+export const importKey = (specifier: string): string => {
+  const parts = specifier.split("/");
+  return parts.slice(0, specifier.startsWith("@") ? 2 : 1).join("/");
+};
+
+const literalText = (node: ts.Node | undefined): string | undefined =>
+  node && ts.isStringLiteralLike(node) ? node.text : undefined;
+
+// `import("x")` or a plain `require("x")` call.
+const isDynamicImport = (node: ts.Node): node is ts.CallExpression =>
+  ts.isCallExpression(node) &&
+  (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
+    (ts.isIdentifier(node.expression) && node.expression.text === "require"));
+
+// Module specifier a node imports, if any: static imports and re-exports,
+// `import x = require("y")`, `require("y")`, dynamic `import("y")` and
+// `import("y").T` types.
+const importedSpecifier = (node: ts.Node): string | undefined => {
+  if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+    return literalText(node.moduleSpecifier);
+  }
+  if (ts.isExternalModuleReference(node)) {
+    return literalText(node.expression);
+  }
+  if (isDynamicImport(node)) {
+    return literalText(node.arguments[0]);
+  }
+  if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) {
+    return literalText(node.argument.literal);
+  }
+  return undefined;
+};
+
+// Import map keys needed by a source text (relative and `node:` ones excluded).
+// It parses the file, so comments, strings and regex literals never count:
+// `ts.preProcessFile` cannot tell a regex from division, and a backtick in a
+// regex made it read later JSDoc examples as imports.
+export const bareImportKeys = (source: string): string[] => {
+  const keys = new Set<string>();
+  const visit = (node: ts.Node): void => {
+    const specifier = importedSpecifier(node);
+    if (
+      specifier !== undefined &&
+      !specifier.startsWith(".") &&
+      !specifier.startsWith(NODE_PREFIX)
+    ) {
+      keys.add(importKey(specifier));
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(
+    ts.createSourceFile("source.ts", source, ts.ScriptTarget.Latest, false),
+  );
+  return [...keys];
+};
+
+const sourceFiles = (dir: string): string[] =>
+  readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      return entry.name.startsWith("__") ? [] : sourceFiles(path);
+    }
+    return SOURCE_FILE.test(entry.name) && !TEST_FILE.test(path) ? [path] : [];
+  });
+
+// Compares the specifiers used by `used` (key -> first file) with `imports` keys.
+export const importCoverage = (
+  dir: string,
+  used: Map<string, string>,
+  imports: unknown,
+): string[] => {
+  const declared = new Set(Object.keys(asRecord(imports)));
+  const isUsed = (key: string): boolean =>
+    used.has(key.endsWith("/") ? key.slice(0, -1) : key);
+  return [
+    ...[...used]
+      .filter(([key]) => !declared.has(key) && !declared.has(`${key}/`))
+      .map(
+        ([key, file]) => `${dir}: missing import "${key}" (used in ${file})`,
+      ),
+    ...[...declared]
+      .filter((key) => !isUsed(key))
+      .map((key) => `${dir}: unused import "${key}"`),
+  ];
+};
+
+const checkImportCoverage = (dir: string, problems: string[]): void => {
+  const root = join(packagesDir, dir);
+  const used = new Map<string, string>();
+  for (const file of sourceFiles(join(root, SOURCE_DIR))) {
+    for (const key of bareImportKeys(readFileSync(file, "utf8"))) {
+      used.set(key, used.get(key) ?? file.slice(root.length + 1));
+    }
+  }
+  const { imports } = readJson(join(root, "jsr.json"));
+  problems.push(...importCoverage(dir, used, imports));
+};
+
 const collectChanges = async (problems: string[]): Promise<Change[]> => {
   const root = readJson(join(rootDir, "package.json"));
   const versions = new Map<string, string>(
@@ -396,6 +502,7 @@ const collectChanges = async (problems: string[]): Promise<Change[]> => {
     changes.push(...(await syncJsr(dir, root, versions, problems)));
     changes.push(...syncConstant(dir, version));
     changes.push(...syncOptional(dir, root, versions, problems));
+    checkImportCoverage(dir, problems);
   }
   return changes;
 };

@@ -1,6 +1,6 @@
 {
   "name": "@graphql-markdown/utils",
-  "version": "1.14.6",
+  "version": "1.15.0",
   "license": "MIT",
   "exports": {
     ".": "./src/index.ts",
@@ -17,7 +17,7 @@
     "./url": "./src/url.ts"
   },
   "imports": {
-    "@graphql-markdown/types": "jsr:@graphql-markdown/types@^1.19.1"
+    "@graphql-markdown/types": "jsr:@graphql-markdown/types@^1.20.0"
   },
   "publish": {
     "include": ["src", "README.md", "LICENSE*"],

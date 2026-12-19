@@ -53,7 +53,7 @@ export function toEnvHeaders(headers) {
 }
 
 /** `base`, or `base_2`, `base_3`… when taken; the result is added to `used`. */
-function uniqueName(base, used) {
+export function uniqueName(base, used) {
   let name = base;
   let n = 1;
   while (used.has(name)) {

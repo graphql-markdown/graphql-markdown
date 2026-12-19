@@ -2,6 +2,34 @@
 
 Versions of `@graphql-markdown/nuxt-theme`. Each version links to the GraphQL-Markdown release that shipped it; see the [full changelog](https://github.com/graphql-markdown/graphql-markdown/blob/main/CHANGELOG.md) for everything else.
 
+## 0.4.0
+
+### Minor Changes
+
+- [#3840](https://github.com/graphql-markdown/graphql-markdown/pull/3840) [`b497b43`](https://github.com/graphql-markdown/graphql-markdown/commit/b497b43a37a60320ac272f1b46c2cb930f88a577) - `nuxt dev` now regenerates the docs in-process when the schema changes, without restarting Nuxt. Set `gqlmdGenerate: { watch: false }` to turn it off, and use `combineGenerateDocs` to watch several schemas.
+
+### Patch Changes
+
+- [#3825](https://github.com/graphql-markdown/graphql-markdown/pull/3825) [`6059893`](https://github.com/graphql-markdown/graphql-markdown/commit/6059893e921ed8e524afbd779c34edbe4f70e589) - Editing `generate-docs.ts` while `nuxt dev` is running now takes effect. Nuxt restarted as expected, but the old version of the file was reused, so changes such as a new `groupByDirective` option were ignored until you stopped and restarted dev.
+
+- [#3875](https://github.com/graphql-markdown/graphql-markdown/pull/3875) [`b32f76d`](https://github.com/graphql-markdown/graphql-markdown/commit/b32f76d2a1186f6b80d288b1e887eda984063b52) - Include the LICENSE file in the published package.
+
+- [`bec41b0`](https://github.com/graphql-markdown/graphql-markdown/commit/bec41b04646df6ad5827ac06c3b098ca00c1dae0) - Schema text can no longer inject MDC components (`::name` blocks, inline `:name`) into Nuxt Content / Docus sites. Such colons are written as `&#x003A;`, which renders as `:`. Emoji shortcodes like ` :smile:` in descriptions now render literally.
+  
+  ```md
+  <!-- before: rendered as a live component -->
+  
+  ::iframe
+  
+  <!-- after: rendered as plain text "::iframe" -->
+  
+  &#x003A;:iframe
+  ```
+- Updated dependencies [[`d987312`](https://github.com/graphql-markdown/graphql-markdown/commit/d987312ada490025a8937283093601b56f4d7998), [`cc01a50`](https://github.com/graphql-markdown/graphql-markdown/commit/cc01a50ff6a0cdf27d3e5061b102365fdb59bbe4), [`d9b6153`](https://github.com/graphql-markdown/graphql-markdown/commit/d9b615354835a8b41715de9878c0cc683544e64a), [`518bf18`](https://github.com/graphql-markdown/graphql-markdown/commit/518bf18806571427050acaf6239f49b1492a4ba5), [`cea2edc`](https://github.com/graphql-markdown/graphql-markdown/commit/cea2edc028e6480d03fc518e03d0d29b495043b5), [`eb3d284`](https://github.com/graphql-markdown/graphql-markdown/commit/eb3d284d489506c1875b9f42b4331001a9f14d20), [`92a2f79`](https://github.com/graphql-markdown/graphql-markdown/commit/92a2f79ddf3fab45c46691870d6d216aee12e38d), [`225b1be`](https://github.com/graphql-markdown/graphql-markdown/commit/225b1be7960e8bb7d9ab1b4cc26730ff3b07feaa), [`ea6a969`](https://github.com/graphql-markdown/graphql-markdown/commit/ea6a9694e2d23a6eb4fd621a4a546789a136f7e0), [`5a630c8`](https://github.com/graphql-markdown/graphql-markdown/commit/5a630c89ac0141598d811f8674fd4a80a9e6145a), [`b5c555a`](https://github.com/graphql-markdown/graphql-markdown/commit/b5c555a50b5eb48701f6fe644134e5b7319fc1ad), [`388baec`](https://github.com/graphql-markdown/graphql-markdown/commit/388baec51c07e204699d5544f4a34e6424d40da2), [`b32f76d`](https://github.com/graphql-markdown/graphql-markdown/commit/b32f76d2a1186f6b80d288b1e887eda984063b52), [`216db33`](https://github.com/graphql-markdown/graphql-markdown/commit/216db33c1aff7cbc8e3ee68a5d1d7bea67b3ecad), [`fe52af8`](https://github.com/graphql-markdown/graphql-markdown/commit/fe52af83969fe0cc3a44ed2f8972dd53bbbc6249), [`0e51b4c`](https://github.com/graphql-markdown/graphql-markdown/commit/0e51b4cb79e46c97e9bfa9647d7438b58cd28541), [`bec41b0`](https://github.com/graphql-markdown/graphql-markdown/commit/bec41b04646df6ad5827ac06c3b098ca00c1dae0), [`38328d6`](https://github.com/graphql-markdown/graphql-markdown/commit/38328d6141a730991a0781f038e4d14c41b7c24c), [`e00513f`](https://github.com/graphql-markdown/graphql-markdown/commit/e00513f262bc276fdf61b8f6655ae22ea6dfa23d), [`cb93ee4`](https://github.com/graphql-markdown/graphql-markdown/commit/cb93ee42e78a77c21f96d38aed2f1264025b5bf3), [`fe52af8`](https://github.com/graphql-markdown/graphql-markdown/commit/fe52af83969fe0cc3a44ed2f8972dd53bbbc6249), [`225b1be`](https://github.com/graphql-markdown/graphql-markdown/commit/225b1be7960e8bb7d9ab1b4cc26730ff3b07feaa), [`5219a42`](https://github.com/graphql-markdown/graphql-markdown/commit/5219a4280291b54681a6202d293f53626d064e8c), [`010fa53`](https://github.com/graphql-markdown/graphql-markdown/commit/010fa53bbd335e5577468aac5ea1bc86083808f4)]:
+  - @graphql-markdown/cli@1.4.0
+  - @graphql-markdown/formatters@1.5.0
+  - @graphql-markdown/utils@1.15.0
+
 ## 0.3.3
 
 ### Patch Changes

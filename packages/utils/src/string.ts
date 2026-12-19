@@ -162,14 +162,26 @@ export const toHTMLUnicode = (char: Maybe<string>): string => {
 };
 
 const MDX_SPECIAL_CHARS = /[{<_*>}]/g;
+// MDC (Nuxt Content, remark-mdc) turns `:name` into an inline component when
+// the colon follows start-of-text, whitespace, `[`, `*`, `_`, `(` or `|` (the
+// start of a GFM table cell), and the name starts with an ASCII letter. Block
+// components (`::name`, `:::name`) are covered too: their first colon matches,
+// and the remaining colons then follow the `;` of the escaped reference, so
+// they are inert. Other colons (URLs, `10:30`, `std::string`, `: 1`) are left
+// untouched.
+const MDC_COMPONENT_COLON = /(?<=^|[\s[*_(|]):(?=:*[A-Za-z])/g;
 // MDX disables indented code, so micromark then accepts fences with any
 // indentation (CommonMark: up to 3 spaces). Fence-like and closing-fence lines
 // are therefore matched with any leading whitespace.
 const FENCE_LIKE_LINE = /^[ \t]*(?:`{3,}|~{3,})/;
-const TRUSTED_FENCE_OPENER = /^(`{3,})[^`]*$/;
+// A fence every renderer opens: at column 0, with an info string Python-Markdown
+// (MkDocs, Pelican) accepts, i.e. `[\w#.+-]*` optionally surrounded by spaces
+// (no tabs); other info strings make it treat the line as plain text.
+const TRUSTED_FENCE_OPENER = /^(`{3,})[ ]*[\w#.+-]*[ ]*$/;
+// Any line a renderer may take as a closing fence (any indentation, tabs).
 const BACKTICK_FENCE_CLOSER = /^[ \t]*(`+)[ \t]*$/;
-// A closer both CommonMark and MDX agree on: at most 3 spaces of indentation.
-const STRICT_FENCE_CLOSER = /^ {0,3}`/;
+// The only closer all renderers agree on: column 0, spaces only after it.
+const EXACT_FENCE_CLOSER = /^(`+) *$/;
 // A backtick run followed by another backtick on its line is never a fence
 // (backtick fence info strings cannot hold backticks), only inline code.
 const NON_FENCE_BACKTICK_LINE = /^[ \t]*`{3,}(?!`)[^`]*`/;
@@ -178,7 +190,10 @@ const NON_FENCE_BACKTICK_LINE = /^[ \t]*`{3,}(?!`)[^`]*`/;
 const LINK_DESTINATION = /\]\(|\]:/;
 
 const escapeMDXText = (text: string): string => {
-  return text.replaceAll(MDX_SPECIAL_CHARS, toHTMLUnicode);
+  // Order matters: the lookbehind of MDC_COMPONENT_COLON must see raw `_`/`*`.
+  return text
+    .replaceAll(MDC_COMPONENT_COLON, toHTMLUnicode)
+    .replaceAll(MDX_SPECIAL_CHARS, toHTMLUnicode);
 };
 
 const getBacktickRunLength = (text: string, index: number): number => {
@@ -263,44 +278,149 @@ const escapeMDXLine = (line: string): { text: string; closed: boolean } => {
   return { text: text + escapeMDXText(line.slice(cursor)), closed };
 };
 
+type FenceLineKind = "ambiguous" | "closer" | "content";
+
+/**
+ * Classifies a line inside a fence of `fenceLength` backticks. A line some
+ * renderer may take as a closer (see BACKTICK_FENCE_CLOSER) is "closer" only
+ * when it is an exact one, otherwise "ambiguous". Shared by the fence lookahead
+ * and the line escaping so they cannot disagree.
+ */
+const classifyFenceLine = (
+  line: string,
+  fenceLength: number,
+): FenceLineKind => {
+  const candidate = BACKTICK_FENCE_CLOSER.exec(line);
+  if (candidate === null || candidate[1].length < fenceLength) {
+    return "content";
+  }
+  const exact = EXACT_FENCE_CLOSER.exec(line);
+  return exact?.[1].length === fenceLength ? "closer" : "ambiguous";
+};
+
 const hasFenceCloser = (
   lines: string[],
   openerIndex: number,
   length: number,
 ): boolean => {
   for (let index = openerIndex + 1; index < lines.length; index += 1) {
-    const closer = BACKTICK_FENCE_CLOSER.exec(lines[index]);
-    if (closer !== null && closer[1].length >= length) {
-      return true;
+    const kind = classifyFenceLine(lines[index], length);
+    if (kind !== "content") {
+      return kind === "closer";
     }
   }
   return false;
 };
 
-const INLINE_LINK_DESTINATION = /\](?=\s*\(\s*<?([^\s)]*))/g;
+// The destination runs to a space or `)`, past tabs and line breaks:
+// Python-Markdown (MkDocs, Pelican) keeps a line break inside it, other
+// renderers may keep a tab, and browsers then drop both, so `java<LF>script:`
+// must be checked whole. Tabs and line breaks in the captured destination are
+// removed before the check, as browsers do.
+const INLINE_LINK_DESTINATION = /\](?=\s*\(\s*<?([^ )]*))/g;
 const LINK_REFERENCE_DEFINITION = /\](?=\s*:\s*<?(\S*))/g;
 const HTTP_URL = /^https?:\/\//i;
-const OBFUSCATION_CHARS = /[&\\]/;
+// Characters browsers strip or reject inside a URL scheme: C0 controls and
+// space (up to 0x20), DEL and C1 controls (0x7F to 0x9F).
+const LAST_C0_OR_SPACE_CODE = 0x20;
+const FIRST_DEL_OR_C1_CODE = 0x7f;
+const LAST_C1_CODE = 0x9f;
+const MAX_CODE_POINT = 0x10_ff_ff;
+const SCHEME_SEPARATOR = /[/?#]/;
+const BACKSLASH_ESCAPE = /\\([!-/:-@[-`{-~])/g;
+const NUMERIC_CHAR_REFERENCE = /&#(?:x([0-9a-f]+)|(\d+));?/gi;
+const NAMED_CHAR_REFERENCE = /&(colon|tab|newline|amp);/gi;
+const DECIMAL_RADIX = 10;
+const HEXADECIMAL_RADIX = 16;
+// Code point standing for references that cannot be decoded; a control
+// character, so the destination is rejected.
+const INVALID_CODE_POINT_REPLACEMENT = "\u0000";
+// Named character references decoded when checking a destination: the ones
+// able to hide or break a scheme (`:`, tab, newline) and `&` itself. Other
+// named references cannot produce scheme characters, so they are left as is.
+const NAMED_CHAR_REFERENCES: Record<string, string> = {
+  colon: ":",
+  tab: "\t",
+  newline: "\n",
+  amp: "&",
+};
+
+// Tab and line breaks: browsers remove them from a URL before reading its
+// scheme (WHATWG URL), so `java<LF>script:` is `javascript:`. They are removed
+// the same way before the check, which also keeps a link whose title follows
+// on the next line (`[a](./x<LF>"title")`).
+const URL_STRIPPED_WHITESPACE = /[\t\n\r]/g;
+
+const hasSchemeBreakingChar = (text: string): boolean => {
+  return [...text].some((char) => {
+    const code = char.codePointAt(0) ?? 0;
+    return (
+      code <= LAST_C0_OR_SPACE_CODE ||
+      (code >= FIRST_DEL_OR_C1_CODE && code <= LAST_C1_CODE)
+    );
+  });
+};
+
+const decodeCodePoint = (digits: string, radix: number): string => {
+  const codePoint = Number.parseInt(digits, radix);
+  return codePoint > 0 && codePoint <= MAX_CODE_POINT
+    ? String.fromCodePoint(codePoint)
+    : INVALID_CODE_POINT_REPLACEMENT;
+};
+
+/**
+ * Decodes, once, the HTML character references and Markdown backslash escapes
+ * of a link destination, as a renderer does before the browser sees the URL.
+ * Handles numeric (decimal and hexadecimal) references and the named ones in
+ * {@link NAMED_CHAR_REFERENCES}.
+ */
+const decodeLinkDestination = (destination: string): string => {
+  return destination
+    .replaceAll(
+      NUMERIC_CHAR_REFERENCE,
+      (_match: string, hex?: string, decimal?: string) => {
+        return hex === undefined
+          ? decodeCodePoint(decimal ?? "", DECIMAL_RADIX)
+          : decodeCodePoint(hex, HEXADECIMAL_RADIX);
+      },
+    )
+    .replaceAll(NAMED_CHAR_REFERENCE, (_match: string, name: string) => {
+      return NAMED_CHAR_REFERENCES[name.toLowerCase()];
+    })
+    .replaceAll(BACKSLASH_ESCAPE, "$1");
+};
+
+const hasScheme = (url: string): boolean => {
+  const colon = url.indexOf(":");
+  if (colon === -1) {
+    return false;
+  }
+  const separator = url.search(SCHEME_SEPARATOR);
+  return separator === -1 || separator > colon;
+};
 
 /**
  * Tells whether a link destination can be kept as a link: `http(s)` URLs, or
  * destinations without a scheme (relative paths, `/abs`, `#anchor`, `?q`).
- * Destinations with `&` or `\` are rejected unless `http(s)`, since entities
- * and escapes can hide a scheme (`jav&#x61;script:`, `javascript\:`).
+ *
+ * The destination is decoded first (see {@link decodeLinkDestination}), so
+ * `&` in a query string is fine but entities and escapes hiding a scheme
+ * (`javascript&#58;`, `&#106;avascript:`, `javascript\:`) are not. Control
+ * characters, whitespace and leftover backslashes are rejected as browsers
+ * ignore them inside schemes (`java\script:`, `java&Tab;script:`).
  */
 const isSafeLinkDestination = (destination: string): boolean => {
   if (HTTP_URL.test(destination)) {
     return true;
   }
-  if (OBFUSCATION_CHARS.test(destination)) {
+  const decoded = decodeLinkDestination(destination).replaceAll(
+    URL_STRIPPED_WHITESPACE,
+    "",
+  );
+  if (hasSchemeBreakingChar(decoded) || decoded.includes("\\")) {
     return false;
   }
-  const colon = destination.indexOf(":");
-  if (colon === -1) {
-    return true;
-  }
-  const separator = destination.search(/[/?#]/);
-  return separator !== -1 && separator < colon;
+  return HTTP_URL.test(decoded) || !hasScheme(decoded);
 };
 
 /** Escapes each unescaped `]` matched by `pattern` whose destination is unsafe. */
@@ -321,7 +441,10 @@ const neutralizeDestinations = (text: string, pattern: RegExp): string => {
  * so that Markdown renders them as literal text instead of a link.
  *
  * Runs on the whole text, code included: over-escaping inside code is
- * acceptable, consistent with the policy of {@link escapeMDX}.
+ * acceptable, consistent with the policy of {@link escapeMDX}. Telling code
+ * apart here would need the exact fence and span rules of every renderer
+ * (MDX closes indented fences and list items early), and a mismatch would
+ * leave an unsafe link live.
  */
 const neutralizeUnsafeLinks = (text: string): string => {
   return neutralizeDestinations(
@@ -341,16 +464,15 @@ interface EscapeStep extends EscapeState {
 
 /** Escapes a line inside a trusted fenced code block, closing the fence if needed. */
 const escapeFencedLine = (line: string, fenceLength: number): EscapeStep => {
-  const closer = BACKTICK_FENCE_CLOSER.exec(line);
-  if (!closer || closer[1].length < fenceLength) {
+  const kind = classifyFenceLine(line, fenceLength);
+  if (kind === "content") {
     return { text: line, trusted: true, fenceLength };
   }
-  // An indented closer ends the fence for MDX but not for CommonMark,
-  // so what follows may be outside code for one of them.
-  const trusted = STRICT_FENCE_CLOSER.test(line);
+  // An ambiguous closer is unreachable after hasFenceCloser; it is escaped
+  // and stops trusting the rest in case renderers disagree on the fence end.
   return {
-    text: trusted ? line : escapeMDXText(line),
-    trusted,
+    text: kind === "closer" ? line : escapeMDXText(line),
+    trusted: kind === "closer",
     fenceLength: 0,
   };
 };
@@ -406,7 +528,9 @@ const escapeNextLine = (
 
 /**
  * Returns a string with MDX special characters converted to HTML unicode using {@link toHTMLUnicode}.
- * List of special characters: `{`, `<`, `>`, `}`, `_`, `*`.
+ * List of special characters: `{`, `<`, `>`, `}`, `_`, `*`, and `:` at the
+ * start of an MDC component name (e.g. `::name` or ` :name`), which would
+ * otherwise inject components on MDC renderers such as Nuxt Content.
  *
  * Characters inside code are not converted, but only where Markdown is
  * certain to parse the same code boundaries; anything ambiguous is escaped.
@@ -415,7 +539,9 @@ const escapeNextLine = (
  * - inline code spans paired within a single line, on lines without `|`
  *   (GFM table cells), `](` or `]:` (link destinations and titles);
  * - fenced code blocks opened by 3+ backticks at column 0 of a line other than
- *   the first, with no backtick in the info string, and a closing fence.
+ *   the first, with an empty info string or one matching `[\w#.+-]*`
+ *   (Python-Markdown's rule), closed by an identical fence at column 0
+ *   followed by spaces only, with no other closing-fence-like line before it.
  *
  * Once a line leaves a backtick run unpaired, holds a link destination, or is
  * a fence-like line not matching the rule above (indented, tilde, or on the

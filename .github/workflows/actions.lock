@@ -12,11 +12,11 @@ workflows:
         - 'actions/setup-node@v7.2.0'
     '.github/workflows/codeql-analysis.yml':
         - 'actions/checkout@v7.0.1'
-        - 'github/codeql-action@v4.39.5'
+        - 'github/codeql-action@v4.39.7'
     '.github/workflows/codspeed.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-node@v7.2.0'
-        - 'codspeedhq/action@v5.8.1'
+        - 'codspeedhq/action@v5.8.2'
         - 'oven-sh/setup-bun@v2.2.0'
     '.github/workflows/danger-js.yml':
         - 'actions/checkout@v7.0.1'
@@ -25,7 +25,7 @@ workflows:
     '.github/workflows/linter.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-node@v7.2.0'
-        - 'fallow-rs/fallow@v3.53.0'
+        - 'fallow-rs/fallow@v3.58.0'
         - 'oven-sh/setup-bun@v2.2.0'
     '.github/workflows/mutation.yml':
         - 'actions/cache@v6.1.0'
@@ -56,7 +56,7 @@ workflows:
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-node@v7.2.0'
         - 'oven-sh/setup-bun@v2.2.0'
-        - 'sonarsource/sonarqube-scan-action@v8.5.1'
+        - 'sonarsource/sonarqube-scan-action@v9.0.0'
 dependencies:
     'actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9':
         ref: 'v6.1.0'
@@ -98,30 +98,30 @@ dependencies:
         commit: 'sha1-cf430e030ddbb5b0abf93d22962f4752f3646cd9'
         owner_id: 44036562
         repo_id: 192625955
-    'codspeedhq/action@v5.8.1':
-        ref: 'v5.8.1'
-        commit: 'sha1-ca909ca8b60401c041f627a1d9117aa90dce9524'
+    'codspeedhq/action@v5.8.2':
+        ref: 'v5.8.2'
+        commit: 'sha1-3035313c2eadbc2a714709ef24bffd2f82b9c469'
         owner_id: 116658140
         repo_id: 561699778
         uses:
             - 'actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7'
             - 'actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd'
-    'fallow-rs/fallow@v3.53.0':
-        ref: 'v3.53.0'
-        commit: 'sha1-b4b9ebb937498e1b0505466fb99ddb388750915b'
+    'fallow-rs/fallow@v3.58.0':
+        ref: 'v3.58.0'
+        commit: 'sha1-78d3fa200bb9c467ab301581a550045875a4a0ce'
         owner_id: 269229952
         repo_id: 1184090452
         uses:
             - 'actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9'
-            - 'github/codeql-action@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea'
-    'github/codeql-action@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea':
-        ref: 'v4.39.4'
-        commit: 'sha1-1bd86f2fdb4b86187fa4059f16f31a3202acc9ea'
-        owner_id: 9919
-        repo_id: 259445878
-    'github/codeql-action@v4.39.5':
+            - 'github/codeql-action@915412ff23e8b7659517e607487dbeae018f2934'
+    'github/codeql-action@915412ff23e8b7659517e607487dbeae018f2934':
         ref: 'v4.39.5'
         commit: 'sha1-915412ff23e8b7659517e607487dbeae018f2934'
+        owner_id: 9919
+        repo_id: 259445878
+    'github/codeql-action@v4.39.7':
+        ref: 'v4.39.7'
+        commit: 'sha1-536ab0cf61cdc964bbc218ac93b5274e7c297b2c'
         owner_id: 9919
         repo_id: 259445878
     'oven-sh/setup-bun@v2.2.0':
@@ -134,8 +134,8 @@ dependencies:
         commit: 'sha1-78b335bb7d059f35ad04c5428d50711726feee50'
         owner_id: 823277
         repo_id: 156955467
-    'sonarsource/sonarqube-scan-action@v8.5.1':
-        ref: 'v8.5.1'
-        commit: 'sha1-70bad232163b09d998ea0707ee80c0ec80798c16'
+    'sonarsource/sonarqube-scan-action@v9.0.0':
+        ref: 'v9.0.0'
+        commit: 'sha1-df8fcbf68e4d0aa897a60b23717c13dec6bfe079'
         owner_id: 545988
         repo_id: 366408409

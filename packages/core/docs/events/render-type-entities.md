@@ -14,12 +14,14 @@ Event emitted before/after rendering type entities.
 
 - `DataEvent`&lt;\{
   `baseURL`: `string`;
-  `filePath`: `string`;
+  `entity?`: `SchemaEntity`;
+  `filePath?`: `string`;
   `knownDocPaths?`: `ReadonlySet`&lt;`string`&gt;;
   `linkRoot?`: `string`;
   `name`: `string`;
   `outputAdapter?`: `OutputAdapter`;
   `outputDir`: `string`;
+  `type?`: `unknown`;
   \}&gt;
 
 #### Constructors
@@ -30,7 +32,7 @@ Event emitted before/after rendering type entities.
 new RenderTypeEntitiesEvent(data, options?): RenderTypeEntitiesEvent;
 ```
 
-Defined in: [packages/core/src/events/render-type-entities.ts:28](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/events/render-type-entities.ts#L28)
+Defined in: [packages/core/src/events/render-type-entities.ts:33](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/events/render-type-entities.ts#L33)
 
 ###### Parameters
 
@@ -40,9 +42,15 @@ Defined in: [packages/core/src/events/render-type-entities.ts:28](https://github
 
 `string`
 
-###### filePath
+###### entity?
+
+`SchemaEntity`
+
+###### filePath?
 
 `string`
+
+Path of the written page; set in the after event only.
 
 ###### knownDocPaths?
 
@@ -64,6 +72,10 @@ Defined in: [packages/core/src/events/render-type-entities.ts:28](https://github
 
 `string`
 
+###### type?
+
+`unknown`
+
 ###### options?
 
 `CancellableEventOptions`
@@ -74,7 +86,7 @@ Defined in: [packages/core/src/events/render-type-entities.ts:28](https://github
 
 ###### Overrides
 
-`DataEvent<{ baseURL: string; /** Root for documentation links, as used when printing them. */ linkRoot?: string; name: string; filePath: string; outputDir: string; /** Destination the page was written to; use it to read the page back. */ outputAdapter?: OutputAdapter; /** Root-level generated doc paths, known before concurrent pages are written. */ knownDocPaths?: ReadonlySet<string>; }>.constructor`
+``DataEvent<{ baseURL: string; /** Root for documentation links, as used when printing them. */ linkRoot?: string; name: string; /** Path of the written page; set in the after event only. */ filePath?: string; outputDir: string; /** Destination the page was written to; use it to read the page back. */ outputAdapter?: OutputAdapter; /** Root-level generated doc paths, known before concurrent pages are written. */ knownDocPaths?: ReadonlySet<string>; /** The GraphQL type or operation rendered on this page. */ type?: unknown; /** The schema entity kind being rendered, e.g. `queries`. */ entity?: SchemaEntity; }>.constructor``
 
 #### Properties
 
@@ -94,11 +106,21 @@ Read-only event data payload.
 baseURL: string;
 ```
 
-###### filePath
+###### entity?
 
 ```ts
-filePath: string;
+entity?: SchemaEntity;
 ```
+
+The schema entity kind being rendered, e.g. `queries`.
+
+###### filePath?
+
+```ts
+filePath?: string;
+```
+
+Path of the written page; set in the after event only.
 
 ###### knownDocPaths?
 
@@ -135,6 +157,14 @@ Destination the page was written to; use it to read the page back.
 ```ts
 outputDir: string;
 ```
+
+###### type?
+
+```ts
+type?: unknown;
+```
+
+The GraphQL type or operation rendered on this page.
 
 ###### Inherited from
 

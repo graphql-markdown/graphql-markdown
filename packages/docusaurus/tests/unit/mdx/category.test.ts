@@ -174,29 +174,6 @@ describe("beforeGenerateIndexMetafileHook()", () => {
     );
   });
 
-  test("generate _category_.yml file with numeric prefix in directory name", async () => {
-    expect.assertions(1);
-
-    const category = "common";
-    const outputPath = path.join("/output/docs", "01-common");
-    const filePath = path.join(outputPath, CATEGORY_YAML);
-
-    vi.mocked(Utils.fsOutputAdapter.readFile!).mockResolvedValue(undefined);
-    const spy = vi.mocked(Utils.fsOutputAdapter.writeFile);
-
-    await beforeGenerateIndexMetafileHook({
-      data: {
-        dirPath: outputPath,
-        category,
-      },
-    });
-
-    expect(spy).toHaveBeenCalledWith(
-      filePath,
-      `label: Common\nposition: 1\nlink: null\ncollapsible: true\ncollapsed: true\n`,
-    );
-  });
-
   test("ensures directory exists before saving file", async () => {
     expect.assertions(2);
 

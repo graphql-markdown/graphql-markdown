@@ -241,6 +241,24 @@ describe("scaffold vs wire mode (end to end)", () => {
     expect(errors()).toContain("cannot be used together");
   });
 
+  it("10b. --install with --no-install exits 1", async () => {
+    const dir = path.join(work, "install-both");
+    expect(
+      await main(["--dir", dir, "--yes", "--install", "--no-install"]),
+    ).toBe(1);
+    expect(errors()).toContain(
+      "--install and --no-install cannot be used together.",
+    );
+    expect(fs.existsSync(dir)).toBe(false);
+  });
+
+  it("10c. unexpected arguments exit 1 before the welcome banner", async () => {
+    const dir = path.join(work, "stray");
+    expect(await main(["--dir", dir, "stray", "--yes"])).toBe(1);
+    expect(errors()).toContain("Unexpected arguments: stray");
+    expect(mocks.prompts.intro).not.toHaveBeenCalled();
+  });
+
   it("11. --title on a non-empty target exits 1", async () => {
     const dir = path.join(work, "title-full");
     seed(dir, { "docs/a.md": "x" });

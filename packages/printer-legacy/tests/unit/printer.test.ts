@@ -660,6 +660,16 @@ describe("Printer", () => {
       const code = await Printer.printTypeMetadata(type, DEFAULT_OPTIONS);
 
       expect(code).toBeUndefined();
+
+      // No metadata printer may have been routed to for an unsupported type.
+      const metadataPrinters = Object.entries(GraphQLPrinter).filter(
+        ([printerName]) => {
+          return printerName.endsWith("Metadata");
+        },
+      );
+      for (const [, printer] of metadataPrinters) {
+        expect(printer).not.toHaveBeenCalled();
+      }
     });
   });
 

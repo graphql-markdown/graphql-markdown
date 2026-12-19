@@ -9,5 +9,5 @@ export const OPTIONAL_DEPENDENCY_RANGES: Readonly<Record<string, string>> = {
    * will be removed in a future version. Use the object form of `diffMethod`
    * instead.
    */
-  "@graphql-markdown/diff": "^1.1.28",
+  "@graphql-markdown/diff": "^1.2.0",
 };

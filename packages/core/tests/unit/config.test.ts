@@ -1759,26 +1759,86 @@ describe("config", () => {
   });
 });
 
-// Additional mutation tests for coverage
-describe("mutation test: additional config edge cases", () => {
-  test("getTypeHierarchyOption with flat hierarchy string", () => {
-    expect.assertions(2);
+describe("invalid hierarchy and deprecated values", () => {
+  test.each([
+    { cli: "foo", config: undefined, source: "CLI" },
+    { cli: undefined, config: "foo", source: "config" },
+  ])(
+    "getTypeHierarchyOption throws for an unknown $source value",
+    ({ cli, config }) => {
+      expect.assertions(1);
 
-    const flat = getTypeHierarchyOption("flat" as TypeHierarchyValueType);
-    const flatUpper = getTypeHierarchyOption("FLAT" as TypeHierarchyValueType);
+      expect(() => {
+        return getTypeHierarchyOption(
+          cli as TypeHierarchyValueType,
+          config as TypeHierarchyType,
+        );
+      }).toThrow(
+        'Invalid "hierarchy" value "foo": expected api, entity or flat.',
+      );
+    },
+  );
 
-    expect(flat).toStrictEqual({ [TypeHierarchy.FLAT]: {} });
-    expect(flatUpper).toStrictEqual({ [TypeHierarchy.FLAT]: {} });
+  test.each([
+    { cli: "API", config: undefined, expected: TypeHierarchy.API },
+    { cli: undefined, config: "Entity", expected: TypeHierarchy.ENTITY },
+  ])(
+    "getTypeHierarchyOption accepts mixed case values",
+    ({ cli, config, expected }) => {
+      expect.assertions(1);
+
+      expect(
+        getTypeHierarchyOption(
+          cli as TypeHierarchyValueType,
+          config as TypeHierarchyType,
+        ),
+      ).toStrictEqual({ [expected]: {} });
+    },
+  );
+
+  test.each([
+    { cli: { deprecated: "foo" }, config: undefined, source: "CLI" },
+    {
+      cli: undefined,
+      config: { printTypeOptions: { deprecated: "foo" } },
+      source: "config",
+    },
+  ])(
+    "buildConfig throws for an unknown deprecated $source value",
+    async ({ cli, config }) => {
+      expect.assertions(1);
+
+      await expect(
+        buildConfig(
+          config as unknown as ConfigOptions,
+          cli as unknown as CliOptions,
+        ),
+      ).rejects.toThrow(
+        'Invalid "deprecated" value "foo": expected default, group or skip.',
+      );
+    },
+  );
+
+  test("buildConfig accepts a mixed case deprecated value", async () => {
+    expect.assertions(1);
+
+    const config = await buildConfig(undefined, {
+      deprecated: "Group",
+    } as unknown as CliOptions);
+
+    expect(config.printTypeOptions.deprecated).toBe("group");
   });
 
-  test("getTypeHierarchyOption with api hierarchy string", () => {
-    expect.assertions(2);
+  test("buildConfig uses the default for an empty deprecated value", async () => {
+    expect.assertions(1);
 
-    const api = getTypeHierarchyOption("api" as TypeHierarchyValueType);
-    const apiUpper = getTypeHierarchyOption("API" as TypeHierarchyValueType);
+    const config = await buildConfig(undefined, {
+      deprecated: "",
+    } as unknown as CliOptions);
 
-    expect(api).toStrictEqual({ [TypeHierarchy.API]: {} });
-    expect(apiUpper).toStrictEqual({ [TypeHierarchy.API]: {} });
+    expect(config.printTypeOptions.deprecated).toBe(
+      DEFAULT_OPTIONS.printTypeOptions.deprecated,
+    );
   });
 });
 
@@ -1795,24 +1855,6 @@ describe("mutation test: ensure all hierarchy types are tested", () => {
       expect(result).toStrictEqual({ [hierarchyType]: {} });
     },
   );
-
-  test("getTypeHierarchyOption with case-insensitive entity hierarchy", () => {
-    expect.assertions(3);
-
-    const lowerEntity = getTypeHierarchyOption(
-      "entity" as TypeHierarchyValueType,
-    );
-    const upperEntity = getTypeHierarchyOption(
-      "ENTITY" as TypeHierarchyValueType,
-    );
-    const mixedEntity = getTypeHierarchyOption(
-      "EnTiTy" as TypeHierarchyValueType,
-    );
-
-    expect(lowerEntity).toStrictEqual({ [TypeHierarchy.ENTITY]: {} });
-    expect(upperEntity).toStrictEqual({ [TypeHierarchy.ENTITY]: {} });
-    expect(mixedEntity).toStrictEqual({ [TypeHierarchy.ENTITY]: {} });
-  });
 
   test("getTypeHierarchyOption with case-insensitive flat hierarchy", () => {
     expect.assertions(3);
@@ -2039,17 +2081,6 @@ describe("getVisibilityDirectives additional validation", () => {
       getVisibilityDirectives(
         { only: ["@admin" as DirectiveName, "@public" as DirectiveName] },
         { skipDocDirective: ["@admin" as DirectiveName] },
-      );
-    }).toThrow(
-      "The same directive cannot be declared in 'onlyDocDirective' and 'skipDocDirective'.",
-    );
-  });
-
-  test("error message exact format must be validated", () => {
-    expect(() => {
-      getVisibilityDirectives(
-        { only: ["@deprecated" as DirectiveName] },
-        { skipDocDirective: ["@deprecated" as DirectiveName] },
       );
     }).toThrow(
       "The same directive cannot be declared in 'onlyDocDirective' and 'skipDocDirective'.",

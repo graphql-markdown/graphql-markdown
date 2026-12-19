@@ -826,6 +826,36 @@ info:
     );
   });
 
+  it("wire mode --dry-run prints no URL secret", async () => {
+    seed({
+      "spectaql.yml":
+        "introspection:\n  url: https://user:PASSWORD@api.example.com/graphql?access_token=URLSECRET\n",
+      "README.md": "# Hi\n",
+    });
+    expect(
+      await main([
+        "--dir",
+        dir,
+        "--from",
+        "spectaql",
+        "--yes",
+        "--output",
+        "docs/api",
+        "--framework",
+        "generic",
+        "--dry-run",
+      ]),
+    ).toBe(0);
+    const printed = JSON.stringify([
+      mocks.prompts.note.mock.calls,
+      mocks.prompts.log.warn.mock.calls,
+      mocks.prompts.outro.mock.calls,
+    ]);
+    expect(printed).toContain("GQLMD_URL_ACCESS_TOKEN");
+    expect(printed).not.toContain("PASSWORD@");
+    expect(printed).not.toContain("URLSECRET");
+  });
+
   it("names the config path that was tried when it is missing", async () => {
     await expect(
       readSource("spectaql", dir, "nope/spectaql.yml"),

@@ -4,7 +4,7 @@
 
 ### Renderer
 
-Defined in: [packages/core/src/renderer.ts:239](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L239)
+Defined in: [packages/core/src/renderer.ts:330](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L330)
 
 Core renderer class responsible for generating documentation files from GraphQL schema entities.
 Handles the conversion of schema types to markdown/MDX documentation with proper organization.
@@ -30,7 +30,7 @@ Each level has its own CategoryPositionManager that restarts numbering at 1.
 new Renderer(options): Renderer;
 ```
 
-Defined in: [packages/core/src/renderer.ts:260](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L260)
+Defined in: [packages/core/src/renderer.ts:354](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L354)
 
 Creates a new Renderer instance.
 
@@ -60,7 +60,7 @@ Renderer construction options
 readonly baseURL: string;
 ```
 
-Defined in: [packages/core/src/renderer.ts:242](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L242)
+Defined in: [packages/core/src/renderer.ts:333](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L333)
 
 ##### group
 
@@ -68,7 +68,7 @@ Defined in: [packages/core/src/renderer.ts:242](https://github.com/graphql-markd
 readonly group: Maybe<Partial<Record<SchemaEntity, Record<string, Maybe<string>>>>>;
 ```
 
-Defined in: [packages/core/src/renderer.ts:240](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L240)
+Defined in: [packages/core/src/renderer.ts:331](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L331)
 
 ##### linkRoot?
 
@@ -76,7 +76,7 @@ Defined in: [packages/core/src/renderer.ts:240](https://github.com/graphql-markd
 readonly linkRoot?: string;
 ```
 
-Defined in: [packages/core/src/renderer.ts:243](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L243)
+Defined in: [packages/core/src/renderer.ts:334](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L334)
 
 ##### mdxExtension
 
@@ -84,7 +84,7 @@ Defined in: [packages/core/src/renderer.ts:243](https://github.com/graphql-markd
 readonly mdxExtension: string;
 ```
 
-Defined in: [packages/core/src/renderer.ts:246](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L246)
+Defined in: [packages/core/src/renderer.ts:337](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L337)
 
 ##### options
 
@@ -92,7 +92,7 @@ Defined in: [packages/core/src/renderer.ts:246](https://github.com/graphql-markd
 readonly options: Maybe<RendererDocOptions>;
 ```
 
-Defined in: [packages/core/src/renderer.ts:245](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L245)
+Defined in: [packages/core/src/renderer.ts:336](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L336)
 
 ##### outputAdapter
 
@@ -100,7 +100,7 @@ Defined in: [packages/core/src/renderer.ts:245](https://github.com/graphql-markd
 readonly outputAdapter: OutputAdapter;
 ```
 
-Defined in: [packages/core/src/renderer.ts:247](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L247)
+Defined in: [packages/core/src/renderer.ts:338](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L338)
 
 ##### outputDir
 
@@ -108,7 +108,7 @@ Defined in: [packages/core/src/renderer.ts:247](https://github.com/graphql-markd
 readonly outputDir: string;
 ```
 
-Defined in: [packages/core/src/renderer.ts:241](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L241)
+Defined in: [packages/core/src/renderer.ts:332](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L332)
 
 ##### prettify
 
@@ -116,7 +116,15 @@ Defined in: [packages/core/src/renderer.ts:241](https://github.com/graphql-markd
 readonly prettify: boolean;
 ```
 
-Defined in: [packages/core/src/renderer.ts:244](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L244)
+Defined in: [packages/core/src/renderer.ts:335](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L335)
+
+##### transformRenderedPage?
+
+```ts
+readonly transformRenderedPage?: TransformRenderedPageHook;
+```
+
+Defined in: [packages/core/src/renderer.ts:339](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L339)
 
 #### Methods
 
@@ -130,7 +138,7 @@ generateCategoryMetafileType(
 ): Promise<string>;
 ```
 
-Defined in: [packages/core/src/renderer.ts:369](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L369)
+Defined in: [packages/core/src/renderer.ts:439](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L439)
 
 Generates the directory path and metafiles for a specific schema entity type.
 Creates the appropriate directory structure based on configuration options.
@@ -177,9 +185,11 @@ generateIndexMetafile(
 ): Promise<void>;
 ```
 
-Defined in: [packages/core/src/renderer.ts:314](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L314)
+Defined in: [packages/core/src/renderer.ts:414](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L414)
 
 Generates an index metafile for a category directory if MDX support is available.
+The metafile is generated once per directory per run; later calls for the same directory
+wait for the first generation instead of repeating it.
 
 ###### Parameters
 
@@ -222,7 +232,7 @@ await renderer.generateIndexMetafile("docs/types", "Types", {
 preCollectCategories(rootTypeNames): void;
 ```
 
-Defined in: [packages/core/src/renderer.ts:724](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L724)
+Defined in: [packages/core/src/renderer.ts:632](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L632)
 
 Pre-collects all category names that will be generated during rendering.
 This allows the position manager to assign consistent positions before
@@ -258,7 +268,7 @@ Array of root type names from the schema
 preCollectGeneratedDocPaths(rootTypes): void;
 ```
 
-Defined in: [packages/core/src/renderer.ts:690](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L690)
+Defined in: [packages/core/src/renderer.ts:598](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L598)
 
 Pre-collects root-level generated document paths for flat hierarchy.
 
@@ -280,7 +290,7 @@ Map of schema entity names to their generated types
 renderHomepage(homepageLocation): Promise<void>;
 ```
 
-Defined in: [packages/core/src/renderer.ts:774](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L774)
+Defined in: [packages/core/src/renderer.ts:682](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L682)
 
 Renders the homepage for the documentation from a template file.
 Replaces placeholders in the template with actual values.
@@ -311,7 +321,7 @@ Promise that resolves when the homepage is rendered
 renderRootTypes(rootTypeName, type): Promise<Maybe<Maybe<Category>[]>>;
 ```
 
-Defined in: [packages/core/src/renderer.ts:453](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L453)
+Defined in: [packages/core/src/renderer.ts:495](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L495)
 
 Renders all types within a root type category (e.g., all Query types).
 
@@ -353,7 +363,7 @@ renderTypeEntities(
 ): Promise<Maybe<Category>>;
 ```
 
-Defined in: [packages/core/src/renderer.ts:551](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L551)
+Defined in: [packages/core/src/renderer.ts:533](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L533)
 
 Renders documentation for a specific type entity and saves it to a file.
 
@@ -405,7 +415,7 @@ The category information for the rendered entity or undefined
 
 ### CategoryMetafileOptions
 
-Defined in: [packages/core/src/renderer.ts:82](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L82)
+Defined in: [packages/core/src/renderer.ts:137](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L137)
 
 Configuration options for category metafiles in the documentation.
 These options control the appearance and behavior of category sections in the sidebar.
@@ -431,7 +441,7 @@ const options: CategoryMetafileOptions = {
 collapsed?: boolean;
 ```
 
-Defined in: [packages/core/src/renderer.ts:84](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L84)
+Defined in: [packages/core/src/renderer.ts:139](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L139)
 
 Whether the category should be initially collapsed
 
@@ -441,7 +451,7 @@ Whether the category should be initially collapsed
 collapsible?: boolean;
 ```
 
-Defined in: [packages/core/src/renderer.ts:83](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L83)
+Defined in: [packages/core/src/renderer.ts:138](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L138)
 
 Whether the category should be collapsible in the sidebar
 
@@ -451,7 +461,7 @@ Whether the category should be collapsible in the sidebar
 sidebarPosition?: number;
 ```
 
-Defined in: [packages/core/src/renderer.ts:85](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L85)
+Defined in: [packages/core/src/renderer.ts:140](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L140)
 
 Custom position in the sidebar (lower numbers appear first)
 
@@ -461,7 +471,7 @@ Custom position in the sidebar (lower numbers appear first)
 styleClass?: string;
 ```
 
-Defined in: [packages/core/src/renderer.ts:86](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L86)
+Defined in: [packages/core/src/renderer.ts:141](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L141)
 
 CSS class to apply to the category for styling
 
@@ -469,7 +479,7 @@ CSS class to apply to the category for styling
 
 ### RendererOptions
 
-Defined in: [packages/core/src/renderer.ts:205](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L205)
+Defined in: [packages/core/src/renderer.ts:294](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L294)
 
 Constructor options for [Renderer](#renderer), and input to [getRenderer](#getrenderer).
 
@@ -481,7 +491,7 @@ Constructor options for [Renderer](#renderer), and input to [getRenderer](#getre
 baseURL: string;
 ```
 
-Defined in: [packages/core/src/renderer.ts:211](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L211)
+Defined in: [packages/core/src/renderer.ts:300](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L300)
 
 Base URL for the documentation
 
@@ -491,7 +501,7 @@ Base URL for the documentation
 docOptions: Maybe<RendererDocOptions>;
 ```
 
-Defined in: [packages/core/src/renderer.ts:219](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L219)
+Defined in: [packages/core/src/renderer.ts:308](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L308)
 
 Additional documentation options
 
@@ -501,7 +511,7 @@ Additional documentation options
 group: Maybe<Partial<Record<SchemaEntity, Record<string, Maybe<string>>>>>;
 ```
 
-Defined in: [packages/core/src/renderer.ts:215](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L215)
+Defined in: [packages/core/src/renderer.ts:304](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L304)
 
 Optional grouping configuration for schema entities
 
@@ -511,7 +521,7 @@ Optional grouping configuration for schema entities
 linkRoot?: string;
 ```
 
-Defined in: [packages/core/src/renderer.ts:213](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L213)
+Defined in: [packages/core/src/renderer.ts:302](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L302)
 
 Root for documentation links, forwarded to render hooks
 
@@ -521,7 +531,7 @@ Root for documentation links, forwarded to render hooks
 mdxExtension: string;
 ```
 
-Defined in: [packages/core/src/renderer.ts:221](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L221)
+Defined in: [packages/core/src/renderer.ts:310](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L310)
 
 Optional MDX file extension to use
 
@@ -531,7 +541,7 @@ Optional MDX file extension to use
 outputAdapter?: OutputAdapter | null;
 ```
 
-Defined in: [packages/core/src/renderer.ts:223](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L223)
+Defined in: [packages/core/src/renderer.ts:312](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L312)
 
 Destination for generated pages; defaults to the local filesystem
 
@@ -541,7 +551,7 @@ Destination for generated pages; defaults to the local filesystem
 outputDir: string;
 ```
 
-Defined in: [packages/core/src/renderer.ts:209](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L209)
+Defined in: [packages/core/src/renderer.ts:298](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L298)
 
 Directory where documentation will be generated
 
@@ -551,7 +561,7 @@ Directory where documentation will be generated
 prettify: boolean;
 ```
 
-Defined in: [packages/core/src/renderer.ts:217](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L217)
+Defined in: [packages/core/src/renderer.ts:306](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L306)
 
 Whether to format the generated markdown
 
@@ -561,11 +571,52 @@ Whether to format the generated markdown
 printer: typeof IPrinter;
 ```
 
-Defined in: [packages/core/src/renderer.ts:207](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L207)
+Defined in: [packages/core/src/renderer.ts:296](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L296)
 
 The printer instance used to convert GraphQL types to markdown
 
+##### transformRenderedPage?
+
+```ts
+transformRenderedPage?: TransformRenderedPageHook;
+```
+
+Defined in: [packages/core/src/renderer.ts:314](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L314)
+
+Rewrites each type page after prettifying and before it is written
+
 ## Functions
+
+### getMaxConcurrentWrites()
+
+```ts
+function getMaxConcurrentWrites(env?): number;
+```
+
+Defined in: [packages/core/src/renderer.ts:160](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L160)
+
+Resolves the maximum number of pages written to the output destination at the same time.
+
+Reads the `GRAPHQL_MARKDOWN_MAX_CONCURRENT_WRITES` environment variable, trimming surrounding
+whitespace. A positive integer is used as the limit. When the variable is unset, the default
+of DEFAULT\_MAX\_CONCURRENT\_WRITES applies. When it is set to any other value, a warning
+is logged and the default is used instead.
+
+#### Parameters
+
+##### env?
+
+`ProcessEnv` = `process.env`
+
+Environment variables to read from. Defaults to `process.env`.
+
+#### Returns
+
+`number`
+
+The maximum number of concurrent page writes.
+
+---
 
 ### getRenderer()
 
@@ -573,7 +624,7 @@ The printer instance used to convert GraphQL types to markdown
 function getRenderer(options): Promise<Renderer>;
 ```
 
-Defined in: [packages/core/src/renderer.ts:1030](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L1030)
+Defined in: [packages/core/src/renderer.ts:1320](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L1320)
 
 Factory function to create and initialize a Renderer instance.
 Creates the output directory and returns a configured renderer.
@@ -614,7 +665,7 @@ const renderer = await getRenderer({
 function logHandlerErrors(eventName, errors): void;
 ```
 
-Defined in: [packages/core/src/renderer.ts:196](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L196)
+Defined in: [packages/core/src/renderer.ts:285](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/renderer.ts#L285)
 
 Reports errors thrown by event handlers.
 

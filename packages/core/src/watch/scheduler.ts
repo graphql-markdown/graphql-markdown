@@ -6,6 +6,7 @@
  *
  * @module watch/scheduler
  */
+import { maskUrlsInText } from "./mask.ts";
 import { log } from "@graphql-markdown/logger";
 
 /** Quiet time after the last change before a run starts, so one save triggers one run. */
@@ -26,7 +27,7 @@ let processLock: Promise<void> = Promise.resolve();
 
 const defaultOnError = (error: unknown): void => {
   const message = error instanceof Error ? error.message : String(error);
-  log(`Watch run failed: ${message}`, "error");
+  log(`Watch run failed: ${maskUrlsInText(message)}`, "error");
 };
 
 /**

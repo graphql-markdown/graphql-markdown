@@ -5,7 +5,7 @@
   "bugs": {
     "url": "https://github.com/graphql-markdown/graphql-markdown/issues"
   },
-  "version": "1.4.1",
+  "version": "1.5.0",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -269,6 +269,14 @@
     "@graphql-markdown/logger": "workspace:^",
     "@graphql-markdown/types": "workspace:^",
     "@graphql-markdown/utils": "workspace:^"
+  },
+  "peerDependencies": {
+    "@graphql-markdown/core": "workspace:^"
+  },
+  "peerDependenciesMeta": {
+    "@graphql-markdown/core": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@graphql-markdown/tooling-config": "workspace:^"

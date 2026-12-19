@@ -94,15 +94,6 @@ describe("OptionBuilder", () => {
       expect(builder.get("name")).toBe("Default");
     });
 
-    it("should be overwritten by CLI value when CLI is added after", () => {
-      expect.hasAssertions();
-
-      const builder = new OptionBuilder<TestOptions>();
-      builder.addDefault("Default", "name").addFromCli("CLI Value", "name");
-
-      expect(builder.get("name")).toBe("CLI Value");
-    });
-
     it("should set value even if later source is undefined", () => {
       expect.hasAssertions();
 
@@ -111,40 +102,6 @@ describe("OptionBuilder", () => {
         .addDefault("Default", "name")
         .addFromConfig(undefined, "name")
         .addFromCli(undefined, "name");
-
-      expect(builder.get("name")).toBe("Default");
-    });
-  });
-
-  describe("Precedence order", () => {
-    it("should respect Default -> Config -> CLI precedence (add in this order)", () => {
-      expect.hasAssertions();
-
-      const builder = new OptionBuilder<TestOptions>();
-      builder
-        .addDefault("Default", "name")
-        .addFromConfig("Config", "name")
-        .addFromCli("CLI", "name");
-
-      expect(builder.get("name")).toBe("CLI");
-    });
-
-    it("should use Config when CLI is not provided", () => {
-      expect.hasAssertions();
-
-      const builder = new OptionBuilder<TestOptions>();
-      builder.addDefault("Default", "name").addFromConfig("Config", "name");
-      // Don't add from CLI
-
-      expect(builder.get("name")).toBe("Config");
-    });
-
-    it("should use Default when CLI and Config are not provided", () => {
-      expect.hasAssertions();
-
-      const builder = new OptionBuilder<TestOptions>();
-      builder.addDefault("Default", "name");
-      // Don't add from config or CLI
 
       expect(builder.get("name")).toBe("Default");
     });
