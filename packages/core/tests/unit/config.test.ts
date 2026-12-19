@@ -1228,6 +1228,66 @@ describe("config", () => {
     });
   });
 
+  describe("diffMethod module trust per source", () => {
+    const abs = "/abs/path/to/diff.mjs";
+    const mockData = (diffMethod: unknown): void => {
+      vi.mocked(graphqlConfigModule.loadConfiguration).mockResolvedValueOnce({
+        diffMethod,
+      } as never);
+    };
+
+    test("allows an absolute module from a trusted object with module", async () => {
+      expect.assertions(1);
+      mockData({ options: { a: 1 } });
+      const config = await buildConfig(
+        { diffMethod: { module: abs, method: "CLI" } } as ConfigOptions,
+        undefined,
+      );
+      expect((config.diffMethod as { module: string }).module).toBe(abs);
+    });
+
+    test("rejects an untrusted absolute module under a trusted object without module", async () => {
+      expect.assertions(1);
+      mockData({ module: abs, method: "CLI" });
+      await expect(
+        buildConfig(
+          { diffMethod: { options: { a: 1 } } } as unknown as ConfigOptions,
+          undefined,
+        ),
+      ).rejects.toThrow("absolute paths are not allowed");
+    });
+
+    test("rejects an untrusted-only absolute module", async () => {
+      expect.assertions(1);
+      mockData({ module: abs, method: "CLI" });
+      await expect(buildConfig(undefined, undefined)).rejects.toThrow(
+        "absolute paths are not allowed",
+      );
+    });
+
+    test("allows a trusted absolute module overriding an untrusted one", async () => {
+      expect.assertions(1);
+      mockData({ module: "some-pkg", method: "CLI" });
+      const config = await buildConfig(
+        { diffMethod: { module: abs, method: "CLI" } } as ConfigOptions,
+        undefined,
+      );
+      expect((config.diffMethod as { module: string }).module).toBe(abs);
+    });
+
+    test("leaves the string form unaffected", async () => {
+      expect.assertions(1);
+      const config = await buildConfig(
+        { diffMethod: "NO-DIFF" as TypeDiffMethod },
+        undefined,
+      );
+      expect(config.diffMethod).toStrictEqual({
+        module: "@graphql-markdown/diff",
+        method: "NO-DIFF",
+      });
+    });
+  });
+
   describe("groupByDirective in configuration", () => {
     const parsed = { directive: "doc", field: "category", fallback: "Common" };
 

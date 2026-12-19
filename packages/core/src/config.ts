@@ -1650,6 +1650,44 @@ const resolveOutputAdapter = (
 };
 
 /**
+ * Reads the `module` specifier of a `diffMethod` option, if it is an object.
+ *
+ * @internal
+ */
+const getDiffModuleSpecifier = (diffMethod: unknown): unknown => {
+  return typeof diffMethod === "object" && diffMethod !== null
+    ? (diffMethod as { module?: unknown }).module
+    : undefined;
+};
+
+/**
+ * Tells whether the effective `diffMethod` comes from untrusted data. Trust is
+ * decided from the source of the effective `module`: it is trusted only when
+ * the CLI or the trusted config file itself provides that exact specifier. A
+ * `module` supplied by the GraphQL Config data file, even merged under a
+ * trusted object that has no `module` (e.g. only `options`), is untrusted.
+ *
+ * @internal
+ */
+const isUntrustedDiffMethod = (
+  cliOpts: CliOptions,
+  config: ConfigOptions,
+  configFileOpts: Maybe<ConfigOptions>,
+  graphqlConfigOpts: Maybe<ConfigOptions>,
+): boolean => {
+  if (
+    cliOpts.diff !== undefined ||
+    graphqlConfigOpts?.diffMethod === undefined
+  ) {
+    return false;
+  }
+  return (
+    getDiffModuleSpecifier(config.diffMethod) !==
+    getDiffModuleSpecifier(configFileOpts?.diffMethod)
+  );
+};
+
+/**
  * Resolves the diff method option: forced, or CLI over config.
  *
  * @internal
@@ -1666,13 +1704,9 @@ const resolveDiffMethodOption = (
   }
   return getDiffMethodWithDedupedWarning(
     cliOpts.diff ?? config.diffMethod!,
-    // M5: trusted unless the value comes from the GraphQL Config
+    // M5: trusted unless the effective module comes from the GraphQL Config
     // data file (.graphqlrc.yml).
-    !isUntrustedSource(
-      cliOpts.diff,
-      configFileOpts?.diffMethod,
-      graphqlConfigOpts?.diffMethod,
-    ),
+    !isUntrustedDiffMethod(cliOpts, config, configFileOpts, graphqlConfigOpts),
   );
 };
 
