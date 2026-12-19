@@ -40,7 +40,7 @@ const SPACE_CHAR_CODE = 0x20;
  */
 export const hasStrippableChars = (specifier: string): boolean => {
   for (let index = 0; index < specifier.length; index++) {
-    const code = specifier.charCodeAt(index);
+    const code = specifier.codePointAt(index)!;
     // C0 control: stripped at the edges; tab, LF and CR are removed anywhere.
     if (code < C0_CONTROL_CHAR_CODE_BOUND) {
       return true;
