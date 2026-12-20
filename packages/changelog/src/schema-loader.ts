@@ -18,7 +18,7 @@ import { GraphQLSchema } from "graphql";
 
 import { SCHEMA_REF } from "@graphql-markdown/diff";
 
-import { compareCodeUnits } from "./types.ts";
+import { compareCodeUnits } from "./compare.ts";
 
 /**
  * File extensions `GraphQLFileLoader` handles, matched case-insensitively
@@ -46,7 +46,7 @@ const collectGraphQLFiles = async (dir: string): Promise<string[]> => {
       .map((entry) => {
         return join(entry.parentPath, entry.name);
       })
-      // NOSONAR: S2871 — code-unit order is deterministic for file paths.
+      // code-unit order is deterministic for file paths.
       .sort(compareCodeUnits)
   );
 };

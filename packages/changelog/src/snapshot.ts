@@ -26,9 +26,9 @@ import {
 import { log, LogLevel } from "@graphql-markdown/logger";
 import type { DiffModule, GraphQLSchema } from "@graphql-markdown/types";
 
+import { compareCodeUnits } from "./compare.ts";
 import { emptySchema, loadSchemaFromSdl } from "./schema-loader.ts";
 import {
-  compareCodeUnits,
   compareEntryDates,
   dateOnly,
   isSchemaChange,
@@ -194,7 +194,7 @@ const readSnapshotFiles = async (
     .filter((fileName) => {
       return fileName.endsWith(".json");
     })
-    // NOSONAR: S2871 — code-unit order is the chronological contract for
+    // code-unit order is the chronological contract for
     // fixed-width ISO-date file names; localeCompare would reorder them.
     .sort(compareCodeUnits);
   const files: SnapshotFile[] = [];
