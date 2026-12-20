@@ -48,6 +48,7 @@ import {
 } from "./git-adapter.ts";
 import { emptySchema, loadSchemaFromDir } from "./schema-loader.ts";
 import {
+  compareCodeUnits,
   dateOnly,
   isChangelogEntry,
   isUpwardRelative,
@@ -222,9 +223,8 @@ const listTagsByCommit = async (
     tagsByCommit.set(tag.target, names);
   }
   for (const names of tagsByCommit.values()) {
-    names.sort((a, b) => {
-      return a.localeCompare(b);
-    });
+    // NOSONAR: S2871 — code-unit order keeps the "first tag" deterministic.
+    names.sort(compareCodeUnits);
   }
   return tagsByCommit;
 };
@@ -245,9 +245,8 @@ const hashTagRefs = async (repoRoot: string): Promise<string> => {
     .map((tag) => {
       return `refs/tags/${tag.name} ${tag.objectName}`;
     })
-    .sort((a, b) => {
-      return a.localeCompare(b);
-    })
+    // NOSONAR: S2871 — code-unit order keeps the hash deterministic across machines.
+    .sort(compareCodeUnits)
     .join("\n");
   return createHash("sha256").update(serialized).digest("hex");
 };

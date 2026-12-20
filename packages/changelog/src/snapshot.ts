@@ -28,6 +28,7 @@ import type { DiffModule, GraphQLSchema } from "@graphql-markdown/types";
 
 import { emptySchema, loadSchemaFromSdl } from "./schema-loader.ts";
 import {
+  compareCodeUnits,
   compareEntryDates,
   dateOnly,
   isSchemaChange,
@@ -155,7 +156,7 @@ const readSnapshotFile = async (
  */
 const compareSnapshotFiles = (a: SnapshotFile, b: SnapshotFile): number => {
   const byDate = compareEntryDates(a.date, b.date);
-  return byDate !== 0 ? byDate : a.fileName.localeCompare(b.fileName);
+  return byDate !== 0 ? byDate : compareCodeUnits(a.fileName, b.fileName);
 };
 
 /**
@@ -193,9 +194,9 @@ const readSnapshotFiles = async (
     .filter((fileName) => {
       return fileName.endsWith(".json");
     })
-    .sort((a, b) => {
-      return a.localeCompare(b);
-    });
+    // NOSONAR: S2871 — code-unit order is the chronological contract for
+    // fixed-width ISO-date file names; localeCompare would reorder them.
+    .sort(compareCodeUnits);
   const files: SnapshotFile[] = [];
   let truncated = false;
   // Newest names first; the cap is applied after validation so skipped

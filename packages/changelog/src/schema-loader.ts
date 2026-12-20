@@ -18,6 +18,8 @@ import { GraphQLSchema } from "graphql";
 
 import { SCHEMA_REF } from "@graphql-markdown/diff";
 
+import { compareCodeUnits } from "./types.ts";
+
 /**
  * File extensions `GraphQLFileLoader` handles, matched case-insensitively
  * when collecting extracted schema files.
@@ -36,16 +38,17 @@ const collectGraphQLFiles = async (dir: string): Promise<string[]> => {
     recursive: true,
     withFileTypes: true,
   });
-  return entries
-    .filter((entry) => {
-      return entry.isFile() && GRAPHQL_FILE_PATTERN.test(entry.name);
-    })
-    .map((entry) => {
-      return join(entry.parentPath, entry.name);
-    })
-    .sort((a, b) => {
-      return a.localeCompare(b);
-    });
+  return (
+    entries
+      .filter((entry) => {
+        return entry.isFile() && GRAPHQL_FILE_PATTERN.test(entry.name);
+      })
+      .map((entry) => {
+        return join(entry.parentPath, entry.name);
+      })
+      // NOSONAR: S2871 — code-unit order is deterministic for file paths.
+      .sort(compareCodeUnits)
+  );
 };
 
 /**

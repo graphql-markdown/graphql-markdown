@@ -14,6 +14,7 @@ import { join } from "node:path";
 import git from "isomorphic-git";
 
 import type { GitCommit } from "./types.ts";
+import { compareCodeUnits } from "./types.ts";
 
 /** A tagged ref: the tag name and the commit it points at (peeled). */
 export interface TagRef {
@@ -206,7 +207,8 @@ export const listSchemaCommits = async (
       }
     }
     const all = [...byOid.values()].sort((a, b) => {
-      return b.date.localeCompare(a.date);
+      // NOSONAR: S2871 — code-unit order is correct for ISO date strings.
+      return compareCodeUnits(b.date, a.date);
     });
     return {
       commits: all.slice(0, depth),
