@@ -8,12 +8,10 @@
 import type {
   ChangelogConfig,
   DiffMethodConfig,
-  DiffModule,
   Formatter,
   FrontMatterOptions,
   GraphQLSchema,
   Maybe,
-  SchemaChange,
 } from "@graphql-markdown/types";
 
 import { log, LogLevel } from "@graphql-markdown/logger";
@@ -26,55 +24,13 @@ import {
 
 import { validateModuleSpecifierScheme } from "./config.ts";
 import { DiffModuleLoadError } from "./diff.ts";
+import {
+  loadChangelogModule,
+  type ChangelogDiffModule,
+} from "./changelog-module.ts";
 
 /** Schema location once the configuration is loaded: one source or a list. */
 type SchemaLocation = string[] | string;
-
-/**
- * The diff module contract as consumed by the changelog package: only
- * `compareSchemas`, which the changelog reads to compare schema revisions
- * (falling back to the plain `@graphql-markdown/diff` comparison when the
- * module is absent or has none). Unlike the generation skip decision, the
- * changelog never calls `checkSchemaChanges`, so a module exporting only
- * `compareSchemas` is valid for the changelog.
- */
-type ChangelogDiffModule = Pick<DiffModule, "compareSchemas">;
-
-/**
- * The optional `@graphql-markdown/changelog` package, loaded dynamically.
- * Only the exports core consumes are typed here; the package is an optional
- * peer dependency, so it is imported at runtime only when `changelog` is set.
- */
-interface ChangelogModule {
-  generateChangelog: (
-    config: ChangelogConfig,
-    schema: GraphQLSchema,
-    schemaPaths: string[],
-    tmpDir: string,
-    diffModule?: ChangelogDiffModule | null,
-    runtime?: {
-      cwd?: string;
-      maxEntries?: number;
-      isDefaultTmpDir?: boolean;
-      trusted?: boolean;
-    },
-  ) => Promise<ChangelogEntryLike[]>;
-  renderChangelog: (
-    entries: ChangelogEntryLike[],
-    formatter?: Formatter,
-  ) => string;
-}
-
-/** Structural view of a changelog entry, as returned by `generateChangelog`. */
-interface ChangelogEntryLike {
-  ref: string;
-  date: string;
-  label?: string;
-  changes: SchemaChange[];
-}
-
-/** Package name of the optional changelog package. */
-const CHANGELOG_MODULE = "@graphql-markdown/changelog";
 
 /** Output file name of the generated changelog page (without extension). */
 export const CHANGELOG_PAGE_NAME = "changelog";
@@ -87,29 +43,6 @@ const TITLE_HEADING = /^# /m;
 
 /** The first heading of the rendered changelog page, and the blank lines after it. */
 const LEADING_HEADING = /^# [^\n]*\n+/;
-
-/**
- * Asynchronously loads the optional `@graphql-markdown/changelog` module.
- *
- * @returns A promise that resolves to the imported module, or undefined when
- *   the package is not installed (logs a warning and returns undefined).
- *
- * @internal
- */
-const loadChangelogModule = async (): Promise<ChangelogModule | undefined> => {
-  // Specifier is a constant, but resolved into a variable first: tsgo's CJS
-  // emit of `import(fn(x))` with rewriteRelativeImportExtensions leaves `fn`
-  // unqualified (ReferenceError).
-  const specifier = runtimeModuleSpecifier(CHANGELOG_MODULE);
-  return import(specifier).catch((error: unknown) => {
-    const errorMessage = error instanceof Error ? error.message : String(error);
-    log(
-      `An error occurred while loading the changelog package "${CHANGELOG_MODULE}": ${errorMessage}. Install it to enable the changelog feature.`,
-      LogLevel.warn,
-    );
-    return undefined;
-  }) as Promise<ChangelogModule | undefined>;
-};
 
 /**
  * Loads the diff module configured for the changelog (`changelog.diff`).

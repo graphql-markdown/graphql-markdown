@@ -1597,7 +1597,10 @@ export const buildConfig = async (
     configFileOpts,
     graphqlConfigOpts,
   );
-  const changelog = getChangelogOption(config.changelog, changelogTrusted);
+  const changelog = await getChangelogOption(
+    config.changelog,
+    changelogTrusted,
+  );
 
   const telemetryReport = {
     configFileOpts,
