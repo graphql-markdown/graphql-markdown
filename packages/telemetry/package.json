@@ -69,7 +69,7 @@
   },
   "devDependencies": {
     "@graphql-markdown/tooling-config": "workspace:^",
-    "@stryker-mutator/api": "10.1.1"
+    "@stryker-mutator/api": "10.2.0"
   },
   "directories": {
     "test": "tests"
