@@ -56,6 +56,24 @@
         "vitest": "5.1.2",
       },
     },
+    "packages/changelog": {
+      "name": "@graphql-markdown/changelog",
+      "version": "1.0.0",
+      "dependencies": {
+        "@graphql-markdown/diff": "workspace:^",
+        "@graphql-markdown/logger": "workspace:^",
+        "@graphql-markdown/types": "workspace:^",
+        "@graphql-markdown/utils": "workspace:^",
+        "@graphql-tools/graphql-file-loader": "catalog:graphql-tools",
+        "@graphql-tools/load": "catalog:graphql-tools",
+      },
+      "devDependencies": {
+        "@graphql-markdown/tooling-config": "workspace:^",
+      },
+      "peerDependencies": {
+        "graphql": "catalog:",
+      },
+    },
     "packages/cli": {
       "name": "@graphql-markdown/cli",
       "version": "1.4.0",
@@ -67,6 +85,7 @@
         "@graphql-markdown/logger": "workspace:^",
         "@graphql-markdown/telemetry": "workspace:^",
         "@graphql-markdown/types": "workspace:^",
+        "@graphql-markdown/utils": "workspace:^",
         "commander": "^15.0.0",
         "graphql-config": "catalog:",
         "yaml": "^2.9.1",
@@ -75,6 +94,14 @@
         "@graphql-markdown/tooling-config": "workspace:^",
         "commander5": "npm:commander@5.1.0",
       },
+      "peerDependencies": {
+        "@graphql-markdown/changelog": "workspace:^",
+        "@graphql-markdown/graphql": "workspace:^",
+      },
+      "optionalPeers": [
+        "@graphql-markdown/changelog",
+        "@graphql-markdown/graphql",
+      ],
     },
     "packages/core": {
       "name": "@graphql-markdown/core",
@@ -92,12 +119,14 @@
         "@graphql-markdown/tooling-config": "workspace:^",
       },
       "peerDependencies": {
+        "@graphql-markdown/changelog": "workspace:^",
         "@graphql-markdown/diff": "workspace:^",
         "@graphql-markdown/helpers": "workspace:^",
         "graphql": "catalog:",
         "graphql-config": "catalog:",
       },
       "optionalPeers": [
+        "@graphql-markdown/changelog",
         "@graphql-markdown/diff",
         "@graphql-markdown/helpers",
         "graphql-config",
@@ -691,6 +720,8 @@
     "@graphql-hive/signal": ["@graphql-hive/signal@2.1.0", "", {}, "sha512-Ypn7B005C1gGxTn8b0cgM7YkEHkH2gmqy78O6Xd/Dx81lGqLk/TXh3IxgiBRlYOoaqgfjqsS12a/vNrVRxAoJQ=="],
 
     "@graphql-inspector/core": ["@graphql-inspector/core@9.0.0", "", { "dependencies": { "dependency-graph": "^1.0.0", "object-inspect": "^1.13.2", "tslib": "~2.6.2" }, "peerDependencies": { "graphql": "^16.0.0 || ^17.0.0" } }, "sha512-zwWsCYYdZjsLgepqmD7RloBYcBwDN8rT+LpgI5URksU3riI9Ej3mSjtcOGVNlEmqB2hRLB1Gz3lYBdMeVGuUNw=="],
+
+    "@graphql-markdown/changelog": ["@graphql-markdown/changelog@workspace:packages/changelog"],
 
     "@graphql-markdown/cli": ["@graphql-markdown/cli@workspace:packages/cli"],
 

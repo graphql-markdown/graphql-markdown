@@ -1,0 +1,592 @@
+import { execFileSync } from "node:child_process";
+import type * as ChildProcess from "node:child_process";
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  realpath,
+  rm,
+  utimes,
+  writeFile,
+} from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { GraphQLFileLoader } from "@graphql-tools/graphql-file-loader";
+import { loadSchema } from "@graphql-tools/load";
+
+vi.mock("node:child_process", async (importOriginal) => {
+  const actual = await importOriginal<typeof ChildProcess>();
+  return { ...actual, execFile: vi.fn(actual.execFile) };
+});
+
+vi.mock("@graphql-markdown/logger", () => {
+  return {
+    log: vi.fn(),
+    LogLevel: {
+      debug: "debug",
+      error: "error",
+      info: "info",
+      log: "log",
+      success: "success",
+      warn: "warn",
+    },
+  };
+});
+
+import { execFile } from "node:child_process";
+
+import { log } from "@graphql-markdown/logger";
+
+import { generateChangelog } from "../../src/index";
+import type { ChangelogEntry } from "../../src/index";
+
+const execFileMock = vi.mocked(execFile);
+const logMock = vi.mocked(log);
+
+/** Seconds in one hour, for back-dating scratch files. */
+const HOUR_SECONDS = 3600;
+
+const git = (cwd: string, ...args: string[]): string => {
+  return execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
+};
+
+const commitAll = (dir: string, message: string): string => {
+  git(dir, "add", ".");
+  git(dir, "commit", "-qm", message);
+  return git(dir, "rev-parse", "HEAD");
+};
+
+/** Creates an empty repository (no commit). */
+const initRepo = async (): Promise<string> => {
+  const dir = await realpath(await mkdtemp(join(tmpdir(), "gqlmd-gitsrc-")));
+  git(dir, "init", "-q", "-b", "main");
+  git(dir, "config", "user.email", "test@example.com");
+  git(dir, "config", "user.name", "Test");
+  return dir;
+};
+
+/** Writes a schema file (creating its directory) and commits it. */
+const commitSchema = async (
+  dir: string,
+  file: string,
+  sdl: string,
+): Promise<string> => {
+  await mkdir(join(dir, file, ".."), { recursive: true });
+  await writeFile(join(dir, file), sdl);
+  return commitAll(dir, `update ${file}`);
+};
+
+const loadCurrent = async (dir: string, file = "schema.graphql") => {
+  return loadSchema(join(dir, file), { loaders: [new GraphQLFileLoader()] });
+};
+
+const countGitLogCalls = (): number => {
+  const calls = execFileMock.mock.calls as unknown as [string, string[]][];
+  return calls.filter((call) => {
+    return call[0] === "git" && call[1][0] === "log";
+  }).length;
+};
+
+describe("git source edge cases", () => {
+  let cleanup: string[] = [];
+
+  const track = async (dir: Promise<string> | string): Promise<string> => {
+    const resolved = await dir;
+    cleanup.push(resolved);
+    return resolved;
+  };
+
+  const newTmpDir = async (): Promise<string> => {
+    return track(mkdtemp(join(tmpdir(), "gqlmd-gitsrc-cache-")));
+  };
+
+  const run = async (
+    dir: string,
+    tmpDir: string,
+    options: {
+      config?: Parameters<typeof generateChangelog>[0];
+      paths?: string[];
+      runtime?: Parameters<typeof generateChangelog>[5];
+      file?: string;
+    } = {},
+  ): Promise<ChangelogEntry[]> => {
+    return generateChangelog(
+      options.config ?? {},
+      await loadCurrent(dir, options.file),
+      options.paths ?? ["schema.graphql"],
+      tmpDir,
+      undefined,
+      { cwd: dir, ...options.runtime },
+    );
+  };
+
+  const cacheDirOf = (tmpDir: string): string => {
+    return join(tmpDir, "changelog");
+  };
+
+  const historyFiles = async (tmpDir: string): Promise<string[]> => {
+    return (await readdir(cacheDirOf(tmpDir))).filter((name) => {
+      return name.startsWith("history-");
+    });
+  };
+
+  afterEach(async () => {
+    vi.clearAllMocks();
+    await Promise.all(
+      cleanup.map(async (dir) => {
+        return rm(dir, { recursive: true, force: true });
+      }),
+    );
+    cleanup = [];
+  });
+
+  describe("errors", () => {
+    test("rejects outside a git repository, keeping the cause", async () => {
+      const dir = await track(
+        realpath(await mkdtemp(join(tmpdir(), "gqlmd-norepo-"))),
+      );
+      await writeFile(join(dir, "schema.graphql"), "type Query { a: Int }\n");
+      const error = await run(dir, await newTmpDir()).catch((e: unknown) => {
+        return e as Error;
+      });
+      expect(error.message).toMatch(
+        /requires a git repository, but the working directory is not inside one\./,
+      );
+      expect(error.message).toContain('"source: snapshot"');
+      expect(error.cause).toBeInstanceOf(Error);
+    });
+
+    test("rejects when the git executable is missing", async () => {
+      const dir = await track(initRepo());
+      await commitSchema(dir, "schema.graphql", "type Query { a: Int }\n");
+      const schema = await loadCurrent(dir);
+      const tmpDir = await newTmpDir();
+      const previous = process.env.PATH;
+      process.env.PATH = "";
+      try {
+        const error = await generateChangelog(
+          {},
+          schema,
+          ["schema.graphql"],
+          tmpDir,
+          undefined,
+          { cwd: dir },
+        ).catch((e: unknown) => {
+          return e as Error;
+        });
+        expect(error.message).toMatch(
+          /requires the "git" executable, but it was not found in PATH\./,
+        );
+        expect((error.cause as { code?: string }).code).toBe("ENOENT");
+      } finally {
+        process.env.PATH = previous;
+      }
+    });
+
+    test("rejects an empty schema path list", async () => {
+      const dir = await track(initRepo());
+      await commitSchema(dir, "schema.graphql", "type Query { a: Int }\n");
+      await expect(run(dir, await newTmpDir(), { paths: [] })).rejects.toThrow(
+        'The "git" changelog source requires at least one schema path.',
+      );
+    });
+
+    test("rejects a schema path outside the repository", async () => {
+      const dir = await track(initRepo());
+      await commitSchema(dir, "schema.graphql", "type Query { a: Int }\n");
+      const error = await run(dir, await newTmpDir(), {
+        paths: ["../elsewhere.graphql"],
+      }).catch((e: unknown) => {
+        return e as Error;
+      });
+      expect(error.message).toBe(
+        'The schema path "../elsewhere.graphql" is outside the git repository. The "git" changelog source requires schema files committed to the repository; use "source: snapshot" otherwise.',
+      );
+    });
+
+    test("rejects an absolute schema path outside the repository", async () => {
+      const dir = await track(initRepo());
+      await commitSchema(dir, "schema.graphql", "type Query { a: Int }\n");
+      const outside = await track(
+        realpath(await mkdtemp(join(tmpdir(), "gqlmd-outside-"))),
+      );
+      const target = join(outside, "other.graphql");
+      await expect(
+        run(dir, await newTmpDir(), { paths: [target] }),
+      ).rejects.toThrow("is outside the git repository");
+    });
+
+    test("only rejects a scheme at the start of a schema path", async () => {
+      const dir = await track(initRepo());
+      await commitSchema(dir, "schema.graphql", "type Query { a: Int }\n");
+      const entries = await run(dir, await newTmpDir(), {
+        paths: ["schema.graphql", "docs/https://example.com/x.graphql"],
+      });
+      expect(entries).toHaveLength(1);
+    });
+
+    test("rejects an unborn HEAD with an actionable message", async () => {
+      const dir = await track(initRepo());
+      await writeFile(join(dir, "schema.graphql"), "type Query { a: Int }\n");
+      const error = await run(dir, await newTmpDir()).catch((e: unknown) => {
+        return e as Error;
+      });
+      expect(error.message).toBe(
+        'The "git" changelog source could not resolve HEAD: the repository has no commits yet. Commit the schema files first, or use "source: snapshot" for schemas without git history.',
+      );
+      expect(error.cause).toBeInstanceOf(Error);
+    });
+
+    test("keeps the cause of an invalid since ref", async () => {
+      const dir = await track(initRepo());
+      await commitSchema(dir, "schema.graphql", "type Query { a: Int }\n");
+      const error = await run(dir, await newTmpDir(), {
+        config: { since: "no-such-ref" },
+      }).catch((e: unknown) => {
+        return e as Error;
+      });
+      expect(error.message).toContain('Invalid "changelog.since" ref');
+      expect(error.cause).toBeInstanceOf(Error);
+    });
+  });
+
+  describe("history", () => {
+    test("handles schema files in sub-directories", async () => {
+      const dir = await track(initRepo());
+      await commitSchema(
+        dir,
+        "docs/api/schema.graphql",
+        "type Query { a: Int }\n",
+      );
+      await commitSchema(
+        dir,
+        "docs/api/schema.graphql",
+        "type Query { a: Int, b: Int }\n",
+      );
+      const entries = await run(dir, await newTmpDir(), {
+        paths: ["docs/api/schema.graphql"],
+        file: "docs/api/schema.graphql",
+      });
+      expect(entries).toHaveLength(2);
+      expect(
+        entries[0]?.changes.map((c) => {
+          return c.message;
+        }),
+      ).toEqual(["Object field 'Query.b' was added"]);
+    });
+
+    test("labels a commit with its first tag alphabetically, peeling annotated tags", async () => {
+      const dir = await track(initRepo());
+      await commitSchema(dir, "schema.graphql", "type Query { a: Int }\n");
+      git(dir, "tag", "v2.0.0-b");
+      git(dir, "tag", "-a", "v2.0.0-a", "-m", "annotated");
+      git(dir, "tag", "v2.0.0-c");
+      const entries = await run(dir, await newTmpDir());
+      expect(entries[0]?.label).toBe("v2.0.0-a");
+    });
+
+    test("falls back to the commit date when no tag points at the commit", async () => {
+      const dir = await track(initRepo());
+      await commitSchema(dir, "schema.graphql", "type Query { a: Int }\n");
+      const entries = await run(dir, await newTmpDir());
+      expect(entries[0]?.label).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    });
+
+    test("does not report a truncation when the history fits maxEntries exactly", async () => {
+      const dir = await track(initRepo());
+      await commitSchema(dir, "schema.graphql", "type Query { a: Int }\n");
+      await commitSchema(
+        dir,
+        "schema.graphql",
+        "type Query { a: Int, b: Int }\n",
+      );
+      const entries = await run(dir, await newTmpDir(), {
+        runtime: { maxEntries: 2 },
+      });
+      expect(entries).toHaveLength(2);
+      expect(logMock).not.toHaveBeenCalledWith(
+        expect.stringContaining("truncated"),
+        "info",
+      );
+    });
+
+    test("uses the since ref as baseline when the history fits maxEntries exactly", async () => {
+      const dir = await track(initRepo());
+      const first = await commitSchema(
+        dir,
+        "schema.graphql",
+        "type Query { a: Int }\n",
+      );
+      await commitSchema(
+        dir,
+        "schema.graphql",
+        "type Query { a: Int, b: Int }\n",
+      );
+      const entries = await run(dir, await newTmpDir(), {
+        config: { since: first },
+        runtime: { maxEntries: 1 },
+      });
+      expect(entries).toHaveLength(1);
+      expect(entries[0]?.changes).toHaveLength(1);
+    });
+
+    test("skips submodule entries (non-blob) among the schema paths", async () => {
+      const dir = await track(initRepo());
+      const sha = await commitSchema(
+        dir,
+        "schema.graphql",
+        "type Query { a: Int }\n",
+      );
+      git(dir, "update-index", "--add", "--cacheinfo", `160000,${sha},vendor`);
+      git(dir, "commit", "-qm", "add gitlink");
+      await commitSchema(
+        dir,
+        "schema.graphql",
+        "type Query { a: Int, b: Int }\n",
+      );
+      const entries = await run(dir, await newTmpDir(), {
+        paths: ["schema.graphql", "vendor"],
+      });
+      expect(entries.length).toBeGreaterThanOrEqual(2);
+    });
+  });
+
+  describe("cache", () => {
+    const setup = async () => {
+      const dir = await track(initRepo());
+      await commitSchema(dir, "schema.graphql", "type Query { a: Int }\n");
+      await commitSchema(
+        dir,
+        "schema.graphql",
+        "type Query { a: Int, b: Int }\n",
+      );
+      await commitSchema(dir, "schema.graphql", "type Query { b: Int }\n");
+      const tmpDir = await newTmpDir();
+      await run(dir, tmpDir);
+      const [name] = await historyFiles(tmpDir);
+      const cacheFile = join(cacheDirOf(tmpDir), name as string);
+      const cache = JSON.parse(await readFile(cacheFile, "utf8")) as {
+        version: number;
+        headSha: string;
+        configHash: string;
+        entries: unknown[];
+      };
+      return { dir, tmpDir, cacheFile, cache };
+    };
+
+    test("names the cache file after the repository, HEAD and config hashes", async () => {
+      const { dir, tmpDir, cache } = await setup();
+      const head = git(dir, "rev-parse", "HEAD");
+      const [name] = await historyFiles(tmpDir);
+      expect(name).toBe(
+        `history-${(name as string).slice(8, 20)}-${head.slice(0, 12)}-${cache.configHash.slice(0, 12)}.json`,
+      );
+      expect(name).toMatch(
+        /^history-[0-9a-f]{12}-[0-9a-f]{12}-[0-9a-f]{12}\.json$/,
+      );
+    });
+
+    test.each([
+      ["version", 999],
+      ["headSha", "0".repeat(40)],
+      ["configHash", "different"],
+    ])("treats a mismatching %s as a miss", async (key, value) => {
+      const { dir, tmpDir, cacheFile, cache } = await setup();
+      await writeFile(cacheFile, JSON.stringify({ ...cache, [key]: value }));
+      execFileMock.mockClear();
+      await run(dir, tmpDir);
+      expect(countGitLogCalls()).toBeGreaterThan(0);
+    });
+
+    test("treats a cache without an entries array as a miss", async () => {
+      const { dir, tmpDir, cacheFile, cache } = await setup();
+      await writeFile(cacheFile, JSON.stringify({ ...cache, entries: {} }));
+      execFileMock.mockClear();
+      await run(dir, tmpDir);
+      expect(countGitLogCalls()).toBeGreaterThan(0);
+    });
+
+    test("treats unreadable JSON as a miss", async () => {
+      const { dir, tmpDir, cacheFile } = await setup();
+      await writeFile(cacheFile, "{ not json");
+      execFileMock.mockClear();
+      const entries = await run(dir, tmpDir);
+      expect(entries).toHaveLength(3);
+      expect(countGitLogCalls()).toBeGreaterThan(0);
+    });
+
+    const poison = async (cacheFile: string, cache: { entries: unknown[] }) => {
+      const entries = cache.entries.map((entry, index) => {
+        return index === 0
+          ? { ...(entry as object), label: "SENTINEL" }
+          : entry;
+      });
+      await writeFile(cacheFile, JSON.stringify({ ...cache, entries }));
+    };
+
+    test("distrusts a loose default cache directory (cache miss)", async () => {
+      const { dir, tmpDir, cacheFile, cache } = await setup();
+      await poison(cacheFile, cache);
+      await chmod(cacheDirOf(tmpDir), 0o777);
+      execFileMock.mockClear();
+      const entries = await run(dir, tmpDir, {
+        runtime: { isDefaultTmpDir: true },
+      });
+      expect(entries[0]?.label).not.toBe("SENTINEL");
+      expect(countGitLogCalls()).toBeGreaterThan(0);
+    });
+
+    test("trusts a user-provided cache directory regardless of permissions", async () => {
+      const { dir, tmpDir, cacheFile, cache } = await setup();
+      await poison(cacheFile, cache);
+      await chmod(cacheDirOf(tmpDir), 0o777);
+      execFileMock.mockClear();
+      const entries = await run(dir, tmpDir);
+      expect(entries[0]?.label).toBe("SENTINEL");
+      expect(countGitLogCalls()).toBe(0);
+    });
+
+    test("serves a matching cache without walking the history", async () => {
+      const { dir, tmpDir } = await setup();
+      execFileMock.mockClear();
+      await run(dir, tmpDir);
+      expect(countGitLogCalls()).toBe(0);
+    });
+
+    test("invalidates the cache when a tag is added at an unchanged HEAD", async () => {
+      const { dir, tmpDir } = await setup();
+      git(dir, "tag", "v9.9.9");
+      execFileMock.mockClear();
+      const entries = await run(dir, tmpDir);
+      expect(countGitLogCalls()).toBeGreaterThan(0);
+      expect(entries[0]?.label).toBe("v9.9.9");
+    });
+
+    test("skips malformed cached entries with a plural warning", async () => {
+      const { dir, tmpDir, cacheFile, cache } = await setup();
+      await writeFile(
+        cacheFile,
+        JSON.stringify({ ...cache, entries: [...cache.entries, {}] }),
+      );
+      const entries = await run(dir, tmpDir);
+      expect(entries).toHaveLength(3);
+      expect(logMock).toHaveBeenCalledWith(
+        "The changelog cache contained 1 malformed entry (skipped); 3 valid entries were kept.",
+        "warn",
+      );
+    });
+
+    test("uses singular wording for one valid entry and plural for malformed ones", async () => {
+      const { dir, tmpDir, cacheFile, cache } = await setup();
+      await writeFile(
+        cacheFile,
+        JSON.stringify({
+          ...cache,
+          entries: [cache.entries[0], {}, "x"],
+        }),
+      );
+      await run(dir, tmpDir);
+      expect(logMock).toHaveBeenCalledWith(
+        "The changelog cache contained 2 malformed entries (skipped); 1 valid entry was kept.",
+        "warn",
+      );
+    });
+
+    test("does not warn when every cached entry is valid", async () => {
+      const { dir, tmpDir } = await setup();
+      await run(dir, tmpDir);
+      expect(logMock).not.toHaveBeenCalledWith(
+        expect.stringContaining("malformed"),
+        "warn",
+      );
+    });
+
+    test("prunes history files beyond the newest ten, leaving other files alone", async () => {
+      const { dir, tmpDir } = await setup();
+      const cacheDir = cacheDirOf(tmpDir);
+      const now = Date.now() / 1000;
+      const stale: string[] = [];
+      for (let index = 0; index < 12; index++) {
+        const name = `history-old-${String(index).padStart(2, "0")}.json`;
+        await writeFile(join(cacheDir, name), "{}");
+        // index 0 is the oldest.
+        await utimes(
+          join(cacheDir, name),
+          now - (100 - index) * HOUR_SECONDS,
+          now - (100 - index) * HOUR_SECONDS,
+        );
+        stale.push(name);
+      }
+      await writeFile(join(cacheDir, "notes.json"), "{}");
+      await writeFile(join(cacheDir, "history-other.txt"), "x");
+      await writeFile(join(cacheDir, "my-history-a.json"), "{}");
+      // Force a cache write: change HEAD.
+      await commitSchema(
+        dir,
+        "schema.graphql",
+        "type Query { b: Int, c: Int }\n",
+      );
+      await run(dir, tmpDir);
+      const names = await readdir(cacheDir);
+      const kept = names.filter((name) => {
+        return name.startsWith("history-") && name.endsWith(".json");
+      });
+      expect(kept).toHaveLength(10);
+      // The newest old files survive, the oldest are pruned.
+      expect(kept).toContain(stale[11]);
+      expect(kept).not.toContain(stale[0]);
+      expect(kept).not.toContain(stale[1]);
+      expect(names).toEqual(
+        expect.arrayContaining([
+          "notes.json",
+          "history-other.txt",
+          "my-history-a.json",
+        ]),
+      );
+    });
+
+    test("keeps ten or fewer history files", async () => {
+      const { dir, tmpDir } = await setup();
+      const cacheDir = cacheDirOf(tmpDir);
+      for (let index = 0; index < 8; index++) {
+        await writeFile(join(cacheDir, `history-keep-${index}.json`), "{}");
+      }
+      await commitSchema(
+        dir,
+        "schema.graphql",
+        "type Query { b: Int, c: Int }\n",
+      );
+      await run(dir, tmpDir);
+      // 1 initial + 8 + 1 new = 10: nothing is pruned.
+      expect(await historyFiles(tmpDir)).toHaveLength(10);
+    });
+
+    test("removes stale work directories but keeps recent ones", async () => {
+      const { dir, tmpDir } = await setup();
+      const cacheDir = cacheDirOf(tmpDir);
+      const old = join(cacheDir, "work-stale");
+      const recent = join(cacheDir, "work-recent");
+      const other = join(cacheDir, "keep-me");
+      await mkdir(old);
+      await mkdir(recent);
+      await mkdir(other);
+      const past = Date.now() / 1000 - 2 * HOUR_SECONDS;
+      await utimes(old, past, past);
+      await utimes(other, past, past);
+      await run(dir, tmpDir);
+      const names = await readdir(cacheDir);
+      expect(names).not.toContain("work-stale");
+      expect(names).toContain("work-recent");
+      expect(names).toContain("keep-me");
+      // The run's own scratch directory is removed.
+      expect(
+        names.filter((name) => {
+          return name.startsWith("work-");
+        }),
+      ).toEqual(["work-recent"]);
+    });
+  });
+});

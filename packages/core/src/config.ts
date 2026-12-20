@@ -22,6 +22,7 @@ import { deepmerge } from "@fastify/deepmerge";
 
 import type {
   CliOptions,
+  ChangelogConfig,
   ConfigDocOptions,
   ConfigOptions,
   ConfigPrintTypeOptions,
@@ -132,6 +133,7 @@ export const DOCS_URL = "https://graphql-markdown.dev/docs" as const;
  */
 const CONFIG_OPTION_KEYS = {
   baseURL: true,
+  changelog: true,
   decorators: true,
   diffMethod: true,
   docOptions: true,
@@ -217,6 +219,52 @@ const suggestSetting = (
 };
 
 /**
+ * Describes a malformed config value for an error message.
+ *
+ * @param value - The malformed value (any type: config files are untrusted).
+ * @returns `"an array"` for arrays, else the stringified value.
+ * @internal
+ */
+const describeInvalidValue = (value: unknown): string => {
+  return Array.isArray(value) ? "an array" : String(value);
+};
+
+/**
+ * Finds the unsupported keys of a config object and formats them for an error
+ * message, appending a "did you mean" suggestion when a supported setting
+ * looks like a typo.
+ *
+ * @param config - The config object to check.
+ * @param supported - The supported setting names.
+ * @returns The singular/plural `label` and the comma-separated `names`, or
+ *   `undefined` when every key is supported.
+ * @internal
+ */
+const describeUnsupportedSettings = (
+  config: unknown,
+  supported: Set<string>,
+): { label: string; names: string } | undefined => {
+  const unsupported = Object.keys(config as Record<string, unknown>).filter(
+    (key) => {
+      return !supported.has(key);
+    },
+  );
+  if (unsupported.length === 0) {
+    return undefined;
+  }
+  const label = unsupported.length === 1 ? "setting" : "settings";
+  const names = unsupported
+    .map((key) => {
+      const suggestion = suggestSetting(key, supported);
+      return suggestion === undefined
+        ? `"${key}"`
+        : `"${key}" (did you mean "${suggestion}"?)`;
+    })
+    .join(", ");
+  return { label, names };
+};
+
+/**
  * Throws when a configuration contains a top-level key that is not a supported setting.
  *
  * @param config - the merged configuration object to check.
@@ -240,23 +288,11 @@ export const assertSupportedOptions = (config: unknown): void => {
     ...Object.keys(CONFIG_OPTION_KEYS),
     ...GRAPHQL_CONFIG_PROJECT_KEYS,
   ]);
-  const unsupported = Object.keys(
-    (config ?? {}) as Record<string, unknown>,
-  ).filter((key) => {
-    return !supported.has(key);
-  });
-  if (unsupported.length === 0) {
+  const unsupported = describeUnsupportedSettings(config ?? {}, supported);
+  if (unsupported === undefined) {
     return;
   }
-  const label = unsupported.length === 1 ? "setting" : "settings";
-  const names = unsupported
-    .map((key) => {
-      const suggestion = suggestSetting(key, supported);
-      return suggestion === undefined
-        ? `"${key}"`
-        : `"${key}" (did you mean "${suggestion}"?)`;
-    })
-    .join(", ");
+  const { label, names } = unsupported;
   throw new Error(
     `Unsupported ${label} ${names}. See ${DOCS_URL}/reference/settings for the list of supported settings.`,
   );
@@ -299,6 +335,7 @@ export const DEFAULT_OPTIONS: Readonly<
     Required<
       Omit<
         ConfigOptions,
+        | "changelog"
         | "decorators"
         | "formatter"
         | "groupByDirective"
@@ -806,58 +843,12 @@ export const validateLoadersSpecifiers = (
   }
 };
 
-/** Non-object values a configuration file can hold at runtime. */
-type Primitive = bigint | boolean | number | string | symbol | null | undefined;
-
 /**
- * Validates the `options` of the object form of `diffMethod`.
+ * Resolves the legacy string form of `diffMethod`.
  *
- * A configuration file is untrusted runtime JavaScript: `options` can be
- * null at runtime, which {@link DiffMethodConfig} cannot express.
- *
- * @param options - The raw `options` value.
- * @throws TypeError when `options` is defined but not a plain object.
- * @internal
- */
-const assertDiffOptions = (options: unknown): void => {
-  if (
-    options !== undefined &&
-    (typeof options !== "object" || options === null || Array.isArray(options))
-  ) {
-    throw new TypeError(
-      `Option 'diffMethod' requires 'options' to be a plain object, got ${Array.isArray(options) ? "an array" : String(options as Primitive)}.`,
-    );
-  }
-};
-
-/**
- * Rejects `NONE` / `FORCE` as the method of the object form of `diffMethod`.
- *
- * M1: matched case-insensitively, but the method is passed through as-is by
- * the caller: case-sensitive custom diff modules must not be uppercased.
- *
- * @param method - The object form `method`.
- * @throws Error when the method is `NONE` or `FORCE`.
- * @internal
- */
-const assertObjectFormMethod = (method: string): void => {
-  const normalized = method.toUpperCase();
-  if (normalized === "NONE") {
-    throw new Error(
-      `Diff method "NONE" cannot be used in the object form of 'diffMethod': use the string form "NONE" or omit the option.`,
-    );
-  }
-  if (normalized === "FORCE") {
-    throw new Error(
-      `Diff method "FORCE" cannot be used in the object form of 'diffMethod': use the 'force' option instead.`,
-    );
-  }
-};
-
-/**
- * Resolves a string `diffMethod` to a core setting or the legacy module form.
- *
- * @internal
+ * @param diff - The string diff method (case-insensitive).
+ * @returns `NONE`/`FORCE` as-is, else a legacy-marked object form bound to
+ *   the {@link LEGACY_DIFF_MODULE} module.
  */
 const resolveStringDiffMethod = (
   diff: TypeDiffMethod,
@@ -882,6 +873,55 @@ const resolveStringDiffMethod = (
 };
 
 /**
+ * Asserts that `options` of the object form is a plain object when set.
+ *
+ * @param options - The `options` value of the object form.
+ * @param option - The configuration option name used in error messages.
+ * @throws TypeError if `options` is not a plain object.
+ */
+const assertDiffMethodOptions = (options: unknown, option: string): void => {
+  // A configuration file is untrusted runtime JavaScript: `options` can be
+  // null at runtime, which {@link DiffMethodConfig} cannot express.
+  if (
+    options !== undefined &&
+    (typeof options !== "object" || options === null || Array.isArray(options))
+  ) {
+    throw new TypeError(
+      `Option '${option}' requires 'options' to be a plain object, got ${describeInvalidValue(options)}.`,
+    );
+  }
+};
+
+/**
+ * Rejects the `NONE`/`FORCE` core settings in the object form (M1),
+ * case-insensitively. The method itself is passed through as-is:
+ * case-sensitive custom diff modules must not be silently uppercased.
+ *
+ * @param method - The `method` value of the object form.
+ * @param option - The configuration option name used in error messages.
+ * @throws Error if `method` is `NONE` or `FORCE`.
+ */
+const assertNotCoreDiffMethod = (method: string, option: string): void => {
+  const normalized = method.toUpperCase();
+  if (normalized === "NONE") {
+    // The string form hint only applies to `diffMethod`: the changelog's
+    // `diff` accepts the object form only.
+    throw new Error(
+      `Diff method "NONE" cannot be used in the object form of '${option}': ${
+        option === "diffMethod"
+          ? 'use the string form "NONE" or omit the option.'
+          : "omit the option or set a real diff module method."
+      }`,
+    );
+  }
+  if (normalized === "FORCE") {
+    throw new Error(
+      `Diff method "FORCE" cannot be used in the object form of '${option}': use the 'force' option instead.`,
+    );
+  }
+};
+
+/**
  * Resolves the configured diff method, accepting both the legacy string form
  * and the pluggable {@link DiffMethodConfig} object form.
  *
@@ -903,6 +943,9 @@ const resolveStringDiffMethod = (
  *   JS config file, entry-point defaults). Trusted sources allow absolute
  *   paths (only URL schemes are rejected); untrusted data config files
  *   (`.graphqlrc.yml`) reject absolute paths too. Defaults to `false` (strict).
+ * @param option - The configuration option name used in error messages.
+ *   Defaults to `"diffMethod"`; the changelog feature passes
+ *   `"changelog.diff"` so validation errors name the right setting.
  * @returns The normalized string (`NONE`/`FORCE`) or the validated object form.
  * @throws TypeError if the object form misses `module` or `method`.
  * @throws Error if the object form uses `NONE` or `FORCE`, or a `module`
@@ -912,6 +955,7 @@ const resolveStringDiffMethod = (
 export const getDiffMethod = (
   diff: DiffMethodConfig | TypeDiffMethod,
   trusted: boolean = false,
+  option: string = "diffMethod",
 ): DiffMethodConfig | TypeDiffMethod => {
   if (typeof diff === "string") {
     return resolveStringDiffMethod(diff);
@@ -921,29 +965,29 @@ export const getDiffMethod = (
   // values the types cannot express (null, arrays, numbers...).
   const candidate: unknown = diff;
   if (typeof candidate !== "object" || candidate === null) {
-    throw new TypeError(`Invalid "diffMethod": ${String(candidate)}`);
+    throw new TypeError(`Invalid "${option}": ${String(candidate)}`);
   }
 
   const { module, method, options } = candidate as DiffMethodConfig;
   if (typeof module !== "string" || module.length === 0) {
     throw new TypeError(
-      `Option 'diffMethod' requires a non-empty 'module' string.`,
+      `Option '${option}' requires a non-empty 'module' string.`,
     );
   }
   // M5: trusted sources (CLI flags, JS config files) allow absolute paths;
   // untrusted data config files (.graphqlrc.yml) get the strict rejection.
   if (trusted) {
-    validateModuleSpecifierScheme(module, "diffMethod.module");
+    validateModuleSpecifierScheme(module, `${option}.module`);
   } else {
-    validateModuleSpecifier(module, "diffMethod.module");
+    validateModuleSpecifier(module, `${option}.module`);
   }
   if (typeof method !== "string" || method.length === 0) {
     throw new TypeError(
-      `Option 'diffMethod' requires a non-empty 'method' string.`,
+      `Option '${option}' requires a non-empty 'method' string.`,
     );
   }
-  assertDiffOptions(options);
-  assertObjectFormMethod(method);
+  assertDiffMethodOptions(options, option);
+  assertNotCoreDiffMethod(method, option);
 
   return {
     module,
@@ -1459,6 +1503,184 @@ export const parseHomepageOption = (
 };
 
 /**
+ * Every supported key of the `changelog` option object.
+ * @internal
+ */
+const CHANGELOG_OPTION_KEYS = [
+  "source",
+  "since",
+  "labels",
+  "diff",
+  "file",
+] as const;
+
+/**
+ * Throws when the `changelog` option declares unknown keys.
+ *
+ * @param record - The `changelog` option as a plain record.
+ * @throws Error listing the unsupported keys, with typo suggestions.
+ * @internal
+ */
+const assertSupportedChangelogKeys = (
+  record: Record<string, unknown>,
+): void => {
+  const supported = new Set<string>(CHANGELOG_OPTION_KEYS);
+  const unsupported = describeUnsupportedSettings(record, supported);
+  if (unsupported === undefined) {
+    return;
+  }
+  const { label, names } = unsupported;
+  throw new Error(
+    `Unsupported ${label} ${names} in "changelog". Supported settings: ${CHANGELOG_OPTION_KEYS.map(
+      (key) => {
+        return `"${key}"`;
+      },
+    ).join(", ")}.`,
+  );
+};
+
+/**
+ * Reads an enumerated `changelog` field; the first choice is the default.
+ *
+ * @param record - The `changelog` option as a plain record.
+ * @param key - The field name.
+ * @param choices - The allowed values, default first.
+ * @returns The validated value, or the default when unset.
+ * @throws Error if the value is not one of the choices.
+ * @internal
+ */
+const parseChangelogChoice = (
+  record: Record<string, unknown>,
+  key: "labels" | "source",
+  choices: readonly [string, string],
+): string => {
+  const raw: unknown = record[key];
+  const value = raw ?? choices[0];
+  if (value !== choices[0] && value !== choices[1]) {
+    throw new Error(
+      `Invalid "changelog.${key}" ${JSON.stringify(raw)}: expected "${choices[0]}" or "${choices[1]}".`,
+    );
+  }
+  return value;
+};
+
+/**
+ * Reads an optional non-empty string `changelog` field.
+ *
+ * @param record - The `changelog` option as a plain record.
+ * @param key - The field name.
+ * @returns The string, or `undefined` when unset.
+ * @throws TypeError if the value is set but not a non-empty string.
+ * @internal
+ */
+const parseChangelogString = (
+  record: Record<string, unknown>,
+  key: "file" | "since",
+): string | undefined => {
+  const value: unknown = record[key];
+  if (value === undefined) {
+    return undefined;
+  }
+  if (typeof value !== "string" || value.length === 0) {
+    throw new TypeError(
+      `Option 'changelog.${key}' requires a non-empty string.`,
+    );
+  }
+  return value;
+};
+
+/**
+ * Validates the optional `changelog.diff` object form.
+ *
+ * @param rawDiff - The `diff` value declared in the config.
+ * @param trusted - Forwarded to {@link getDiffMethod}.
+ * @returns The validated diff config, or `undefined` when unset.
+ * @throws TypeError if the value is not a `{ module, method }` object.
+ * @internal
+ */
+const parseChangelogDiff = (
+  rawDiff: unknown,
+  trusted: boolean,
+): DiffMethodConfig | undefined => {
+  if (rawDiff === undefined) {
+    return undefined;
+  }
+  if (
+    typeof rawDiff !== "object" ||
+    rawDiff === null ||
+    Array.isArray(rawDiff)
+  ) {
+    throw new TypeError(
+      `Option 'changelog.diff' must be a { module, method } object, got ${describeInvalidValue(rawDiff)}.`,
+    );
+  }
+  // Object input never resolves to the string form of getDiffMethod.
+  return getDiffMethod(
+    rawDiff as DiffMethodConfig,
+    trusted,
+    "changelog.diff",
+  ) as DiffMethodConfig;
+};
+
+/**
+ * Parses and validates the `changelog` option.
+ *
+ * - The option must be an object; unknown keys throw, with a suggestion for
+ *   likely typos, like the top-level {@link assertSupportedOptions} check.
+ * - `source` must be `"git"` or `"snapshot"` (default `"git"`).
+ * - `labels` must be `"tags"` or `"dates"` (default `"tags"`).
+ * - `since` and `file` must be non-empty strings when set.
+ * - `diff` must be a valid {@link DiffMethodConfig} object form (the legacy
+ *   string form is not accepted here); it is validated with the same rules
+ *   as `diffMethod`, including the module specifier checks.
+ *
+ * A configuration file is untrusted runtime JavaScript, so every malformed
+ * field is a configuration error to report, not a value to silently ignore
+ * or coerce.
+ *
+ * @param changelog - The `changelog` option declared in the config file.
+ * @param trusted - Whether the value comes from a trusted source (JS config
+ *   file) rather than an untrusted data config file (`.graphqlrc.yml`);
+ *   forwarded to {@link getDiffMethod} for the `diff` module specifier.
+ * @returns The normalized changelog config with `source` and `labels`
+ *   defaulted, or `undefined` when the option is not set.
+ * @throws Error or TypeError if the option or any of its fields is malformed.
+ */
+// Used only by unit tests for direct whitebox coverage; not part of the production public API.
+export const getChangelogOption = (
+  changelog: Maybe<ChangelogConfig>,
+  trusted: boolean = false,
+): Maybe<ChangelogConfig> => {
+  // Only an absent option selects the default: a configuration file is runtime
+  // JavaScript, so a falsy non-object such as `false` or `""` is a mistake worth
+  // reporting rather than a silent way to disable the changelog.
+  if (changelog === null || changelog === undefined) {
+    return undefined;
+  }
+
+  if (typeof changelog !== "object" || Array.isArray(changelog)) {
+    throw new TypeError("Option 'changelog' must be an object.");
+  }
+
+  const record = changelog as unknown as Record<string, unknown>;
+  assertSupportedChangelogKeys(record);
+
+  const source = parseChangelogChoice(record, "source", ["git", "snapshot"]);
+  const labels = parseChangelogChoice(record, "labels", ["tags", "dates"]);
+  const since = parseChangelogString(record, "since");
+  const file = parseChangelogString(record, "file");
+  const diff = parseChangelogDiff(record.diff, trusted);
+
+  return {
+    source: source as NonNullable<ChangelogConfig["source"]>,
+    labels: labels as NonNullable<ChangelogConfig["labels"]>,
+    ...(since === undefined ? {} : { since }),
+    ...(diff === undefined ? {} : { diff }),
+    ...(file === undefined ? {} : { file }),
+  };
+};
+
+/**
  * Builds the complete configuration object by merging options from multiple sources
  * in order of precedence:
  * 1. CLI options (highest priority)
@@ -1818,6 +2040,18 @@ export const buildConfig = async (
   );
   validateConfigLoaders(config.loaders, configFileOpts, graphqlConfigOpts);
 
+  // Same trusted/untrusted distinction as diffMethod (there is no CLI flag for
+  // changelog). Carried on the built options (`changelogTrusted`) so the
+  // changelog page generation and `changelog update` can forward it as
+  // `runtime.trusted`: an untrusted `changelog.file` must stay inside the
+  // project directory, a trusted one (JS config file) may point anywhere.
+  const changelogTrusted = !isUntrustedSource(
+    undefined,
+    configFileOpts?.changelog,
+    graphqlConfigOpts?.changelog,
+  );
+  const changelog = getChangelogOption(config.changelog, changelogTrusted);
+
   const telemetryReport = {
     configFileOpts,
     extension: graphqlConfig as Maybe<ConfigOptions>,
@@ -1830,6 +2064,10 @@ export const buildConfig = async (
 
   return {
     baseURL,
+    // Omitted entirely when unset (not `undefined`): consumers fingerprint and
+    // compare the built options, and an explicit undefined key would change
+    // their shape.
+    ...(changelog === undefined ? {} : { changelog, changelogTrusted }),
     decorators: getDecoratorsOption(config.decorators),
     diffMethod: resolveDiffMethodOption(
       force,

@@ -58,6 +58,16 @@ const enumOf = (values: readonly string[]): Rule => {
 const deprecated = enumOf(DEPRECATED_OPTIONS);
 export const CONFIG_RULES: Readonly<Record<keyof ConfigOptions, Rule>> = {
   baseURL: url,
+  changelog: {
+    kind: "object",
+    fields: {
+      source: enumOf(["git", "snapshot"]),
+      since: string,
+      labels: enumOf(["tags", "dates"]),
+      diff: { kind: "opaque" }, // presence only, not the diff module config
+      file: path,
+    },
+  },
   decorators: { kind: "map", value: any },
   diffMethod: enumOf(DIFF_METHODS),
   docOptions: {

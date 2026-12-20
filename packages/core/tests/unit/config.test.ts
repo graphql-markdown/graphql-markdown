@@ -1290,6 +1290,44 @@ describe("config", () => {
     });
   });
 
+  describe("buildConfig() changelogTrusted flag", () => {
+    test("is true when the changelog option comes from a JS config file", async () => {
+      expect.assertions(2);
+
+      const config = await buildConfig(
+        { changelog: { source: "snapshot" } } as ConfigOptions,
+        undefined,
+      );
+
+      expect(config.changelog).toStrictEqual({
+        source: "snapshot",
+        labels: "tags",
+      });
+      expect(config.changelogTrusted).toBe(true);
+    });
+
+    test("is false when the changelog option comes from graphql-config (untrusted data file)", async () => {
+      expect.assertions(1);
+
+      vi.mocked(graphqlConfigModule.loadConfiguration).mockResolvedValueOnce({
+        changelog: { source: "snapshot", file: "../../outside" },
+      } as never);
+
+      const config = await buildConfig(undefined, undefined);
+
+      expect(config.changelogTrusted).toBe(false);
+    });
+
+    test("is omitted when no changelog is configured", async () => {
+      expect.assertions(2);
+
+      const config = await buildConfig(undefined, undefined);
+
+      expect(config.changelog).toBeUndefined();
+      expect("changelogTrusted" in config).toBe(false);
+    });
+  });
+
   describe("groupByDirective in configuration", () => {
     const parsed = { directive: "doc", field: "category", fallback: "Common" };
 

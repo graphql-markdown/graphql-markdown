@@ -75,6 +75,20 @@ export interface DiffCheckEventData {
    * export (after check), when the module provides them.
    */
   changes?: SchemaChange[];
+  /**
+   * Whether the changelog page respects a hook veto (after check).
+   *
+   * Defaults to `false`: the changelog page is always generated, even when
+   * an `afterCheckDiffHook` handler vetoes generation by setting
+   * `event.output = false` (only type page generation is skipped). A hook
+   * handler may set `event.data.skipChangelogOnVeto = true` to make the
+   * changelog page respect the veto as well, skipping both the changelog
+   * page and the type pages.
+   *
+   * Only meaningful on the **after**-check event, alongside a hook veto;
+   * it has no effect on a plain "no changes" diff skip.
+   */
+  skipChangelogOnVeto?: boolean;
 }
 
 /**
