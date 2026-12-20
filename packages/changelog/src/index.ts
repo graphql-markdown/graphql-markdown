@@ -38,6 +38,7 @@ export {
   UNRELEASED_LABEL,
   getGitSourceEntries,
 } from "./git.ts";
+export { parseChangelogConfig } from "./config.ts";
 export { MAX_MESSAGE_LENGTH, renderChangelog } from "./render.ts";
 export {
   DEFAULT_SNAPSHOT_DIR,
