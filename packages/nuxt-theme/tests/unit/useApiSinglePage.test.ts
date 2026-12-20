@@ -432,6 +432,14 @@ describe("useChangelogPath", () => {
     expect(path.value).toBe("/docs/b/changelog");
   });
 
+  it("finds a changelog written at the site root", async () => {
+    withPages(["/changelog"]);
+    const path = await useChangelogPath(() => {
+      return "/types/objects/project";
+    });
+    expect(path.value).toBe("/changelog");
+  });
+
   it("returns undefined when no changelog was generated", async () => {
     withPages(["/api-reference/types/objects/project"]);
     const path = await useChangelogPath(() => {
