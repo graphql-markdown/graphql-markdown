@@ -16,6 +16,7 @@
 
   "references": [
     { "path": "../diff" },
+    { "path": "../logger" },
     { "path": "../types" },
     { "path": "../utils" }
   ]

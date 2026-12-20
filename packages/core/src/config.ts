@@ -1555,7 +1555,9 @@ const parseChangelogChoice = (
   choices: readonly [string, string],
 ): string => {
   const raw: unknown = record[key];
-  const value = raw ?? choices[0];
+  // Only `undefined` means unset; `null` is a malformed value and must be
+  // rejected, not silently coerced to the default.
+  const value = raw === undefined ? choices[0] : raw;
   if (value !== choices[0] && value !== choices[1]) {
     throw new Error(
       `Invalid "changelog.${key}" ${JSON.stringify(raw)}: expected "${choices[0]}" or "${choices[1]}".`,

@@ -571,8 +571,16 @@ const schemaLocationToPaths = (schemaLocation: SchemaLocation): string[] => {
       continue;
     }
     if (/^[a-z][a-z0-9+.-]*:\/\//i.test(entry)) {
+      // Log only the URL origin: remote schema URLs may embed credentials
+      // (userinfo or query parameters) that must not end up in logs.
+      let display = "<url>";
+      try {
+        display = new URL(entry).origin;
+      } catch {
+        // Unparseable URL: keep the placeholder.
+      }
       log(
-        `The changelog "git" source skips the URL schema location "${entry}": only schema files committed to the repository are supported. Use "source: snapshot" for remote schemas.`,
+        `The changelog "git" source skips the URL schema location "${display}": only schema files committed to the repository are supported. Use "source: snapshot" for remote schemas.`,
         LogLevel.warn,
       );
       continue;

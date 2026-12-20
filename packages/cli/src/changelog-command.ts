@@ -241,15 +241,16 @@ const defaultLoadGraphqlModule = async (): Promise<GraphqlModule> => {
 /**
  * Loads the diff module configured in `changelog.diff`.
  *
- * The module is passed through as-is: the changelog package compares schema
- * versions through its optional `compareSchemas` export and falls back to the
- * plain `@graphql-markdown/diff` comparison when the module has none, so no
- * export is required here.
+ * The module must export a `compareSchemas` function, matching the
+ * requirement core's `loadChangelogDiffModule` enforces: with the same
+ * config, `changelog update` and docs generation must use the same
+ * comparator, so a module lacking `compareSchemas` is rejected here too
+ * instead of silently falling back to the default comparison.
  *
  * @param diffConfig - The `changelog.diff` configuration.
  * @param cwd - The working directory relative module paths resolve from.
  * @returns The loaded module.
- * @throws Error when the module cannot be loaded.
+ * @throws Error when the module cannot be loaded or does not export `compareSchemas`.
  */
 const defaultLoadDiffModule = async (
   diffConfig: DiffMethodConfig,
@@ -257,8 +258,9 @@ const defaultLoadDiffModule = async (
 ): Promise<DiffModule> => {
   assertModuleSpecifierScheme(diffConfig.module, "changelog.diff.module");
   const specifier = resolveModuleSpecifier(diffConfig.module, cwd);
+  let mod: DiffModule;
   try {
-    return (await import(specifier)) as DiffModule;
+    mod = (await import(specifier)) as DiffModule;
   } catch (error: unknown) {
     const detail = error instanceof Error ? error.message : String(error);
     throw new Error(
@@ -266,6 +268,12 @@ const defaultLoadDiffModule = async (
       { cause: error },
     );
   }
+  if (typeof mod.compareSchemas !== "function") {
+    throw new Error(
+      `Module '${diffConfig.module}' does not export a 'compareSchemas' function: it is not a valid changelog diff module.`,
+    );
+  }
+  return mod;
 };
 
 /**

@@ -197,11 +197,19 @@ const readSnapshotFiles = async (
   const files: SnapshotFile[] = [];
   let truncated = false;
   // Newest names first; the cap is applied after validation so skipped
-  // (malformed or foreign) files never consume a slot.
+  // (malformed or foreign) files never consume a slot. Once the cap is
+  // reached, keep validating the remaining names and set `truncated` only
+  // when an extra valid entry is found, so a directory whose only leftover
+  // files are malformed does not report a truncation.
   for (const fileName of [...entryNames].reverse()) {
     if (files.length >= maxEntries) {
-      truncated = true;
-      break;
+      try {
+        await readSnapshotFile(dir, fileName, false);
+        truncated = true;
+        break;
+      } catch {
+        continue;
+      }
     }
     try {
       files.push(await readSnapshotFile(dir, fileName, includeSdl));
