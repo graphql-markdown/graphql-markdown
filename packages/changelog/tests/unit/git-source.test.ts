@@ -1,5 +1,4 @@
 import { execFileSync } from "node:child_process";
-import type * as ChildProcess from "node:child_process";
 import {
   chmod,
   mkdir,
@@ -17,9 +16,16 @@ import { join } from "node:path";
 import { GraphQLFileLoader } from "@graphql-tools/graphql-file-loader";
 import { loadSchema } from "@graphql-tools/load";
 
-vi.mock("node:child_process", async (importOriginal) => {
-  const actual = await importOriginal<typeof ChildProcess>();
-  return { ...actual, execFile: vi.fn(actual.execFile) };
+// Spy on isomorphic-git's log() to count history walks (cache hit/miss
+// assertions). The fixture setup below still uses real `git` via execFileSync.
+vi.mock("isomorphic-git", async (importOriginal) => {
+  const actual = await importOriginal<typeof IsomorphicGit>();
+  const logSpy = vi.fn(actual.log);
+  return {
+    ...actual,
+    log: logSpy,
+    default: { ...actual.default, log: logSpy },
+  };
 });
 
 vi.mock("@graphql-markdown/logger", () => {
@@ -36,14 +42,15 @@ vi.mock("@graphql-markdown/logger", () => {
   };
 });
 
-import { execFile } from "node:child_process";
+import type * as IsomorphicGit from "isomorphic-git";
+import { log as gitLog } from "isomorphic-git";
 
 import { log } from "@graphql-markdown/logger";
 
 import { generateChangelog } from "../../src/index";
 import type { ChangelogEntry } from "../../src/index";
 
-const execFileMock = vi.mocked(execFile);
+const gitLogMock = vi.mocked(gitLog);
 const logMock = vi.mocked(log);
 
 /** Seconds in one hour, for back-dating scratch files. */
@@ -84,10 +91,7 @@ const loadCurrent = async (dir: string, file = "schema.graphql") => {
 };
 
 const countGitLogCalls = (): number => {
-  const calls = execFileMock.mock.calls as unknown as [string, string[]][];
-  return calls.filter((call) => {
-    return call[0] === "git" && call[1][0] === "log";
-  }).length;
+  return gitLogMock.mock.calls.length;
 };
 
 describe("git source edge cases", () => {
@@ -159,7 +163,7 @@ describe("git source edge cases", () => {
       expect(error.cause).toBeInstanceOf(Error);
     });
 
-    test("rejects when the git executable is missing", async () => {
+    test("works without the git executable in PATH (pure-JS git)", async () => {
       const dir = await track(initRepo());
       await commitSchema(dir, "schema.graphql", "type Query { a: Int }\n");
       const schema = await loadCurrent(dir);
@@ -167,20 +171,15 @@ describe("git source edge cases", () => {
       const previous = process.env.PATH;
       process.env.PATH = "";
       try {
-        const error = await generateChangelog(
+        const entries = await generateChangelog(
           {},
           schema,
           ["schema.graphql"],
           tmpDir,
           undefined,
           { cwd: dir },
-        ).catch((e: unknown) => {
-          return e as Error;
-        });
-        expect(error.message).toMatch(
-          /requires the "git" executable, but it was not found in PATH\./,
         );
-        expect((error.cause as { code?: string }).code).toBe("ENOENT");
+        expect(entries.length).toBeGreaterThan(0);
       } finally {
         process.env.PATH = previous;
       }
@@ -396,7 +395,7 @@ describe("git source edge cases", () => {
     ])("treats a mismatching %s as a miss", async (key, value) => {
       const { dir, tmpDir, cacheFile, cache } = await setup();
       await writeFile(cacheFile, JSON.stringify({ ...cache, [key]: value }));
-      execFileMock.mockClear();
+      gitLogMock.mockClear();
       await run(dir, tmpDir);
       expect(countGitLogCalls()).toBeGreaterThan(0);
     });
@@ -404,7 +403,7 @@ describe("git source edge cases", () => {
     test("treats a cache without an entries array as a miss", async () => {
       const { dir, tmpDir, cacheFile, cache } = await setup();
       await writeFile(cacheFile, JSON.stringify({ ...cache, entries: {} }));
-      execFileMock.mockClear();
+      gitLogMock.mockClear();
       await run(dir, tmpDir);
       expect(countGitLogCalls()).toBeGreaterThan(0);
     });
@@ -412,7 +411,7 @@ describe("git source edge cases", () => {
     test("treats unreadable JSON as a miss", async () => {
       const { dir, tmpDir, cacheFile } = await setup();
       await writeFile(cacheFile, "{ not json");
-      execFileMock.mockClear();
+      gitLogMock.mockClear();
       const entries = await run(dir, tmpDir);
       expect(entries).toHaveLength(3);
       expect(countGitLogCalls()).toBeGreaterThan(0);
@@ -431,7 +430,7 @@ describe("git source edge cases", () => {
       const { dir, tmpDir, cacheFile, cache } = await setup();
       await poison(cacheFile, cache);
       await chmod(cacheDirOf(tmpDir), 0o777);
-      execFileMock.mockClear();
+      gitLogMock.mockClear();
       const entries = await run(dir, tmpDir, {
         runtime: { isDefaultTmpDir: true },
       });
@@ -443,7 +442,7 @@ describe("git source edge cases", () => {
       const { dir, tmpDir, cacheFile, cache } = await setup();
       await poison(cacheFile, cache);
       await chmod(cacheDirOf(tmpDir), 0o777);
-      execFileMock.mockClear();
+      gitLogMock.mockClear();
       const entries = await run(dir, tmpDir);
       expect(entries[0]?.label).toBe("SENTINEL");
       expect(countGitLogCalls()).toBe(0);
@@ -451,7 +450,7 @@ describe("git source edge cases", () => {
 
     test("serves a matching cache without walking the history", async () => {
       const { dir, tmpDir } = await setup();
-      execFileMock.mockClear();
+      gitLogMock.mockClear();
       await run(dir, tmpDir);
       expect(countGitLogCalls()).toBe(0);
     });
@@ -459,7 +458,7 @@ describe("git source edge cases", () => {
     test("invalidates the cache when a tag is added at an unchanged HEAD", async () => {
       const { dir, tmpDir } = await setup();
       git(dir, "tag", "v9.9.9");
-      execFileMock.mockClear();
+      gitLogMock.mockClear();
       const entries = await run(dir, tmpDir);
       expect(countGitLogCalls()).toBeGreaterThan(0);
       expect(entries[0]?.label).toBe("v9.9.9");

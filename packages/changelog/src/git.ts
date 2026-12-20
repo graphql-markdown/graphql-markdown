@@ -2,17 +2,16 @@
  * Git source for the changelog: builds entries from the commits touching the
  * schema files.
  *
- * For each revision the schema files are enumerated with
- * `git ls-tree -r -z <sha> -- <paths>` and each blob is read with
- * `git cat-file blob <sha>` (execFile, no shell) into a per-revision scratch
- * directory, then loaded with `GraphQLFileLoader`. Unlike `git archive`, this
- * ignores `.gitattributes` `export-ignore`, which would otherwise exclude a
- * marked schema file from every revision. Consecutive revisions are diffed
- * with the configured diff module's `compareSchemas`. The committed history
- * is cached in `tmpDir`, keyed by repository root + HEAD sha + config hash
- * (which includes a hash of the tag list, so tag changes invalidate it); the
- * "Unreleased" entry (HEAD vs the working tree) is computed on every run and
- * never cached.
+ * For each revision the schema files are enumerated by walking the git tree
+ * (isomorphic-git `readTree`) and each blob is read with `readBlob` into a
+ * per-revision scratch directory, then loaded with `GraphQLFileLoader`.
+ * Unlike `git archive`, this ignores `.gitattributes` `export-ignore`, which
+ * would otherwise exclude a marked schema file from every revision.
+ * Consecutive revisions are diffed with the configured diff module's
+ * `compareSchemas`. The committed history is cached in `tmpDir`, keyed by
+ * repository root + HEAD sha + config hash (which includes a hash of the tag
+ * list, so tag changes invalidate it); the "Unreleased" entry (HEAD vs the
+ * working tree) is computed on every run and never cached.
  *
  * @module
  */
@@ -37,7 +36,16 @@ import { log, LogLevel } from "@graphql-markdown/logger";
 import type { ChangelogConfig, GraphQLSchema } from "@graphql-markdown/types";
 import { fileExists } from "@graphql-markdown/utils";
 
-import { ExecError, runGit, runGitBuffer } from "./exec.ts";
+import {
+  findRepoRoot,
+  isShallowClone,
+  listSchemaBlobsAtRef,
+  listSchemaCommits,
+  listTagRefs,
+  readBlobContent,
+  resolveCommitRef,
+  resolveHead,
+} from "./git-adapter.ts";
 import { emptySchema, loadSchemaFromDir } from "./schema-loader.ts";
 import {
   dateOnly,
@@ -86,25 +94,11 @@ const STALE_WORK_DIR_MS: number = 3_600_000;
  *
  * @param cwd - The directory to resolve from
  * @returns A promise resolving to the absolute repository root path
- * @throws Error when `git` is not installed, or when `cwd` is not inside a
- *   git repository. The message never includes the absolute `cwd` path.
+ * @throws Error when `cwd` is not inside a git repository. The message
+ *   never includes the absolute `cwd` path.
  */
 const getRepoRoot = async (cwd: string): Promise<string> => {
-  try {
-    const stdout = await runGit(cwd, ["rev-parse", "--show-toplevel"]);
-    return stdout.trim();
-  } catch (error: unknown) {
-    if (error instanceof ExecError && error.code === "ENOENT") {
-      throw new Error(
-        'The "git" changelog source requires the "git" executable, but it was not found in PATH. Install git, or use "source: snapshot" for schemas without git history.',
-        { cause: error },
-      );
-    }
-    throw new Error(
-      'The "git" changelog source requires a git repository, but the working directory is not inside one. Use "source: snapshot" for schemas without git history.',
-      { cause: error },
-    );
-  }
+  return findRepoRoot(cwd);
 };
 
 /**
@@ -115,11 +109,7 @@ const getRepoRoot = async (cwd: string): Promise<string> => {
  * @returns A promise resolving once the check (and optional warning) ran
  */
 const warnIfShallowClone = async (repoRoot: string): Promise<void> => {
-  const stdout = await runGit(repoRoot, [
-    "rev-parse",
-    "--is-shallow-repository",
-  ]);
-  if (stdout.trim() === "true") {
+  if (await isShallowClone(repoRoot)) {
     log(
       "The git repository is a shallow clone, so the changelog may be incomplete. Fetch the full history (e.g. set fetch-depth: 0 in CI) to include all changes.",
       LogLevel.warn,
@@ -142,15 +132,7 @@ const validateSinceRef = async (
   since: string,
 ): Promise<string> => {
   try {
-    // `--end-of-options` keeps a user value starting with "--" from being
-    // parsed as a git option; `^{commit}` restricts the ref to commits.
-    const stdout = await runGit(repoRoot, [
-      "rev-parse",
-      "--verify",
-      "--end-of-options",
-      `${since}^{commit}`,
-    ]);
-    return stdout.trim();
+    return await resolveCommitRef(repoRoot, since);
   } catch (error: unknown) {
     throw new Error(
       `Invalid "changelog.since" ref "${since}": expected a tag or a commit sha (dates are not supported).`,
@@ -209,60 +191,21 @@ const resolveRepoPaths = (
  * @returns A promise resolving to the commits and whether the history was
  *   truncated at `maxEntries`
  */
-const listSchemaCommits = async (
+const listSchemaCommitsCached = async (
   ctx: GitContext,
 ): Promise<{ commits: GitCommit[]; truncated: boolean }> => {
-  const args = ["log", "--format=%H%x09%cI", "-n", String(ctx.maxEntries + 1)];
-  if (ctx.sinceSha !== undefined) {
-    args.push(`${ctx.sinceSha}..HEAD`);
-  }
-  args.push("--", ...ctx.schemaPaths);
-  const stdout = await runGit(ctx.repoRoot, args);
-  const commits: GitCommit[] = stdout
-    .split("\n")
-    .filter((line) => {
-      return line.trim().length > 0;
-    })
-    .map((line) => {
-      const [sha, date] = line.split("\t");
-      return { sha: sha as string, date: date as string };
-    });
-  return {
-    commits,
-    truncated: commits.length > ctx.maxEntries,
-  };
+  return listSchemaCommits(
+    ctx.repoRoot,
+    ctx.schemaPaths,
+    ctx.maxEntries,
+    ctx.sinceSha,
+  );
 };
 
 /**
- * Parses one `git for-each-ref` tag line (`objectname<TAB>peeled<TAB>name`).
- *
- * @param line - The output line
- * @returns The tag name and the commit it points at (annotated tags are
- *   peeled), or `undefined` for a blank or incomplete line
- */
-const parseTagLine = (
-  line: string,
-): { target: string; name: string } | undefined => {
-  if (line.trim().length === 0) {
-    return undefined;
-  }
-  const parts = line.split("\t");
-  const objectName = parts.at(0) ?? "";
-  const peeledName = parts.at(1) ?? "";
-  const name = (parts.at(2) ?? "").trim();
-  // Annotated tags point at a tag object; the peeled name is the commit.
-  const target = peeledName.length > 0 ? peeledName : objectName;
-  if (target.length === 0 || name.length === 0) {
-    return undefined;
-  }
-  return { target, name };
-};
-
-/**
- * Lists every tag of the repository in a single `git for-each-ref` call,
- * mapped to the commit it points at (annotated tags are peeled to their
- * target commit with `%(*objectname)`). This replaces the previous
- * per-commit `git tag --points-at` walk (one process spawn per entry).
+ * Lists every tag of the repository mapped to the commit it points at
+ * (annotated tags are peeled). Replaces the previous per-commit
+ * `git tag --points-at` walk.
  *
  * @param repoRoot - The repository root
  * @returns A promise resolving to a map of commit sha to its tag names,
@@ -271,23 +214,15 @@ const parseTagLine = (
 const listTagsByCommit = async (
   repoRoot: string,
 ): Promise<Map<string, string[]>> => {
-  const stdout = await runGit(repoRoot, [
-    "for-each-ref",
-    "--format=%(objectname)%09%(*objectname)%09%(refname:short)",
-    "refs/tags",
-  ]);
+  const tags = await listTagRefs(repoRoot);
   const tagsByCommit = new Map<string, string[]>();
-  for (const line of stdout.split("\n")) {
-    const parsed = parseTagLine(line);
-    if (parsed === undefined) {
-      continue;
-    }
-    const tags = tagsByCommit.get(parsed.target) ?? [];
-    tags.push(parsed.name);
-    tagsByCommit.set(parsed.target, tags);
+  for (const tag of tags) {
+    const names = tagsByCommit.get(tag.target) ?? [];
+    names.push(tag.name);
+    tagsByCommit.set(tag.target, names);
   }
-  for (const tags of tagsByCommit.values()) {
-    tags.sort((a, b) => {
+  for (const names of tagsByCommit.values()) {
+    names.sort((a, b) => {
       return a.localeCompare(b);
     });
   }
@@ -295,31 +230,34 @@ const listTagsByCommit = async (
 };
 
 /**
- * Hashes the repository tag list (`git for-each-ref refs/tags`, ref name +
- * object name) for the history cache key. Entry labels come from tags, so
- * adding a tag at an unchanged HEAD, tagging an older commit afterwards,
- * moving, or deleting a tag must invalidate the cached history and relabel
- * the entries — the HEAD sha alone cannot detect any of those.
+ * Hashes the repository tag list for the history cache key. Entry labels
+ * come from tags, so adding a tag at an unchanged HEAD, tagging an older
+ * commit afterwards, moving, or deleting a tag must invalidate the cached
+ * history and relabel the entries — the HEAD sha alone cannot detect any
+ * of those.
  *
  * @param repoRoot - The repository root
  * @returns A promise resolving to the hex hash of the tag list
  */
 const hashTagRefs = async (repoRoot: string): Promise<string> => {
-  const stdout = await runGit(repoRoot, [
-    "for-each-ref",
-    "--format=%(refname) %(objectname)",
-    "refs/tags",
-  ]);
-  return createHash("sha256").update(stdout).digest("hex");
+  const tags = await listTagRefs(repoRoot);
+  const serialized = tags
+    .map((tag) => {
+      return `refs/tags/${tag.name} ${tag.objectName}`;
+    })
+    .sort((a, b) => {
+      return a.localeCompare(b);
+    })
+    .join("\n");
+  return createHash("sha256").update(serialized).digest("hex");
 };
 
 /**
- * Loads the schema at a git revision: the schema files are enumerated with
- * `git ls-tree -r -z <ref> -- <paths>` and each blob is read with
- * `git cat-file blob <sha>` into a per-revision scratch directory, then
- * loaded with `GraphQLFileLoader`.
+ * Loads the schema at a git revision: the schema files are enumerated by
+ * walking the tree at the revision and each blob is read into a per-revision
+ * scratch directory, then loaded with `GraphQLFileLoader`.
  *
- * `git ls-tree` + `git cat-file` is used instead of `git archive` because
+ * Tree walking + blob reading is used instead of `git archive` because
  * `git archive` respects `.gitattributes` `export-ignore`: a schema file
  * marked export-ignore is silently excluded from the archive at every
  * revision, making it look absent from the whole history (the changelog
@@ -336,38 +274,16 @@ const loadSchemaAtRef = async (
   ctx: GitContext,
   ref: string,
 ): Promise<GraphQLSchema> => {
-  const extractDir = join(ctx.workDir, ref);
+  const extractDir = join(ctx.workDir, ref.replaceAll(/[^a-zA-Z0-9._-]/g, "_"));
   await mkdir(extractDir, { recursive: true });
   try {
-    // `-z` null-terminates the records so unusual file names are never
-    // quoted; each record is "<mode> SP <type> SP <sha> TAB <path>".
-    const listing = await runGit(ctx.repoRoot, [
-      "ls-tree",
-      "-r",
-      "-z",
+    const blobs = await listSchemaBlobsAtRef(
+      ctx.repoRoot,
       ref,
-      "--",
-      ...ctx.schemaPaths,
-    ]);
-    for (const record of listing.split("\0")) {
-      // Each record is "<mode> SP <type> SP <sha> TAB <path>"; `-z` keeps
-      // unusual file names unquoted, and the path may itself contain tabs,
-      // so the pattern anchors the metadata at the first tab. A record that
-      // does not match (including the trailing empty segment) is skipped.
-      const match = /^(\S+) (\S+) (\S+)\t([\s\S]+)$/.exec(record);
-      if (match === null) {
-        continue;
-      }
-      const [, , type, sha, path] = match;
-      // Only blobs are files; commits (submodules) and trees are skipped.
-      if (type !== "blob") {
-        continue;
-      }
-      const content = await runGitBuffer(ctx.repoRoot, [
-        "cat-file",
-        "blob",
-        sha,
-      ]);
+      ctx.schemaPaths,
+    );
+    for (const { path, oid } of blobs) {
+      const content = await readBlobContent(ctx.repoRoot, oid);
       const destination = join(extractDir, path);
       // Defense in depth: git tree entries are repository-relative, but a
       // crafted tree object can hold `..` segments; never write outside the
@@ -737,17 +653,7 @@ export const getGitSourceEntries = async (
     config.since === undefined
       ? undefined
       : await validateSinceRef(repoRoot, config.since);
-  let headSha: string;
-  try {
-    headSha = (await runGit(repoRoot, ["rev-parse", "HEAD"])).trim();
-  } catch (error: unknown) {
-    // An unborn HEAD (empty repository) surfaces as a raw git error;
-    // report it as the actionable condition it is.
-    throw new Error(
-      'The "git" changelog source could not resolve HEAD: the repository has no commits yet. Commit the schema files first, or use "source: snapshot" for schemas without git history.',
-      { cause: error },
-    );
-  }
+  const headSha = await resolveHead(repoRoot);
 
   const cacheDir = join(tmpDir, CACHE_DIR_NAME);
   await mkdir(cacheDir, { recursive: true });
@@ -799,7 +705,7 @@ export const getGitSourceEntries = async (
         ? await readCache(cacheFile, headSha, configHash)
         : undefined;
     if (entries === undefined) {
-      const { commits, truncated } = await listSchemaCommits(ctx);
+      const { commits, truncated } = await listSchemaCommitsCached(ctx);
       if (truncated) {
         log(
           `The changelog history is truncated to the newest ${maxEntries} entries.`,

@@ -1,5 +1,4 @@
 import { execFileSync } from "node:child_process";
-import type * as ChildProcess from "node:child_process";
 import {
   mkdtemp,
   readFile,
@@ -15,11 +14,16 @@ import { loadSchema } from "@graphql-tools/load";
 import { GraphQLFileLoader } from "@graphql-tools/graphql-file-loader";
 import { buildSchema } from "graphql";
 
-// Call-through spy on execFile: the fixture setup uses execFileSync (not
-// spied), so the spy only records the async calls made by the src modules.
-vi.mock("node:child_process", async (importOriginal) => {
-  const actual = await importOriginal<typeof ChildProcess>();
-  return { ...actual, execFile: vi.fn(actual.execFile) };
+// Spy on isomorphic-git's log() to count history walks (cache hit/miss
+// assertions). The fixture setup uses execFileSync (not spied).
+vi.mock("isomorphic-git", async (importOriginal) => {
+  const actual = await importOriginal<typeof IsomorphicGit>();
+  const logSpy = vi.fn(actual.log);
+  return {
+    ...actual,
+    log: logSpy,
+    default: { ...actual.default, log: logSpy },
+  };
 });
 
 vi.mock("@graphql-markdown/logger", () => {
@@ -36,7 +40,8 @@ vi.mock("@graphql-markdown/logger", () => {
   };
 });
 
-import { execFile } from "node:child_process";
+import type * as IsomorphicGit from "isomorphic-git";
+import { log as gitLog } from "isomorphic-git";
 
 import { log } from "@graphql-markdown/logger";
 import type { SchemaChange } from "@graphql-markdown/types";
@@ -55,7 +60,7 @@ import {
 import { emptySchema } from "../../src/schema-loader";
 import type { ChangelogEntry } from "../../src/index";
 
-const execFileMock = vi.mocked(execFile);
+const gitLogMock = vi.mocked(gitLog);
 const logMock = vi.mocked(log);
 
 /**
@@ -132,10 +137,7 @@ const loadCurrentSchema = async (dir: string) => {
  * @returns The number of `git log` calls
  */
 const countGitLogCalls = (): number => {
-  const calls = execFileMock.mock.calls as unknown as [string, string[]][];
-  return calls.filter((call) => {
-    return call[0] === "git" && call[1][0] === "log";
-  }).length;
+  return gitLogMock.mock.calls.length;
 };
 
 /**
@@ -491,7 +493,7 @@ describe("changelog", () => {
       await writeFile(cacheFile, JSON.stringify(poisoned, null, 2));
 
       // Hit: no history walk, and the sentinel is served from the cache.
-      execFileMock.mockClear();
+      gitLogMock.mockClear();
       const second = await generateChangelog(
         {},
         schema,
