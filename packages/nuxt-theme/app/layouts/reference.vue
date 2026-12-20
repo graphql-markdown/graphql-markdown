@@ -121,7 +121,7 @@ const onHeaderClick = (): void => {
 const { isFlat } = await useHierarchyMode();
 const { buckets } = await useApiSinglePage(isFlat.value);
 const { sections } = await useApiNavigation();
-const changelogPath = await useChangelogPath();
+const changelogPath = await useChangelogPath(() => route.path);
 
 const { activeAnchor } = useActiveEntry(isFlat);
 

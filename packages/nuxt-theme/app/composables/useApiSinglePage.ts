@@ -295,25 +295,52 @@ export const useApiSinglePageNavigation = (
 };
 
 /**
- * The path of the generated schema changelog page, when there is one. The
- * changelog is a standalone page (never an entry of the single-page view), so
- * the sidebar links to it as a route.
+ * The generated changelog page that belongs to the current schema: the one
+ * written in the nearest folder that contains the route, so a site with several
+ * schemas links each to its own changelog.
+ */
+const nearestChangelogPath = (
+  changelogPaths: string[],
+  routePath: string,
+): string | undefined => {
+  const folderOf = (path: string): string => {
+    return path.replace(/\/+$/, "").replace(/\/changelog$/, "");
+  };
+  return changelogPaths
+    .filter((path) => {
+      const folder = folderOf(path);
+      return routePath === folder || routePath.startsWith(`${folder}/`);
+    })
+    .sort((a, b) => {
+      return folderOf(b).length - folderOf(a).length;
+    })
+    .at(0);
+};
+
+/**
+ * The path of the generated schema changelog page for the current route, when
+ * there is one. The changelog is a standalone page (never an entry of the
+ * single-page view), so the sidebar links to it as a route.
  *
+ * @param routePath - Getter of the current route path, to pick the changelog of
+ *   the schema being browsed
  * @returns The changelog page path, or `undefined` when none was generated
  */
-export const useChangelogPath = async (): Promise<
-  ComputedRef<string | undefined>
-> => {
+export const useChangelogPath = async (
+  routePath: () => string,
+): Promise<ComputedRef<string | undefined>> => {
   const { data } = await useAsyncData(
-    "api-reference-changelog",
-    async (): Promise<string | undefined> => {
+    "api-reference-changelogs",
+    async (): Promise<string[]> => {
       const items = await queryCollection("content").select("path").all();
-      return items.find((item) => {
-        return isChangelogDocPath(item.path);
-      })?.path;
+      return items
+        .map((item) => {
+          return item.path;
+        })
+        .filter(isChangelogDocPath);
     },
   );
   return computed(() => {
-    return data.value ?? undefined;
+    return nearestChangelogPath(data.value ?? [], routePath());
   });
 };

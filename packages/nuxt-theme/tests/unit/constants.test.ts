@@ -21,6 +21,16 @@ describe("isChangelogDocPath", () => {
     expect(isChangelogDocPath("/api-reference/changelog/")).toBe(true);
   });
 
+  it("never matches a schema entity named changelog under a kind folder", () => {
+    expect(isChangelogDocPath("/api-reference/types/objects/changelog")).toBe(
+      false,
+    );
+    expect(isChangelogDocPath("/api-reference/queries/changelog")).toBe(false);
+    expect(isChangelogDocPath("/api-reference/directives/changelog")).toBe(
+      false,
+    );
+  });
+
   it("never matches lookalikes or kind-prefixed type pages", () => {
     expect(isChangelogDocPath("/api-reference/objects-changelog")).toBe(false);
     expect(isChangelogDocPath("/api-reference/changelog-entries")).toBe(false);
