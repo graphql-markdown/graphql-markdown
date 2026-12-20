@@ -1525,6 +1525,30 @@ describe("generator", () => {
         expect(content).toContain("rendered changelog");
       });
 
+      test("replaces the page heading when the front matter is a visible title", async () => {
+        expect.assertions(2);
+
+        mdxParserStub.createMDXFormatter = vi.fn().mockReturnValue({});
+        mdxParserStub.formatMDXFrontmatter = vi
+          .fn()
+          .mockReturnValue("# Changelog");
+        changelogStub.renderChangelog.mockReturnValue(
+          "# Schema changes\n\n## entry\n",
+        );
+        setupGeneration();
+
+        await generateDocFromSchema({
+          ...options,
+          formatter: "custom-mdx-parser",
+          changelog: { source: "snapshot" },
+        });
+
+        const content = vi.mocked(CoreRenderer.writePageOutput).mock
+          .calls[0]![2];
+        expect(content).toMatch(/^# Changelog\n/);
+        expect(content).not.toContain("# Schema changes");
+      });
+
       test("omits front matter when disabled in the configuration", async () => {
         expect.assertions(2);
 

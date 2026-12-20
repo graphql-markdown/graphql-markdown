@@ -206,6 +206,12 @@ const CHANGELOG_PAGE_NAME = "changelog";
 /** Front matter title and sidebar label of the generated changelog page. */
 const CHANGELOG_PAGE_TITLE = "Changelog";
 
+/** Opening line of a YAML front matter block. */
+const FRONT_MATTER_FENCE = "---";
+
+/** The first heading of the rendered changelog page, and the blank lines after it. */
+const LEADING_HEADING = /^# [^\n]*\n+/;
+
 /**
  * Asynchronously loads the optional `@graphql-markdown/changelog` module.
  *
@@ -683,9 +689,16 @@ const withChangelogFrontMatter = (
     -1,
   );
   const frontMatterBlock = formatter.formatMDXFrontmatter(props, formatted);
-  return frontMatterBlock
-    ? `${frontMatterBlock}${MARKDOWN_EOP}${content}`
-    : content;
+  if (!frontMatterBlock) {
+    return content;
+  }
+  // A formatter whose "front matter" is a visible heading (a title-only
+  // preset) already titles the page: drop the page's own first heading, or the
+  // page would start with two level-1 headings.
+  const body = frontMatterBlock.startsWith(FRONT_MATTER_FENCE)
+    ? content
+    : content.replace(LEADING_HEADING, "");
+  return `${frontMatterBlock}${MARKDOWN_EOP}${body}`;
 };
 
 /**
