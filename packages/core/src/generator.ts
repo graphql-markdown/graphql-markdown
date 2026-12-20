@@ -702,7 +702,10 @@ const generateChangelogPage = async ({
       diffModule = await loadChangelogDiffModule(config.diff);
     }
 
-    const schemaPaths = schemaLocationToPaths(schemaLocation);
+    // Schema paths only matter to the git source: a snapshot source reads its
+    // own directory, so a remote schema location must not log git warnings.
+    const schemaPaths =
+      config.source === "snapshot" ? [] : schemaLocationToPaths(schemaLocation);
     const entries = await changelogModule.generateChangelog(
       config,
       schema,

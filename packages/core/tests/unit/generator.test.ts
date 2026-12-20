@@ -1285,6 +1285,27 @@ describe("generator", () => {
         },
       );
 
+      test("does not resolve schema paths for the snapshot source", async () => {
+        expect.assertions(1);
+
+        setupGeneration();
+
+        await generateDocFromSchema({
+          ...options,
+          schemaLocation: "https://example.com/graphql",
+          changelog: { source: "snapshot" },
+        });
+
+        expect(changelogStub.generateChangelog).toHaveBeenCalledWith(
+          expect.anything(),
+          expect.anything(),
+          [],
+          expect.anything(),
+          null,
+          expect.anything(),
+        );
+      });
+
       test("treats the changelog config as untrusted when the flag is unknown", async () => {
         expect.assertions(1);
 
