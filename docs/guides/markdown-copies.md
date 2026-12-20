@@ -56,8 +56,10 @@ See [custom formatter](/docs/reference/formatter) for the functions a formatter 
 Add a `markdown` project next to your existing one, with the same schema and the same `baseURL`:
 
 ```js title="graphql.config.mjs"
-// Relative formatter paths resolve from the current working directory, not from this file: build an absolute URL so the config works from any folder
-const local = (path) => new URL(path, import.meta.url).href;
+import { fileURLToPath } from "node:url";
+
+// Relative formatter paths resolve from the current working directory, not from this file: build an absolute path (not a file: URL, which is rejected) so the config works from any folder
+const local = (path) => fileURLToPath(new URL(path, import.meta.url));
 
 export default {
   projects: {

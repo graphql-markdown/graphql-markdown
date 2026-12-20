@@ -8,7 +8,7 @@ export const options = {
   rootPath: "./docs",
   linkRoot: "/examples/default",
   baseURL: ".",
-  diffMethod: "SCHEMA-DIFF",
+  diffMethod: { module: "@graphql-markdown/diff", method: "SCHEMA-DIFF" },
   loaders: {
     GraphQLFileLoader: "@graphql-tools/graphql-file-loader",
     UrlLoader: {

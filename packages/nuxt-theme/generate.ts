@@ -1,6 +1,7 @@
 // generate.ts
 import { rename } from "node:fs/promises";
 import { basename, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { useLogger } from "@nuxt/kit";
 
@@ -100,7 +101,7 @@ export const createGenerateDocs = (
   const defaults: NonNullable<RunContext["defaults"]> = {
     rootPath: DEFAULT_ROOT_PATH,
     baseURL: DEFAULT_BASE_URL,
-    formatter: new URL("./formatter.mjs", import.meta.url).href,
+    formatter: fileURLToPath(new URL("./formatter.mjs", import.meta.url)),
     loaders: DEFAULT_LOADERS,
     printTypeOptions: { parentTypePrefix: false, typeBadges: true },
   };
@@ -140,7 +141,7 @@ export const createGenerateDocs = (
       const { outputDir } = await runGraphQLMarkdown(
         options,
         {},
-        import.meta.resolve("consola"),
+        fileURLToPath(import.meta.resolve("consola")),
         { trigger: "nuxt", defaults },
       );
       await finishRun(outputDir);
@@ -160,7 +161,7 @@ export const createGenerateDocs = (
       const handle = await watchGraphQLMarkdown(
         options,
         hooks.restarted === true ? { telemetry: false } : {},
-        import.meta.resolve("consola"),
+        fileURLToPath(import.meta.resolve("consola")),
         { trigger: "nuxt", defaults },
         {
           onRestartRequired: hooks.onRestartRequired,

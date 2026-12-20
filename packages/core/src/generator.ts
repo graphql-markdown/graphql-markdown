@@ -8,7 +8,8 @@
  * @packageDocumentation
  */
 import type {
-  DiffMethodName,
+  DiffMethodConfig,
+  DiffModule,
   DirectiveName,
   Formatter,
   GeneratorOptions,
@@ -19,6 +20,7 @@ import type {
   MetaInfo,
   OutputAdapter,
   PackageName,
+  SchemaChange,
   SchemaEntity,
   TransformRenderedPageHook,
   TypeDiffMethod,
@@ -39,7 +41,11 @@ import { runtimeModuleSpecifier, toString } from "@graphql-markdown/utils";
 import { readdir } from "node:fs/promises";
 import { dirname } from "node:path";
 
-import { DiffMethod } from "./config.ts";
+import {
+  getDiffMethod,
+  validateLoadersSpecifiers,
+  validateModuleSpecifierScheme,
+} from "./config.ts";
 import { hasChanges, updateSchemaReference } from "./diff.ts";
 import { getPrinter } from "./printer.ts";
 import { getRenderer, logHandlerErrors } from "./renderer.ts";
@@ -81,6 +87,13 @@ const FILE_EXTENSION = {
  *
  */
 const NS_PER_SEC = 1e9;
+
+/**
+ * Logged once when a diff hook writes `event.output` under `NONE`/`FORCE`:
+ * those settings always regenerate, so the hook decision cannot veto them.
+ */
+const HOOK_DECISION_IGNORED_MESSAGE =
+  'A diff hook decision (event.output) was ignored: "diffMethod" is NONE or FORCE, which always regenerates.';
 /**
  * The number of decimal places to display when reporting times in seconds.
  *
@@ -100,6 +113,11 @@ const NS_PER_MS = 1e6;
  *   formatter parameter is null or undefined.
  * @throws Error if the configured formatter module cannot be imported.
  *
+ * @throws Error when the formatter specifier uses a URL scheme: no caller
+ *   should make `import()` execute inline or remote code. Absolute paths
+ *   remain allowed for programmatic use; the config parsing boundary
+ *   (buildConfig) rejects them for configuration files.
+ *
  * @internal
  */
 export const loadMDXModule = async (
@@ -108,6 +126,10 @@ export const loadMDXModule = async (
   if (formatter === undefined || formatter === null) {
     return undefined;
   }
+  // Defense in depth: buildConfig validates the specifier during config
+  // parsing, but GeneratorOptions can be passed programmatically, bypassing
+  // it.
+  validateModuleSpecifierScheme(formatter, "formatter");
   // Specifier is only known at runtime (user-configured formatter package).
   // Resolved into a variable first: tsgo's CJS emit of `import(fn(x))` with
   // rewriteRelativeImportExtensions leaves `fn` unqualified (ReferenceError).
@@ -251,12 +273,21 @@ const formatSchemaLocation = (schemaLocation: SchemaLocation): string => {
  *   the loaders cannot be initialized. Errors raised while loading the schema are
  *   not caught: they reject the promise.
  *
+ * @throws Error when a loader specifier uses a URL scheme. Absolute paths
+ *   remain allowed for programmatic use; the config parsing boundary
+ *   (buildConfig) rejects them for configuration files.
+ *
  * @internal
  */
 export const loadGraphqlSchema = async (
   schemaLocation: SchemaLocation,
   loadersList: Maybe<LoaderOption>,
 ): Promise<Maybe<GraphQLSchema>> => {
+  // Defense in depth: buildConfig validates loader specifiers during config
+  // parsing, but GeneratorOptions can be passed programmatically, bypassing
+  // it. The import() sink itself is getDocumentLoaders, in
+  // @graphql-markdown/graphql.
+  validateLoadersSpecifiers(loadersList, validateModuleSpecifierScheme);
   const loaders = await getDocumentLoaders(loadersList);
 
   if (!loaders) {
@@ -271,16 +302,37 @@ export const loadGraphqlSchema = async (
 };
 
 /**
+ * Outcome of the schema difference check.
+ */
+export interface SchemaDifferences {
+  /** `true` when the documentation should be (re)generated. */
+  changed: boolean;
+  /**
+   * The changes reported by the diff module's optional `getSchemaChanges`
+   * export, when the module provides them.
+   */
+  changes?: SchemaChange[];
+  /**
+   * The loaded diff module, when a check ran against one. Used to detect
+   * optional capabilities (e.g. `updateSchemaReference`).
+   */
+  diffModule?: DiffModule;
+  /** The resolved diff configuration, when a check ran against a module. */
+  diffConfig?: DiffMethodConfig;
+}
+
+/**
  * Checks if there are differences in the GraphQL schema compared to a previous version.
  *
  * @param schema - The GraphQL schema to check for differences.
  * @param schemaLocation - The location/path of the schema file for logging purposes.
- * @param diffMethod - The method to use for detecting differences. If set to `NONE`, changes detection is skipped.
+ * @param diffMethod - The method to use for detecting differences: `NONE`/`FORCE` (or an absent value) skip the check and always regenerate, a {@link DiffMethodConfig} delegates to the configured diff module. A legacy string form is resolved like the configuration resolves it.
  * @param tmpDir - The temporary directory path used for storing and comparing schema versions.
  * @param isDefaultTmpDir - Whether `tmpDir` is the default folder, which the diff module then checks.
  *
- * @returns A promise that resolves to `true` if changes are detected or if diff method is `NONE`,
- *          or `false` if no changes are detected.
+ * @returns A promise that resolves to the check outcome: whether changes are
+ *          detected, the reported changes when the module provides them, and
+ *          the loaded module for capability detection.
  *
  * @remarks
  * When no changes are detected, a log message is generated indicating that the schema is unchanged.
@@ -289,23 +341,33 @@ export const loadGraphqlSchema = async (
 export const checkSchemaDifferences = async (
   schema: GraphQLSchema,
   schemaLocation: SchemaLocation,
-  diffMethod: Maybe<TypeDiffMethod>,
+  diffMethod: Maybe<DiffMethodConfig | TypeDiffMethod>,
   tmpDir: string,
   isDefaultTmpDir: boolean = false,
-): Promise<boolean> => {
-  let changed = true;
-
-  if (diffMethod !== DiffMethod.NONE) {
-    changed = await hasChanges(
-      schema,
-      tmpDir,
-      diffMethod as DiffMethodName,
-      undefined,
-      { isDefaultTmpDir },
-    );
+): Promise<SchemaDifferences> => {
+  if (diffMethod === undefined || diffMethod === null) {
+    return { changed: true };
   }
 
-  return changed;
+  // A legacy string form can still be passed programmatically, bypassing
+  // buildConfig: resolve it exactly like the configuration does.
+  const resolved =
+    typeof diffMethod === "string" ? getDiffMethod(diffMethod) : diffMethod;
+
+  if (typeof resolved === "string") {
+    // "NONE" or "FORCE": no diff module is involved, always regenerate.
+    return { changed: true };
+  }
+
+  const check = await hasChanges(schema, tmpDir, resolved, {
+    isDefaultTmpDir,
+  });
+  return {
+    changed: check.changed,
+    changes: check.changes,
+    diffModule: check.module,
+    diffConfig: resolved,
+  };
 };
 
 /**
@@ -459,27 +521,80 @@ const runGeneration = async (
     return;
   }
 
+  // L1: pass the real outputDir (not tmpDir) to the BEFORE_CHECK event.
+  // The event's mutable `output` is read-only here: a hook setting it on the
+  // BEFORE_CHECK event has no effect (a fresh event carries the decision for
+  // AFTER_CHECK). See DiffCheckEvent TSDoc.
   await events.emitAsync(
     DiffEvents.BEFORE_CHECK,
     new DiffCheckEvent({
       schema,
-      outputDir: tmpDir,
+      outputDir,
     }),
   );
-  const schemaHasChanges = await checkSchemaDifferences(
+  const differences = await checkSchemaDifferences(
     schema,
     location,
     diffMethod,
     tmpDir,
     isDefaultTmpDir,
   );
-  await events.emitAsync(
-    DiffEvents.AFTER_CHECK,
-    new DiffCheckEvent({ schemaHasChanges }),
+  const afterCheckEvent = new DiffCheckEvent(
+    {
+      schemaHasChanges: differences.changed,
+      changes: differences.changes,
+    },
+    differences.changed,
   );
+  // L3: a hook veto must be honored even when it writes the value the event
+  // already holds — e.g. `event.output = false` on a decision that is
+  // already false because the diff reported no changes. A value comparison
+  // against the initial value cannot see that write, so track writes with an
+  // instance accessor instead of comparing values.
+  const initialOutput = afterCheckEvent.output;
+  let hookOutput: boolean | undefined;
+  Object.defineProperty(afterCheckEvent, "output", {
+    configurable: true,
+    enumerable: true,
+    get: () => {
+      return hookOutput ?? initialOutput;
+    },
+    set: (value: boolean) => {
+      hookOutput = value;
+    },
+  });
+  await events.emitAsync(DiffEvents.AFTER_CHECK, afterCheckEvent);
+  // Hooks may override the mutable output decision (e.g. an afterCheckDiffHook
+  // setting event.output = false skips generation); it replaces the raw check
+  // result from here on.
+  // `NONE`/`FORCE` involve no diff module (no `diffConfig`): they always
+  // regenerate, so the hook decision is ignored there.
+  const hookCanDecide = differences.diffConfig !== undefined;
+  if (!hookCanDecide && hookOutput !== undefined) {
+    log(HOOK_DECISION_IGNORED_MESSAGE);
+  }
+  const schemaHasChanges = hookCanDecide
+    ? afterCheckEvent.output
+    : differences.changed;
+  // A hook wrote `output = false`: an authoritative veto (Decision 2A),
+  // honored regardless of the diff result or the output directory state,
+  // except under `NONE`/`FORCE`.
+  const hookVetoed = hookCanDecide && hookOutput === false;
 
   if (!schemaHasChanges) {
     const schemaName = formatSchemaLocation(location);
+    // Decision 2A: a hook setting event.output = false is an authoritative
+    // veto, respected even when the output directory is empty and even when
+    // the diff itself reported no changes. Distinguish it from the diff check
+    // reporting "no changes" with no hook write, which still regenerates when
+    // no output exists yet.
+    if (hookVetoed) {
+      log(
+        `Generation skipped for schema "${schemaName}" by a diff hook decision (event.output = false).`,
+      );
+      outcome.skipped = true;
+      return;
+    }
     if (await hasExistingOutput(outputDir, outputAdapter)) {
       log(
         `No changes detected in schema "${schemaName}": documentation not regenerated. Use --force to regenerate.`,
@@ -643,19 +758,19 @@ const runGeneration = async (
   outcome.postError = renderFilesErrors[0];
 
   // refreshed only once the output is complete: a failed run must not be
-  // skipped next time because its schema was already recorded
+  // skipped next time because its schema was already recorded.
+  // Capability check, not a method-name gate: any configured diff module
+  // exporting `updateSchemaReference` gets its reference refreshed.
   if (
     renderFilesErrors.length === 0 &&
-    (diffMethod === "SCHEMA-DIFF" || diffMethod === "SCHEMA-HASH")
+    differences.diffConfig !== undefined &&
+    typeof differences.diffModule?.updateSchemaReference === "function"
   ) {
-    await updateSchemaReference(
-      schema,
-      tmpDir,
-      diffMethod as DiffMethodName,
-      undefined,
+    await updateSchemaReference(schema, tmpDir, differences.diffConfig, {
+      isDefaultTmpDir,
       // the check above already warned about an unusable folder
-      { isDefaultTmpDir, quiet: true },
-    );
+      quiet: true,
+    });
   }
 
   const duration = (
