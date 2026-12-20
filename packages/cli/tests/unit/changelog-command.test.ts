@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -26,6 +26,12 @@ vi.mock("@graphql-markdown/core", () => {
 // that inject their own `loadChangelogModule` never trigger it.
 vi.mock("@graphql-markdown/changelog", () => {
   throw new Error("Cannot find package '@graphql-markdown/changelog'");
+});
+
+// Same for the schema-reading package: its default loader's error path is
+// exercised by the tests that do not inject `loadGraphqlModule`.
+vi.mock("@graphql-markdown/graphql", () => {
+  throw new Error("Cannot find package '@graphql-markdown/graphql'");
 });
 
 // The real `isWithinDirectory` guard, loaded from the aliased workspace
@@ -302,5 +308,118 @@ describe("changelog update command", () => {
     await runChangelogUpdate({}, undefined, deps);
     expect(output.join("\n")).toContain('No schema changes since "v1"');
     expect(output.join("\n")).not.toContain("snapshot updated");
+  });
+
+  describe("diff module and default loaders", () => {
+    let cwd: string;
+    const schema = { kind: "fake-schema" } as unknown as GraphQLSchema;
+
+    beforeEach(() => {
+      cwd = mkdtempSync(join(tmpdir(), "changelog-cmd-"));
+    });
+
+    afterEach(() => {
+      rmSync(cwd, { recursive: true, force: true });
+    });
+
+    const run = async (
+      diff: unknown,
+      extra: Partial<ChangelogCommandDeps> = {},
+    ): Promise<void> => {
+      mockConfig({
+        changelog: { source: "snapshot", diff },
+        changelogTrusted: true,
+        loaders: {},
+        schemaLocation: "./schema.graphql",
+      });
+      const updateSnapshot = vi
+        .fn()
+        .mockResolvedValue({ ref: "v1", date: "2025-01-01", changes: [] });
+      await runChangelogUpdate({}, undefined, {
+        cwd,
+        write,
+        loadChangelogModule: async () => {
+          return {
+            DEFAULT_SNAPSHOT_DIR: ".graphql-markdown/changelog",
+            isWithinDirectory,
+            updateSnapshot,
+          };
+        },
+        loadGraphqlModule: async () => {
+          return {
+            getDocumentLoaders: vi.fn().mockResolvedValue({}),
+            loadSchema: vi.fn().mockResolvedValue(schema),
+          };
+        },
+        ...extra,
+      });
+    };
+
+    test("loads a relative diff module from the project directory", async () => {
+      writeFileSync(
+        join(cwd, "diff.mjs"),
+        "export const compareSchemas = async () => [];\n",
+      );
+      await run({ module: "./diff.mjs", method: "compareSchemas" });
+      expect(output.join("\n")).toContain("No schema changes since");
+    });
+
+    test("reports a diff module that cannot be found", async () => {
+      await expect(
+        run({ module: "./missing.mjs", method: "compareSchemas" }),
+      ).rejects.toThrow("Cannot find module './missing.mjs'");
+    });
+
+    test("rejects a diff module without compareSchemas", async () => {
+      writeFileSync(join(cwd, "bad.mjs"), "export const other = 1;\n");
+      await expect(
+        run({ module: "./bad.mjs", method: "compareSchemas" }),
+      ).rejects.toThrow("does not export a 'compareSchemas' function");
+    });
+
+    test("rejects a URL scheme in the diff module specifier", async () => {
+      await expect(
+        run({ module: "https://example.com/diff.js", method: "x" }),
+      ).rejects.toThrow('the "https:" URL scheme is not allowed');
+    });
+
+    test("rejects whitespace around the diff module specifier", async () => {
+      await expect(run({ module: " ./diff.mjs", method: "x" })).rejects.toThrow(
+        "leading or trailing whitespace",
+      );
+    });
+
+    test("explains a schema package that cannot be loaded", async () => {
+      await expect(
+        run(undefined, { loadGraphqlModule: undefined }),
+      ).rejects.toThrow('Cannot load module "@graphql-markdown/graphql"');
+    });
+
+    test("rejects when no document loaders can be built", async () => {
+      await expect(
+        run(undefined, {
+          loadGraphqlModule: async () => {
+            return {
+              getDocumentLoaders: vi.fn().mockResolvedValue(undefined),
+              loadSchema: vi.fn(),
+            };
+          },
+        }),
+      ).rejects.toThrow("An error occurred while loading GraphQL loader.");
+    });
+
+    test("writes to stderr by default", async () => {
+      const stderr = vi
+        .spyOn(process.stderr, "write")
+        .mockImplementation(() => {
+          return true;
+        });
+      mockConfig({ changelog: { source: "git" } });
+      await runChangelogUpdate({}, undefined, {});
+      expect(stderr).toHaveBeenCalledWith(
+        expect.stringContaining('The changelog source is "git"'),
+      );
+      stderr.mockRestore();
+    });
   });
 });
