@@ -311,10 +311,11 @@ const listCommitsSince = async (
   });
   const matching: GitCommit[] = [];
   let truncated = false;
-  let hitBound = true;
+  let foundSince = false;
+  let cappedEarly = false;
   for (const { oid, commit } of walked) {
     if (oid === sinceSha) {
-      hitBound = false;
+      foundSince = true;
       break; // exclusive range: sinceSha..HEAD
     }
     const touched = (commit.changes ?? []).some((change) => {
@@ -334,14 +335,15 @@ const listCommitsSince = async (
       });
       if (matching.length > maxEntries) {
         truncated = true;
+        cappedEarly = true;
         break;
       }
     }
   }
-  // The whole history was walked without meeting sinceSha: it is not an
-  // ancestor of HEAD, so the range is meaningless. Fail instead of silently
-  // reporting unrelated commits.
-  if (hitBound && walked.length < WALK_BOUND) {
+  // The whole history was walked without meeting sinceSha (and without
+  // hitting the entry cap first): it is not an ancestor of HEAD, so the
+  // range is meaningless. Fail instead of silently reporting unrelated commits.
+  if (!foundSince && !cappedEarly && walked.length < WALK_BOUND) {
     throw new Error(
       `The "changelog.since" commit ${sinceSha.slice(0, SHORT_SHA_LENGTH)} is not an ancestor of HEAD.`,
     );
@@ -350,7 +352,7 @@ const listCommitsSince = async (
   // incomplete — report it as truncated so the caller logs it.
   return {
     commits: matching.slice(0, depth),
-    truncated: truncated || hitBound,
+    truncated: truncated || (!foundSince && walked.length >= WALK_BOUND),
   };
 };
 

@@ -550,18 +550,6 @@ export const resolveSkipAndOnlyDirectives = (
 };
 
 /**
- * Normalizes a schema location to a list of file path strings, for the
- * changelog's git source. Non-string entries (e.g. pointer objects) are
- * dropped, and URL locations are filtered out with a warning: the git source
- * only supports SDL files committed to the repository, and a single URL
- * mixed into the locations must not kill the whole changelog.
- *
- * @param schemaLocation - The schema location as configured
- * @returns The schema file paths as a string array
- *
- * @internal
- */
-/**
  * Reduces a glob schema pointer to its static directory prefix, since the
  * git source matches literal repository paths (file or directory).
  * Non-glob locations are returned unchanged.
@@ -585,6 +573,18 @@ const globToStaticPrefix = (location: string): string => {
   return prefix === "" ? "." : prefix;
 };
 
+/**
+ * Normalizes a schema location to a list of file path strings, for the
+ * changelog's git source. Non-string entries (e.g. pointer objects) are
+ * dropped, and URL locations are filtered out with a warning: the git source
+ * only supports SDL files committed to the repository, and a single URL
+ * mixed into the locations must not kill the whole changelog.
+ *
+ * @param schemaLocation - The schema location as configured
+ * @returns The schema file paths as a string array
+ *
+ * @internal
+ */
 const schemaLocationToPaths = (schemaLocation: SchemaLocation): string[] => {
   const locations = Array.isArray(schemaLocation)
     ? schemaLocation

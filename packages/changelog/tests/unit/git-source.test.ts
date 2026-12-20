@@ -274,6 +274,42 @@ describe("git source edge cases", () => {
       expect(error.message).toContain("is not an ancestor of HEAD");
     });
 
+    test("does not reject an ancestor since ref when the entry cap is hit first", async () => {
+      const dir = await track(initRepo());
+      const sha1 = await commitSchema(
+        dir,
+        "schema.graphql",
+        "type Query { a: Int }\n",
+      );
+      // More schema-touching commits than maxEntries (2): 3 commits after since.
+      await commitSchema(
+        dir,
+        "schema.graphql",
+        "type Query { a: Int, b: Int }\n",
+      );
+      await commitSchema(
+        dir,
+        "schema.graphql",
+        "type Query { a: Int, b: Int, c: Int }\n",
+      );
+      await commitSchema(
+        dir,
+        "schema.graphql",
+        "type Query { b: Int, c: Int }\n",
+      );
+      // maxEntries: 2 with 3 matching commits after since — must not throw
+      // "not an ancestor" just because the cap was hit before reaching since.
+      const entries = await run(dir, await newTmpDir(), {
+        config: { since: sha1 },
+        runtime: { maxEntries: 2 },
+      });
+      // 2 committed entries (capped) + possibly 1 unreleased entry.
+      const committed = entries.filter((e) => {
+        return e.ref !== "HEAD";
+      });
+      expect(committed.length).toBe(2);
+    });
+
     test("accepts an abbreviated commit sha as since ref", async () => {
       const dir = await track(initRepo());
       const sha1 = await commitSchema(
