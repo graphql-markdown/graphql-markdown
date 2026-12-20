@@ -414,12 +414,15 @@ describe("changelog update command", () => {
         .mockImplementation(() => {
           return true;
         });
-      mockConfig({ changelog: { source: "git" } });
-      await runChangelogUpdate({}, undefined, {});
-      expect(stderr).toHaveBeenCalledWith(
-        expect.stringContaining('The changelog source is "git"'),
-      );
-      stderr.mockRestore();
+      try {
+        mockConfig({ changelog: { source: "git" } });
+        await runChangelogUpdate({}, undefined, {});
+        expect(stderr).toHaveBeenCalledWith(
+          expect.stringContaining('The changelog source is "git"'),
+        );
+      } finally {
+        stderr.mockRestore();
+      }
     });
   });
 });
