@@ -55,6 +55,14 @@ describe("renderChangelogPage()", () => {
     expect(page).not.toContain("# Schema changes");
   });
 
+  test("does not take a YAML comment in the front matter for a title", () => {
+    const page = renderChangelogPage(entries, {
+      formatter: formatterWith("---\n# a comment\ntitle: Changelog\n---"),
+    });
+
+    expect(page).toContain("# Schema changes");
+  });
+
   test("omits the front matter when it is disabled", () => {
     const formatter = formatterWith("---\ntitle: Changelog\n---");
     const page = renderChangelogPage(entries, {

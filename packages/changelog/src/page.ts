@@ -17,8 +17,11 @@ const CHANGELOG_PAGE_TITLE = "Changelog";
 /** Indentation level of the front matter object (none: a flat block). */
 const FRONT_MATTER_INDENT = -1;
 
-/** A level-1 heading line inside the formatter's front matter block. */
+/** A level-1 heading line. */
 const TITLE_HEADING = /^# /m;
+
+/** The line closing a YAML front matter block. */
+const FRONT_MATTER_FENCE = "\n---";
 
 /** The first heading of the rendered page, and the blank lines after it. */
 const LEADING_HEADING = /^# [^\n]*\n+/;
@@ -30,6 +33,19 @@ export interface ChangelogPageOptions {
   /** The `docOptions.frontMatter` setting (`false` disables the front matter) */
   frontMatter?: FrontMatterOptions | null;
 }
+
+/**
+ * The part of the formatter's block that renders on the page: everything
+ * after the closing fence of a YAML front matter block (a `# ` line inside the
+ * fence is a YAML comment, not a title), or the whole block when it has none.
+ */
+const visibleContent = (block: string): string => {
+  if (!block.startsWith("---")) {
+    return block;
+  }
+  const closing = block.indexOf(FRONT_MATTER_FENCE);
+  return closing === -1 ? "" : block.slice(closing + FRONT_MATTER_FENCE.length);
+};
 
 /**
  * Prepends the front matter to the rendered body, as on type pages: skipped
@@ -58,7 +74,7 @@ const withFrontMatter = (
   if (!block) {
     return body;
   }
-  const content = TITLE_HEADING.test(block)
+  const content = TITLE_HEADING.test(visibleContent(block))
     ? body.replace(LEADING_HEADING, "")
     : body;
   return `${block}${MARKDOWN_EOP}${content}`;
