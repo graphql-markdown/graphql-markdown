@@ -192,13 +192,13 @@ export const isUpwardRelative = (rel: string): boolean => {
  * (free text, newlines, control characters) is rejected so a hostile date
  * cannot inject content into rendered headings or file names.
  *
- * Split into two flat patterns (date-only and date-time) instead of one
- * nested optional group, so each pattern's cyclomatic complexity stays
- * under the analyzer limit and neither can backtrack super-linearly.
+ * Validated as prefix + suffix + Date.parse instead of one big regex, so
+ * each pattern's cyclomatic complexity stays well under the analyzer limit
+ * (S5843) and none can backtrack super-linearly (S8786).
  */
-const DATE_ONLY_PATTERN: RegExp = /^\d{4}-\d{2}-\d{2}$/;
-const DATE_TIME_PATTERN: RegExp =
-  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$/;
+const ENTRY_DATE_PREFIX: RegExp =
+  /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?)?/;
+const ENTRY_DATE_SUFFIX: RegExp = /^(?:Z|[+-]\d{2}:?\d{2})?$/;
 
 /**
  * Checks whether a date string is a valid entry date (`YYYY-MM-DD` or ISO
@@ -208,7 +208,19 @@ const DATE_TIME_PATTERN: RegExp =
  * @returns `true` when the date has an accepted format
  */
 export const isValidEntryDate = (date: string): boolean => {
-  return DATE_ONLY_PATTERN.test(date) || DATE_TIME_PATTERN.test(date);
+  const prefixMatch = ENTRY_DATE_PREFIX.exec(date);
+  if (prefixMatch === null) {
+    return false;
+  }
+  // The remainder after the date/time prefix must be a valid timezone
+  // suffix (empty, Z, or ±HH:mm / ±HHMM).
+  const suffix = date.slice(prefixMatch[0].length);
+  if (!ENTRY_DATE_SUFFIX.test(suffix)) {
+    return false;
+  }
+  // Date.parse rejects impossible dates (month 13, hour 25, bad offsets)
+  // that the shape regexes alone would accept.
+  return !Number.isNaN(Date.parse(date));
 };
 
 /** Char code below which characters are C0 controls (U+0000–U+001F). */
