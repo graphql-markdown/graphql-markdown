@@ -30,7 +30,7 @@ const moduleSchemeOf = (specifier: string): string | undefined => {
 };
 
 const MODULE_SPECIFIER_HINT =
-  'Use a bare package name or a path relative to the current working directory, starting with "./" or "../".';
+  'Use a bare package name or a path relative to the current working directory, starting with "./".';
 
 /**
  * Rejects a module specifier that uses a URL scheme (`data:`, `http:`,
