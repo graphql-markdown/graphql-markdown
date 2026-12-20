@@ -658,6 +658,37 @@ interface GenerateChangelogPageOptions {
 }
 
 /**
+ * Prepends the front matter to the changelog page, as on type pages: skipped
+ * when disabled in the configuration or when the formatter cannot format it.
+ *
+ * @param content - The rendered changelog page
+ * @param formatter - The active formatter, when any
+ * @param frontMatter - The `docOptions.frontMatter` setting (`false` disables it)
+ * @returns The page content, with its front matter block when there is one
+ */
+const withChangelogFrontMatter = (
+  content: string,
+  formatter: GenerateChangelogPageOptions["formatter"],
+  frontMatter: GenerateChangelogPageOptions["frontMatter"],
+): string => {
+  if (
+    frontMatter === false ||
+    typeof formatter?.formatMDXFrontmatter !== "function"
+  ) {
+    return content;
+  }
+  const props = { sidebar_label: CHANGELOG_PAGE_TITLE };
+  const formatted = formatFrontMatterObject(
+    { ...props, title: CHANGELOG_PAGE_TITLE },
+    -1,
+  );
+  const frontMatterBlock = formatter.formatMDXFrontmatter(props, formatted);
+  return frontMatterBlock
+    ? `${frontMatterBlock}${MARKDOWN_EOP}${content}`
+    : content;
+};
+
+/**
  * Generates the changelog page and writes it to the output directory.
  *
  * The changelog package is an optional peer dependency: when it is not
@@ -724,22 +755,7 @@ const generateChangelogPage = async ({
       formatter as Formatter | undefined,
     );
 
-    // Front matter, as on type pages: skipped when disabled in the
-    // configuration or when the formatter cannot format it.
-    if (
-      frontMatter !== false &&
-      typeof formatter?.formatMDXFrontmatter === "function"
-    ) {
-      const props = { sidebar_label: CHANGELOG_PAGE_TITLE };
-      const formatted = formatFrontMatterObject(
-        { ...props, title: CHANGELOG_PAGE_TITLE },
-        -1,
-      );
-      const frontMatterBlock = formatter.formatMDXFrontmatter(props, formatted);
-      if (frontMatterBlock) {
-        content = `${frontMatterBlock}${MARKDOWN_EOP}${content}`;
-      }
-    }
+    content = withChangelogFrontMatter(content, formatter, frontMatter);
 
     await writePage(content);
   } catch (error: unknown) {
