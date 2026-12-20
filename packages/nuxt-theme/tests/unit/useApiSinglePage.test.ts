@@ -274,6 +274,25 @@ describe("useApiSinglePage", () => {
 });
 
 describe("useApiSinglePageNavigation", () => {
+  it("appends a route link to the standalone changelog page", () => {
+    const nav = useApiSinglePageNavigation(
+      [],
+      undefined,
+      "/api-reference/changelog",
+    );
+    expect(nav).toEqual([
+      {
+        title: "Changelog",
+        path: "/api-reference/changelog",
+        isDeprecated: false,
+      },
+    ]);
+  });
+
+  it("adds no changelog link when there is no changelog page", () => {
+    expect(useApiSinglePageNavigation([])).toEqual([]);
+  });
+
   it("builds an anchor tree whose leaves link to in-page hashes, not routes", () => {
     const buckets: ApiSinglePageBucket[] = [
       {

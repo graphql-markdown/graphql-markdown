@@ -90,7 +90,10 @@
 
 <script setup lang="ts">
 import type { ContentNavigationItem } from "@nuxt/content";
-import { useApiSinglePageNavigation } from "~/composables/useApiSinglePage";
+import {
+  useApiSinglePageNavigation,
+  useChangelogPath,
+} from "~/composables/useApiSinglePage";
 import {
   toSinglePageSearchSections,
   withSearchGroupIds,
@@ -118,12 +121,17 @@ const onHeaderClick = (): void => {
 const { isFlat } = await useHierarchyMode();
 const { buckets } = await useApiSinglePage(isFlat.value);
 const { sections } = await useApiNavigation();
+const changelogPath = await useChangelogPath();
 
 const { activeAnchor } = useActiveEntry(isFlat);
 
 const navigationSections = computed(() =>
   isFlat.value
-    ? useApiSinglePageNavigation(buckets.value, activeAnchor.value)
+    ? useApiSinglePageNavigation(
+        buckets.value,
+        activeAnchor.value,
+        changelogPath.value,
+      )
     : sections.value,
 );
 

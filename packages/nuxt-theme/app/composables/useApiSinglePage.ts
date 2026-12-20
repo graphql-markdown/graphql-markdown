@@ -1,4 +1,4 @@
-import { isLandingDocPath } from "../../constants";
+import { isChangelogDocPath, isLandingDocPath } from "../../constants";
 import {
   codeColumnNodeIndexes,
   type DeprecationNotice,
@@ -183,7 +183,7 @@ export const useApiSinglePage = async (
 
       const rawPages = items
         .filter((item) => {
-          return !isLandingDocPath(item.path);
+          return !isLandingDocPath(item.path) && !isChangelogDocPath(item.path);
         })
         .map<RawPage>((item) => {
           return {
@@ -261,8 +261,13 @@ export const useApiSinglePage = async (
 export const useApiSinglePageNavigation = (
   buckets: ApiSinglePageBucket[],
   activeAnchor?: string,
+  changelogPath?: string,
 ): ApiNavigationNode[] => {
-  return buckets.map((bucket): ApiNavigationBranch => {
+  const changelog: ApiNavigationNode[] =
+    changelogPath === undefined
+      ? []
+      : [{ title: "Changelog", path: changelogPath, isDeprecated: false }];
+  const groups = buckets.map((bucket): ApiNavigationBranch => {
     return {
       title: bucket.title,
       children: bucket.entries.map((entry): ApiNavigationLeaf => {
@@ -285,5 +290,30 @@ export const useApiSinglePageNavigation = (
         };
       }),
     };
+  });
+  return [...groups, ...changelog];
+};
+
+/**
+ * The path of the generated schema changelog page, when there is one. The
+ * changelog is a standalone page (never an entry of the single-page view), so
+ * the sidebar links to it as a route.
+ *
+ * @returns The changelog page path, or `undefined` when none was generated
+ */
+export const useChangelogPath = async (): Promise<
+  ComputedRef<string | undefined>
+> => {
+  const { data } = await useAsyncData(
+    "api-reference-changelog",
+    async (): Promise<string | undefined> => {
+      const items = await queryCollection("content").select("path").all();
+      return items.find((item) => {
+        return isChangelogDocPath(item.path);
+      })?.path;
+    },
+  );
+  return computed(() => {
+    return data.value ?? undefined;
   });
 };
