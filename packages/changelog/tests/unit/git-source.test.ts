@@ -250,6 +250,88 @@ describe("git source edge cases", () => {
       expect(error.message).toContain('Invalid "changelog.since" ref');
       expect(error.cause).toBeInstanceOf(Error);
     });
+
+    test("accepts an abbreviated commit sha as since ref", async () => {
+      const dir = await track(initRepo());
+      const sha1 = await commitSchema(
+        dir,
+        "schema.graphql",
+        "type Query { a: Int }\n",
+      );
+      await commitSchema(
+        dir,
+        "schema.graphql",
+        "type Query { a: Int, b: Int }\n",
+      );
+      const schema = await loadCurrent(dir);
+      const entries = await generateChangelog(
+        { since: sha1.slice(0, 7) },
+        schema,
+        ["schema.graphql"],
+        await newTmpDir(),
+        undefined,
+        { cwd: dir },
+      );
+      // Only the second commit is after the since ref.
+      expect(entries.length).toBeGreaterThan(0);
+      expect(
+        entries.some((e) => {
+          return e.changes.length > 0;
+        }),
+      ).toBe(true);
+    });
+
+    test("accepts an annotated tag as since ref", async () => {
+      const dir = await track(initRepo());
+      await commitSchema(dir, "schema.graphql", "type Query { a: Int }\n");
+      git(dir, "tag", "-a", "v1.0.0", "-m", "release");
+      await commitSchema(
+        dir,
+        "schema.graphql",
+        "type Query { a: Int, b: Int }\n",
+      );
+      const schema = await loadCurrent(dir);
+      const entries = await generateChangelog(
+        { since: "v1.0.0" },
+        schema,
+        ["schema.graphql"],
+        await newTmpDir(),
+        undefined,
+        { cwd: dir },
+      );
+      expect(entries.length).toBeGreaterThan(0);
+    });
+
+    test("preserves the commit timezone offset in entry dates", async () => {
+      const dir = await track(initRepo());
+      // Commit with a non-UTC timezone (UTC-5).
+      await writeFile(join(dir, "schema.graphql"), "type Query { a: Int }\n");
+      git(dir, "add", ".");
+      execFileSync("git", ["commit", "-qm", "c1"], {
+        cwd: dir,
+        env: {
+          ...process.env,
+          GIT_COMMITTER_DATE: "2024-06-15T23:30:00-05:00",
+          GIT_AUTHOR_DATE: "2024-06-15T23:30:00-05:00",
+        },
+      });
+      const schema = await loadCurrent(dir);
+      const entries = await generateChangelog(
+        {},
+        schema,
+        ["schema.graphql"],
+        await newTmpDir(),
+        undefined,
+        { cwd: dir },
+      );
+      const committed = entries.filter((e) => {
+        return e.ref !== "HEAD";
+      });
+      expect(committed.length).toBeGreaterThan(0);
+      // The date must reflect the original wall-clock time, not shifted to UTC.
+      expect(committed[0]?.date).toContain("2024-06-15");
+      expect(committed[0]?.date).toContain("-05:00");
+    });
   });
 
   describe("history", () => {

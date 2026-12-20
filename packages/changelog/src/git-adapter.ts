@@ -9,12 +9,11 @@
 
 import * as fs from "node:fs";
 import { access } from "node:fs/promises";
-import { join } from "node:path";
+import { isAbsolute, join, resolve } from "node:path";
 
 import git from "isomorphic-git";
 
 import type { GitCommit } from "./types.ts";
-import { compareCodeUnits } from "./types.ts";
 
 /** A tagged ref: the tag name and the commit it points at (peeled). */
 export interface TagRef {
@@ -46,16 +45,45 @@ export const findRepoRoot = async (cwd: string): Promise<string> => {
 };
 
 /**
- * Tells whether the repository is a shallow clone, equivalent to
- * `git rev-parse --is-shallow-repository`. Checks for the `.git/shallow`
- * file that git writes on shallow clones.
+ * Resolves the real git directory, handling worktrees and submodules where
+ * `.git` is a file containing a `gitdir: <path>` pointer instead of a
+ * directory.
+ *
+ * @param repoRoot - The repository root (working tree root)
+ * @returns A promise resolving to the absolute git directory path
+ */
+const resolveGitDir = async (repoRoot: string): Promise<string> => {
+  const dotGit = join(repoRoot, ".git");
+  try {
+    const stats = await fs.promises.stat(dotGit);
+    if (stats.isDirectory()) {
+      return dotGit;
+    }
+    // .git is a file (worktree/submodule): parse the gitdir pointer.
+    const content = await fs.promises.readFile(dotGit, "utf8");
+    const match = /^gitdir:\s*(.+)$/m.exec(content.trim());
+    if (match !== null) {
+      const gitdir = match[1] as string;
+      return isAbsolute(gitdir) ? gitdir : resolve(repoRoot, gitdir);
+    }
+  } catch {
+    // Fall through to the default.
+  }
+  return dotGit;
+};
+
+/**
+ * Tells whether the repository is a shallow clone. Checks for the `shallow`
+ * file in the real git directory (resolved through the `.git` pointer file
+ * in worktrees and submodules).
  *
  * @param repoRoot - The repository root
  * @returns A promise resolving to `true` when the repo is a shallow clone
  */
 export const isShallowClone = async (repoRoot: string): Promise<boolean> => {
   try {
-    await access(join(repoRoot, ".git", "shallow"));
+    const gitDir = await resolveGitDir(repoRoot);
+    await access(join(gitDir, "shallow"));
     return true;
   } catch {
     return false;
@@ -63,9 +91,8 @@ export const isShallowClone = async (repoRoot: string): Promise<boolean> => {
 };
 
 /**
- * Resolves a ref (tag, branch, or commit sha) to a commit sha, equivalent
- * to `git rev-parse --verify --end-of-options <ref>^{commit}`. Annotated
- * tags are peeled to their target commit.
+ * Resolves a ref (tag, branch, or commit sha, full or abbreviated) to a
+ * commit sha. Annotated tags are peeled to their target commit.
  *
  * @param repoRoot - The repository root
  * @param ref - The ref to resolve
@@ -77,14 +104,14 @@ export const resolveCommitRef = async (
   ref: string,
 ): Promise<string> => {
   try {
-    // resolveRef handles branches, tags, and full/abbreviated shas.
-    const oid = await git.resolveRef({
-      fs,
-      dir: repoRoot,
-      ref,
-      depth: 10,
-    });
-    // Verify it is a commit (peels annotated tags).
+    // Try as a ref first (branch, tag); fall back to expandOid for abbreviated shas.
+    let oid: string;
+    try {
+      oid = await git.resolveRef({ fs, dir: repoRoot, ref, depth: 10 });
+    } catch {
+      oid = await git.expandOid({ fs, dir: repoRoot, oid: ref });
+    }
+    // readCommit peels annotated tag objects to their target commit.
     const commit = await git.readCommit({ fs, dir: repoRoot, oid });
     return commit.oid;
   } catch {
@@ -124,14 +151,16 @@ const MINUTES_PER_HOUR: number = 60;
  * ISO 8601 string (matching `git log --format=%cI`).
  *
  * @param timestamp - Unix seconds
- * @param timezoneOffset - Offset in minutes (git convention: positive = ahead of UTC)
- * @returns The ISO 8601 date-time string
+ * @param timezoneOffset - isomorphic-git's offset in minutes, following the
+ *   JS `Date.getTimezoneOffset()` convention (positive = behind UTC, e.g.
+ *   300 for UTC-5). Negated to the git convention (minutes ahead of UTC).
+ * @returns The ISO 8601 date-time string in the commit's original timezone
  */
 const toIsoDate = (timestamp: number, timezoneOffset: number): string => {
-  // timezoneOffset in git is minutes ahead of UTC (e.g. -300 for UTC-5).
-  // Convert to a Date in UTC, then shift by the offset to express local time.
+  // Negate: JS convention (positive = behind UTC) → git convention (positive = ahead).
+  const gitOffsetMinutes = -timezoneOffset;
   const utcMs = timestamp * MS_PER_SECOND;
-  const offsetMs = timezoneOffset * SECONDS_PER_MINUTE * MS_PER_SECOND;
+  const offsetMs = gitOffsetMinutes * SECONDS_PER_MINUTE * MS_PER_SECOND;
   const localMs = utcMs + offsetMs;
   const date = new Date(localMs);
   const yyyy = date.getUTCFullYear();
@@ -140,85 +169,136 @@ const toIsoDate = (timestamp: number, timezoneOffset: number): string => {
   const hh = String(date.getUTCHours()).padStart(2, "0");
   const min = String(date.getUTCMinutes()).padStart(2, "0");
   const ss = String(date.getUTCSeconds()).padStart(2, "0");
-  const sign = timezoneOffset >= 0 ? "+" : "-";
-  const absOffset = Math.abs(timezoneOffset);
+  const sign = gitOffsetMinutes >= 0 ? "+" : "-";
+  const absOffset = Math.abs(gitOffsetMinutes);
   const oh = String(Math.floor(absOffset / MINUTES_PER_HOUR)).padStart(2, "0");
   const om = String(absOffset % MINUTES_PER_HOUR).padStart(2, "0");
   return `${yyyy}-${mm}-${dd}T${hh}:${min}:${ss}${sign}${oh}:${om}`;
 };
 
+/** A commit with its numeric committer timestamp, for instant-based sorting. */
+interface TimestampedCommit {
+  commit: GitCommit;
+  timestamp: number;
+}
+
 /**
- * Lists the commits touching any of the schema paths, newest first,
- * equivalent to `git log --format=%H%x09%cI -n <maxEntries+1> [sinceSha..HEAD] -- <paths>`.
+ * Checks whether a changed file path intersects any of the schema paths
+ * (exact match or under a directory pathspec).
  *
- * Without a `sinceSha`, each schema path is walked with isomorphic-git's
- * per-filepath `log` (which filters internally and stops at `depth`),
- * then the per-path results are merged, deduplicated by oid, sorted by
- * committer date descending, and capped — this yields the same set as
- * `git log -n N -- p1 -- p2 …` because the top N of the union is always
- * contained in the union of each path's top N.
- *
- * With a `sinceSha`, the walk starts at HEAD with `includeChanges` and
- * stops when `sinceSha` is reached (exclusive range, matching `A..HEAD`),
- * keeping only commits whose changed files intersect the schema paths.
+ * @param changedPath - The file path changed in a commit
+ * @param schemaPaths - Repository-relative schema paths
+ * @returns `true` when the changed path matches a schema path
+ */
+const pathIntersects = (
+  changedPath: string,
+  schemaPaths: string[],
+): boolean => {
+  return schemaPaths.some((p) => {
+    return changedPath === p || changedPath.startsWith(`${p}/`);
+  });
+};
+
+/**
+ * Walks one schema path with isomorphic-git's per-filepath `log`, returning
+ * an empty array when the path is absent at HEAD (moved/deleted schema) or
+ * the walk fails — a single bad path must not reject the whole changelog.
  *
  * @param repoRoot - The repository root
- * @param schemaPaths - Repository-relative schema paths (posix separators)
- * @param maxEntries - The maximum number of entries wanted
- * @param sinceSha - The exclusive lower bound commit sha, when set
- * @returns A promise resolving to the commits (newest first) and whether
- *   the history was truncated at `maxEntries`
+ * @param path - The schema path to walk
+ * @param depth - The maximum number of commits to return
+ * @returns A promise resolving to the commits touching that path
  */
-export const listSchemaCommits = async (
+const logPath = async (
+  repoRoot: string,
+  path: string,
+  depth: number,
+): Promise<ReturnType<typeof git.log>> => {
+  try {
+    return await git.log({
+      fs,
+      dir: repoRoot,
+      filepath: path,
+      ref: "HEAD",
+      depth,
+      force: true,
+    });
+  } catch {
+    return [];
+  }
+};
+
+/**
+ * Walks the per-path logs without a `sinceSha` bound: each schema path is
+ * walked with `logPath`, the results are merged, deduplicated by oid, and
+ * sorted by committer timestamp descending (by instant, not by ISO string,
+ * which misorders across timezone offsets).
+ *
+ * @param repoRoot - The repository root
+ * @param schemaPaths - Repository-relative schema paths
+ * @param depth - The maximum number of commits to return (maxEntries + 1)
+ * @param maxEntries - The entry cap, for the truncation flag
+ * @returns The merged commits and whether the history was truncated
+ */
+const listCommitsPerPath = async (
   repoRoot: string,
   schemaPaths: string[],
+  depth: number,
   maxEntries: number,
-  sinceSha: string | undefined,
 ): Promise<{ commits: GitCommit[]; truncated: boolean }> => {
-  const depth = maxEntries + 1;
-
-  if (sinceSha === undefined) {
-    // Per-path walk (efficient: the walker filters by filepath and stops
-    // at depth). Merge the per-path results.
-    const perPath = await Promise.all(
-      schemaPaths.map(async (path) => {
-        return git.log({
-          fs,
-          dir: repoRoot,
-          filepath: path,
-          ref: "HEAD",
-          depth,
-          force: true,
-        });
-      }),
-    );
-    const byOid = new Map<string, GitCommit>();
-    for (const commits of perPath) {
-      for (const { oid, commit } of commits) {
-        if (!byOid.has(oid)) {
-          byOid.set(oid, {
+  const perPath = await Promise.all(
+    schemaPaths.map(async (path) => {
+      return logPath(repoRoot, path, depth);
+    }),
+  );
+  const byOid = new Map<string, TimestampedCommit>();
+  for (const commits of perPath) {
+    for (const { oid, commit } of commits) {
+      if (!byOid.has(oid)) {
+        byOid.set(oid, {
+          commit: {
             sha: oid,
             date: toIsoDate(
               commit.committer.timestamp,
               commit.committer.timezoneOffset,
             ),
-          });
-        }
+          },
+          timestamp: commit.committer.timestamp,
+        });
       }
     }
-    const all = [...byOid.values()].sort((a, b) => {
-      // NOSONAR: S2871 — code-unit order is correct for ISO date strings.
-      return compareCodeUnits(b.date, a.date);
-    });
-    return {
-      commits: all.slice(0, depth),
-      truncated: all.length > maxEntries,
-    };
   }
+  const all = [...byOid.values()].sort((a, b) => {
+    return b.timestamp - a.timestamp;
+  });
+  return {
+    commits: all.slice(0, depth).map((entry) => {
+      return entry.commit;
+    }),
+    truncated: all.length > maxEntries,
+  };
+};
 
-  // Range walk: start at HEAD, include changed files, stop at sinceSha.
-  // A generous walk bound prevents unbounded traversal on huge repos; the
-  // caller can set `since` to narrow the range.
+/**
+ * Walks the history from HEAD with `includeChanges`, stopping at `sinceSha`
+ * (exclusive range, matching `A..HEAD`), keeping only commits whose changed
+ * files intersect the schema paths. Reports truncation both at the entry
+ * cap and when the walk bound is reached without finding `sinceSha`.
+ *
+ * @param repoRoot - The repository root
+ * @param schemaPaths - Repository-relative schema paths
+ * @param maxEntries - The entry cap
+ * @param sinceSha - The exclusive lower bound commit sha
+ * @returns The matching commits (newest first) and the truncation flag
+ */
+const listCommitsSince = async (
+  repoRoot: string,
+  schemaPaths: string[],
+  maxEntries: number,
+  sinceSha: string,
+): Promise<{ commits: GitCommit[]; truncated: boolean }> => {
+  const depth = maxEntries + 1;
+  // Generous walk bound to prevent unbounded traversal on huge repos.
   const WALK_BOUND = 10_000;
   const walked = await git.log({
     fs,
@@ -229,18 +309,18 @@ export const listSchemaCommits = async (
   });
   const matching: GitCommit[] = [];
   let truncated = false;
+  let hitBound = true;
   for (const { oid, commit } of walked) {
     if (oid === sinceSha) {
+      hitBound = false;
       break; // exclusive range: sinceSha..HEAD
     }
     const touched = (commit.changes ?? []).some((change) => {
       const changedPath = change[2];
-      if (typeof changedPath !== "string") {
-        return false;
-      }
-      return schemaPaths.some((p) => {
-        return changedPath === p || changedPath.startsWith(`${p}/`);
-      });
+      return (
+        typeof changedPath === "string" &&
+        pathIntersects(changedPath, schemaPaths)
+      );
     });
     if (touched) {
       matching.push({
@@ -256,7 +336,36 @@ export const listSchemaCommits = async (
       }
     }
   }
-  return { commits: matching.slice(0, depth), truncated };
+  // If the walk hit the bound without reaching sinceSha, the range may be
+  // incomplete — report it as truncated so the caller logs it.
+  return {
+    commits: matching.slice(0, depth),
+    truncated: truncated || hitBound,
+  };
+};
+
+/**
+ * Lists the commits touching any of the schema paths, newest first,
+ * equivalent to `git log --format=%H%x09%cI -n <maxEntries+1> [sinceSha..HEAD] -- <paths>`.
+ *
+ * @param repoRoot - The repository root
+ * @param schemaPaths - Repository-relative schema paths (posix separators)
+ * @param maxEntries - The maximum number of entries wanted
+ * @param sinceSha - The exclusive lower bound commit sha, when set
+ * @returns A promise resolving to the commits (newest first) and whether
+ *   the history was truncated at `maxEntries`
+ */
+export const listSchemaCommits = async (
+  repoRoot: string,
+  schemaPaths: string[],
+  maxEntries: number,
+  sinceSha: string | undefined,
+): Promise<{ commits: GitCommit[]; truncated: boolean }> => {
+  const depth = maxEntries + 1;
+  if (sinceSha === undefined) {
+    return listCommitsPerPath(repoRoot, schemaPaths, depth, maxEntries);
+  }
+  return listCommitsSince(repoRoot, schemaPaths, maxEntries, sinceSha);
 };
 
 /**
