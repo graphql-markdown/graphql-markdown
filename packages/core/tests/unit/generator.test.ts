@@ -147,6 +147,7 @@ const mockSchemaLoad = (schema: Maybe<GraphQLSchema>): void => {
 
 // Import helper functions for direct testing
 import * as GeneratorModule from "../../src/generator";
+import * as ChangelogPageModule from "../../src/changelog-page";
 const {
   loadMDXModule,
   loadGraphqlSchema,
@@ -154,8 +155,9 @@ const {
   resolveSkipAndOnlyDirectives,
   getFormatterFromMDXModule,
   getMDXModuleProperty,
-  loadChangelogDiffModule,
 } = GeneratorModule;
+
+const { loadChangelogDiffModule } = ChangelogPageModule;
 
 const PAGE = { category: "Objects", filePath: "objects/x.md", name: "X" };
 
