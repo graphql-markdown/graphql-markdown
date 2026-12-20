@@ -159,21 +159,19 @@ const MINUTES_PER_HOUR: number = 60;
 const toIsoDate = (timestamp: number, timezoneOffset: number): string => {
   // Negate: JS convention (positive = behind UTC) → git convention (positive = ahead).
   const gitOffsetMinutes = -timezoneOffset;
-  const utcMs = timestamp * MS_PER_SECOND;
-  const offsetMs = gitOffsetMinutes * SECONDS_PER_MINUTE * MS_PER_SECOND;
-  const localMs = utcMs + offsetMs;
-  const date = new Date(localMs);
-  const yyyy = date.getUTCFullYear();
-  const mm = String(date.getUTCMonth() + 1).padStart(2, "0");
-  const dd = String(date.getUTCDate()).padStart(2, "0");
-  const hh = String(date.getUTCHours()).padStart(2, "0");
-  const min = String(date.getUTCMinutes()).padStart(2, "0");
-  const ss = String(date.getUTCSeconds()).padStart(2, "0");
+  const localMs =
+    timestamp * MS_PER_SECOND +
+    gitOffsetMinutes * SECONDS_PER_MINUTE * MS_PER_SECOND;
+  // Format the shifted instant as if it were UTC, then swap the "Z" for the
+  // original offset. This avoids the many getUTC* branches of manual formatting.
+  const iso = new Date(localMs).toISOString();
+  const [datePart = "", timePart = ""] = iso.split("T");
+  const time = timePart.replace(/\.\d+Z$/, "");
   const sign = gitOffsetMinutes >= 0 ? "+" : "-";
   const absOffset = Math.abs(gitOffsetMinutes);
   const oh = String(Math.floor(absOffset / MINUTES_PER_HOUR)).padStart(2, "0");
   const om = String(absOffset % MINUTES_PER_HOUR).padStart(2, "0");
-  return `${yyyy}-${mm}-${dd}T${hh}:${min}:${ss}${sign}${oh}:${om}`;
+  return `${datePart}T${time}${sign}${oh}:${om}`;
 };
 
 /** A commit with its numeric committer timestamp, for instant-based sorting. */
