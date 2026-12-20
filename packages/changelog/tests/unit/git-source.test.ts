@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import {
+  symlink,
   chmod,
   mkdir,
   mkdtemp,
@@ -161,6 +162,50 @@ describe("git source edge cases", () => {
       );
       expect(error.message).toContain('"source: snapshot"');
       expect(error.cause).toBeInstanceOf(Error);
+    });
+
+    test("does not echo URL credentials in the schema path error", async () => {
+      const dir = await track(initRepo());
+      await commitSchema(dir, "schema.graphql", "type Query { a: Int }\n");
+      const error = await run(dir, await newTmpDir(), {
+        paths: ["https://user:secret@example.com/schema.graphql?token=abc"],
+      }).catch((e: unknown) => {
+        return e as Error;
+      });
+      expect(error.message).toContain('"https://example.com"');
+      expect(error.message).not.toContain("secret");
+      expect(error.message).not.toContain("token=abc");
+    });
+
+    test("keeps a schema file whose name starts with two dots", async () => {
+      const dir = await track(initRepo());
+      await commitSchema(dir, "..schema.graphql", "type Query { a: Int }\n");
+      await commitSchema(
+        dir,
+        "..schema.graphql",
+        "type Query { a: Int, b: Int }\n",
+      );
+      const entries = await run(dir, await newTmpDir(), {
+        paths: ["..schema.graphql"],
+        file: "..schema.graphql",
+      });
+      expect(
+        entries.some((entry) => {
+          return entry.changes.length > 0;
+        }),
+      ).toBe(true);
+    });
+
+    test("extracts and prunes outside an unsafe cache directory", async () => {
+      const dir = await track(initRepo());
+      await commitSchema(dir, "schema.graphql", "type Query { a: Int }\n");
+      const tmpDir = await newTmpDir();
+      const elsewhere = await track(
+        mkdtemp(join(tmpdir(), "gqlmd-elsewhere-")),
+      );
+      await symlink(elsewhere, cacheDirOf(tmpDir));
+      await run(dir, tmpDir, { runtime: { isDefaultTmpDir: true } });
+      expect(await readdir(elsewhere)).toStrictEqual([]);
     });
 
     test("works without the git executable in PATH (pure-JS git)", async () => {

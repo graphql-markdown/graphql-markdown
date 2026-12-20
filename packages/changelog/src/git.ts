@@ -17,6 +17,7 @@
  */
 
 import { createHash } from "node:crypto";
+import { tmpdir } from "node:os";
 import {
   mkdir,
   mkdtemp,
@@ -153,6 +154,15 @@ const validateSinceRef = async (
  * @returns The repository-relative paths, with posix separators
  * @throws Error on a URL schema or a path outside the repository
  */
+/** A URL reduced to its origin: it may embed credentials or secret query params. */
+const redactUrl = (url: string): string => {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return "<invalid URL>";
+  }
+};
+
 const resolveRepoPaths = (
   repoRoot: string,
   cwd: string,
@@ -166,7 +176,7 @@ const resolveRepoPaths = (
   return schemaPaths.map((schemaPath) => {
     if (/^[a-z][a-z0-9+.-]*:\/\//i.test(schemaPath)) {
       throw new Error(
-        `The "git" changelog source only supports schema files committed to the repository, got the URL "${schemaPath}". Use "source: snapshot" for remote schemas.`,
+        `The "git" changelog source only supports schema files committed to the repository, got the URL "${redactUrl(schemaPath)}". Use "source: snapshot" for remote schemas.`,
       );
     }
     const absolute = resolve(cwd, schemaPath);
@@ -288,7 +298,10 @@ const loadSchemaAtRef = async (
       // crafted tree object can hold `..` segments; never write outside the
       // scratch directory.
       const relativeToExtract = relative(extractDir, destination);
-      if (relativeToExtract.startsWith("..") || isAbsolute(relativeToExtract)) {
+      if (
+        isUpwardRelative(relativeToExtract) ||
+        isAbsolute(relativeToExtract)
+      ) {
         continue;
       }
       await mkdir(dirname(destination), { recursive: true });
@@ -660,7 +673,12 @@ export const getGitSourceEntries = async (
   // or writing it. "safe" allows reads and writes, "tightened" distrusts the
   // existing content (cache miss) but allows writes, "unsafe" allows neither.
   const dirSafety = await ensureSafeDir(cacheDir, isDefaultTmpDir);
-  const workDir = await mkdtemp(join(cacheDir, "work-"));
+  // An unsafe cache directory is neither read, written nor pruned, and the
+  // per-revision scratch directory (where schema blobs are extracted and loaded
+  // back) moves out of it, so another user cannot tamper with them.
+  const workDir = await mkdtemp(
+    join(dirSafety === "unsafe" ? tmpdir() : cacheDir, "work-"),
+  );
 
   try {
     const labels = config.labels ?? "tags";
@@ -744,6 +762,8 @@ export const getGitSourceEntries = async (
   } finally {
     await rm(workDir, { recursive: true, force: true });
     // Bound the cache growth and clean up scratch dirs of crashed runs.
-    await pruneCache(cacheDir);
+    if (dirSafety !== "unsafe") {
+      await pruneCache(cacheDir);
+    }
   }
 };

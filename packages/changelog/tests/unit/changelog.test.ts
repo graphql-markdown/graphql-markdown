@@ -981,7 +981,7 @@ describe("changelog", () => {
 
   describe("renderChangelog", () => {
     test("groups changes by criticality, newest entry first", () => {
-      expect.assertions(6);
+      expect.assertions(8);
       const entries: ChangelogEntry[] = [
         {
           ref: "old",
@@ -1005,6 +1005,8 @@ describe("changelog", () => {
       const mdx = renderChangelog(entries);
 
       // Newest entry first.
+      expect(mdx.indexOf("## new-label")).toBeGreaterThanOrEqual(0);
+      expect(mdx.indexOf("## old-label")).toBeGreaterThanOrEqual(0);
       expect(mdx.indexOf("## new-label")).toBeLessThan(
         mdx.indexOf("## old-label"),
       );
