@@ -1256,6 +1256,35 @@ describe("generator", () => {
         expect(CoreRenderer.writePageOutput).toHaveBeenCalledTimes(1);
       });
 
+      test.each([
+        ["./schema/**/*.graphql", "./schema"],
+        ["schema/*.graphql", "schema"],
+        ["*.graphql", "."],
+        ["schema.graphql", "schema.graphql"],
+      ])(
+        "reduces the schema location %s to the git path %s",
+        async (location, expected) => {
+          expect.assertions(1);
+
+          setupGeneration();
+
+          await generateDocFromSchema({
+            ...options,
+            schemaLocation: location,
+            changelog: { source: "git" },
+          });
+
+          expect(changelogStub.generateChangelog).toHaveBeenCalledWith(
+            expect.anything(),
+            expect.anything(),
+            [expected],
+            expect.anything(),
+            null,
+            expect.anything(),
+          );
+        },
+      );
+
       test("treats the changelog config as untrusted when the flag is unknown", async () => {
         expect.assertions(1);
 

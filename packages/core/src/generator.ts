@@ -561,6 +561,30 @@ export const resolveSkipAndOnlyDirectives = (
  *
  * @internal
  */
+/**
+ * Reduces a glob schema pointer to its static directory prefix, since the
+ * git source matches literal repository paths (file or directory).
+ * Non-glob locations are returned unchanged.
+ *
+ * @param location - A schema location, possibly a glob pattern
+ * @returns The location up to (excluding) the first glob segment
+ */
+const globToStaticPrefix = (location: string): string => {
+  if (!/[*?[\]{}]/.test(location)) {
+    return location;
+  }
+  const segments = location.split("/");
+  const firstGlob = segments.findIndex((segment) => {
+    return /[*?[\]{}]/.test(segment);
+  });
+  const prefix = segments.slice(0, firstGlob).join("/");
+  log(
+    `The changelog "git" source cannot match the glob "${location}": it uses the directory "${prefix || "."}" instead.`,
+    LogLevel.warn,
+  );
+  return prefix === "" ? "." : prefix;
+};
+
 const schemaLocationToPaths = (schemaLocation: SchemaLocation): string[] => {
   const locations = Array.isArray(schemaLocation)
     ? schemaLocation
@@ -585,7 +609,7 @@ const schemaLocationToPaths = (schemaLocation: SchemaLocation): string[] => {
       );
       continue;
     }
-    paths.push(entry);
+    paths.push(globToStaticPrefix(entry));
   }
   return paths;
 };
