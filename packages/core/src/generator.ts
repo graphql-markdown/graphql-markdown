@@ -206,8 +206,8 @@ const CHANGELOG_PAGE_NAME = "changelog";
 /** Front matter title and sidebar label of the generated changelog page. */
 const CHANGELOG_PAGE_TITLE = "Changelog";
 
-/** Opening line of a YAML front matter block. */
-const FRONT_MATTER_FENCE = "---";
+/** A level-1 heading line inside the formatter's front matter block. */
+const TITLE_HEADING = /^# /m;
 
 /** The first heading of the rendered changelog page, and the blank lines after it. */
 const LEADING_HEADING = /^# [^\n]*\n+/;
@@ -692,12 +692,13 @@ const withChangelogFrontMatter = (
   if (!frontMatterBlock) {
     return content;
   }
-  // A formatter whose "front matter" is a visible heading (a title-only
-  // preset) already titles the page: drop the page's own first heading, or the
-  // page would start with two level-1 headings.
-  const body = frontMatterBlock.startsWith(FRONT_MATTER_FENCE)
-    ? content
-    : content.replace(LEADING_HEADING, "");
+  // A formatter whose front matter includes a visible heading (title-only
+  // presets, or Hugo's block followed by `# Title`) already titles the page:
+  // drop the page's own first heading, or the page would start with two
+  // level-1 headings.
+  const body = TITLE_HEADING.test(frontMatterBlock)
+    ? content.replace(LEADING_HEADING, "")
+    : content;
   return `${frontMatterBlock}${MARKDOWN_EOP}${body}`;
 };
 
