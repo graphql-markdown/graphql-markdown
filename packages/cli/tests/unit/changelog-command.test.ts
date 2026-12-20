@@ -274,3 +274,33 @@ describe("changelog update command", () => {
     expect(process.exitCode).toBe(1);
   });
 });
+
+describe("runChangelogUpdate no-op", () => {
+  test("reports that nothing was written when the schema is unchanged", async () => {
+    const output: string[] = [];
+    const deps: ChangelogCommandDeps = {
+      cwd: "/project",
+      write: (line: string) => {
+        output.push(line);
+      },
+      loadChangelogModule: async () => {
+        return {
+          DEFAULT_SNAPSHOT_DIR: ".graphql-markdown/changelog",
+          isWithinDirectory,
+          updateSnapshot: vi
+            .fn()
+            .mockResolvedValue({ ref: "v1", date: "2025-01-01", changes: [] }),
+        };
+      },
+      loadGraphqlModule: async () => {
+        return {
+          getDocumentLoaders: vi.fn().mockResolvedValue({}),
+          loadSchema: vi.fn().mockResolvedValue({}),
+        };
+      },
+    };
+    await runChangelogUpdate({}, undefined, deps);
+    expect(output.join("\n")).toContain('No schema changes since "v1"');
+    expect(output.join("\n")).not.toContain("snapshot updated");
+  });
+});

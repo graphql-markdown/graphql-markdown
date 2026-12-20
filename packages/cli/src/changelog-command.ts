@@ -416,6 +416,12 @@ export const runChangelogUpdate = async (
   );
 
   const count = entry.changes.length;
+  if (count === 0) {
+    write(
+      `No schema changes since "${entry.ref}"; nothing written to "${dir}".`,
+    );
+    return;
+  }
   write(
     `Changelog snapshot updated: "${entry.ref}" (${count} ${count === 1 ? "change" : "changes"}) written to "${dir}".`,
   );
