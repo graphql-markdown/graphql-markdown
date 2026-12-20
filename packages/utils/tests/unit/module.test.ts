@@ -35,6 +35,31 @@ describe("runtimeModuleSpecifier", () => {
     });
   });
 
+  describe("strippable characters", () => {
+    test.each([
+      " data:text/javascript,1",
+      "data:text/javascript,1 ",
+      "da\tta:text/javascript,1",
+      "pkg\nname",
+      "\u0001pkg",
+      "pkg\u001f",
+    ])("rejects %j", (name) => {
+      expect(() => {
+        return runtimeModuleSpecifier(name);
+      }).toThrow(
+        `Invalid module specifier "${name}": leading or trailing whitespace, or control characters, are not allowed.`,
+      );
+    });
+
+    test("keeps a space inside a path", () => {
+      vi.spyOn(process, "cwd").mockReturnValue(projectDir);
+
+      expect(runtimeModuleSpecifier("./dir with space/x.mjs")).toBe(
+        pathToFileURL(resolve(projectDir, "./dir with space/x.mjs")).href,
+      );
+    });
+  });
+
   describe("without Deno", () => {
     test.each([
       "graphql-config",

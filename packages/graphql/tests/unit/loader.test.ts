@@ -185,6 +185,63 @@ describe("loader", () => {
       }
     });
 
+    describe("module specifier validation", () => {
+      const controlCharMessage = (spec: string): string => {
+        return `Invalid module specifier "${spec}" for "loaders.X": leading or trailing whitespace, or control characters, are not allowed. Use a bare package name or a path relative to the current working directory, starting with "./" or "../".`;
+      };
+      const schemeMessage = (spec: string, scheme: string): string => {
+        return `Invalid module specifier "${spec}" for "loaders.X": the "${scheme}:" URL scheme is not allowed. Use a bare package name or a path relative to the current working directory, starting with "./" or "../".`;
+      };
+
+      test.each([
+        [" data:text/javascript,1"],
+        ["data:text/javascript,1 "],
+        ["da\tta:text/javascript,1"],
+        ["\u0001pkg"],
+        ["pkg\u001f"],
+      ])("rejects strippable characters in %j", async (spec) => {
+        expect.hasAssertions();
+
+        await expect(
+          getDocumentLoaders({ X: spec } as LoaderOption),
+        ).rejects.toThrow(controlCharMessage(spec));
+        await expect(
+          getDocumentLoaders({ X: { module: spec } } as LoaderOption),
+        ).rejects.toThrow(controlCharMessage(spec));
+      });
+
+      test.each([
+        ["data:text/javascript,1", "data"],
+        ["https://example.com/x.mjs", "https"],
+        ["node:fs", "node"],
+        ["a1+.-b:rest", "a1+.-b"],
+        ["AB:rest", "AB"],
+      ])("rejects URL scheme in %s", async (spec, scheme) => {
+        expect.hasAssertions();
+
+        await expect(
+          getDocumentLoaders({ X: spec } as LoaderOption),
+        ).rejects.toThrow(schemeMessage(spec, scheme));
+        await expect(
+          getDocumentLoaders({ X: { module: spec } } as LoaderOption),
+        ).rejects.toThrow(schemeMessage(spec, scheme));
+      });
+
+      test("does not treat a single-letter drive prefix or inner space as invalid", async () => {
+        expect.hasAssertions();
+
+        // Passes validation, then fails at import (module not found), not on the guard.
+        for (const spec of [
+          "C:/missing-loader.mjs",
+          "./dir with space/x.mjs",
+        ]) {
+          await expect(
+            getDocumentLoaders({ X: spec } as LoaderOption),
+          ).rejects.not.toThrow(/Invalid module specifier/);
+        }
+      });
+    });
+
     test("throw an error when loader list is invalid", async () => {
       expect.hasAssertions();
 

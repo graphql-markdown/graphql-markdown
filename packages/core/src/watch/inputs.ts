@@ -45,6 +45,11 @@ export interface WatchConfigInput {
   homepageLocation?: unknown;
   formatter?: unknown;
   loaders?: unknown;
+  /**
+   * The resolved diff method: a local `diffMethod.module` (object form) is
+   * restart-watched like the formatter and loader modules (L4).
+   */
+  diffMethod?: unknown;
   outputDir?: string;
   tmpDir?: string;
 }
@@ -133,13 +138,22 @@ const classifyPointer = (pointer: string, into: WatchInputs): void => {
   }
 };
 
+/**
+ * Matches a module specifier that refers to a local file: a path relative to
+ * the current working directory (`./` or `../`, with `/` or `\` separators),
+ * an absolute path, or a `file:` URL. Other URL schemes (`data:`, `http:`,
+ * …) are never local files and are rejected. A single-letter scheme is a
+ * Windows drive letter, hence an absolute path.
+ */
+const RELATIVE_MODULE_PATH = /^\.{1,2}[/\\]/;
+
 const isLocalModule = (value: string): boolean => {
-  return (
-    value.startsWith("./") ||
-    value.startsWith("../") ||
-    value.startsWith("file:") ||
-    isAbsolute(value)
-  );
+  if (RELATIVE_MODULE_PATH.test(value)) return true;
+  const scheme = SCHEME.exec(value)?.[1]?.toLowerCase();
+  if (scheme) {
+    return scheme === "file" || scheme.length === 1;
+  }
+  return isAbsolute(value);
 };
 
 const moduleValues = (value: unknown): string[] => {
@@ -201,9 +215,13 @@ export const resolveWatchInputs = (
 
   if (options.configFilepath) addConfigFile(options.configFilepath, inputs);
 
+  // Module specifiers that are local files require a restart to apply:
+  // editing them must not be served by the already-loaded module. This
+  // covers the formatter, the loaders and a custom diffMethod.module (L4).
   for (const value of [
     ...moduleValues(config.formatter),
     ...moduleValues(config.loaders),
+    ...moduleValues(config.diffMethod),
   ]) {
     if (isLocalModule(value)) inputs.restart.push(toAbsolute(value));
   }

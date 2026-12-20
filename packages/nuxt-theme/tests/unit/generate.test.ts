@@ -222,7 +222,7 @@ describe("createGenerateDocs", () => {
     // Loaded by a native import() from node_modules, where Node will not strip
     // types — the default must stay plain JS.
     expect(context.defaults.formatter).toMatch(/formatter\.mjs$/);
-    expect(context.defaults.formatter).toMatch(/^file:\/\//);
+    expect(context.defaults.formatter).not.toMatch(/^file:/);
   });
 
   it("forwards only the user printTypeOptions (defaults are merged by core)", async () => {
