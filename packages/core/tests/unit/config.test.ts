@@ -1300,10 +1300,7 @@ describe("config", () => {
         undefined,
       );
 
-      expect(config.changelog).toStrictEqual({
-        source: "snapshot",
-        labels: "tags",
-      });
+      expect(config.changelog).toStrictEqual({ source: "snapshot" });
       expect(config.changelogTrusted).toBe(true);
     });
 
@@ -2317,6 +2314,15 @@ describe("getChangelogOption()", () => {
   test("returns undefined when the option is absent", () => {
     expect(getChangelogOption(undefined)).toBeUndefined();
     expect(getChangelogOption(null as never)).toBeUndefined();
+  });
+
+  test("leaves labels unset for the snapshot source unless given", () => {
+    expect(getChangelogOption({ source: "snapshot" })).toStrictEqual({
+      source: "snapshot",
+    });
+    expect(
+      getChangelogOption({ source: "snapshot", labels: "tags" }),
+    ).toStrictEqual({ source: "snapshot", labels: "tags" });
   });
 
   test("applies the git/tags defaults", () => {

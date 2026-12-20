@@ -1673,9 +1673,15 @@ export const getChangelogOption = (
   const file = parseChangelogString(record, "file");
   const diff = parseChangelogDiff(record.diff, trusted);
 
+  // `labels` only applies to the git source: leave it unset for a snapshot
+  // source that did not ask for it, so the snapshot source's "ignored git-only
+  // option" warning fires only for an explicit value, never for the default.
+  const keepLabels = source === "git" || record.labels !== undefined;
   return {
     source: source as NonNullable<ChangelogConfig["source"]>,
-    labels: labels as NonNullable<ChangelogConfig["labels"]>,
+    ...(keepLabels
+      ? { labels: labels as NonNullable<ChangelogConfig["labels"]> }
+      : {}),
     ...(since === undefined ? {} : { since }),
     ...(diff === undefined ? {} : { diff }),
     ...(file === undefined ? {} : { file }),
