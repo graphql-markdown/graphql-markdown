@@ -49,7 +49,7 @@ import {
 } from "@graphql-markdown/utils";
 import { RESERVED_SECTION_NAMES as PrinterReservedSectionNames } from "@graphql-markdown/printer-legacy";
 
-import { getChangelogOption } from "./changelog-config.ts";
+import { getChangelogOption } from "./changelog/index.ts";
 import {
   resolveObjectDiffMethod,
   validateModuleSpecifier,

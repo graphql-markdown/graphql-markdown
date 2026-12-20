@@ -3,10 +3,10 @@ import type { ChangelogConfig } from "@graphql-markdown/types";
 import {
   getChangelogOption,
   parseChangelogDiff,
-} from "../../src/changelog-config";
-import { loadChangelogModule } from "../../src/changelog-module";
+} from "../../../src/changelog/config";
+import { loadChangelogModule } from "../../../src/changelog/loader";
 
-vi.mock("../../src/changelog-module", () => {
+vi.mock("../../../src/changelog/loader", () => {
   return { loadChangelogModule: vi.fn() };
 });
 

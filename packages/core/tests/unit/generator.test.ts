@@ -147,7 +147,7 @@ const mockSchemaLoad = (schema: Maybe<GraphQLSchema>): void => {
 
 // Import helper functions for direct testing
 import * as GeneratorModule from "../../src/generator";
-import * as ChangelogPageModule from "../../src/changelog-page";
+import * as ChangelogPageModule from "../../src/changelog/page";
 const {
   loadMDXModule,
   loadGraphqlSchema,

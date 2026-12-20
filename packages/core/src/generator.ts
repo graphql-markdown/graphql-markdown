@@ -54,7 +54,7 @@ import { hasChanges, updateSchemaReference } from "./diff.ts";
 import {
   CHANGELOG_PAGE_NAME,
   generateChangelogPage,
-} from "./changelog-page.ts";
+} from "./changelog/index.ts";
 import { getPrinter } from "./printer.ts";
 import { getRenderer, logHandlerErrors, writePageOutput } from "./renderer.ts";
 import { getEvents } from "./event-emitter.ts";
