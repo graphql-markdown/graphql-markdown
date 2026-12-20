@@ -172,9 +172,14 @@ export const isUpwardRelative = (rel: string): boolean => {
  * date-time (`YYYY-MM-DDTHH:mm:ss(.fff)?(Z|±HH:mm)?`). Anything else
  * (free text, newlines, control characters) is rejected so a hostile date
  * cannot inject content into rendered headings or file names.
+ *
+ * Split into two flat patterns (date-only and date-time) instead of one
+ * nested optional group, so each pattern's cyclomatic complexity stays
+ * under the analyzer limit and neither can backtrack super-linearly.
  */
-const ENTRY_DATE_PATTERN: RegExp =
-  /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?)?$/;
+const DATE_ONLY_PATTERN: RegExp = /^\d{4}-\d{2}-\d{2}$/;
+const DATE_TIME_PATTERN: RegExp =
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$/;
 
 /**
  * Checks whether a date string is a valid entry date (`YYYY-MM-DD` or ISO
@@ -184,7 +189,7 @@ const ENTRY_DATE_PATTERN: RegExp =
  * @returns `true` when the date has an accepted format
  */
 export const isValidEntryDate = (date: string): boolean => {
-  return ENTRY_DATE_PATTERN.test(date);
+  return DATE_ONLY_PATTERN.test(date) || DATE_TIME_PATTERN.test(date);
 };
 
 /** Char code below which characters are C0 controls (U+0000–U+001F). */
@@ -204,7 +209,7 @@ const DEL_CHAR_CODE: number = 0x7f;
 export const sanitizeLabel = (label: string): string => {
   let stripped = "";
   for (let index = 0; index < label.length; index++) {
-    const code = label.charCodeAt(index);
+    const code = label.codePointAt(index) ?? 0;
     stripped +=
       code < C0_CONTROL_CHAR_CODE_BOUND || code === DEL_CHAR_CODE
         ? " "

@@ -287,7 +287,9 @@ const listTagsByCommit = async (
     tagsByCommit.set(parsed.target, tags);
   }
   for (const tags of tagsByCommit.values()) {
-    tags.sort();
+    tags.sort((a, b) => {
+      return a.localeCompare(b);
+    });
   }
   return tagsByCommit;
 };
@@ -668,6 +670,30 @@ const pruneCache = async (cacheDir: string): Promise<void> => {
 };
 
 /**
+ * Options for {@link getGitSourceEntries}.
+ */
+export interface GitSourceOptions {
+  /** The normalized changelog configuration. */
+  config: ChangelogConfig;
+  /** The current (working-tree) schema. */
+  schema: GraphQLSchema;
+  /** The schema file paths, relative to `cwd`. */
+  schemaPaths: string[];
+  /** The tool cache directory. */
+  tmpDir: string;
+  /** The diff module's `compareSchemas` (already resolved, with the plain `@graphql-markdown/diff` fallback applied by the caller). */
+  compare: CompareSchemasFn;
+  /** Options forwarded to `compare`. */
+  compareOptions: Record<string, unknown> | undefined;
+  /** The directory git commands run from. */
+  cwd: string;
+  /** The maximum number of committed entries. */
+  maxEntries: number;
+  /** Whether `tmpDir` is the default cache folder chosen by core; when true, the cache directory is validated with the diff package's `ensureSafeDir` before being read or written. */
+  isDefaultTmpDir?: boolean;
+}
+
+/**
  * Builds the changelog entries from the git history of the schema files.
  *
  * The committed history is cached in `<tmpDir>/changelog/`, keyed by
@@ -687,31 +713,23 @@ const pruneCache = async (cacheDir: string): Promise<void> => {
  * using custom loaders or transforms may produce spurious changes in this
  * entry.
  *
- * @param config - The normalized changelog configuration
- * @param schema - The current (working-tree) schema
- * @param schemaPaths - The schema file paths, relative to `cwd`
- * @param tmpDir - The tool cache directory
- * @param compare - The diff module's `compareSchemas` (already resolved,
- *   with the plain `@graphql-markdown/diff` fallback applied by the caller)
- * @param compareOptions - Options forwarded to `compare`
- * @param cwd - The directory git commands run from
- * @param maxEntries - The maximum number of committed entries
- * @param isDefaultTmpDir - Whether `tmpDir` is the default cache folder
- *   chosen by core; when true, the cache directory is validated with the
- *   diff package's `ensureSafeDir` before being read or written
+ * @param options - The git source options (see {@link GitSourceOptions})
  * @returns A promise resolving to the entries, newest first
  */
 export const getGitSourceEntries = async (
-  config: ChangelogConfig,
-  schema: GraphQLSchema,
-  schemaPaths: string[],
-  tmpDir: string,
-  compare: CompareSchemasFn,
-  compareOptions: Record<string, unknown> | undefined,
-  cwd: string,
-  maxEntries: number,
-  isDefaultTmpDir: boolean = false,
+  options: GitSourceOptions,
 ): Promise<ChangelogEntry[]> => {
+  const {
+    config,
+    schema,
+    schemaPaths,
+    tmpDir,
+    compare,
+    compareOptions,
+    cwd,
+    maxEntries,
+    isDefaultTmpDir = false,
+  } = options;
   const repoRoot = await getRepoRoot(cwd);
   await warnIfShallowClone(repoRoot);
   const resolvedPaths = resolveRepoPaths(repoRoot, cwd, schemaPaths);

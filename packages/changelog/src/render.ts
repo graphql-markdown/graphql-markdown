@@ -58,7 +58,7 @@ const formatMessage = (message: string): string => {
     message.length > MAX_MESSAGE_LENGTH
       ? `${message.slice(0, MAX_MESSAGE_LENGTH)}…`
       : message;
-  const singleLine = truncated.replaceAll(/\s*\n\s*/g, " ");
+  const singleLine = truncated.replaceAll(/[ \t]*\n[ \t]*/g, " ");
   return escapeMDX(singleLine);
 };
 

@@ -186,7 +186,7 @@ export const generateChangelog = async (
     return readSnapshotEntries(dir, runtime.maxEntries ?? MAX_SNAPSHOT_ENTRIES);
   }
 
-  return getGitSourceEntries(
+  return getGitSourceEntries({
     config,
     schema,
     schemaPaths,
@@ -194,7 +194,7 @@ export const generateChangelog = async (
     compare,
     compareOptions,
     cwd,
-    runtime.maxEntries ?? MAX_CHANGELOG_ENTRIES,
-    runtime.isDefaultTmpDir ?? false,
-  );
+    maxEntries: runtime.maxEntries ?? MAX_CHANGELOG_ENTRIES,
+    isDefaultTmpDir: runtime.isDefaultTmpDir ?? false,
+  });
 };

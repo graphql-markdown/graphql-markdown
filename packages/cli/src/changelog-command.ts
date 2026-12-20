@@ -269,7 +269,7 @@ const defaultLoadDiffModule = async (
     );
   }
   if (typeof mod.compareSchemas !== "function") {
-    throw new Error(
+    throw new TypeError(
       `Module '${diffConfig.module}' does not export a 'compareSchemas' function: it is not a valid changelog diff module.`,
     );
   }

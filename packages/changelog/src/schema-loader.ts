@@ -43,7 +43,9 @@ const collectGraphQLFiles = async (dir: string): Promise<string[]> => {
     .map((entry) => {
       return join(entry.parentPath, entry.name);
     })
-    .sort();
+    .sort((a, b) => {
+      return a.localeCompare(b);
+    });
 };
 
 /**

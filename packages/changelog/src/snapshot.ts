@@ -193,7 +193,9 @@ const readSnapshotFiles = async (
     .filter((fileName) => {
       return fileName.endsWith(".json");
     })
-    .sort();
+    .sort((a, b) => {
+      return a.localeCompare(b);
+    });
   const files: SnapshotFile[] = [];
   let truncated = false;
   // Newest names first; the cap is applied after validation so skipped
@@ -221,7 +223,7 @@ const readSnapshotFiles = async (
     }
   }
   return {
-    files: files.sort(compareSnapshotFiles),
+    files: files.toSorted(compareSnapshotFiles),
     truncated,
   };
 };
