@@ -16,11 +16,7 @@ import type {
 
 import { log, LogLevel } from "@graphql-markdown/logger";
 
-import {
-  formatFrontMatterObject,
-  MARKDOWN_EOP,
-  runtimeModuleSpecifier,
-} from "@graphql-markdown/utils";
+import { runtimeModuleSpecifier } from "@graphql-markdown/utils";
 
 import { validateModuleSpecifierScheme } from "./config.ts";
 import { DiffModuleLoadError } from "./diff.ts";
@@ -34,15 +30,6 @@ type SchemaLocation = string[] | string;
 
 /** Output file name of the generated changelog page (without extension). */
 export const CHANGELOG_PAGE_NAME = "changelog";
-
-/** Front matter title and sidebar label of the generated changelog page. */
-const CHANGELOG_PAGE_TITLE = "Changelog";
-
-/** A level-1 heading line inside the formatter's front matter block. */
-const TITLE_HEADING = /^# /m;
-
-/** The first heading of the rendered changelog page, and the blank lines after it. */
-const LEADING_HEADING = /^# [^\n]*\n+/;
 
 /**
  * Loads the diff module configured for the changelog (`changelog.diff`).
@@ -93,71 +80,6 @@ export const loadChangelogDiffModule = async (
 };
 
 /**
- * Reduces a glob schema pointer to its static directory prefix, since the
- * git source matches literal repository paths (file or directory).
- * Non-glob locations are returned unchanged.
- *
- * @param location - A schema location, possibly a glob pattern
- * @returns The location up to (excluding) the first glob segment
- */
-const globToStaticPrefix = (location: string): string => {
-  if (!/[*?[\]{}]/.test(location)) {
-    return location;
-  }
-  const segments = location.split("/");
-  const firstGlob = segments.findIndex((segment) => {
-    return /[*?[\]{}]/.test(segment);
-  });
-  const prefix = segments.slice(0, firstGlob).join("/");
-  log(
-    `The changelog "git" source cannot match the glob "${location}": it uses the directory "${prefix || "."}" instead.`,
-    LogLevel.warn,
-  );
-  return prefix === "" ? "." : prefix;
-};
-
-/**
- * Normalizes a schema location to a list of file path strings, for the
- * changelog's git source. Non-string entries (e.g. pointer objects) are
- * dropped, and URL locations are filtered out with a warning: the git source
- * only supports SDL files committed to the repository, and a single URL
- * mixed into the locations must not kill the whole changelog.
- *
- * @param schemaLocation - The schema location as configured
- * @returns The schema file paths as a string array
- *
- * @internal
- */
-const schemaLocationToPaths = (schemaLocation: SchemaLocation): string[] => {
-  const locations = Array.isArray(schemaLocation)
-    ? schemaLocation
-    : [schemaLocation];
-  const paths: string[] = [];
-  for (const entry of locations) {
-    if (typeof entry !== "string") {
-      continue;
-    }
-    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(entry)) {
-      // Log only the URL origin: remote schema URLs may embed credentials
-      // (userinfo or query parameters) that must not end up in logs.
-      let display = "<url>";
-      try {
-        display = new URL(entry).origin;
-      } catch {
-        // Unparseable URL: keep the placeholder.
-      }
-      log(
-        `The changelog "git" source skips the URL schema location "${display}": only schema files committed to the repository are supported. Use "source: snapshot" for remote schemas.`,
-        LogLevel.warn,
-      );
-      continue;
-    }
-    paths.push(globToStaticPrefix(entry));
-  }
-  return paths;
-};
-
-/**
  * Options for {@link generateChangelogPage}.
  */
 interface GenerateChangelogPageOptions {
@@ -199,45 +121,6 @@ interface GenerateChangelogPageOptions {
    */
   writePage: (content: string) => Promise<void>;
 }
-
-/**
- * Prepends the front matter to the changelog page, as on type pages: skipped
- * when disabled in the configuration or when the formatter cannot format it.
- *
- * @param content - The rendered changelog page
- * @param formatter - The active formatter, when any
- * @param frontMatter - The `docOptions.frontMatter` setting (`false` disables it)
- * @returns The page content, with its front matter block when there is one
- */
-const withChangelogFrontMatter = (
-  content: string,
-  formatter: GenerateChangelogPageOptions["formatter"],
-  frontMatter: GenerateChangelogPageOptions["frontMatter"],
-): string => {
-  if (
-    frontMatter === false ||
-    typeof formatter?.formatMDXFrontmatter !== "function"
-  ) {
-    return content;
-  }
-  const props = { sidebar_label: CHANGELOG_PAGE_TITLE };
-  const formatted = formatFrontMatterObject(
-    { ...props, title: CHANGELOG_PAGE_TITLE },
-    -1,
-  );
-  const frontMatterBlock = formatter.formatMDXFrontmatter(props, formatted);
-  if (!frontMatterBlock) {
-    return content;
-  }
-  // A formatter whose front matter includes a visible heading (title-only
-  // presets, or Hugo's block followed by `# Title`) already titles the page:
-  // drop the page's own first heading, or the page would start with two
-  // level-1 headings.
-  const body = TITLE_HEADING.test(frontMatterBlock)
-    ? content.replace(LEADING_HEADING, "")
-    : content;
-  return `${frontMatterBlock}${MARKDOWN_EOP}${body}`;
-};
 
 /**
  * Generates the changelog page and writes it to the output directory.
@@ -284,14 +167,11 @@ export const generateChangelogPage = async ({
       diffModule = await loadChangelogDiffModule(config.diff);
     }
 
-    // Schema paths only matter to the git source: a snapshot source reads its
-    // own directory, so a remote schema location must not log git warnings.
-    const schemaPaths =
-      config.source === "snapshot" ? [] : schemaLocationToPaths(schemaLocation);
     const entries = await changelogModule.generateChangelog(
       config,
       schema,
-      schemaPaths,
+      // The package reduces the location to repository paths (git source).
+      schemaLocation,
       tmpDir,
       diffModule,
       // Wire the runtime options core computes: the project root (so
@@ -301,12 +181,10 @@ export const generateChangelogPage = async ({
       // `.graphqlrc.yml` data file may not).
       { cwd, trusted, isDefaultTmpDir },
     );
-    let content = changelogModule.renderChangelog(
-      entries,
-      formatter as Formatter | undefined,
-    );
-
-    content = withChangelogFrontMatter(content, formatter, frontMatter);
+    const content = changelogModule.renderChangelogPage(entries, {
+      formatter,
+      frontMatter,
+    });
 
     await writePage(content);
   } catch (error: unknown) {

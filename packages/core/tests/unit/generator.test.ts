@@ -107,7 +107,7 @@ const { changelogStub } = vi.hoisted(() => {
   return {
     changelogStub: {
       generateChangelog: vi.fn(),
-      renderChangelog: vi.fn(),
+      renderChangelogPage: vi.fn(),
     },
   };
 });
@@ -1193,7 +1193,7 @@ describe("generator", () => {
 
       beforeEach(() => {
         changelogStub.generateChangelog.mockResolvedValue([]);
-        changelogStub.renderChangelog.mockReturnValue("rendered changelog");
+        changelogStub.renderChangelogPage.mockReturnValue("rendered changelog");
         vi.mocked(readdir).mockResolvedValue([] as never);
       });
 
@@ -1246,7 +1246,7 @@ describe("generator", () => {
         expect(changelogStub.generateChangelog).toHaveBeenCalledWith(
           expect.objectContaining({ source: "snapshot" }),
           expect.anything(),
-          expect.any(Array),
+          expect.anything(),
           "temp dir",
           null,
           {
@@ -1256,56 +1256,6 @@ describe("generator", () => {
           },
         );
         expect(CoreRenderer.writePageOutput).toHaveBeenCalledTimes(1);
-      });
-
-      test.each([
-        ["./schema/**/*.graphql", "./schema"],
-        ["schema/*.graphql", "schema"],
-        ["*.graphql", "."],
-        ["schema.graphql", "schema.graphql"],
-      ])(
-        "reduces the schema location %s to the git path %s",
-        async (location, expected) => {
-          expect.assertions(1);
-
-          setupGeneration();
-
-          await generateDocFromSchema({
-            ...options,
-            schemaLocation: location,
-            changelog: { source: "git" },
-          });
-
-          expect(changelogStub.generateChangelog).toHaveBeenCalledWith(
-            expect.anything(),
-            expect.anything(),
-            [expected],
-            expect.anything(),
-            null,
-            expect.anything(),
-          );
-        },
-      );
-
-      test("does not resolve schema paths for the snapshot source", async () => {
-        expect.assertions(1);
-
-        setupGeneration();
-
-        await generateDocFromSchema({
-          ...options,
-          schemaLocation: "https://example.com/graphql",
-          changelog: { source: "snapshot" },
-        });
-
-        expect(changelogStub.generateChangelog).toHaveBeenCalledWith(
-          expect.anything(),
-          expect.anything(),
-          [],
-          expect.anything(),
-          null,
-          expect.anything(),
-        );
       });
 
       test("treats the changelog config as untrusted when the flag is unknown", async () => {
@@ -1324,7 +1274,7 @@ describe("generator", () => {
         expect(changelogStub.generateChangelog).toHaveBeenCalledWith(
           expect.objectContaining({ source: "snapshot" }),
           expect.anything(),
-          expect.any(Array),
+          expect.anything(),
           "temp dir",
           null,
           expect.objectContaining({ trusted: false }),
@@ -1460,7 +1410,7 @@ describe("generator", () => {
         expect(changelogStub.generateChangelog).toHaveBeenCalledWith(
           expect.objectContaining({ source: "snapshot" }),
           expect.anything(),
-          expect.any(Array),
+          expect.anything(),
           "temp dir",
           expect.objectContaining({
             compareSchemas: expect.any(Function),
@@ -1496,87 +1446,8 @@ describe("generator", () => {
         expect(CoreRenderer.writePageOutput).not.toHaveBeenCalled();
       });
 
-      test("adds front matter through the formatter", async () => {
+      test("hands the formatter and the front matter setting to the package", async () => {
         expect.assertions(3);
-
-        const formatMDXFrontmatter = vi
-          .fn()
-          .mockReturnValue(
-            "---\ntitle: Changelog\nsidebar_label: Changelog\n---",
-          );
-        mdxParserStub.createMDXFormatter = vi.fn().mockReturnValue({});
-        mdxParserStub.formatMDXFrontmatter = formatMDXFrontmatter;
-        setupGeneration();
-
-        await generateDocFromSchema({
-          ...options,
-          formatter: "custom-mdx-parser",
-          changelog: { source: "snapshot" },
-        });
-
-        expect(formatMDXFrontmatter).toHaveBeenCalledWith(
-          { sidebar_label: "Changelog" },
-          expect.arrayContaining([
-            expect.stringContaining("title"),
-            expect.stringContaining("sidebar_label"),
-          ]),
-        );
-        const content = vi.mocked(CoreRenderer.writePageOutput).mock
-          .calls[0]![2];
-        expect(content).toMatch(/^---\ntitle: Changelog/);
-        expect(content).toContain("rendered changelog");
-      });
-
-      test("replaces the page heading when the front matter is a visible title", async () => {
-        expect.assertions(2);
-
-        mdxParserStub.createMDXFormatter = vi.fn().mockReturnValue({});
-        mdxParserStub.formatMDXFrontmatter = vi
-          .fn()
-          .mockReturnValue("# Changelog");
-        changelogStub.renderChangelog.mockReturnValue(
-          "# Schema changes\n\n## entry\n",
-        );
-        setupGeneration();
-
-        await generateDocFromSchema({
-          ...options,
-          formatter: "custom-mdx-parser",
-          changelog: { source: "snapshot" },
-        });
-
-        const content = vi.mocked(CoreRenderer.writePageOutput).mock
-          .calls[0]![2];
-        expect(content).toMatch(/^# Changelog\n/);
-        expect(content).not.toContain("# Schema changes");
-      });
-
-      test("replaces the page heading when the block ends with a title heading", async () => {
-        expect.assertions(2);
-
-        mdxParserStub.createMDXFormatter = vi.fn().mockReturnValue({});
-        mdxParserStub.formatMDXFrontmatter = vi
-          .fn()
-          .mockReturnValue("---\ntitle: Changelog\n---\n\n# Changelog");
-        changelogStub.renderChangelog.mockReturnValue(
-          "# Schema changes\n\n## entry\n",
-        );
-        setupGeneration();
-
-        await generateDocFromSchema({
-          ...options,
-          formatter: "custom-mdx-parser",
-          changelog: { source: "snapshot" },
-        });
-
-        const content = vi.mocked(CoreRenderer.writePageOutput).mock
-          .calls[0]![2];
-        expect(content).toMatch(/# Changelog\n/);
-        expect(content).not.toContain("# Schema changes");
-      });
-
-      test("omits front matter when disabled in the configuration", async () => {
-        expect.assertions(2);
 
         const formatMDXFrontmatter = vi.fn();
         mdxParserStub.createMDXFormatter = vi.fn().mockReturnValue({});
@@ -1590,6 +1461,16 @@ describe("generator", () => {
           changelog: { source: "snapshot" },
         });
 
+        expect(changelogStub.renderChangelogPage).toHaveBeenCalledWith(
+          expect.anything(),
+          expect.objectContaining({
+            formatter: expect.objectContaining({
+              formatMDXFrontmatter,
+            }),
+            frontMatter: false,
+          }),
+        );
+        // The package renders the front matter: core never formats it.
         expect(formatMDXFrontmatter).not.toHaveBeenCalled();
         expect(CoreRenderer.writePageOutput).toHaveBeenCalledWith(
           expect.anything(),

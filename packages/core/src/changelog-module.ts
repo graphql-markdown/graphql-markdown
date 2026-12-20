@@ -10,6 +10,7 @@ import type {
   DiffMethodConfig,
   DiffModule,
   Formatter,
+  FrontMatterOptions,
   GraphQLSchema,
   SchemaChange,
 } from "@graphql-markdown/types";
@@ -41,7 +42,7 @@ export interface ChangelogModule {
   generateChangelog: (
     config: ChangelogConfig,
     schema: GraphQLSchema,
-    schemaPaths: string[],
+    schemaLocation: unknown,
     tmpDir: string,
     diffModule?: ChangelogDiffModule | null,
     runtime?: {
@@ -51,9 +52,12 @@ export interface ChangelogModule {
       trusted?: boolean;
     },
   ) => Promise<ChangelogEntryLike[]>;
-  renderChangelog: (
+  renderChangelogPage: (
     entries: ChangelogEntryLike[],
-    formatter?: Formatter,
+    options?: {
+      formatter?: Partial<Formatter>;
+      frontMatter?: FrontMatterOptions | null;
+    },
   ) => string;
 }
 
