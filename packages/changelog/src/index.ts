@@ -26,6 +26,7 @@ import {
   MAX_SNAPSHOT_ENTRIES,
   readSnapshotEntries,
 } from "./snapshot.ts";
+import { schemaLocationToPaths } from "./schema-location.ts";
 import { isUpwardRelative } from "./types.ts";
 import type {
   ChangelogEntry,
@@ -39,6 +40,8 @@ export {
   getGitSourceEntries,
 } from "./git.ts";
 export { parseChangelogConfig } from "./config.ts";
+export { renderChangelogPage } from "./page.ts";
+export type { ChangelogPageOptions } from "./page.ts";
 export { MAX_MESSAGE_LENGTH, renderChangelog } from "./render.ts";
 export {
   DEFAULT_SNAPSHOT_DIR,
@@ -159,8 +162,10 @@ const resolveSnapshotDir = (
  * @param config - The normalized changelog configuration
  * @param schema - The current schema (the working-tree schema for the git
  *   source)
- * @param schemaPaths - The schema file paths, relative to the project root
- *   (git source only)
+ * @param schemaLocation - The configured schema location (one location or a
+ *   list), reduced to repository paths for the git source: globs resolve to
+ *   their static directory and URLs are skipped, both with a warning (git
+ *   source only)
  * @param tmpDir - The tool cache directory holding the history cache (git
  *   source only)
  * @param diffModule - The configured diff module, when any; defaults to the
@@ -172,7 +177,7 @@ const resolveSnapshotDir = (
 export const generateChangelog = async (
   config: ChangelogConfig,
   schema: GraphQLSchema,
-  schemaPaths: string[],
+  schemaLocation: unknown,
   tmpDir: string,
   diffModule?: DiffModule | null,
   runtime: ChangelogRuntimeOptions = {},
@@ -190,7 +195,7 @@ export const generateChangelog = async (
   return getGitSourceEntries({
     config,
     schema,
-    schemaPaths,
+    schemaPaths: schemaLocationToPaths(schemaLocation),
     tmpDir,
     compare,
     compareOptions,

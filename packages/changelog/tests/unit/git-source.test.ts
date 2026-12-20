@@ -164,17 +164,28 @@ describe("git source edge cases", () => {
       expect(error.cause).toBeInstanceOf(Error);
     });
 
-    test("does not echo URL credentials in the schema path error", async () => {
+    test("does not echo URL credentials when skipping a URL schema path", async () => {
       const dir = await track(initRepo());
       await commitSchema(dir, "schema.graphql", "type Query { a: Int }\n");
-      const error = await run(dir, await newTmpDir(), {
-        paths: ["https://user:secret@example.com/schema.graphql?token=abc"],
-      }).catch((e: unknown) => {
-        return e as Error;
+      await run(dir, await newTmpDir(), {
+        paths: [
+          "schema.graphql",
+          "https://user:secret@example.com/schema.graphql?token=abc",
+        ],
       });
-      expect(error.message).toContain('"https://example.com"');
-      expect(error.message).not.toContain("secret");
-      expect(error.message).not.toContain("token=abc");
+      const warnings = logMock.mock.calls.map(([message]) => {
+        return String(message);
+      });
+      expect(
+        warnings.some((message) => {
+          return message.includes('"https://example.com"');
+        }),
+      ).toBe(true);
+      expect(
+        warnings.some((message) => {
+          return message.includes("secret") || message.includes("token=abc");
+        }),
+      ).toBe(false);
     });
 
     test("keeps a schema file whose name starts with two dots", async () => {

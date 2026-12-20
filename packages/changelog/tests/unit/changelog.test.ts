@@ -323,8 +323,8 @@ describe("changelog", () => {
       ).rejects.toThrow('Invalid "changelog.since" ref "2024-01-01"');
     });
 
-    test("rejects a URL schema path, pointing to the snapshot source", async () => {
-      expect.assertions(1);
+    test("skips a URL schema path with a warning pointing to the snapshot source", async () => {
+      expect.assertions(2);
       const repo = await createRepo();
       cleanup.push(repo.dir);
       const tmpDir = await mkdtemp(join(tmpdir(), "gqlmd-changelog-cache-"));
@@ -339,7 +339,11 @@ describe("changelog", () => {
           undefined,
           { cwd: repo.dir },
         ),
-      ).rejects.toThrow("source: snapshot");
+      ).rejects.toThrow("requires at least one schema path");
+      expect(logMock).toHaveBeenCalledWith(
+        expect.stringContaining('Use "source: snapshot"'),
+        "warn",
+      );
     });
 
     test("warns on a shallow clone with the fetch-depth fix", async () => {
