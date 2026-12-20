@@ -310,6 +310,33 @@ describe("git source edge cases", () => {
       expect(committed.length).toBe(2);
     });
 
+    test.each([["./schema.graphql"], ["."], ["./"]])(
+      "matches the schema through the dot-relative path %s",
+      async (schemaPath) => {
+        const dir = await track(initRepo());
+        await commitSchema(dir, "schema.graphql", "type Query { a: Int }\n");
+        await commitSchema(
+          dir,
+          "schema.graphql",
+          "type Query { a: Int, b: Int }\n",
+        );
+        const schema = await loadCurrent(dir);
+        const entries = await generateChangelog(
+          {},
+          schema,
+          [schemaPath],
+          await newTmpDir(),
+          undefined,
+          { cwd: dir },
+        );
+        expect(
+          entries.some((e) => {
+            return e.changes.length > 0;
+          }),
+        ).toBe(true);
+      },
+    );
+
     test("accepts an abbreviated commit sha as since ref", async () => {
       const dir = await track(initRepo());
       const sha1 = await commitSchema(
