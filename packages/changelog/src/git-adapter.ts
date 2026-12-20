@@ -15,6 +15,9 @@ import git from "isomorphic-git";
 
 import type { GitCommit } from "./types.ts";
 
+/** Prefix of the pointer line in a `.git` file (worktree/submodule). */
+const GITDIR_PREFIX = "gitdir:";
+
 /** A tagged ref: the tag name and the commit it points at (peeled). */
 export interface TagRef {
   /** Tag short name (e.g. "v1.0.0"). */
@@ -61,10 +64,12 @@ const resolveGitDir = async (repoRoot: string): Promise<string> => {
     }
     // .git is a file (worktree/submodule): parse the gitdir pointer.
     const content = await fs.promises.readFile(dotGit, "utf8");
-    // [ \t] instead of \s: \s includes \n, which with (.+)$m would backtrack (S8786).
-    const match = /^gitdir:[ \t]*(.+)$/m.exec(content.trim());
-    if (match !== null) {
-      const gitdir = match[1] as string;
+    // Plain string ops instead of a regex: avoids backtracking (S8786).
+    const pointer = content.split(/\r?\n/).find((line) => {
+      return line.startsWith(GITDIR_PREFIX);
+    });
+    if (pointer !== undefined) {
+      const gitdir = pointer.slice(GITDIR_PREFIX.length).trim();
       return isAbsolute(gitdir) ? gitdir : resolve(repoRoot, gitdir);
     }
   } catch {
