@@ -130,7 +130,7 @@ vi.mock("@graphql-markdown/diff", () => {
  * because Vitest throws when a mocked module is asked for an export its
  * factory did not declare.
  */
-vi.mock("@graphql-markdown/diff-inspector", () => {
+vi.mock("virtual-diff-module-without-compare-schemas", () => {
   return { checkSchemaChanges: vi.fn(), compareSchemas: undefined };
 });
 
@@ -1482,7 +1482,7 @@ describe("generator", () => {
           changelog: {
             source: "snapshot",
             diff: {
-              module: "@graphql-markdown/diff-inspector",
+              module: "virtual-diff-module-without-compare-schemas",
               method: "SCHEMA-DIFF",
             },
           },
@@ -2494,11 +2494,11 @@ describe("generator", () => {
 
       await expect(
         loadChangelogDiffModule({
-          module: "@graphql-markdown/diff-inspector",
+          module: "virtual-diff-module-without-compare-schemas",
           method: "SCHEMA-DIFF",
         }),
       ).rejects.toThrow(
-        "Module '@graphql-markdown/diff-inspector' does not export a 'compareSchemas' function: it is not a valid changelog diff module.",
+        "Module 'virtual-diff-module-without-compare-schemas' does not export a 'compareSchemas' function: it is not a valid changelog diff module.",
       );
     });
 
