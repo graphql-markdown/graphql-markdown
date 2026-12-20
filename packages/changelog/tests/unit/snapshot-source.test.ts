@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -113,5 +113,19 @@ describe("generateChangelog with the snapshot source", () => {
     await writeFile(join(dir, "b.json"), entryFile("2026-02-01"));
     const entries = await generate({});
     expect(entries).toHaveLength(2);
+  });
+
+  test("never writes to the snapshot directory (read-only build)", async () => {
+    const dir = join(cwd, "snapshots");
+    await mkdir(dir);
+    await writeFile(join(dir, "a.json"), entryFile("2026-01-01"));
+    await generate({});
+    await generate({});
+    expect(await readdir(dir)).toEqual(["a.json"]);
+  });
+
+  test("does not create a missing snapshot directory", async () => {
+    await generate({});
+    expect(await readdir(cwd)).not.toContain("snapshots");
   });
 });
