@@ -11,7 +11,8 @@
     "@graphql-markdown/types": "jsr:@graphql-markdown/types@^1.19.1",
     "@graphql-markdown/utils": "jsr:@graphql-markdown/utils@^1.14.6",
     "@graphql-tools/graphql-file-loader": "npm:@graphql-tools/graphql-file-loader@^9.0.6",
-    "@graphql-tools/load": "npm:@graphql-tools/load@^9.0.6"
+    "@graphql-tools/load": "npm:@graphql-tools/load@^9.0.6",
+    "isomorphic-git": "npm:isomorphic-git@^1.45.14"
   },
   "publish": {
     "include": ["src", "README.md", "LICENSE*"],
