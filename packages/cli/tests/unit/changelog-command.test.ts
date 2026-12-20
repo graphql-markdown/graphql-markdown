@@ -273,16 +273,16 @@ describe("changelog update command", () => {
     );
     expect(process.exitCode).toBe(1);
   });
-});
 
-describe("runChangelogUpdate no-op", () => {
   test("reports that nothing was written when the schema is unchanged", async () => {
-    const output: string[] = [];
+    mockConfig({
+      changelog: { source: "snapshot" },
+      loaders: {},
+      schemaLocation: "./schema.graphql",
+    });
     const deps: ChangelogCommandDeps = {
       cwd: "/project",
-      write: (line: string) => {
-        output.push(line);
-      },
+      write,
       loadChangelogModule: async () => {
         return {
           DEFAULT_SNAPSHOT_DIR: ".graphql-markdown/changelog",
