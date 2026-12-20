@@ -13,6 +13,7 @@
     "./module": "./src/module.ts",
     "./object": "./src/object.ts",
     "./prettier": "./src/prettier.ts",
+    "./settings": "./src/settings.ts",
     "./string": "./src/string.ts",
     "./url": "./src/url.ts"
   },

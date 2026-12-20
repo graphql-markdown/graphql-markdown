@@ -13,8 +13,9 @@ import type {
 import {
   describeInvalidValue,
   describeUnsupportedSettings,
-  resolveObjectDiffMethod,
-} from "./config-validation.ts";
+} from "@graphql-markdown/utils";
+
+import { resolveObjectDiffMethod } from "./config-validation.ts";
 
 /**
  * Every supported key of the `changelog` option object.

@@ -43,12 +43,14 @@ import type {
 } from "@graphql-markdown/types";
 
 import { log, LogLevel } from "@graphql-markdown/logger";
-import { getDefaultDiffDir } from "@graphql-markdown/utils";
+import {
+  describeUnsupportedSettings,
+  getDefaultDiffDir,
+} from "@graphql-markdown/utils";
 import { RESERVED_SECTION_NAMES as PrinterReservedSectionNames } from "@graphql-markdown/printer-legacy";
 
 import { getChangelogOption } from "./changelog-config.ts";
 import {
-  describeUnsupportedSettings,
   resolveObjectDiffMethod,
   validateModuleSpecifier,
   validateModuleSpecifierScheme,

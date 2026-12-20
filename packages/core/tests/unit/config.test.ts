@@ -74,6 +74,12 @@ describe("config", () => {
     vi.mocked(utils.getDefaultDiffDir).mockImplementation(
       actual.getDefaultDiffDir,
     );
+    vi.mocked(utils.describeUnsupportedSettings).mockImplementation(
+      actual.describeUnsupportedSettings,
+    );
+    vi.mocked(utils.describeInvalidValue).mockImplementation(
+      actual.describeInvalidValue,
+    );
   });
 
   afterEach(() => {
