@@ -762,6 +762,27 @@ describe("changelog", () => {
       );
     });
 
+    test("generateChangelog ignores the schema location for the snapshot source", async () => {
+      expect.assertions(2);
+      const dir = await mkdtemp(join(tmpdir(), "gqlmd-snapshot-"));
+      cleanup.push(dir);
+      await updateSnapshot(buildSchema("type Query { a: String }"), dir);
+      logMock.mockClear();
+
+      const entries = await generateChangelog(
+        { source: "snapshot", file: dir },
+        buildSchema("type Query { a: String }"),
+        "https://example.com/graphql",
+        join(dir, "unused-tmp"),
+        undefined,
+        { cwd: dir },
+      );
+
+      expect(entries).toHaveLength(1);
+      // a remote location is only a problem for the git source: no git warning
+      expect(logMock).not.toHaveBeenCalled();
+    });
+
     test("generateChangelog reads the snapshot directory", async () => {
       expect.assertions(2);
       const dir = await mkdtemp(join(tmpdir(), "gqlmd-snapshot-"));
