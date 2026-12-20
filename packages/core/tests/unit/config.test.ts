@@ -1318,6 +1318,36 @@ describe("config", () => {
       expect(config.changelogTrusted).toBe(false);
     });
 
+    test("is false when graphql-config supplies the file merged under a trusted object", async () => {
+      expect.assertions(1);
+
+      vi.mocked(graphqlConfigModule.loadConfiguration).mockResolvedValueOnce({
+        changelog: { file: "../../outside" },
+      } as never);
+
+      const config = await buildConfig(
+        { changelog: { source: "snapshot" } } as ConfigOptions,
+        undefined,
+      );
+
+      expect(config.changelogTrusted).toBe(false);
+    });
+
+    test("is true when the config file provides the same file as graphql-config", async () => {
+      expect.assertions(1);
+
+      vi.mocked(graphqlConfigModule.loadConfiguration).mockResolvedValueOnce({
+        changelog: { source: "snapshot" },
+      } as never);
+
+      const config = await buildConfig(
+        { changelog: { source: "snapshot" } } as ConfigOptions,
+        undefined,
+      );
+
+      expect(config.changelogTrusted).toBe(true);
+    });
+
     test("is omitted when no changelog is configured", async () => {
       expect.assertions(2);
 

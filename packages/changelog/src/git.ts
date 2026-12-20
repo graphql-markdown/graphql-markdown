@@ -358,8 +358,6 @@ const loadSchemaAtRef = async (
       }
       const [, , type, sha, path] = match;
       // Only blobs are files; commits (submodules) and trees are skipped.
-      // Tree entry paths are repository-relative and cannot escape upwards,
-      // so joining them under the scratch directory is safe.
       if (type !== "blob") {
         continue;
       }
@@ -369,6 +367,13 @@ const loadSchemaAtRef = async (
         sha,
       ]);
       const destination = join(extractDir, path);
+      // Defense in depth: git tree entries are repository-relative, but a
+      // crafted tree object can hold `..` segments; never write outside the
+      // scratch directory.
+      const relativeToExtract = relative(extractDir, destination);
+      if (relativeToExtract.startsWith("..") || isAbsolute(relativeToExtract)) {
+        continue;
+      }
       await mkdir(dirname(destination), { recursive: true });
       await writeFile(destination, content);
     }

@@ -1905,6 +1905,34 @@ const isUntrustedDiffMethod = (
 };
 
 /**
+ * Tells whether the effective `changelog` option carries untrusted data. The
+ * options are deep-merged across sources, so trust is decided per
+ * security-sensitive field (`file`, `diff.module`), like
+ * {@link isUntrustedDiffMethod}: a value is trusted only when the trusted
+ * config file itself provides that exact value. A field supplied by the
+ * GraphQL Config data file, even merged under a trusted object that lacks it,
+ * is untrusted.
+ *
+ * @internal
+ */
+const isUntrustedChangelog = (
+  config: ConfigOptions,
+  configFileOpts: Maybe<ConfigOptions>,
+  graphqlConfigOpts: Maybe<ConfigOptions>,
+): boolean => {
+  if (graphqlConfigOpts?.changelog === undefined) {
+    return false;
+  }
+  const effective = config.changelog;
+  const trusted = configFileOpts?.changelog;
+  return (
+    effective?.file !== trusted?.file ||
+    getDiffModuleSpecifier(effective?.diff) !==
+      getDiffModuleSpecifier(trusted?.diff)
+  );
+};
+
+/**
  * Resolves the diff method option: forced, or CLI over config.
  *
  * @internal
@@ -2045,10 +2073,10 @@ export const buildConfig = async (
   // changelog page generation and `changelog update` can forward it as
   // `runtime.trusted`: an untrusted `changelog.file` must stay inside the
   // project directory, a trusted one (JS config file) may point anywhere.
-  const changelogTrusted = !isUntrustedSource(
-    undefined,
-    configFileOpts?.changelog,
-    graphqlConfigOpts?.changelog,
+  const changelogTrusted = !isUntrustedChangelog(
+    config,
+    configFileOpts,
+    graphqlConfigOpts,
   );
   const changelog = getChangelogOption(config.changelog, changelogTrusted);
 
