@@ -61,7 +61,8 @@ const resolveGitDir = async (repoRoot: string): Promise<string> => {
     }
     // .git is a file (worktree/submodule): parse the gitdir pointer.
     const content = await fs.promises.readFile(dotGit, "utf8");
-    const match = /^gitdir:\s*(.+)$/m.exec(content.trim());
+    // [ \t] instead of \s: \s includes \n, which with (.+)$m would backtrack (S8786).
+    const match = /^gitdir:[ \t]*(.+)$/m.exec(content.trim());
     if (match !== null) {
       const gitdir = match[1] as string;
       return isAbsolute(gitdir) ? gitdir : resolve(repoRoot, gitdir);
@@ -193,7 +194,7 @@ const pathIntersects = (
   schemaPaths: string[],
 ): boolean => {
   return schemaPaths.some((p) => {
-    return changedPath === p || changedPath.startsWith(`${p}/`);
+    return p === "" || changedPath === p || changedPath.startsWith(`${p}/`);
   });
 };
 
@@ -277,6 +278,9 @@ const listCommitsPerPath = async (
   };
 };
 
+/** Length of the abbreviated commit sha shown in messages. */
+const SHORT_SHA_LENGTH = 7;
+
 /**
  * Walks the history from HEAD with `includeChanges`, stopping at `sinceSha`
  * (exclusive range, matching `A..HEAD`), keeping only commits whose changed
@@ -333,6 +337,14 @@ const listCommitsSince = async (
         break;
       }
     }
+  }
+  // The whole history was walked without meeting sinceSha: it is not an
+  // ancestor of HEAD, so the range is meaningless. Fail instead of silently
+  // reporting unrelated commits.
+  if (hitBound && walked.length < WALK_BOUND) {
+    throw new Error(
+      `The "changelog.since" commit ${sinceSha.slice(0, SHORT_SHA_LENGTH)} is not an ancestor of HEAD.`,
+    );
   }
   // If the walk hit the bound without reaching sinceSha, the range may be
   // incomplete — report it as truncated so the caller logs it.
@@ -430,11 +442,23 @@ export const listSchemaBlobsAtRef = async (
     for (const entry of tree) {
       const entryPath = prefix === "" ? entry.path : `${prefix}/${entry.path}`;
       if (entry.type === "tree") {
-        await walkTree(entry.oid, entryPath);
+        // Prune subtrees that cannot contain a schema path.
+        if (
+          schemaPaths.some((p) => {
+            return (
+              p === "" ||
+              p === entryPath ||
+              p.startsWith(`${entryPath}/`) ||
+              entryPath.startsWith(`${p}/`)
+            );
+          })
+        ) {
+          await walkTree(entry.oid, entryPath);
+        }
       } else if (entry.type === "blob") {
         if (
           schemaPaths.some((p) => {
-            return entryPath === p || entryPath.startsWith(`${p}/`);
+            return p === "" || entryPath === p || entryPath.startsWith(`${p}/`);
           })
         ) {
           result.push({ path: entryPath, oid: entry.oid });

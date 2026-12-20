@@ -251,6 +251,29 @@ describe("git source edge cases", () => {
       expect(error.cause).toBeInstanceOf(Error);
     });
 
+    test("rejects a since ref that is not an ancestor of HEAD", async () => {
+      const dir = await track(initRepo());
+      await commitSchema(dir, "schema.graphql", "type Query { a: Int }\n");
+      git(dir, "checkout", "-q", "--orphan", "other");
+      const orphan = await commitSchema(
+        dir,
+        "other.graphql",
+        "type Query { b: Int }\n",
+      );
+      git(dir, "checkout", "-q", "main");
+      await commitSchema(
+        dir,
+        "schema.graphql",
+        "type Query { a: Int, c: Int }\n",
+      );
+      const error = await run(dir, await newTmpDir(), {
+        config: { since: orphan },
+      }).catch((e: unknown) => {
+        return e as Error;
+      });
+      expect(error.message).toContain("is not an ancestor of HEAD");
+    });
+
     test("accepts an abbreviated commit sha as since ref", async () => {
       const dir = await track(initRepo());
       const sha1 = await commitSchema(
