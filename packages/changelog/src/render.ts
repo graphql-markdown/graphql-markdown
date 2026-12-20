@@ -58,7 +58,15 @@ const formatMessage = (message: string): string => {
     message.length > MAX_MESSAGE_LENGTH
       ? `${message.slice(0, MAX_MESSAGE_LENGTH)}…`
       : message;
-  const singleLine = truncated.replaceAll(/[ \t]*\n[ \t]*/g, " ");
+  // Collapse any run of whitespace containing a line break (LF, CR, CRLF,
+  // U+2028, U+2029) into a single space. The two character classes are
+  // disjoint (horizontal whitespace vs line breaks), so the regex has no
+  // super-linear backtracking. NOSONAR: S8786.
+  const singleLine = truncated.replaceAll(
+    // NOSONAR: S8786 — disjoint classes, linear time
+    /[^\S\r\n\u2028\u2029]*[\r\n\u2028\u2029]+[^\S\r\n\u2028\u2029]*/g,
+    " ",
+  );
   return escapeMDX(singleLine);
 };
 

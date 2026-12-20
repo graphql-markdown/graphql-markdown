@@ -122,6 +122,25 @@ describe("renderChangelog", () => {
     expect(page).toContain("- one two three x y\n");
   });
 
+  test("collapses CRLF, CR, and Unicode line breaks into one space", () => {
+    const page = renderChangelog([
+      {
+        ref: "a",
+        date: "2026-01-01",
+        changes: [
+          change("crlf\r\nhere", "SAFE"),
+          change("cr\ronly", "SAFE"),
+          change("ls\u2028sep", "SAFE"),
+          change("ps\u2029sep", "SAFE"),
+        ],
+      },
+    ]);
+    expect(page).toContain("- crlf here\n");
+    expect(page).toContain("- cr only\n");
+    expect(page).toContain("- ls sep\n");
+    expect(page).toContain("- ps sep\n");
+  });
+
   test("strips control characters from labels", () => {
     const page = renderChangelog([
       { ref: "a", date: "2026-01-01", label: "v1\n# injected", changes: [] },
