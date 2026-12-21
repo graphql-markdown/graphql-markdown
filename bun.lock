@@ -92,13 +92,11 @@
         "@graphql-markdown/tooling-config": "workspace:^",
       },
       "peerDependencies": {
-        "@graphql-markdown/diff": "workspace:^",
         "@graphql-markdown/helpers": "workspace:^",
         "graphql": "catalog:",
         "graphql-config": "catalog:",
       },
       "optionalPeers": [
-        "@graphql-markdown/diff",
         "@graphql-markdown/helpers",
         "graphql-config",
       ],
