@@ -796,6 +796,35 @@ const warnLegacyDiffMethod = (method: string): void => {
 };
 
 /**
+ * String `diffMethod` values accepted by core (case-insensitive).
+ * @internal
+ */
+const SUPPORTED_DIFF_METHOD_STRINGS: ReadonlySet<string> = new Set([
+  "NONE",
+  "FORCE",
+  "SCHEMA-DIFF",
+  "SCHEMA-HASH",
+]);
+
+/**
+ * Throws when a string `diffMethod` is not one of the supported values.
+ *
+ * @throws TypeError listing the accepted values, with a suggestion for likely typos.
+ * @internal
+ */
+const assertSupportedDiffMethodString = (method: string): void => {
+  if (SUPPORTED_DIFF_METHOD_STRINGS.has(method)) {
+    return;
+  }
+  const suggestion = suggestSetting(method, SUPPORTED_DIFF_METHOD_STRINGS);
+  const hint =
+    suggestion === undefined ? "" : ` (did you mean "${suggestion}"?)`;
+  throw new TypeError(
+    `Unsupported diffMethod "${method}"${hint}. Accepted strings are ${[...SUPPORTED_DIFF_METHOD_STRINGS].join(", ")}; use the object form { module, method } for a custom diff module.`,
+  );
+};
+
+/**
  * Resolves a string `diffMethod` to a core setting. The legacy
  * `SCHEMA-DIFF` / `SCHEMA-HASH` names do no comparison and resolve to `NONE`.
  *
@@ -806,6 +835,7 @@ const resolveStringDiffMethod = (
   warn: boolean,
 ): TypeDiffMethod => {
   const method = getNormalizedDiffMethod(diff);
+  assertSupportedDiffMethodString(method);
   if (method === "SCHEMA-DIFF" || method === "SCHEMA-HASH") {
     if (warn) {
       warnLegacyDiffMethod(method);
@@ -837,7 +867,7 @@ const resolveStringDiffMethod = (
  *   paths (only URL schemes are rejected); untrusted data config files
  *   (`.graphqlrc.yml`) reject absolute paths too. Defaults to `false` (strict).
  * @returns The normalized string (`NONE`/`FORCE`) or the validated object form.
- * @throws TypeError if the object form misses `module` or `method`.
+ * @throws TypeError if the string form is not a supported value, or the object form misses `module` or `method`.
  * @throws Error if the object form uses `NONE` or `FORCE`, or a `module`
  *   specifier with a URL scheme or an absolute path (untrusted sources only).
  */

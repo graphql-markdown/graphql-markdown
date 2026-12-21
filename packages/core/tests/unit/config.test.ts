@@ -446,7 +446,7 @@ describe("config", () => {
         rootPath: "output",
         linkRoot: "/docs",
         homepage: "assets/my-homepage.md",
-        diffMethod: "NO-DIFF" as TypeDiffMethod,
+        diffMethod: "NONE" as TypeDiffMethod,
         tmpDir: "./tmp",
         loaders: {
           ["UrlLoader" as ClassName]:
@@ -481,7 +481,7 @@ describe("config", () => {
         baseURL: configFileOpts.baseURL,
         decorators: DEFAULT_OPTIONS.decorators,
         // A string form never maps to a diff module: it is kept as-is.
-        diffMethod: "NO-DIFF",
+        diffMethod: "NONE",
         docOptions: {
           ...configFileOpts.docOptions,
           categorySort: DEFAULT_OPTIONS.docOptions!.categorySort,
@@ -522,7 +522,7 @@ describe("config", () => {
         rootPath: "output",
         linkRoot: "/docs",
         homepage: "assets/my-homepage.md",
-        diffMethod: "NO-DIFF" as TypeDiffMethod,
+        diffMethod: "NONE" as TypeDiffMethod,
         tmpDir: "./tmp",
         loaders: {
           ["UrlLoader" as ClassName]:
@@ -544,7 +544,7 @@ describe("config", () => {
       const cliOpts: CliOptions = {
         base: "cli/schema",
         deprecated: "group",
-        diff: "CLI" as TypeDiffMethod,
+        diff: "FORCE" as TypeDiffMethod,
         groupByDirective: "@group(name|=misc)",
         homepage: "cli/my-homepage.md",
         index: true,
@@ -564,7 +564,7 @@ describe("config", () => {
         id: DEFAULT_OPTIONS.id,
         baseURL: cliOpts.base,
         // A string form never maps to a diff module: it is kept as-is.
-        diffMethod: "CLI",
+        diffMethod: "FORCE",
         force: DEFAULT_OPTIONS.force,
         groupByDirective: {
           directive: "group",
@@ -611,7 +611,7 @@ describe("config", () => {
         rootPath: "output",
         linkRoot: "/docs",
         homepage: "assets/my-homepage.md",
-        diffMethod: "NO-DIFF" as TypeDiffMethod,
+        diffMethod: "NONE" as TypeDiffMethod,
         tmpDir: "./tmp",
         loaders: {
           ["UrlLoader" as ClassName]:
@@ -645,7 +645,7 @@ describe("config", () => {
         id: DEFAULT_OPTIONS.id,
         baseURL: configFileOpts.baseURL,
         // A string form never maps to a diff module: it is kept as-is.
-        diffMethod: "NO-DIFF",
+        diffMethod: "NONE",
         force: DEFAULT_OPTIONS.force,
         groupByDirective: {
           directive: "doc",
@@ -1271,10 +1271,52 @@ describe("config", () => {
     test("leaves the string form unaffected", async () => {
       expect.assertions(1);
       const config = await buildConfig(
-        { diffMethod: "NO-DIFF" as TypeDiffMethod },
+        { diffMethod: "NONE" as TypeDiffMethod },
         undefined,
       );
-      expect(config.diffMethod).toBe("NO-DIFF");
+      expect(config.diffMethod).toBe("NONE");
+    });
+  });
+
+  describe("string diffMethod validation", () => {
+    test.each(["NONE", "FORCE", "none", "force"])("accepts %s", (method) => {
+      expect.assertions(1);
+      expect(getDiffMethod(method as TypeDiffMethod)).toBe(
+        method.toUpperCase(),
+      );
+    });
+
+    test.each(["SCHEMA-DIFF", "schema-hash"])(
+      "resolves the legacy %s to NONE",
+      (method) => {
+        expect.assertions(1);
+        expect(getDiffMethod(method as TypeDiffMethod)).toBe("NONE");
+      },
+    );
+
+    test("throws on a typo with a suggestion", () => {
+      expect.assertions(1);
+      expect(() => {
+        return getDiffMethod("SCHEMA_DIFF" as TypeDiffMethod);
+      }).toThrow(
+        'Unsupported diffMethod "SCHEMA_DIFF" (did you mean "SCHEMA-DIFF"?)',
+      );
+    });
+
+    test("throws on an unknown string, listing accepted values and the object form", () => {
+      expect.assertions(1);
+      expect(() => {
+        return getDiffMethod("NO-DIFF" as TypeDiffMethod);
+      }).toThrow(
+        "Accepted strings are NONE, FORCE, SCHEMA-DIFF, SCHEMA-HASH; use the object form { module, method }",
+      );
+    });
+
+    test("throws from buildConfig", async () => {
+      expect.assertions(1);
+      await expect(
+        buildConfig({ diffMethod: "NO-DIFF" as TypeDiffMethod }, undefined),
+      ).rejects.toThrow(TypeError);
     });
   });
 

@@ -602,7 +602,7 @@ diffMethod: { module: "./lib/my-diff.mjs", method: "MY-METHOD" },
 
 #### String form
 
-The string form still works, but module method strings are deprecated:
+The string form still works, but module method strings are deprecated. Any other string (for example a typo such as `"SCHEMA_DIFF"`) throws an error listing the accepted values; use the object form for a custom diff module:
 
 - `"NONE"` (default): no diff module is loaded and the documentation is always regenerated. Omit the setting, or keep the string.
 - `"FORCE"`: same as `"NONE"`; use [`force`](#force) instead.
