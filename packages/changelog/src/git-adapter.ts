@@ -20,6 +20,9 @@ import {
 } from "./schema-files.ts";
 import type { GitCommit } from "./types.ts";
 
+/** An entry of isomorphic-git's `log` result. */
+type LogEntry = Awaited<ReturnType<typeof git.log>>[number];
+
 /** Prefix of the pointer line in a `.git` file (worktree/submodule). */
 const GITDIR_PREFIX = "gitdir:";
 
@@ -101,6 +104,42 @@ export const isShallowClone = async (repoRoot: string): Promise<boolean> => {
   }
 };
 
+/** Highest ASCII control character code (unit separator). */
+const MAX_CONTROL_CODE: number = 0x1f;
+
+/** The ASCII DEL control character code. */
+const DEL_CODE: number = 0x7f;
+
+/**
+ * Tells whether a string holds a backslash or an ASCII control character.
+ *
+ * @param value - The string to check
+ * @returns `true` when an unsafe character is present
+ */
+const hasUnsafeRefChar = (value: string): boolean => {
+  return [...value].some((char) => {
+    const code = char.charCodeAt(0);
+    return char === "\\" || code <= MAX_CONTROL_CODE || code === DEL_CODE;
+  });
+};
+
+/**
+ * Tells whether a user-declared ref is free of path tricks before it reaches
+ * isomorphic-git, which maps refs to file paths: no `..` segment, no leading
+ * `/`, no backslash and no control character.
+ *
+ * @param ref - The ref to check
+ * @returns `true` when the ref is safe to resolve
+ */
+const isSafeRef = (ref: string): boolean => {
+  return (
+    ref !== "" &&
+    !ref.startsWith("/") &&
+    !hasUnsafeRefChar(ref) &&
+    !ref.split("/").includes("..")
+  );
+};
+
 /**
  * Resolves a ref (tag, branch, or commit sha, full or abbreviated) to a
  * commit sha. Annotated tags are peeled to their target commit.
@@ -114,6 +153,11 @@ export const resolveCommitRef = async (
   repoRoot: string,
   ref: string,
 ): Promise<string> => {
+  if (!isSafeRef(ref)) {
+    throw new Error(
+      `Invalid ref "${ref}": expected a tag or a commit sha (dates are not supported).`,
+    );
+  }
   try {
     // Try as a ref first (branch, tag); fall back to expandOid for abbreviated shas.
     let oid: string;
@@ -185,12 +229,6 @@ const toIsoDate = (timestamp: number, timezoneOffset: number): string => {
   return `${datePart}T${time}${sign}${oh}:${om}`;
 };
 
-/** A commit with its numeric committer timestamp, for instant-based sorting. */
-interface TimestampedCommit {
-  commit: GitCommit;
-  timestamp: number;
-}
-
 /**
  * Checks whether a changed file path intersects any of the schema paths
  * (exact match or under a directory pathspec).
@@ -237,11 +275,59 @@ const logPath = async (
   }
 };
 
+/** Walk bound for the ancestry-order log and the `since` walk. */
+const WALK_BOUND: number = 10_000;
+
+/**
+ * Converts an isomorphic-git log entry to a {@link GitCommit}. The committer
+ * timestamp is kept for display only.
+ *
+ * @param entry - The log entry
+ * @returns The commit
+ */
+const toGitCommit = (entry: LogEntry): GitCommit => {
+  return {
+    sha: entry.oid,
+    date: toIsoDate(
+      entry.commit.committer.timestamp,
+      entry.commit.committer.timezoneOffset,
+    ),
+  };
+};
+
+/**
+ * Maps each commit reachable from HEAD to its position in git's own log
+ * order (newest first, ancestors after descendants), so merged per-path
+ * lists can be ordered by ancestry instead of by forgeable timestamps.
+ *
+ * @param repoRoot - The repository root
+ * @returns A promise resolving to the sha to position map
+ */
+const ancestryPositions = async (
+  repoRoot: string,
+): Promise<Map<string, number>> => {
+  const walked = await git.log({
+    fs,
+    dir: repoRoot,
+    ref: "HEAD",
+    depth: WALK_BOUND,
+    force: true,
+  });
+  return new Map(
+    walked.map((entry, index) => {
+      return [entry.oid, index] as const;
+    }),
+  );
+};
+
 /**
  * Walks the per-path logs without a `sinceSha` bound: each schema path is
- * walked with `logPath`, the results are merged, deduplicated by oid, and
- * sorted by committer timestamp descending (by instant, not by ISO string,
- * which misorders across timezone offsets).
+ * walked with `logPath`, the results are merged and deduplicated by oid, and
+ * ordered by ancestry (the order `git.log` returns from HEAD), never by
+ * committer timestamp: rebased, skewed or forged timestamps would otherwise
+ * make consecutive entries diff against a non-ancestor. A single path keeps
+ * its own log order; several paths are merged by their position in one
+ * `git.log` of HEAD.
  *
  * @param repoRoot - The repository root
  * @param schemaPaths - Repository-relative schema paths
@@ -260,30 +346,26 @@ const listCommitsPerPath = async (
       return logPath(repoRoot, path, depth);
     }),
   );
-  const byOid = new Map<string, TimestampedCommit>();
-  for (const commits of perPath) {
-    for (const { oid, commit } of commits) {
-      if (!byOid.has(oid)) {
-        byOid.set(oid, {
-          commit: {
-            sha: oid,
-            date: toIsoDate(
-              commit.committer.timestamp,
-              commit.committer.timezoneOffset,
-            ),
-          },
-          timestamp: commit.committer.timestamp,
-        });
+  const byOid = new Map<string, GitCommit>();
+  for (const entries of perPath) {
+    for (const entry of entries) {
+      if (!byOid.has(entry.oid)) {
+        byOid.set(entry.oid, toGitCommit(entry));
       }
     }
   }
-  const all = [...byOid.values()].sort((a, b) => {
-    return b.timestamp - a.timestamp;
-  });
+  const all = [...byOid.values()];
+  if (perPath.length > 1) {
+    const positions = await ancestryPositions(repoRoot);
+    all.sort((a, b) => {
+      return (
+        (positions.get(a.sha) ?? Number.MAX_SAFE_INTEGER) -
+        (positions.get(b.sha) ?? Number.MAX_SAFE_INTEGER)
+      );
+    });
+  }
   return {
-    commits: all.slice(0, depth).map((entry) => {
-      return entry.commit;
-    }),
+    commits: all.slice(0, depth),
     truncated: all.length > maxEntries,
   };
 };
@@ -292,10 +374,56 @@ const listCommitsPerPath = async (
 const SHORT_SHA_LENGTH = 7;
 
 /**
+ * Tells whether a log entry is a commit of its own schema change: a
+ * non-merge commit whose changed files (against its first parent) intersect
+ * the schema paths. A merge brings no new schema change of its own.
+ *
+ * @param entry - The log entry (walked with `includeChanges`)
+ * @param schemaPaths - Repository-relative schema paths
+ * @returns `true` when the commit counts as touching the schema
+ */
+const isTouched = (entry: LogEntry, schemaPaths: string[]): boolean => {
+  if (entry.commit.parent.length > 1) {
+    return false;
+  }
+  return (entry.commit.changes ?? []).some((change) => {
+    const changedPath = change[2];
+    return (
+      typeof changedPath === "string" &&
+      pathIntersects(changedPath, schemaPaths)
+    );
+  });
+};
+
+/**
+ * Fails when the whole history was walked without meeting `sinceSha` (and
+ * without hitting the entry cap first): it is not an ancestor of HEAD, so the
+ * range is meaningless and silently reporting unrelated commits would be wrong.
+ *
+ * @param sinceSha - The `since` commit sha
+ * @param state - Whether `since` was found, the walk stopped early, and the walk length
+ * @throws Error when `sinceSha` is not an ancestor of HEAD
+ */
+const assertSinceReached = (
+  sinceSha: string,
+  state: { foundSince: boolean; cappedEarly: boolean; walkedLength: number },
+): void => {
+  if (
+    !state.foundSince &&
+    !state.cappedEarly &&
+    state.walkedLength < WALK_BOUND
+  ) {
+    throw new Error(
+      `The "changelog.since" commit ${sinceSha.slice(0, SHORT_SHA_LENGTH)} is not an ancestor of HEAD.`,
+    );
+  }
+};
+
+/**
  * Walks the history from HEAD with `includeChanges`, stopping at `sinceSha`
- * (exclusive range, matching `A..HEAD`), keeping only commits whose changed
- * files intersect the schema paths. Reports truncation both at the entry
- * cap and when the walk bound is reached without finding `sinceSha`.
+ * (exclusive range, matching `A..HEAD`), keeping only non-merge commits whose
+ * changed files intersect the schema paths. Reports truncation both at the
+ * entry cap and when the walk bound is reached without finding `sinceSha`.
  *
  * @param repoRoot - The repository root
  * @param schemaPaths - Repository-relative schema paths
@@ -309,9 +437,6 @@ const listCommitsSince = async (
   maxEntries: number,
   sinceSha: string,
 ): Promise<{ commits: GitCommit[]; truncated: boolean }> => {
-  const depth = maxEntries + 1;
-  // Generous walk bound to prevent unbounded traversal on huge repos.
-  const WALK_BOUND = 10_000;
   const walked = await git.log({
     fs,
     dir: repoRoot,
@@ -320,49 +445,31 @@ const listCommitsSince = async (
     includeChanges: true,
   });
   const matching: GitCommit[] = [];
-  let truncated = false;
   let foundSince = false;
   let cappedEarly = false;
-  for (const { oid, commit } of walked) {
-    if (oid === sinceSha) {
+  for (const entry of walked) {
+    if (entry.oid === sinceSha) {
       foundSince = true;
       break; // exclusive range: sinceSha..HEAD
     }
-    const touched = (commit.changes ?? []).some((change) => {
-      const changedPath = change[2];
-      return (
-        typeof changedPath === "string" &&
-        pathIntersects(changedPath, schemaPaths)
-      );
-    });
-    if (touched) {
-      matching.push({
-        sha: oid,
-        date: toIsoDate(
-          commit.committer.timestamp,
-          commit.committer.timezoneOffset,
-        ),
-      });
+    if (isTouched(entry, schemaPaths)) {
+      matching.push(toGitCommit(entry));
       if (matching.length > maxEntries) {
-        truncated = true;
         cappedEarly = true;
         break;
       }
     }
   }
-  // The whole history was walked without meeting sinceSha (and without
-  // hitting the entry cap first): it is not an ancestor of HEAD, so the
-  // range is meaningless. Fail instead of silently reporting unrelated commits.
-  if (!foundSince && !cappedEarly && walked.length < WALK_BOUND) {
-    throw new Error(
-      `The "changelog.since" commit ${sinceSha.slice(0, SHORT_SHA_LENGTH)} is not an ancestor of HEAD.`,
-    );
-  }
+  assertSinceReached(sinceSha, {
+    foundSince,
+    cappedEarly,
+    walkedLength: walked.length,
+  });
   // If the walk hit the bound without reaching sinceSha, the range may be
-  // incomplete — report it as truncated so the caller logs it.
+  // incomplete: report it as truncated so the caller logs it.
   return {
-    commits: matching.slice(0, depth),
-    truncated: truncated || (!foundSince && walked.length >= WALK_BOUND),
+    commits: matching.slice(0, maxEntries + 1),
+    truncated: cappedEarly || (!foundSince && walked.length >= WALK_BOUND),
   };
 };
 

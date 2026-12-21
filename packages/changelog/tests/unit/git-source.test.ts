@@ -551,6 +551,80 @@ describe("git source edge cases", () => {
       expect(entries[0]?.label).toBe("v2.0.0-a");
     });
 
+    test("labels a commit with its highest version tag, comparing segments numerically", async () => {
+      const dir = await track(initRepo());
+      await commitSchema(dir, "schema.graphql", "type Query { a: Int }\n");
+      git(dir, "tag", "v1.9.0");
+      git(dir, "tag", "v1.10.0");
+      const entries = await run(dir, await newTmpDir());
+      expect(entries[0]?.label).toBe("v1.10.0");
+    });
+
+    test.each(["../x", "a/../b", "/abs", "a\\b", "a\u0001b"])(
+      "rejects the unsafe since value %j",
+      async (since) => {
+        const dir = await track(initRepo());
+        await commitSchema(dir, "schema.graphql", "type Query { a: Int }\n");
+        await expect(
+          run(dir, await newTmpDir(), { config: { since } }),
+        ).rejects.toThrow('Invalid "changelog.since" ref');
+      },
+    );
+
+    test("orders commits by ancestry, not by committer timestamp", async () => {
+      const dir = await track(initRepo());
+      await commitSchema(dir, "schema.graphql", "type Query { a: Int }\n");
+      await writeFile(
+        join(dir, "schema.graphql"),
+        "type Query { a: Int, b: Int }\n",
+      );
+      git(dir, "add", ".");
+      // The child commit claims a committer date older than its parent.
+      execFileSync("git", ["commit", "-qm", "skewed"], {
+        cwd: dir,
+        env: {
+          ...process.env,
+          GIT_COMMITTER_DATE: "2001-01-01T00:00:00+00:00",
+          GIT_AUTHOR_DATE: "2001-01-01T00:00:00+00:00",
+        },
+      });
+      const entries = await run(dir, await newTmpDir());
+      expect(entries).toHaveLength(2);
+      expect(
+        entries[0]?.changes.map((c) => {
+          return c.message;
+        }),
+      ).toEqual(["Object field 'Query.b' was added"]);
+    });
+
+    test("does not count merge commits as touching the schema", async () => {
+      const dir = await track(initRepo());
+      const base = await commitSchema(
+        dir,
+        "schema.graphql",
+        "type Query { a: Int }\n",
+      );
+      git(dir, "switch", "-qc", "feature");
+      const feature = await commitSchema(
+        dir,
+        "schema.graphql",
+        "type Query { a: Int, b: Int }\n",
+      );
+      git(dir, "switch", "-q", "main");
+      await writeFile(join(dir, "other.txt"), "x\n");
+      commitAll(dir, "other");
+      git(dir, "merge", "-q", "--no-ff", "-m", "merge", "feature");
+      const merge = git(dir, "rev-parse", "HEAD");
+      const entries = await run(dir, await newTmpDir(), {
+        config: { since: base },
+      });
+      const refs = entries.map((e) => {
+        return e.ref;
+      });
+      expect(refs).toContain(feature);
+      expect(refs).not.toContain(merge);
+    });
+
     test("falls back to the commit date when no tag points at the commit", async () => {
       const dir = await track(initRepo());
       await commitSchema(dir, "schema.graphql", "type Query { a: Int }\n");
@@ -726,6 +800,20 @@ describe("git source edge cases", () => {
       const entries = await run(dir, tmpDir);
       expect(countGitLogCalls()).toBeGreaterThan(0);
       expect(entries[0]?.label).toBe("v9.9.9");
+    });
+
+    test("invalidates the cache when a relative diff module changes", async () => {
+      const { dir, tmpDir } = await setup();
+      const config = { diff: { module: "./diff.mjs", method: "x" } };
+      await writeFile(join(dir, "diff.mjs"), "export const a = 1;\n");
+      await run(dir, tmpDir, { config });
+      gitLogMock.mockClear();
+      await run(dir, tmpDir, { config });
+      expect(countGitLogCalls()).toBe(0);
+      await writeFile(join(dir, "diff.mjs"), "export const a = 2;\n");
+      gitLogMock.mockClear();
+      await run(dir, tmpDir, { config });
+      expect(countGitLogCalls()).toBeGreaterThan(0);
     });
 
     test("skips malformed cached entries with a plural warning", async () => {

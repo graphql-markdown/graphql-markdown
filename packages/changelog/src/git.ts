@@ -17,6 +17,7 @@
  */
 
 import { createHash } from "node:crypto";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import {
   mkdir,
@@ -240,6 +241,55 @@ const listSchemaCommitsCached = async (
   );
 };
 
+/** Matches a plain dotted numeric version tag such as `v1.10.0` or `2.3`. */
+const NUMERIC_VERSION_TAG: RegExp = /^v?\d+(?:\.\d+)*$/;
+
+/**
+ * Splits a numeric version tag into its numeric segments.
+ *
+ * @param name - A tag name matching {@link NUMERIC_VERSION_TAG}
+ * @returns The numeric segments
+ */
+const versionSegments = (name: string): number[] => {
+  return name
+    .replace(/^v/, "")
+    .split(".")
+    .map((segment) => {
+      return Number(segment);
+    });
+};
+
+/**
+ * Orders tag names so the preferred label comes first: numeric version tags
+ * first, highest version first (segments compared numerically, so `v1.10.0`
+ * outranks `v1.9.0`), then every other name in code-unit order.
+ *
+ * @param a - First tag name
+ * @param b - Second tag name
+ * @returns A negative number when `a` is preferred over `b`, positive when
+ *   `b` is, `0` when equal
+ */
+const compareTagNames = (a: string, b: string): number => {
+  const aIsVersion = NUMERIC_VERSION_TAG.test(a);
+  const bIsVersion = NUMERIC_VERSION_TAG.test(b);
+  if (aIsVersion !== bIsVersion) {
+    return aIsVersion ? -1 : 1;
+  }
+  if (!aIsVersion) {
+    return compareCodeUnits(a, b);
+  }
+  const aSegments = versionSegments(a);
+  const bSegments = versionSegments(b);
+  const length = Math.max(aSegments.length, bSegments.length);
+  for (let index = 0; index < length; index++) {
+    const delta = (bSegments[index] ?? 0) - (aSegments[index] ?? 0);
+    if (delta !== 0) {
+      return delta;
+    }
+  }
+  return compareCodeUnits(a, b);
+};
+
 /**
  * Lists every tag of the repository mapped to the commit it points at
  * (annotated tags are peeled). Replaces the previous per-commit
@@ -247,7 +297,7 @@ const listSchemaCommitsCached = async (
  *
  * @param repoRoot - The repository root
  * @returns A promise resolving to a map of commit sha to its tag names,
- *   sorted so the first name is the deterministic "first tag"
+ *   sorted so the first name is the preferred label (see {@link compareTagNames})
  */
 const listTagsByCommit = async (
   repoRoot: string,
@@ -260,8 +310,8 @@ const listTagsByCommit = async (
     tagsByCommit.set(tag.target, names);
   }
   for (const names of tagsByCommit.values()) {
-    // code-unit order keeps the "first tag" deterministic.
-    names.sort(compareCodeUnits);
+    // The highest version (else code-unit order) is the deterministic "first tag".
+    names.sort(compareTagNames);
   }
   return tagsByCommit;
 };
@@ -446,6 +496,50 @@ interface ChangelogCacheFile {
   entries: ChangelogEntry[];
 }
 
+/** Value used in the cache key when a version or file cannot be read. */
+const UNKNOWN_HASH_INPUT: string = "unknown";
+
+/**
+ * Reads the version of an installed package, for the cache key.
+ *
+ * @param specifier - The `package.json` specifier, resolved from this module
+ * @returns The version, or `"unknown"` when it cannot be resolved
+ */
+const readPackageVersion = (specifier: string): string => {
+  try {
+    const pkg = createRequire(__filename)(specifier) as {
+      version?: unknown;
+    };
+    return typeof pkg.version === "string" ? pkg.version : UNKNOWN_HASH_INPUT;
+  } catch {
+    return UNKNOWN_HASH_INPUT;
+  }
+};
+
+/**
+ * Hashes the content of a relative-path diff module (best effort), so editing
+ * the module invalidates the cached history. Package-name modules and
+ * unreadable files yield `undefined`.
+ *
+ * @param cwd - The directory relative module paths resolve from
+ * @param diff - The changelog diff configuration
+ * @returns A promise resolving to the content hash, or `undefined`
+ */
+const hashDiffModule = async (
+  cwd: string,
+  diff: ChangelogConfig["diff"],
+): Promise<string | undefined> => {
+  if (!diff?.module.startsWith(".")) {
+    return undefined;
+  }
+  try {
+    const content = await readFile(resolve(cwd, diff.module));
+    return createHash("sha256").update(content).digest("hex");
+  } catch {
+    return undefined;
+  }
+};
+
 /**
  * Hashes the inputs that determine the committed history entries, so a
  * change to any of them invalidates the cache. The HEAD sha is part of the
@@ -453,7 +547,9 @@ interface ChangelogCacheFile {
  * invalidates too. The repository root is part of the hash so two
  * repositories sharing the same `tmpDir` never collide on a cache file
  * (cross-repo cache poisoning). The tag list hash makes adding, removing, or
- * moving a tag invalidate the cache, since labels come from tags.
+ * moving a tag invalidate the cache, since labels come from tags. The
+ * changelog and diff package versions and the content of a relative-path diff
+ * module are hashed too, so upgrading or editing them recomputes the history.
  *
  * @param input - The cache key inputs
  * @returns The hex config hash
@@ -466,11 +562,14 @@ const hashConfig = (input: {
   maxEntries: number;
   diff: ChangelogConfig["diff"];
   tagsHash: string;
+  diffModuleHash: string | undefined;
 }): string => {
   return createHash("sha256")
     .update(
       JSON.stringify({
         version: CACHE_VERSION,
+        changelogVersion: readPackageVersion("../package.json"),
+        diffVersion: readPackageVersion("@graphql-markdown/diff/package.json"),
         ...input,
       }),
     )
@@ -729,6 +828,7 @@ export const getGitSourceEntries = async (
       maxEntries,
       diff: config.diff,
       tagsHash,
+      diffModuleHash: await hashDiffModule(cwd, config.diff),
     });
     // The repository identity is part of the cache file name, so two
     // repositories sharing the same tmpDir never collide on a cache file.
