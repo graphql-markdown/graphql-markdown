@@ -9,6 +9,7 @@ import type {
   ChangelogConfig,
   DiffMethodConfig,
   DiffModule,
+  EntityLinkResolver,
   Formatter,
   FrontMatterOptions,
   GraphQLSchema,
@@ -58,6 +59,7 @@ export interface ChangelogModule {
     options?: {
       formatter?: Partial<Formatter>;
       frontMatter?: FrontMatterOptions | null;
+      resolveLink?: EntityLinkResolver;
     },
   ) => string;
 }
