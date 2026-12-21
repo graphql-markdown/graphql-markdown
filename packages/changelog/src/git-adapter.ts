@@ -532,6 +532,67 @@ export const listTagRefs = async (repoRoot: string): Promise<TagRef[]> => {
 };
 
 /**
+ * Tells whether a tree entry can contain a schema path, to prune the walk.
+ *
+ * @param entryPath - The repository-relative tree path
+ * @param schemaPaths - Repository-relative schema paths to match
+ * @returns True when the subtree may hold schema files
+ */
+const isSchemaPathCandidate = (
+  entryPath: string,
+  schemaPaths: string[],
+): boolean => {
+  return schemaPaths.some((p) => {
+    return (
+      p === "" ||
+      p === entryPath ||
+      p.startsWith(`${entryPath}/`) ||
+      entryPath.startsWith(`${p}/`)
+    );
+  });
+};
+
+/**
+ * Tells whether a blob path is a GraphQL file under one of the schema paths.
+ *
+ * @param entryPath - The repository-relative blob path
+ * @param schemaPaths - Repository-relative schema paths to match
+ * @returns True when the blob is a schema file
+ */
+const isSchemaBlobPath = (
+  entryPath: string,
+  schemaPaths: string[],
+): boolean => {
+  if (!GRAPHQL_FILE_PATTERN.test(entryPath)) {
+    return false;
+  }
+  return schemaPaths.some((p) => {
+    return p === "" || entryPath === p || entryPath.startsWith(`${p}/`);
+  });
+};
+
+/**
+ * Appends a schema blob to the result, enforcing the file cap.
+ *
+ * @param result - The collected `{ path, oid }` pairs
+ * @param entryPath - The blob path
+ * @param oid - The blob sha
+ * @throws When the cap on schema files is exceeded
+ */
+const collectSchemaBlob = (
+  result: { path: string; oid: string }[],
+  entryPath: string,
+  oid: string,
+): void => {
+  if (result.length >= MAX_SCHEMA_FILES) {
+    throw new Error(
+      `The schema paths match more than ${MAX_SCHEMA_FILES} GraphQL files at one revision: narrow "schema" to the schema directory.`,
+    );
+  }
+  result.push({ path: entryPath, oid });
+};
+
+/**
  * Lists the blob entries of the schema paths at a revision by walking the
  * tree, equivalent to `git ls-tree -r -z <ref> -- <paths>`. Returns
  * `{ path, oid }` pairs for blobs only (submodule commits are skipped).
@@ -568,35 +629,14 @@ export const listSchemaBlobsAtRef = async (
     for (const entry of tree) {
       const entryPath = prefix === "" ? entry.path : `${prefix}/${entry.path}`;
       if (entry.type === "tree") {
-        // Prune subtrees that cannot contain a schema path.
-        if (
-          schemaPaths.some((p) => {
-            return (
-              p === "" ||
-              p === entryPath ||
-              p.startsWith(`${entryPath}/`) ||
-              entryPath.startsWith(`${p}/`)
-            );
-          })
-        ) {
+        if (isSchemaPathCandidate(entryPath, schemaPaths)) {
           await walkTree(entry.oid, entryPath, depth + 1);
         }
       } else if (
         entry.type === "blob" &&
-        GRAPHQL_FILE_PATTERN.test(entryPath)
+        isSchemaBlobPath(entryPath, schemaPaths)
       ) {
-        if (
-          schemaPaths.some((p) => {
-            return p === "" || entryPath === p || entryPath.startsWith(`${p}/`);
-          })
-        ) {
-          if (result.length >= MAX_SCHEMA_FILES) {
-            throw new Error(
-              `The schema paths match more than ${MAX_SCHEMA_FILES} GraphQL files at one revision: narrow "schema" to the schema directory.`,
-            );
-          }
-          result.push({ path: entryPath, oid: entry.oid });
-        }
+        collectSchemaBlob(result, entryPath, entry.oid);
       }
       // "commit" entries (submodules) are skipped.
     }
