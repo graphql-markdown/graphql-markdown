@@ -34,7 +34,7 @@ import {
   MAX_SNAPSHOT_FILE_BYTES,
   readSnapshotEntries,
   updateSnapshot,
-} from "../../src/snapshot";
+} from "../../src/snapshot/source";
 
 const logMock = vi.mocked(log);
 

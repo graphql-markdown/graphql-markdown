@@ -6,7 +6,7 @@ import {
   emptySchema,
   loadSchemaFromDir,
   loadSchemaFromSdl,
-} from "../../src/schema-loader";
+} from "../../../src/schema/loader";
 
 describe("schema-loader", () => {
   let dir: string;

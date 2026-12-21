@@ -59,7 +59,7 @@ import {
   renderChangelog,
   updateSnapshot,
 } from "../../src/index";
-import { emptySchema } from "../../src/schema-loader";
+import { emptySchema } from "../../src/schema/loader";
 import type { ChangelogEntry } from "../../src/index";
 
 const gitLogMock = vi.mocked(gitLog);

@@ -49,7 +49,7 @@ import { log as gitLog } from "isomorphic-git";
 import { log } from "@graphql-markdown/logger";
 
 import { generateChangelog } from "../../src/index";
-import { MAX_SCHEMA_FILE_BYTES } from "../../src/schema-files";
+import { MAX_SCHEMA_FILE_BYTES } from "../../src/schema/files";
 import type { ChangelogEntry } from "../../src/index";
 
 const gitLogMock = vi.mocked(gitLog);

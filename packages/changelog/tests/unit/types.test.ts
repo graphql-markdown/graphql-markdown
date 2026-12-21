@@ -1,10 +1,7 @@
-import {
-  compareEntryDates,
-  isChangelogEntry,
-  isSchemaChange,
-  isUpwardRelative,
-  sanitizeLabel,
-} from "../../src/types";
+import { compareEntryDates } from "../../src/entry/dates";
+import { isChangelogEntry, isSchemaChange } from "../../src/entry/validation";
+import { sanitizeLabel } from "../../src/entry/labels";
+import { isUpwardRelative } from "../../src/paths";
 
 const validChange = { message: "m", criticality: { level: "SAFE" } };
 

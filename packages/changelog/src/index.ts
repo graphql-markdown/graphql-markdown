@@ -10,9 +10,6 @@
  * @module \@graphql-markdown/changelog
  */
 
-import { realpath } from "node:fs/promises";
-import { dirname, isAbsolute, relative, resolve } from "node:path";
-
 import { compareSchemas as defaultCompareSchemas } from "@graphql-markdown/diff";
 import { log, LogLevel } from "@graphql-markdown/logger";
 import type {
@@ -21,11 +18,13 @@ import type {
   GraphQLSchema,
 } from "@graphql-markdown/types";
 
-import { MAX_CHANGELOG_ENTRIES, getGitSourceEntries } from "./git.ts";
-import { MAX_SNAPSHOT_ENTRIES, readSnapshotEntries } from "./snapshot.ts";
-import { defaultSnapshotDir } from "./snapshot-dir.ts";
-import { schemaLocationToPaths } from "./schema-location.ts";
-import { isUpwardRelative } from "./types.ts";
+import { MAX_CHANGELOG_ENTRIES, getGitSourceEntries } from "./git/source.ts";
+import {
+  MAX_SNAPSHOT_ENTRIES,
+  readSnapshotEntries,
+} from "./snapshot/source.ts";
+import { resolveSnapshotDir } from "./snapshot/dir.ts";
+import { schemaLocationToPaths } from "./schema/location.ts";
 import type {
   ChangelogEntry,
   ChangelogRuntimeOptions,
@@ -36,19 +35,23 @@ export {
   MAX_CHANGELOG_ENTRIES,
   UNRELEASED_LABEL,
   getGitSourceEntries,
-} from "./git.ts";
+} from "./git/source.ts";
 export { parseChangelogConfig } from "./config.ts";
 export { renderChangelogPage } from "./page.ts";
 export type { ChangelogPageOptions } from "./page.ts";
 export { MAX_MESSAGE_LENGTH, renderChangelog } from "./render.ts";
-export { defaultSnapshotDir } from "./snapshot-dir.ts";
+export {
+  assertSnapshotDirInside,
+  defaultSnapshotDir,
+  isWithinDirectory,
+} from "./snapshot/dir.ts";
 export {
   DEFAULT_SNAPSHOT_DIR,
   MAX_SNAPSHOT_ENTRIES,
   MAX_SNAPSHOT_FILE_BYTES,
   readSnapshotEntries,
   updateSnapshot,
-} from "./snapshot.ts";
+} from "./snapshot/source.ts";
 export type {
   ChangelogEntry,
   ChangelogRuntimeOptions,
@@ -70,25 +73,6 @@ const resolveCompare = (
   diffModule: DiffModule | null | undefined,
 ): CompareSchemasFn => {
   return diffModule?.compareSchemas ?? defaultCompareSchemas;
-};
-
-/**
- * Checks whether `candidate` stays inside `root` (the project directory):
- * the relative path from `root` to `candidate` must not escape upwards. A
- * name merely starting with two dots (e.g. a directory named `..config`)
- * stays inside; only a real `..` segment escapes.
- *
- * Exported so entry points that write to the snapshot directory outside
- * `generateChangelog` (the CLI's `changelog update` command) apply the same
- * project-directory guard against untrusted configuration sources.
- *
- * @param root - The project directory (absolute)
- * @param candidate - The path to check (absolute)
- * @returns `true` when `candidate` is `root` itself or inside it
- */
-export const isWithinDirectory = (root: string, candidate: string): boolean => {
-  const rel = relative(root, candidate);
-  return rel === "" || (!isUpwardRelative(rel) && !isAbsolute(rel));
 };
 
 /**
@@ -115,91 +99,6 @@ const warnGitOnlyOptions = (config: ChangelogConfig): void => {
     `The changelog option${plural ? "s" : ""} ${gitOnlyOptions.join(" and ")} only apply to the "git" source and ${plural ? "are" : "is"} ignored for "source: snapshot".`,
     LogLevel.warn,
   );
-};
-
-/**
- * Resolves the real path of a directory, or of its nearest existing ancestor
- * when it does not exist yet (the snapshot directory is created on first
- * update), so symlinks anywhere along the path are followed.
- *
- * @param path - The absolute path to resolve
- * @returns The real path of the path or of its nearest existing ancestor
- */
-const realpathOfNearestAncestor = async (path: string): Promise<string> => {
-  let current = path;
-  for (;;) {
-    try {
-      return await realpath(current);
-    } catch {
-      const parent = dirname(current);
-      if (parent === current) {
-        return current;
-      }
-      current = parent;
-    }
-  }
-};
-
-/**
- * Asserts that an untrusted snapshot directory stays inside the project: it
- * must not escape lexically (`..` traversal, absolute path) nor through a
- * symlink (its real path, or that of its nearest existing ancestor, must be
- * inside the real path of the project directory).
- *
- * Exported so the CLI's `changelog update` command applies the same guard
- * as `generateChangelog`. Callers skip it for trusted configuration sources.
- *
- * @param cwd - The project directory (absolute)
- * @param dir - The resolved snapshot directory (absolute)
- * @param file - The configured `changelog.file`, used in the error message
- * @throws Error if the directory escapes the project directory
- */
-export const assertSnapshotDirInside = async (
-  cwd: string,
-  dir: string,
-  file: string = dir,
-): Promise<void> => {
-  if (
-    !isWithinDirectory(cwd, dir) ||
-    !isWithinDirectory(
-      await realpathOfNearestAncestor(cwd),
-      await realpathOfNearestAncestor(dir),
-    )
-  ) {
-    throw new Error(
-      `Invalid "changelog.file" ${JSON.stringify(file)}: the snapshot directory must stay inside the project directory (use a relative path without ".." traversal, and no symlink leaving the project). Absolute paths outside the project are only allowed from a trusted configuration source.`,
-    );
-  }
-};
-
-/**
- * Resolves the snapshot directory, rejecting escapes from untrusted sources.
- *
- * An untrusted configuration source (e.g. a `.graphqlrc.yml` data file) must
- * not point the snapshot directory outside the project: no `..` traversal, no
- * absolute paths escaping the project directory, no symlinks leaving it.
- * Trusted sources (JS config files, `runtime.trusted`) may use any path.
- *
- * @param config - The normalized changelog configuration.
- * @param cwd - The project directory.
- * @param trusted - Whether the configuration source is trusted.
- * @param instanceId - The project instance id, selecting the default directory.
- * @returns A promise resolving to the absolute snapshot directory.
- * @throws Error if an untrusted source points outside the project directory.
- */
-const resolveSnapshotDir = async (
-  config: ChangelogConfig,
-  cwd: string,
-  trusted: boolean,
-  instanceId?: string,
-): Promise<string> => {
-  const file = config.file ?? defaultSnapshotDir(instanceId);
-  // `resolve` keeps an absolute `changelog.file` as-is.
-  const dir = resolve(cwd, file);
-  if (!trusted) {
-    await assertSnapshotDirInside(cwd, dir, file);
-  }
-  return dir;
 };
 
 /**

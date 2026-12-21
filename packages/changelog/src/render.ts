@@ -15,12 +15,9 @@
 import type { Formatter, SchemaChange } from "@graphql-markdown/types";
 import { escapeMDX } from "@graphql-markdown/utils";
 
-import {
-  compareEntryDates,
-  dateOnly,
-  sanitizeLabel,
-  type ChangelogEntry,
-} from "./types.ts";
+import { compareEntryDates, dateOnly } from "./entry/dates.ts";
+import { sanitizeLabel } from "./entry/labels.ts";
+import type { ChangelogEntry } from "./types.ts";
 
 /**
  * Maximum length of a rendered change message. Longer messages are truncated
