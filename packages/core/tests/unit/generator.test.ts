@@ -59,6 +59,7 @@ import {
 } from "../../src/events";
 
 vi.mock("../../src/render/renderer");
+import { Printer } from "@graphql-markdown/printer-legacy";
 import * as CorePrinter from "../../src/render/printer";
 
 vi.mock("../../src/render/printer");
@@ -1229,6 +1230,40 @@ describe("generator", () => {
         expect(mockRenderer.renderHomepage).toHaveBeenCalledTimes(1);
       });
 
+      test("still writes the changelog page when the link resolver cannot be created on a full generation", async () => {
+        expect.assertions(3);
+
+        mockSchemaLoad({
+          getDirective,
+          getQueryType: () => {
+            throw new Error("bad schema");
+          },
+        } as unknown as GraphQLSchema);
+        vi.spyOn(GraphQL, "getSchemaMap").mockReturnValueOnce({} as SchemaMap);
+        vi.spyOn(CorePrinter, "getPrinter").mockResolvedValueOnce(
+          {} as unknown as typeof IPrinter,
+        );
+        vi.spyOn(CoreRenderer, "getRenderer").mockResolvedValueOnce(
+          mockRenderer,
+        );
+        vi.spyOn(Printer, "options", "get").mockReturnValue({} as never);
+        const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+        await generateDocFromSchema({
+          ...options,
+          changelog: { source: "snapshot" },
+        });
+
+        expect(
+          changelogStub.renderChangelogPage.mock.calls[0][1].resolveLink,
+        ).toBeUndefined();
+        expect(CoreRenderer.writePageOutput).toHaveBeenCalledTimes(1);
+        expect(warnSpy).toHaveBeenCalledWith(
+          expect.stringContaining("The changelog entities are not linked"),
+        );
+        warnSpy.mockRestore();
+      });
+
       test.each([
         ["enabled", { source: "snapshot" as const }, "changelog.md"],
         ["disabled", undefined, undefined],
@@ -1364,6 +1399,72 @@ describe("generator", () => {
         // Type page generation stays skipped.
         expect(mockRenderer.renderRootTypes).not.toHaveBeenCalled();
         expect(mockRenderer.renderHomepage).not.toHaveBeenCalled();
+      });
+
+      test("initializes the printer on the skip path so the changelog can link entities", async () => {
+        expect.assertions(2);
+
+        mockSchemaLoad({ getDirective } as unknown as GraphQLSchema);
+        mockHasChanges({ changed: false });
+        vi.mocked(readdir).mockResolvedValue([file] as never);
+
+        await generateDocFromSchema({
+          ...options,
+          diffMethod: diffMethodConfig,
+          changelog: { source: "snapshot" },
+        });
+
+        expect(CorePrinter.getPrinter).toHaveBeenCalledTimes(1);
+        // The entity link resolver is absent here because the mocked printer
+        // leaves the static link options unset.
+        expect(changelogStub.renderChangelogPage).toHaveBeenCalledWith(
+          expect.anything(),
+          expect.objectContaining({ resolveLink: undefined }),
+        );
+      });
+
+      test("still writes the changelog page when the printer cannot initialize on the skip path", async () => {
+        expect.assertions(4);
+
+        mockSchemaLoad({ getDirective } as unknown as GraphQLSchema);
+        mockHasChanges({ changed: false });
+        vi.mocked(readdir).mockResolvedValue([file] as never);
+        vi.mocked(CorePrinter.getPrinter).mockRejectedValueOnce(
+          new Error("bad printer"),
+        );
+        const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+        await generateDocFromSchema({
+          ...options,
+          diffMethod: diffMethodConfig,
+          changelog: { source: "snapshot" },
+        });
+
+        expect(changelogStub.renderChangelogPage).toHaveBeenCalledTimes(1);
+        // No resolver: `Printer.options` may be stale from an earlier run.
+        expect(
+          changelogStub.renderChangelogPage.mock.calls[0][1].resolveLink,
+        ).toBeUndefined();
+        expect(CoreRenderer.writePageOutput).toHaveBeenCalledTimes(1);
+        expect(warnSpy).toHaveBeenCalledWith(
+          expect.stringContaining("The changelog entities are not linked"),
+        );
+        warnSpy.mockRestore();
+      });
+
+      test("does not initialize the printer on the skip path without a changelog", async () => {
+        expect.assertions(1);
+
+        mockSchemaLoad({ getDirective } as unknown as GraphQLSchema);
+        mockHasChanges({ changed: false });
+        vi.mocked(readdir).mockResolvedValue([file] as never);
+
+        await generateDocFromSchema({
+          ...options,
+          diffMethod: diffMethodConfig,
+        });
+
+        expect(CorePrinter.getPrinter).not.toHaveBeenCalled();
       });
 
       test("generates the changelog page even when a diff hook vetoes generation", async () => {

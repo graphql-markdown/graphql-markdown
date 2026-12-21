@@ -8,6 +8,7 @@
 import type {
   ChangelogConfig,
   DiffMethodConfig,
+  EntityLinkResolver,
   Formatter,
   FrontMatterOptions,
   GraphQLSchema,
@@ -122,6 +123,12 @@ interface GenerateChangelogPageOptions {
    * pages (prettify, `transformRenderedPage` hook, adapter write).
    */
   writePage: (content: string) => Promise<void>;
+  /**
+   * Links the types and directives named in change messages to their
+   * documentation page. Absent when the printer's link options are not
+   * available.
+   */
+  resolveLink?: EntityLinkResolver;
 }
 
 /**
@@ -155,6 +162,7 @@ export const generateChangelogPage = async ({
   formatter,
   frontMatter,
   writePage,
+  resolveLink,
 }: GenerateChangelogPageOptions): Promise<boolean> => {
   const changelogModule = await loadChangelogModule();
   if (!changelogModule) {
@@ -188,6 +196,7 @@ export const generateChangelogPage = async ({
     const content = changelogModule.renderChangelogPage(entries, {
       formatter,
       frontMatter,
+      resolveLink,
     });
 
     await writePage(content);

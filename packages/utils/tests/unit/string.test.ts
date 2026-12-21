@@ -1,6 +1,7 @@
 import {
   capitalize,
   escapeMDX,
+  escapeMarkdownURL,
   prune,
   replaceDiacritics,
   stringCaseBuilder,
@@ -592,5 +593,25 @@ describe("string", () => {
 
       expect(firstUppercase("the quick Brown Fox")).toBe("The quick Brown Fox");
     });
+  });
+});
+
+describe("escapeMarkdownURL()", () => {
+  test("encodes ASCII link-breaking characters as %XX", () => {
+    expect(escapeMarkdownURL("/a b(c)")).toBe("/a%20b%28c%29");
+  });
+
+  test("encodes control characters", () => {
+    expect(escapeMarkdownURL("/a\u0000b")).toBe("/a%00b");
+  });
+
+  test("encodes non-ASCII whitespace as UTF-8 bytes", () => {
+    expect(escapeMarkdownURL("a\u00A0b\u3000c")).toBe("a%C2%A0b%E3%80%80c");
+  });
+
+  test("leaves a plain URL untouched", () => {
+    expect(escapeMarkdownURL("https://x.example/p?a=1&b=2#h")).toBe(
+      "https://x.example/p?a=1&b=2#h",
+    );
   });
 });

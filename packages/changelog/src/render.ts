@@ -12,11 +12,16 @@
  * @module
  */
 
-import type { Formatter, SchemaChange } from "@graphql-markdown/types";
+import type {
+  EntityLinkResolver,
+  Formatter,
+  SchemaChange,
+} from "@graphql-markdown/types";
 import { escapeMDX } from "@graphql-markdown/utils";
 
 import { compareEntryDates, dateOnly } from "./entry/dates.ts";
 import { sanitizeLabel } from "./entry/labels.ts";
+import { escapeWithLinks } from "./message-links.ts";
 import type { ChangelogEntry } from "./types.ts";
 
 /**
@@ -63,9 +68,13 @@ const KNOWN_LEVELS = new Set<string>(
  * line), then MDX-escaped like a description.
  *
  * @param message - The raw change message
+ * @param resolveLink - Optional resolver linking top-level entities
  * @returns The escaped, single-line, truncated message
  */
-const formatMessage = (message: string): string => {
+const formatMessage = (
+  message: string,
+  resolveLink?: EntityLinkResolver,
+): string => {
   let truncated = message;
   if (message.length > MAX_MESSAGE_LENGTH) {
     // Cut one earlier when the cut would split a surrogate pair.
@@ -81,7 +90,7 @@ const formatMessage = (message: string): string => {
   const singleLine = truncated
     .replaceAll(/[\r\n\u2028\u2029]+/g, " ")
     .replaceAll(/[ \t]+/g, " ");
-  return escapeMDX(singleLine);
+  return escapeWithLinks(singleLine, resolveLink);
 };
 
 /**
@@ -97,11 +106,14 @@ const formatMessage = (message: string): string => {
  *
  * @param entries - The changelog entries (any order; sorted newest first)
  * @param formatter - The active formatter, when any
+ * @param resolveLink - Optional resolver turning the quoted top-level entities
+ *   of a message (types, directives) into links to their documentation page
  * @returns The MDX page content
  */
 export const renderChangelog = (
   entries: ChangelogEntry[],
   formatter?: Formatter,
+  resolveLink?: EntityLinkResolver,
 ): string => {
   const lines: string[] = [];
   const title = formatter?.formatMDXTitle?.(PAGE_TITLE) ?? `# ${PAGE_TITLE}`;
@@ -153,7 +165,7 @@ export const renderChangelog = (
       }
       lines.push(`### ${group.title}`, "");
       for (const change of changes) {
-        lines.push(`- ${formatMessage(change.message)}`);
+        lines.push(`- ${formatMessage(change.message, resolveLink)}`);
       }
       lines.push("");
     }

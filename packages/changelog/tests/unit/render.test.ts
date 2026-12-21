@@ -175,3 +175,209 @@ describe("renderChangelog", () => {
     expect(page).not.toContain("\n# injected");
   });
 });
+
+describe("renderChangelog entity links", () => {
+  const entries = (message: string): ChangelogEntry[] => {
+    return [
+      {
+        ref: "v1",
+        date: "2026-01-01T00:00:00Z",
+        changes: [change(message, "SAFE")],
+      } as ChangelogEntry,
+    ];
+  };
+  const resolve = (name: string): string | undefined => {
+    return {
+      Project: "/api/types/project",
+      "@deprecated": "/api/directives/deprecated",
+      "Odd (Name)": "/api/x y",
+    }[name];
+  };
+
+  test("links a quoted type and keeps the member as plain text", () => {
+    const page = renderChangelog(
+      entries("Field 'Project.archived' was removed"),
+      undefined,
+      resolve,
+    );
+    expect(page).toContain(
+      "Field '[Project](/api/types/project).archived' was removed",
+    );
+  });
+
+  test("links directives written with their leading @", () => {
+    const page = renderChangelog(
+      entries("Directive '@deprecated' was added to object type 'Project'"),
+      undefined,
+      resolve,
+    );
+    expect(page).toContain(
+      "Directive '[@deprecated](/api/directives/deprecated)' was added to object type '[Project](/api/types/project)'",
+    );
+  });
+
+  test("leaves entities without a page as plain text", () => {
+    const page = renderChangelog(
+      entries("Type 'Gone' was removed"),
+      undefined,
+      resolve,
+    );
+    expect(page).toContain("Type 'Gone' was removed");
+    expect(page).not.toContain("](");
+  });
+
+  test("percent-encodes characters that would end the link target", () => {
+    const page = renderChangelog(
+      entries("Type 'Project' changed"),
+      undefined,
+      () => {
+        return "/a (b)/c d";
+      },
+    );
+    expect(page).toContain("[Project](/a%20%28b%29/c%20d)");
+  });
+
+  test("escapes the text around a link like any message", () => {
+    const page = renderChangelog(
+      entries("Hostile {evil} <b> Type 'Project' text"),
+      undefined,
+      resolve,
+    );
+    expect(page).not.toContain("{evil}");
+    expect(page).not.toContain("<b>");
+    expect(page).toContain("[Project](/api/types/project)");
+  });
+
+  test("does not let a backtick before a link move a code span over raw markup", () => {
+    const page = renderChangelog(
+      entries("a ` Type 'Project' b ` <script>alert(1)</script> `"),
+      undefined,
+      resolve,
+    );
+    // Whatever the backtick pairing, the markup outside a code span is escaped.
+    expect(page).not.toMatch(/(?<!\\)<script>/);
+  });
+
+  test("cannot forge a link placeholder from the message", () => {
+    const page = renderChangelog(
+      entries("x \uE0000\uE001 y \uE0007\uE001 Type 'Project'"),
+      undefined,
+      resolve,
+    );
+    expect(page).not.toContain("\uE000");
+    expect(page.match(/\]\(/g)).toHaveLength(1);
+  });
+
+  test("renders no link without a resolver", () => {
+    const page = renderChangelog(entries("Type 'Project' changed"));
+    expect(page).not.toContain("](");
+  });
+
+  test("encodes brackets, braces, quotes, backslashes and pipes in the target", () => {
+    const page = renderChangelog(
+      entries("Type 'Project' changed"),
+      undefined,
+      () => {
+        return "/a[b]{c}`d\"e'f\\g|h";
+      },
+    );
+    expect(page).toContain("[Project](/a%5Bb%5D%7Bc%7D%60d%22e%27f%5Cg%7Ch)");
+  });
+
+  test("does not link unsafe URL schemes", () => {
+    for (const url of [
+      "javascript:alert(1)",
+      "data:text/html,x",
+      "JavaScript:x",
+    ]) {
+      const page = renderChangelog(
+        entries("Type 'Project' changed"),
+        undefined,
+        () => {
+          return url;
+        },
+      );
+      expect(page).not.toContain("](");
+    }
+    const safe = renderChangelog(
+      entries("Type 'Project' changed"),
+      undefined,
+      () => {
+        return "https://example.com/p";
+      },
+    );
+    expect(safe).toContain("[Project](https://example.com/p)");
+  });
+
+  test("does not link URLs containing control characters", () => {
+    for (const url of [
+      "\u0001javascript:x",
+      "\tjavascript:x",
+      " javascript:x",
+      "/a\u0000b",
+      "/a\u007Fb",
+    ]) {
+      const page = renderChangelog(
+        entries("Type 'Project' changed"),
+        undefined,
+        () => {
+          return url;
+        },
+      );
+      expect(page).not.toContain("](");
+    }
+  });
+
+  test("links a member path after field or argument but not a bare name", () => {
+    const resolve = (name: string): string | undefined => {
+      return `/api/${name.toLowerCase()}`;
+    };
+    const linked = renderChangelog(
+      entries("Argument 'Project.archived.flag' was removed"),
+      undefined,
+      resolve,
+    );
+    expect(linked).toContain("[Project](/api/project)");
+    const bare = renderChangelog(
+      entries("Argument 'Project' was removed"),
+      undefined,
+      resolve,
+    );
+    expect(bare).not.toContain("](");
+    const bareField = renderChangelog(
+      entries("Field 'Project' was removed"),
+      undefined,
+      resolve,
+    );
+    expect(bareField).not.toContain("](");
+    const type = renderChangelog(
+      entries("Type 'Project' was removed"),
+      undefined,
+      resolve,
+    );
+    expect(type).toContain("[Project](/api/project)");
+  });
+
+  test("strips placeholder delimiters without a resolver too", () => {
+    const page = renderChangelog(entries("a \uE0000\uE001 b"));
+    expect(page).not.toContain("\uE000");
+    expect(page).not.toContain("\uE001");
+  });
+
+  test("does not link quoted default values or enum values", () => {
+    const page = renderChangelog(
+      entries(
+        "Default value 'Project' was added to argument 'x' on field 'Q.f'",
+      ),
+      undefined,
+      resolve,
+    );
+    expect(page).not.toContain("](");
+    const enumValue = renderChangelog(
+      entries("Enum value 'Project' was added to enum 'E'"),
+      undefined,
+      resolve,
+    );
+    expect(enumValue).not.toContain("](");
+  });
+});
