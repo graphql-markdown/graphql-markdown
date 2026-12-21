@@ -5,7 +5,7 @@
  * @module telemetry-command
  */
 
-import { Command } from "./commander";
+import { Command } from "../commander";
 import {
   detectCi,
   getStatePath,

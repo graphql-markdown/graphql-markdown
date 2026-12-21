@@ -20,7 +20,7 @@ import {
   getChangelogCommand,
   runChangelogUpdate,
   type ChangelogCommandDeps,
-} from "../../src/changelog-command";
+} from "../../../src/commands/changelog";
 
 vi.mock("@graphql-markdown/core", () => {
   return { buildConfig: vi.fn() };

@@ -3,17 +3,17 @@
  *
  * @module config-command
  */
-import { Command, Option } from "./commander";
+import { Command, Option } from "../commander";
 
 import type { CliOptions } from "@graphql-markdown/types";
 
-import { addOverrideOptions } from "./override-options";
-import { DEFAULT_CONFIG_FORMAT } from "./config-format";
+import { addOverrideOptions } from "../override-options";
+import { DEFAULT_CONFIG_FORMAT } from "../config-format";
 import {
   FORMAT_FLAG_DESCRIPTION,
   parseConfigFormat,
   printGraphQLMarkdownConfig,
-} from "./print-config";
+} from "../print-config";
 
 /**
  * Project used when `--id` is not set.

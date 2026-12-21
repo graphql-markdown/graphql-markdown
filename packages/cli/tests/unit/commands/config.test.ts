@@ -1,8 +1,8 @@
-import * as printConfig from "../../src/print-config";
+import * as printConfig from "../../../src/print-config";
 
-import { getConfigCommand } from "../../src/config-command";
+import { getConfigCommand } from "../../../src/commands/config";
 
-vi.mock("../../src/print-config", async (importOriginal) => {
+vi.mock("../../../src/print-config", async (importOriginal) => {
   const actual = await importOriginal<typeof printConfig>();
   return { ...actual, printGraphQLMarkdownConfig: vi.fn() };
 });
