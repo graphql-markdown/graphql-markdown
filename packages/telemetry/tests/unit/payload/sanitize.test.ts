@@ -1,10 +1,14 @@
-import { CLI_RULES, CONFIG_RULES, sanitizeConfig } from "../../src/sanitize";
+import {
+  CLI_RULES,
+  CONFIG_RULES,
+  sanitizeConfig,
+} from "../../../src/payload/sanitize";
 import {
   ALLOWLIST,
   FORMATTER_PRESETS,
   KNOWN_LOADERS,
   MASK_TOKENS,
-} from "../../src/schema";
+} from "../../../src/payload/schema";
 
 const run = (value: unknown) => {
   return sanitizeConfig(value, CONFIG_RULES);

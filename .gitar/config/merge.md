@@ -33,8 +33,8 @@ says "never", a maintainer merges the PR by hand.
 - **Security-sensitive code.**
   - Output escaping: `escapeMDX` and the other helpers in
     `packages/utils/src/string.ts`.
-  - Telemetry collection: `packages/telemetry/src/payload.ts` and
-    `packages/telemetry/src/sanitize.ts`.
+  - Telemetry collection: `packages/telemetry/src/payload/payload.ts` and
+    `packages/telemetry/src/payload/sanitize.ts`.
   - Any PR that references a security advisory or a CVE.
 - **Visual changes without screenshots.** Changes to
   `packages/nuxt-theme/app/**`, to the formatter presets in

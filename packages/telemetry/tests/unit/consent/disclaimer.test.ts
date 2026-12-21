@@ -3,7 +3,7 @@ import {
   isNoticeDue,
   printDisclaimer,
   resetDisclaimer,
-} from "../../src/disclaimer";
+} from "../../../src/consent/disclaimer";
 
 describe("printDisclaimer", () => {
   let write: ReturnType<typeof vi.spyOn>;

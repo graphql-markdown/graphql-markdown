@@ -1,6 +1,6 @@
 import { join } from "node:path";
 
-import { resolveConfigDir } from "../../src/config-dir";
+import { resolveConfigDir } from "../../../src/consent/config-dir";
 
 describe("resolveConfigDir", () => {
   test("win32 uses APPDATA", () => {

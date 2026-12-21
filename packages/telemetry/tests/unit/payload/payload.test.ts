@@ -1,5 +1,5 @@
-import { buildPayload, fingerprint } from "../../src/payload";
-import { ALLOWLIST } from "../../src/schema";
+import { buildPayload, fingerprint } from "../../../src/payload/payload";
+import { ALLOWLIST } from "../../../src/payload/schema";
 import type { TelemetryPayload } from "@graphql-markdown/types";
 
 const base = {

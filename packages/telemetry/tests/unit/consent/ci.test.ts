@@ -1,4 +1,4 @@
-import { detectCi } from "../../src/ci";
+import { detectCi } from "../../../src/consent/ci";
 
 describe("detectCi", () => {
   test.each([
