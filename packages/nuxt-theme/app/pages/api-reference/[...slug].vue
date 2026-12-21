@@ -2,7 +2,7 @@
   <main
     v-if="page"
     class="grid flex-1 grid-cols-1"
-    :class="{ 'lg:grid-cols-2': !isLandingPage }"
+    :class="{ 'lg:grid-cols-2': !isLandingPage && !isChangelogPage }"
   >
     <!-- `overflow-y-auto` makes this a scroll container that never actually
          scrolls (the page scrolls, not this column), which would break
@@ -43,7 +43,7 @@
     </section>
 
     <ApiCodeColumn
-      v-if="!isLandingPage"
+      v-if="!isLandingPage && !isChangelogPage"
       :definition-card="definitionCard"
       :example-cards="exampleCards"
     />
@@ -78,6 +78,7 @@ const {
   baseURLPath,
   page,
   isLandingPage,
+  isChangelogPage,
   isNamespaceChooser,
   isFlat,
   landingDocument,
@@ -96,7 +97,7 @@ const {
 // bordered scroll container (see the comment on the `<section>`).
 const isFlatLanding = computed(() => isLandingPage.value && isFlat.value);
 const sectionClasses = computed(() => ({
-  "border-r border-default": !isLandingPage.value,
+  "border-r border-default": !isLandingPage.value && !isChangelogPage.value,
   "overflow-y-auto": !isFlatLanding.value,
   "overflow-x-clip": isFlatLanding.value,
 }));

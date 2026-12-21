@@ -25,7 +25,7 @@ globalThis.useAppConfig = mockUseAppConfig;
 globalThis.queryCollection = mockQueryCollection;
 globalThis.computed = createComputed;
 
-const { useApiSinglePage, useApiSinglePageNavigation } =
+const { useApiSinglePage, useApiSinglePageNavigation, useChangelogPath } =
   await import("../../app/composables/useApiSinglePage");
 
 /** A minimal but realistic MDC body: a GraphQL definition, a description, and one `h3` section. */
@@ -274,6 +274,25 @@ describe("useApiSinglePage", () => {
 });
 
 describe("useApiSinglePageNavigation", () => {
+  it("appends a route link to the standalone changelog page", () => {
+    const nav = useApiSinglePageNavigation(
+      [],
+      undefined,
+      "/api-reference/changelog",
+    );
+    expect(nav).toEqual([
+      {
+        title: "Changelog",
+        path: "/api-reference/changelog",
+        isDeprecated: false,
+      },
+    ]);
+  });
+
+  it("adds no changelog link when there is no changelog page", () => {
+    expect(useApiSinglePageNavigation([])).toEqual([]);
+  });
+
   it("builds an anchor tree whose leaves link to in-page hashes, not routes", () => {
     const buckets: ApiSinglePageBucket[] = [
       {
@@ -364,5 +383,68 @@ describe("useApiSinglePageNavigation", () => {
     it("marks every leaf false when no anchor is active", () => {
       expect(activeFlags(undefined)).toEqual([false, false]);
     });
+  });
+});
+
+describe("useChangelogPath", () => {
+  const withPages = (paths: string[]): void => {
+    mockQueryCollection.mockReturnValue({
+      select: vi.fn().mockReturnThis(),
+      all: vi.fn().mockResolvedValue(
+        paths.map((path) => {
+          return { path };
+        }),
+      ),
+    });
+    mockUseAsyncData.mockImplementation(
+      async (_key: string, callback: () => Promise<unknown>) => {
+        return callback().then((data) => {
+          return { data: createRef(data) };
+        });
+      },
+    );
+  };
+
+  it("returns the changelog page of the schema being browsed", async () => {
+    withPages([
+      "/api-reference/changelog",
+      "/api-reference/types/objects/project",
+    ]);
+    const path = await useChangelogPath(() => {
+      return "/api-reference/types/objects/project";
+    });
+    expect(path.value).toBe("/api-reference/changelog");
+  });
+
+  it("ignores a schema type named changelog", async () => {
+    withPages(["/api-reference/types/objects/changelog"]);
+    const path = await useChangelogPath(() => {
+      return "/api-reference";
+    });
+    expect(path.value).toBeUndefined();
+  });
+
+  it("picks the nearest changelog on a site with several schemas", async () => {
+    withPages(["/docs/a/changelog", "/docs/b/changelog"]);
+    const path = await useChangelogPath(() => {
+      return "/docs/b/types/objects/user";
+    });
+    expect(path.value).toBe("/docs/b/changelog");
+  });
+
+  it("finds a changelog written at the site root", async () => {
+    withPages(["/changelog"]);
+    const path = await useChangelogPath(() => {
+      return "/types/objects/project";
+    });
+    expect(path.value).toBe("/changelog");
+  });
+
+  it("returns undefined when no changelog was generated", async () => {
+    withPages(["/api-reference/types/objects/project"]);
+    const path = await useChangelogPath(() => {
+      return "/api-reference";
+    });
+    expect(path.value).toBeUndefined();
   });
 });

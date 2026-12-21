@@ -1,4 +1,4 @@
-import { isLandingDocPath } from "../../constants";
+import { isChangelogDocPath, isLandingDocPath } from "../../constants";
 import {
   codeColumnNodeIndexes,
   type DeprecationNotice,
@@ -183,7 +183,10 @@ export const useApiSinglePage = async (
 
       const rawPages = items
         .filter((item) => {
-          return !isLandingDocPath(item.path);
+          return (
+            !isLandingDocPath(item.path) &&
+            !isChangelogDocPath(item.path, item.title)
+          );
         })
         .map<RawPage>((item) => {
           return {
@@ -261,8 +264,13 @@ export const useApiSinglePage = async (
 export const useApiSinglePageNavigation = (
   buckets: ApiSinglePageBucket[],
   activeAnchor?: string,
+  changelogPath?: string,
 ): ApiNavigationNode[] => {
-  return buckets.map((bucket): ApiNavigationBranch => {
+  const changelog: ApiNavigationNode[] =
+    changelogPath === undefined
+      ? []
+      : [{ title: "Changelog", path: changelogPath, isDeprecated: false }];
+  const groups = buckets.map((bucket): ApiNavigationBranch => {
     return {
       title: bucket.title,
       children: bucket.entries.map((entry): ApiNavigationLeaf => {
@@ -285,5 +293,64 @@ export const useApiSinglePageNavigation = (
         };
       }),
     };
+  });
+  return [...groups, ...changelog];
+};
+
+/**
+ * The generated changelog page that belongs to the current schema: the one
+ * written in the nearest folder that contains the route, so a site with several
+ * schemas links each to its own changelog.
+ */
+const nearestChangelogPath = (
+  changelogPaths: string[],
+  routePath: string,
+): string | undefined => {
+  // Every path here is a changelog page (`<folder>/changelog`): its folder is
+  // the path without the last segment ("" for a page at the site root).
+  const folderOf = (path: string): string => {
+    const segments = path.split("/").filter(Boolean).slice(0, -1);
+    return segments.length > 0 ? `/${segments.join("/")}` : "";
+  };
+  return changelogPaths
+    .filter((path) => {
+      const folder = folderOf(path);
+      return routePath === folder || routePath.startsWith(`${folder}/`);
+    })
+    .sort((a, b) => {
+      return folderOf(b).length - folderOf(a).length;
+    })
+    .at(0);
+};
+
+/**
+ * The path of the generated schema changelog page for the current route, when
+ * there is one. The changelog is a standalone page (never an entry of the
+ * single-page view), so the sidebar links to it as a route.
+ *
+ * @param routePath - Getter of the current route path, to pick the changelog of
+ *   the schema being browsed
+ * @returns The changelog page path, or `undefined` when none was generated
+ */
+export const useChangelogPath = async (
+  routePath: () => string,
+): Promise<ComputedRef<string | undefined>> => {
+  const { data } = await useAsyncData(
+    "api-reference-changelogs",
+    async (): Promise<string[]> => {
+      const items = await queryCollection("content")
+        .select("path", "title")
+        .all();
+      return items
+        .filter((item) => {
+          return isChangelogDocPath(item.path, item.title);
+        })
+        .map((item) => {
+          return item.path;
+        });
+    },
+  );
+  return computed(() => {
+    return nearestChangelogPath(data.value ?? [], routePath());
   });
 };

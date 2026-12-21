@@ -194,6 +194,7 @@ See [custom diff module](/docs/customize/custom-diff-module) to write your own.
 ## What you get
 
 - A **Schema changes** page at the root of the generated documentation, written after the homepage, through your configured [`outputAdapter`](/docs/reference/settings#outputadapter).
+- With the [Nuxt theme](/docs/guides/nuxt), the page keeps its own route (`/api-reference/changelog`) and is linked as **Changelog** in the sidebar: it is not an entry of the single-page API reference.
 - Entries newest first, each entry's changes grouped into **Breaking**, **Dangerous**, **Safe** and **Other**.
 - All change messages and labels go through the same MDX escaping as schema descriptions, and long messages are truncated, so a verbose change cannot flood the page.
 - The changelog is independent of [`diffMethod`](/docs/reference/settings#diffmethod): it is generated with `NONE`, `FORCE` and `--force` alike. A changelog failure is logged as a warning and never fails the documentation generation.

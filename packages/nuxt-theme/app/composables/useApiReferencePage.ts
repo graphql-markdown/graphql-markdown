@@ -1,7 +1,11 @@
 import type { ComputedRef, Ref } from "vue";
 import { anchorIdFor } from "~/composables/useApiSinglePage";
 import { referencePageTitle } from "~/utils/page-title";
-import { LANDING_DOC_NAME, isLandingDocPath } from "../../constants";
+import {
+  LANDING_DOC_NAME,
+  isChangelogDocPath,
+  isLandingDocPath,
+} from "../../constants";
 
 type Page = Record<string, any> | null | undefined;
 type Resolved<T extends (...args: any[]) => any> = Awaited<ReturnType<T>>;
@@ -14,6 +18,7 @@ export interface ApiReferencePage {
   baseURLPath: Ref<string>;
   page: Ref<Page>;
   isLandingPage: ComputedRef<boolean>;
+  isChangelogPage: ComputedRef<boolean>;
   isNamespaceChooser: ComputedRef<boolean>;
   isFlat: Ref<boolean>;
   landingDocument: ComputedRef<Record<string, any> | undefined>;
@@ -72,6 +77,12 @@ export const useApiReferencePage = async (): Promise<ApiReferencePage> => {
     return isLandingDocPath(page.value?.path ?? "");
   });
 
+  // The schema changelog is a standalone page: it stays on its own route (no
+  // redirect to a single-page anchor) and has no code column.
+  const isChangelogPage = computed(() => {
+    return isChangelogDocPath(page.value?.path ?? "", page.value?.title);
+  });
+
   // The schema homepage: its body goes through the same generated-markup
   // fixups as every other document before `ContentRenderer` sees it.
   const landingDocument = computed<Record<string, any> | undefined>(() => {
@@ -126,7 +137,12 @@ export const useApiReferencePage = async (): Promise<ApiReferencePage> => {
     });
   }
 
-  if (isFlat.value && page.value && !isLandingPage.value) {
+  if (
+    isFlat.value &&
+    page.value &&
+    !isLandingPage.value &&
+    !isChangelogPage.value
+  ) {
     const anchorId = anchorIdFor({
       path: page.value.path,
       kind:
@@ -179,6 +195,7 @@ export const useApiReferencePage = async (): Promise<ApiReferencePage> => {
     baseURLPath,
     page,
     isLandingPage,
+    isChangelogPage,
     isNamespaceChooser,
     isFlat,
     landingDocument,
