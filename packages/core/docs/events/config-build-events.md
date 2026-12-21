@@ -10,7 +10,7 @@ Config build event constants.
 const ConfigBuildEvents: object;
 ```
 
-Defined in: [packages/core/src/events/config-build-events.ts:10](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/events/config-build-events.ts#L10)
+Defined in: packages/core/src/events/config-build-events.ts:10
 
 Event name fired once after the final configuration has been resolved.
 

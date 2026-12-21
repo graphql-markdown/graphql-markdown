@@ -6,7 +6,7 @@ Classification of the inputs a watch session depends on.
 
 ### PolledPointer
 
-Defined in: [packages/core/src/watch/inputs.ts:27](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/inputs.ts#L27)
+Defined in: packages/core/src/watch/inputs.ts:27
 
 #### Properties
 
@@ -16,7 +16,7 @@ Defined in: [packages/core/src/watch/inputs.ts:27](https://github.com/graphql-ma
 kind: PolledKind;
 ```
 
-Defined in: [packages/core/src/watch/inputs.ts:28](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/inputs.ts#L28)
+Defined in: packages/core/src/watch/inputs.ts:28
 
 ##### pointer
 
@@ -24,17 +24,28 @@ Defined in: [packages/core/src/watch/inputs.ts:28](https://github.com/graphql-ma
 pointer: string;
 ```
 
-Defined in: [packages/core/src/watch/inputs.ts:29](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/inputs.ts#L29)
+Defined in: packages/core/src/watch/inputs.ts:29
 
 ---
 
 ### WatchConfigInput
 
-Defined in: [packages/core/src/watch/inputs.ts:43](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/inputs.ts#L43)
+Defined in: packages/core/src/watch/inputs.ts:43
 
 Subset of the built configuration the watcher cares about.
 
 #### Properties
+
+##### diffMethod?
+
+```ts
+diffMethod?: unknown;
+```
+
+Defined in: packages/core/src/watch/inputs.ts:52
+
+The resolved diff method: a local `diffMethod.module` (object form) is
+restart-watched like the formatter and loader modules (L4).
 
 ##### formatter?
 
@@ -42,7 +53,7 @@ Subset of the built configuration the watcher cares about.
 formatter?: unknown;
 ```
 
-Defined in: [packages/core/src/watch/inputs.ts:46](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/inputs.ts#L46)
+Defined in: packages/core/src/watch/inputs.ts:46
 
 ##### homepageLocation?
 
@@ -50,7 +61,7 @@ Defined in: [packages/core/src/watch/inputs.ts:46](https://github.com/graphql-ma
 homepageLocation?: unknown;
 ```
 
-Defined in: [packages/core/src/watch/inputs.ts:45](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/inputs.ts#L45)
+Defined in: packages/core/src/watch/inputs.ts:45
 
 ##### loaders?
 
@@ -58,7 +69,7 @@ Defined in: [packages/core/src/watch/inputs.ts:45](https://github.com/graphql-ma
 loaders?: unknown;
 ```
 
-Defined in: [packages/core/src/watch/inputs.ts:47](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/inputs.ts#L47)
+Defined in: packages/core/src/watch/inputs.ts:47
 
 ##### outputDir?
 
@@ -66,7 +77,7 @@ Defined in: [packages/core/src/watch/inputs.ts:47](https://github.com/graphql-ma
 outputDir?: string;
 ```
 
-Defined in: [packages/core/src/watch/inputs.ts:48](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/inputs.ts#L48)
+Defined in: packages/core/src/watch/inputs.ts:53
 
 ##### schemaLocation?
 
@@ -74,7 +85,7 @@ Defined in: [packages/core/src/watch/inputs.ts:48](https://github.com/graphql-ma
 schemaLocation?: unknown;
 ```
 
-Defined in: [packages/core/src/watch/inputs.ts:44](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/inputs.ts#L44)
+Defined in: packages/core/src/watch/inputs.ts:44
 
 ##### tmpDir?
 
@@ -82,13 +93,13 @@ Defined in: [packages/core/src/watch/inputs.ts:44](https://github.com/graphql-ma
 tmpDir?: string;
 ```
 
-Defined in: [packages/core/src/watch/inputs.ts:49](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/inputs.ts#L49)
+Defined in: packages/core/src/watch/inputs.ts:54
 
 ---
 
 ### WatchedFile
 
-Defined in: [packages/core/src/watch/inputs.ts:10](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/inputs.ts#L10)
+Defined in: packages/core/src/watch/inputs.ts:10
 
 #### Properties
 
@@ -98,13 +109,13 @@ Defined in: [packages/core/src/watch/inputs.ts:10](https://github.com/graphql-ma
 path: string;
 ```
 
-Defined in: [packages/core/src/watch/inputs.ts:11](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/inputs.ts#L11)
+Defined in: packages/core/src/watch/inputs.ts:11
 
 ---
 
 ### WatchedGlob
 
-Defined in: [packages/core/src/watch/inputs.ts:14](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/inputs.ts#L14)
+Defined in: packages/core/src/watch/inputs.ts:14
 
 #### Properties
 
@@ -114,7 +125,7 @@ Defined in: [packages/core/src/watch/inputs.ts:14](https://github.com/graphql-ma
 base: string;
 ```
 
-Defined in: [packages/core/src/watch/inputs.ts:16](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/inputs.ts#L16)
+Defined in: packages/core/src/watch/inputs.ts:16
 
 Static directory the pattern starts from.
 
@@ -124,7 +135,7 @@ Static directory the pattern starts from.
 extension?: string;
 ```
 
-Defined in: [packages/core/src/watch/inputs.ts:20](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/inputs.ts#L20)
+Defined in: packages/core/src/watch/inputs.ts:20
 
 File extension the pattern ends with (with dot), when it has one.
 
@@ -134,7 +145,7 @@ File extension the pattern ends with (with dot), when it has one.
 pattern: string;
 ```
 
-Defined in: [packages/core/src/watch/inputs.ts:18](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/inputs.ts#L18)
+Defined in: packages/core/src/watch/inputs.ts:18
 
 Full pattern, as written.
 
@@ -144,7 +155,7 @@ Full pattern, as written.
 recursive: boolean;
 ```
 
-Defined in: [packages/core/src/watch/inputs.ts:22](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/inputs.ts#L22)
+Defined in: packages/core/src/watch/inputs.ts:22
 
 Whether the pattern reaches below its base directory (`**` or a `/`).
 
@@ -152,7 +163,7 @@ Whether the pattern reaches below its base directory (`**` or a `/`).
 
 ### WatchInputs
 
-Defined in: [packages/core/src/watch/inputs.ts:32](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/inputs.ts#L32)
+Defined in: packages/core/src/watch/inputs.ts:32
 
 #### Properties
 
@@ -162,7 +173,7 @@ Defined in: [packages/core/src/watch/inputs.ts:32](https://github.com/graphql-ma
 exclude: string[];
 ```
 
-Defined in: [packages/core/src/watch/inputs.ts:39](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/inputs.ts#L39)
+Defined in: packages/core/src/watch/inputs.ts:39
 
 Directory names or absolute paths never watched.
 
@@ -172,7 +183,7 @@ Directory names or absolute paths never watched.
 files: WatchedFile[];
 ```
 
-Defined in: [packages/core/src/watch/inputs.ts:33](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/inputs.ts#L33)
+Defined in: packages/core/src/watch/inputs.ts:33
 
 ##### globs
 
@@ -180,7 +191,7 @@ Defined in: [packages/core/src/watch/inputs.ts:33](https://github.com/graphql-ma
 globs: WatchedGlob[];
 ```
 
-Defined in: [packages/core/src/watch/inputs.ts:34](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/inputs.ts#L34)
+Defined in: packages/core/src/watch/inputs.ts:34
 
 ##### polled
 
@@ -188,7 +199,7 @@ Defined in: [packages/core/src/watch/inputs.ts:34](https://github.com/graphql-ma
 polled: PolledPointer[];
 ```
 
-Defined in: [packages/core/src/watch/inputs.ts:35](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/inputs.ts#L35)
+Defined in: packages/core/src/watch/inputs.ts:35
 
 ##### restart
 
@@ -196,7 +207,7 @@ Defined in: [packages/core/src/watch/inputs.ts:35](https://github.com/graphql-ma
 restart: string[];
 ```
 
-Defined in: [packages/core/src/watch/inputs.ts:37](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/inputs.ts#L37)
+Defined in: packages/core/src/watch/inputs.ts:37
 
 Paths whose change requires a process restart.
 
@@ -204,7 +215,7 @@ Paths whose change requires a process restart.
 
 ### WatchInputsOptions
 
-Defined in: [packages/core/src/watch/inputs.ts:52](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/inputs.ts#L52)
+Defined in: packages/core/src/watch/inputs.ts:57
 
 #### Properties
 
@@ -214,7 +225,7 @@ Defined in: [packages/core/src/watch/inputs.ts:52](https://github.com/graphql-ma
 configFilepath?: string;
 ```
 
-Defined in: [packages/core/src/watch/inputs.ts:53](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/inputs.ts#L53)
+Defined in: packages/core/src/watch/inputs.ts:58
 
 ##### extraRestartPaths?
 
@@ -222,7 +233,7 @@ Defined in: [packages/core/src/watch/inputs.ts:53](https://github.com/graphql-ma
 extraRestartPaths?: string[];
 ```
 
-Defined in: [packages/core/src/watch/inputs.ts:54](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/inputs.ts#L54)
+Defined in: packages/core/src/watch/inputs.ts:59
 
 ## Type Aliases
 
@@ -232,7 +243,7 @@ Defined in: [packages/core/src/watch/inputs.ts:54](https://github.com/graphql-ma
 type PolledKind = "git" | "github" | "other" | "url";
 ```
 
-Defined in: [packages/core/src/watch/inputs.ts:25](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/inputs.ts#L25)
+Defined in: packages/core/src/watch/inputs.ts:25
 
 ## Functions
 
@@ -242,7 +253,7 @@ Defined in: [packages/core/src/watch/inputs.ts:25](https://github.com/graphql-ma
 function resolveWatchInputs(config, options?): WatchInputs;
 ```
 
-Defined in: [packages/core/src/watch/inputs.ts:181](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/inputs.ts#L181)
+Defined in: packages/core/src/watch/inputs.ts:195
 
 Sorts the inputs of a built configuration into watched files, watched globs,
 polled pointers and restart-class paths.

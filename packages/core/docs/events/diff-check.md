@@ -6,43 +6,62 @@ Diff checking event class.
 
 ### DiffCheckEvent
 
-Defined in: [packages/core/src/events/diff-check.ts:15](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/events/diff-check.ts#L15)
+Defined in: packages/core/src/events/diff-check.ts:44
 
 Event emitted before/after checking schema differences.
 
+The mutable `output` field holds the decision whether documentation output
+should be generated (initially the result of the change check). An
+`afterCheckDiffHook` handler may set `event.output = false` to skip
+generation, or `true` to force it.
+
+#### Remarks
+
+- **AFTER_CHECK**: `output` is mutable and authoritative. When multiple
+  hooks handle the same event, **last writer wins**: each handler receives
+  the event with the value left by the previous handler, and the final
+  value after all handlers have run is the one acted on. Setting
+  `event.output = false` vetoes generation even when the output directory
+  is empty — and even when the diff itself reported no changes: the veto
+  is detected from the hook _writing_ `output`, not from a value change
+  (L3), so writing `false` on an already-`false` decision still vetoes.
+  By default the veto skips only type page generation: the changelog page
+  is still written (it has its own notion of change). A hook handler may
+  set `event.data.skipChangelogOnVeto = true` to make the changelog page
+  respect the veto too, skipping both the changelog page and the type
+  pages (tech lead decision 2C).
+- **BEFORE_CHECK**: `output` is read-only in practice. It defaults to
+  `true` and any value a hook assigns is discarded — the decision is
+  carried by a fresh event constructed for AFTER_CHECK. Hooks should not
+  rely on mutating `output` on the BEFORE_CHECK event.
+
 #### Extends
 
-- `DataEvent`&lt;\{
-  `outputDir?`: `string`;
-  `schema?`: `unknown`;
-  `schemaHasChanges?`: `boolean`;
-  \}&gt;
+- `DataOutputEvent`&lt;[`DiffCheckEventData`](#diffcheckeventdata-1), `boolean`&gt;
 
 #### Constructors
 
 ##### Constructor
 
 ```ts
-new DiffCheckEvent(data, options?): DiffCheckEvent;
+new DiffCheckEvent(
+   data,
+   output?,
+   options?
+): DiffCheckEvent;
 ```
 
-Defined in: [packages/core/src/events/diff-check.ts:20](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/events/diff-check.ts#L20)
+Defined in: packages/core/src/events/diff-check.ts:48
 
 ###### Parameters
 
 ###### data
 
-###### outputDir?
+[`DiffCheckEventData`](#diffcheckeventdata-1)
 
-`string`
+###### output?
 
-###### schema?
-
-`unknown`
-
-###### schemaHasChanges?
-
-`boolean`
+`boolean` = `true`
 
 ###### options?
 
@@ -54,41 +73,38 @@ Defined in: [packages/core/src/events/diff-check.ts:20](https://github.com/graph
 
 ###### Overrides
 
-`DataEvent<{ schema?: unknown; outputDir?: string; schemaHasChanges?: boolean; }>.constructor`
+`DataOutputEvent<DiffCheckEventData, boolean>.constructor`
 
 #### Properties
 
 ##### data
 
 ```ts
-readonly data: object;
+readonly data: DiffCheckEventData;
 ```
 
 Defined in: packages/utils/dist/events.d.ts:111
 
 Read-only event data payload.
 
-###### outputDir?
+###### Inherited from
+
+`DataOutputEvent.data`
+
+##### output
 
 ```ts
-outputDir?: string;
+output: boolean;
 ```
 
-###### schema?
+Defined in: packages/utils/dist/events.d.ts:127
 
-```ts
-schema?: unknown;
-```
-
-###### schemaHasChanges?
-
-```ts
-schemaHasChanges?: boolean;
-```
+The generated output.
+Handlers can modify this property to change the final result.
 
 ###### Inherited from
 
-`DataEvent.data`
+`DataOutputEvent.output`
 
 #### Accessors
 
@@ -110,7 +126,7 @@ Gets the default action function if one was provided.
 
 ###### Inherited from
 
-`DataEvent.defaultAction`
+`DataOutputEvent.defaultAction`
 
 ##### defaultPrevented
 
@@ -150,7 +166,7 @@ Allows setting defaultPrevented to true directly.
 
 ###### Inherited from
 
-`DataEvent.defaultPrevented`
+`DataOutputEvent.defaultPrevented`
 
 ##### propagationStopped
 
@@ -190,7 +206,7 @@ Allows setting propagationStopped to true directly.
 
 ###### Inherited from
 
-`DataEvent.propagationStopped`
+`DataOutputEvent.propagationStopped`
 
 #### Methods
 
@@ -211,7 +227,7 @@ Only works if the event is cancellable.
 
 ###### Inherited from
 
-`DataEvent.preventDefault`
+`DataOutputEvent.preventDefault`
 
 ##### runDefaultAction()
 
@@ -229,7 +245,7 @@ Executes the default action for an event if it hasn't been prevented.
 
 ###### Inherited from
 
-`DataEvent.runDefaultAction`
+`DataOutputEvent.runDefaultAction`
 
 ##### stopPropagation()
 
@@ -248,4 +264,92 @@ Handlers registered after the current one will not execute.
 
 ###### Inherited from
 
-`DataEvent.stopPropagation`
+`DataOutputEvent.stopPropagation`
+
+## Other
+
+### DiffCheckEventData
+
+Defined in: packages/types/dist/event.d.ts:57
+
+Data payload for diff check events.
+Emitted before and after checking schema differences.
+
+#### Remarks
+
+Invariant between the optional fields: `schema` and `outputDir` are set on
+the **before**-check event, while `schemaHasChanges` and `changes` are set
+on the **after**-check event. The two groups are never populated together,
+and within the after-check group `changes` is only meaningful when
+`schemaHasChanges` is `true` (a diff module may also omit `changes`
+entirely when it does not export `getSchemaChanges`). The fields stay
+independent optionals rather than a discriminated union so that hooks
+written against either emission phase keep a single event type; consumers
+must respect the invariant above.
+
+#### Properties
+
+##### changes?
+
+```ts
+changes?: SchemaChange[];
+```
+
+Defined in: packages/types/dist/event.d.ts:72
+
+The changes reported by the diff module's optional `getSchemaChanges`
+export (after check), when the module provides them.
+
+##### outputDir?
+
+```ts
+outputDir?: string;
+```
+
+Defined in: packages/types/dist/event.d.ts:61
+
+The output directory for generated documentation (before check)
+
+##### schema?
+
+```ts
+schema?: unknown;
+```
+
+Defined in: packages/types/dist/event.d.ts:59
+
+The GraphQL schema being checked (before check)
+
+##### ~~schemaHasChanges?~~
+
+```ts
+schemaHasChanges?: boolean;
+```
+
+Defined in: packages/types/dist/event.d.ts:67
+
+Whether the schema has changes since the last reference (after check)
+
+###### Deprecated
+
+Use the event's mutable `output` decision instead.
+
+##### skipChangelogOnVeto?
+
+```ts
+skipChangelogOnVeto?: boolean;
+```
+
+Defined in: packages/types/dist/event.d.ts:86
+
+Whether the changelog page respects a hook veto (after check).
+
+Defaults to `false`: the changelog page is always generated, even when
+an `afterCheckDiffHook` handler vetoes generation by setting
+`event.output = false` (only type page generation is skipped). A hook
+handler may set `event.data.skipChangelogOnVeto = true` to make the
+changelog page respect the veto as well, skipping both the changelog
+page and the type pages.
+
+Only meaningful on the **after**-check event, alongside a hook veto;
+it has no effect on a plain "no changes" diff skip.

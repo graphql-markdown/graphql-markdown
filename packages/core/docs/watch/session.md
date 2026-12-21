@@ -7,7 +7,7 @@ configuration it depends on, changes.
 
 ### WatchRunInfo
 
-Defined in: [packages/core/src/watch/session.ts:48](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/session.ts#L48)
+Defined in: packages/core/src/watch/session.ts:51
 
 Outcome of one run, handed to `onAfterRun`.
 
@@ -19,7 +19,7 @@ Outcome of one run, handed to `onAfterRun`.
 error?: unknown;
 ```
 
-Defined in: [packages/core/src/watch/session.ts:62](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/session.ts#L62)
+Defined in: packages/core/src/watch/session.ts:65
 
 Error that made the run fail; the previous output is kept.
 
@@ -29,7 +29,7 @@ Error that made the run fail; the previous output is kept.
 outputDir?: string;
 ```
 
-Defined in: [packages/core/src/watch/session.ts:60](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/session.ts#L60)
+Defined in: packages/core/src/watch/session.ts:63
 
 Output folder of the run's resolved config; absent when the config failed to build.
 
@@ -39,7 +39,7 @@ Output folder of the run's resolved config; absent when the config failed to bui
 pages: number;
 ```
 
-Defined in: [packages/core/src/watch/session.ts:54](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/session.ts#L54)
+Defined in: packages/core/src/watch/session.ts:57
 
 Pages generated.
 
@@ -49,7 +49,7 @@ Pages generated.
 reasons: string[];
 ```
 
-Defined in: [packages/core/src/watch/session.ts:50](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/session.ts#L50)
+Defined in: packages/core/src/watch/session.ts:53
 
 What triggered the run (`initial`, `poll`, or changed file paths).
 
@@ -59,7 +59,7 @@ What triggered the run (`initial`, `poll`, or changed file paths).
 removed: number;
 ```
 
-Defined in: [packages/core/src/watch/session.ts:58](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/session.ts#L58)
+Defined in: packages/core/src/watch/session.ts:61
 
 Stale files removed from the output.
 
@@ -69,7 +69,7 @@ Stale files removed from the output.
 skipped: boolean;
 ```
 
-Defined in: [packages/core/src/watch/session.ts:52](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/session.ts#L52)
+Defined in: packages/core/src/watch/session.ts:55
 
 The run found nothing to regenerate.
 
@@ -79,7 +79,7 @@ The run found nothing to regenerate.
 written: number;
 ```
 
-Defined in: [packages/core/src/watch/session.ts:56](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/session.ts#L56)
+Defined in: packages/core/src/watch/session.ts:59
 
 Files written to the output.
 
@@ -87,7 +87,7 @@ Files written to the output.
 
 ### WatchSession
 
-Defined in: [packages/core/src/watch/session.ts:99](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/session.ts#L99)
+Defined in: packages/core/src/watch/session.ts:102
 
 Handle on a running session.
 
@@ -99,7 +99,7 @@ Handle on a running session.
 close: () => Promise<void>;
 ```
 
-Defined in: [packages/core/src/watch/session.ts:101](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/session.ts#L101)
+Defined in: packages/core/src/watch/session.ts:104
 
 Stops watching and waits for the run in flight.
 
@@ -111,7 +111,7 @@ Stops watching and waits for the run in flight.
 
 ### WatchSessionParams
 
-Defined in: [packages/core/src/watch/session.ts:66](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/session.ts#L66)
+Defined in: packages/core/src/watch/session.ts:69
 
 Parameters of [startWatchSession](#startwatchsession).
 
@@ -123,7 +123,7 @@ Parameters of [startWatchSession](#startwatchsession).
 clean?: boolean;
 ```
 
-Defined in: [packages/core/src/watch/session.ts:77](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/session.ts#L77)
+Defined in: packages/core/src/watch/session.ts:80
 
 Empty the output folder on the first run only.
 
@@ -133,7 +133,7 @@ Empty the output folder on the first run only.
 cliOptions?: CliOptions | null;
 ```
 
-Defined in: [packages/core/src/watch/session.ts:69](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/session.ts#L69)
+Defined in: packages/core/src/watch/session.ts:72
 
 ##### configFileOpts
 
@@ -141,7 +141,7 @@ Defined in: [packages/core/src/watch/session.ts:69](https://github.com/graphql-m
 configFileOpts: Maybe<ConfigOptions>;
 ```
 
-Defined in: [packages/core/src/watch/session.ts:68](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/session.ts#L68)
+Defined in: packages/core/src/watch/session.ts:71
 
 Configuration-file options, as given to `buildConfig`.
 
@@ -151,7 +151,7 @@ Configuration-file options, as given to `buildConfig`.
 context?: BuildConfigContext;
 ```
 
-Defined in: [packages/core/src/watch/session.ts:72](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/session.ts#L72)
+Defined in: packages/core/src/watch/session.ts:75
 
 ##### id?
 
@@ -159,7 +159,7 @@ Defined in: [packages/core/src/watch/session.ts:72](https://github.com/graphql-m
 id?: string | null;
 ```
 
-Defined in: [packages/core/src/watch/session.ts:71](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/session.ts#L71)
+Defined in: packages/core/src/watch/session.ts:74
 
 Project id.
 
@@ -169,7 +169,7 @@ Project id.
 intervalSec?: number;
 ```
 
-Defined in: [packages/core/src/watch/session.ts:75](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/session.ts#L75)
+Defined in: packages/core/src/watch/session.ts:78
 
 Seconds between two polls of a remote schema.
 
@@ -179,7 +179,7 @@ Seconds between two polls of a remote schema.
 loggerModule?: string;
 ```
 
-Defined in: [packages/core/src/watch/session.ts:73](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/session.ts#L73)
+Defined in: packages/core/src/watch/session.ts:76
 
 ##### onAfterRun?
 
@@ -187,7 +187,7 @@ Defined in: [packages/core/src/watch/session.ts:73](https://github.com/graphql-m
 onAfterRun?: (info) => void;
 ```
 
-Defined in: [packages/core/src/watch/session.ts:80](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/session.ts#L80)
+Defined in: packages/core/src/watch/session.ts:83
 
 ###### Parameters
 
@@ -205,7 +205,7 @@ Defined in: [packages/core/src/watch/session.ts:80](https://github.com/graphql-m
 onRestartRequired?: (paths) => void;
 ```
 
-Defined in: [packages/core/src/watch/session.ts:82](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/session.ts#L82)
+Defined in: packages/core/src/watch/session.ts:85
 
 Called, once the in-flight run is over, when an input needs a restart to apply.
 
@@ -225,7 +225,7 @@ Called, once the in-flight run is over, when an input needs a restart to apply.
 onWatchPaths?: (paths) => void;
 ```
 
-Defined in: [packages/core/src/watch/session.ts:89](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/session.ts#L89)
+Defined in: packages/core/src/watch/session.ts:92
 
 **`Internal`**
 
@@ -248,7 +248,7 @@ restart a crashed session when one changes.
 signal?: AbortSignal;
 ```
 
-Defined in: [packages/core/src/watch/session.ts:79](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/session.ts#L79)
+Defined in: packages/core/src/watch/session.ts:82
 
 Stops the session when aborted.
 
@@ -258,7 +258,7 @@ Stops the session when aborted.
 watchPaths?: string[];
 ```
 
-Defined in: [packages/core/src/watch/session.ts:95](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/session.ts#L95)
+Defined in: packages/core/src/watch/session.ts:98
 
 **`Internal`**
 
@@ -272,7 +272,7 @@ Extra restart-class paths (for example a framework config file).
 function startWatchSession(params): Promise<WatchSession>;
 ```
 
-Defined in: [packages/core/src/watch/session.ts:297](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/session.ts#L297)
+Defined in: packages/core/src/watch/session.ts:327
 
 Starts a watch session: runs the generation once, then again whenever an
 input changes.

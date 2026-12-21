@@ -19,7 +19,14 @@ const config = {
   // The Vitest runner forces "perTest" and does not allow overriding it.
   coverageAnalysis: "perTest",
   dashboard: {},
-  ignorePatterns: ["assets", "build", "config", "coverage", "dist", "docs"],
+  ignorePatterns: [
+    "/assets",
+    "/build",
+    "/config",
+    "/coverage",
+    "/dist",
+    "/docs",
+  ],
   ignoreStatic: true,
   inPlace: false,
   mutate: ["src/**/*.ts"],

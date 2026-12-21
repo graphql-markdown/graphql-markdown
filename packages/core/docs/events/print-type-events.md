@@ -13,7 +13,7 @@ These events allow interception and modification of the generated code output.
 const PrintTypeEvents: object;
 ```
 
-Defined in: [packages/core/src/events/print-type-events.ts:25](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/events/print-type-events.ts#L25)
+Defined in: packages/core/src/events/print-type-events.ts:25
 
 Event names for printing type documentation.
 

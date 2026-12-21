@@ -46,10 +46,10 @@ vi.mock("@graphql-markdown/graphql", () => {
 import { DiffMethod, TypeHierarchy } from "../../src/config";
 import * as CoreDiff from "../../src/diff";
 import type { SchemaChangeCheck } from "../../src/diff";
-import { DiffModuleLoadError } from "../../src/diff-errors";
+import { DiffModuleLoadError } from "../../src/diff/errors";
 
 vi.mock("../../src/diff");
-import * as CoreRenderer from "../../src/renderer";
+import * as CoreRenderer from "../../src/render/renderer";
 import type { DiffCheckEvent } from "../../src/events";
 import {
   ConfigBuildEvents,
@@ -58,16 +58,16 @@ import {
   SchemaEvents,
 } from "../../src/events";
 
-vi.mock("../../src/renderer");
+vi.mock("../../src/render/renderer");
 import { Printer } from "@graphql-markdown/printer-legacy";
-import * as CorePrinter from "../../src/printer";
+import * as CorePrinter from "../../src/render/printer";
 
-vi.mock("../../src/printer");
+vi.mock("../../src/render/printer");
 import * as CoreTelemetry from "../../src/telemetry";
 
 vi.mock("../../src/telemetry");
 
-import { getEvents, resetEvents } from "../../src/event-emitter";
+import { getEvents, resetEvents } from "../../src/events/emitter";
 
 /*
  * `generateDocFromSchema()` calls the helpers exported by `src/generator.ts`

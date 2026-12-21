@@ -6,7 +6,7 @@ Render type entities event class.
 
 ### RenderTypeEntitiesEvent
 
-Defined in: [packages/core/src/events/render-type-entities.ts:16](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/events/render-type-entities.ts#L16)
+Defined in: packages/core/src/events/render-type-entities.ts:16
 
 Event emitted before/after rendering type entities.
 
@@ -32,7 +32,7 @@ Event emitted before/after rendering type entities.
 new RenderTypeEntitiesEvent(data, options?): RenderTypeEntitiesEvent;
 ```
 
-Defined in: [packages/core/src/events/render-type-entities.ts:33](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/events/render-type-entities.ts#L33)
+Defined in: packages/core/src/events/render-type-entities.ts:33
 
 ###### Parameters
 

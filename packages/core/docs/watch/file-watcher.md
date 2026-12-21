@@ -10,7 +10,7 @@ every directory gets its own watcher, which keeps inotify usage bounded.
 
 ### FileWatcher
 
-Defined in: [packages/core/src/watch/file-watcher.ts:24](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/file-watcher.ts#L24)
+Defined in: packages/core/src/watch/file-watcher.ts:24
 
 #### Properties
 
@@ -20,7 +20,7 @@ Defined in: [packages/core/src/watch/file-watcher.ts:24](https://github.com/grap
 close: () => void;
 ```
 
-Defined in: [packages/core/src/watch/file-watcher.ts:25](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/file-watcher.ts#L25)
+Defined in: packages/core/src/watch/file-watcher.ts:25
 
 ###### Returns
 
@@ -30,7 +30,7 @@ Defined in: [packages/core/src/watch/file-watcher.ts:25](https://github.com/grap
 
 ### FileWatcherOptions
 
-Defined in: [packages/core/src/watch/file-watcher.ts:15](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/file-watcher.ts#L15)
+Defined in: packages/core/src/watch/file-watcher.ts:15
 
 #### Properties
 
@@ -40,7 +40,7 @@ Defined in: [packages/core/src/watch/file-watcher.ts:15](https://github.com/grap
 exclude: string[];
 ```
 
-Defined in: [packages/core/src/watch/file-watcher.ts:19](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/file-watcher.ts#L19)
+Defined in: packages/core/src/watch/file-watcher.ts:19
 
 Directory names or absolute paths to skip while walking.
 
@@ -50,7 +50,7 @@ Directory names or absolute paths to skip while walking.
 files: WatchedFile[];
 ```
 
-Defined in: [packages/core/src/watch/file-watcher.ts:16](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/file-watcher.ts#L16)
+Defined in: packages/core/src/watch/file-watcher.ts:16
 
 ##### globs
 
@@ -58,7 +58,7 @@ Defined in: [packages/core/src/watch/file-watcher.ts:16](https://github.com/grap
 globs: WatchedGlob[];
 ```
 
-Defined in: [packages/core/src/watch/file-watcher.ts:17](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/file-watcher.ts#L17)
+Defined in: packages/core/src/watch/file-watcher.ts:17
 
 ##### onChange
 
@@ -66,7 +66,7 @@ Defined in: [packages/core/src/watch/file-watcher.ts:17](https://github.com/grap
 onChange: (paths) => void;
 ```
 
-Defined in: [packages/core/src/watch/file-watcher.ts:21](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/file-watcher.ts#L21)
+Defined in: packages/core/src/watch/file-watcher.ts:21
 
 Called with the raw changed paths; debouncing is up to the caller.
 
@@ -88,7 +88,7 @@ Called with the raw changed paths; debouncing is up to the caller.
 function createFileWatcher(options): FileWatcher;
 ```
 
-Defined in: [packages/core/src/watch/file-watcher.ts:75](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/file-watcher.ts#L75)
+Defined in: packages/core/src/watch/file-watcher.ts:75
 
 Starts watching files and glob trees.
 

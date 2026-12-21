@@ -6,7 +6,7 @@ Render homepage event class.
 
 ### RenderHomepageEvent
 
-Defined in: [packages/core/src/events/render-homepage.ts:15](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/events/render-homepage.ts#L15)
+Defined in: packages/core/src/events/render-homepage.ts:15
 
 Event emitted before/after rendering homepage.
 
@@ -24,7 +24,7 @@ Event emitted before/after rendering homepage.
 new RenderHomepageEvent(data, options?): RenderHomepageEvent;
 ```
 
-Defined in: [packages/core/src/events/render-homepage.ts:18](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/events/render-homepage.ts#L18)
+Defined in: packages/core/src/events/render-homepage.ts:18
 
 ###### Parameters
 

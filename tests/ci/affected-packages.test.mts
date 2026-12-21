@@ -94,7 +94,7 @@ describe("computeAffected() global fail-open", () => {
     // packages implementing it. The closure still covers everything, but
     // Stryker only runs where the sources actually changed.
     const outputs = computeAffected(
-      ["packages/types/src/core.ts", "packages/core/src/config.ts"],
+      ["packages/types/src/core.ts", "packages/core/src/config/index.ts"],
       packagesMap,
     );
 
