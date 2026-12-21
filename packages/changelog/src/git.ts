@@ -43,12 +43,12 @@ import { assertSchemaFilesAtHead, loadSchemaAtRef } from "./git-extract.ts";
 import { listSchemaCommits } from "./git-log.ts";
 import { computeLabel, hashTagRefs, listTagsByCommit } from "./git-tags.ts";
 import { emptySchema } from "./schema-loader.ts";
-import {
-  isUpwardRelative,
-  type ChangelogEntry,
-  type CompareSchemasFn,
-  type GitCommit,
-  type GitContext,
+import { isUpwardRelative } from "./paths.ts";
+import type {
+  ChangelogEntry,
+  CompareSchemasFn,
+  GitCommit,
+  GitContext,
 } from "./types.ts";
 
 /**

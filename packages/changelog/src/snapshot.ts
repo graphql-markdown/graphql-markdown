@@ -32,11 +32,13 @@ import { withSnapshotLock } from "./snapshot-lock.ts";
 import {
   compareEntryDates,
   dateOnly,
-  isSchemaChange,
   isValidEntryDate,
-  type ChangelogEntry,
-  type CompareSchemasFn,
-  type SnapshotEntryFile,
+} from "./entry-dates.ts";
+import { isSchemaChange } from "./entry-validation.ts";
+import type {
+  ChangelogEntry,
+  CompareSchemasFn,
+  SnapshotEntryFile,
 } from "./types.ts";
 
 /**
