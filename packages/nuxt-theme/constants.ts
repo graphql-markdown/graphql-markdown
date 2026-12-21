@@ -31,22 +31,21 @@ const KIND_FOLDERS: ReadonlySet<string> = new Set([
   "unions",
 ]);
 
-/** Title of the generated changelog page, as rendered by the changelog package. */
-const CHANGELOG_PAGE_TITLE = "Schema changes";
-
 /**
  * True for the changelog page: a page named `changelog` that does not sit in a
  * type or operation kind folder. The changelog is written at the root of the
  * output directory, whereas a schema type or operation named `changelog` lives
  * under a kind folder (`/api-reference/types/objects/changelog`) or, with the
- * flat hierarchy, carries a kind prefix (`objects-changelog`).
+ * flat hierarchy, carries a kind prefix (`objects-changelog`). When a title is
+ * supplied, a page titled after its own name (`Changelog`) is an entity, not the
+ * changelog; any other title (customized or localized) keeps matching.
  */
 export const isChangelogDocPath = (path: string, title?: string): boolean => {
   const segments = path.split("/").filter(Boolean);
   return (
     segments.at(-1) === CHANGELOG_DOC_NAME &&
     !KIND_FOLDERS.has(segments.at(PARENT_SEGMENT_INDEX) ?? "") &&
-    (title === undefined || title === CHANGELOG_PAGE_TITLE)
+    title?.trim().toLowerCase() !== CHANGELOG_DOC_NAME
   );
 };
 

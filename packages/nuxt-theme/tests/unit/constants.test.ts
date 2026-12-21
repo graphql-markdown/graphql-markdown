@@ -43,11 +43,17 @@ describe("isChangelogDocPath", () => {
     ).toBe(false);
   });
 
-  it("matches the generated page by its title", () => {
+  it("matches the generated page whatever its title", () => {
     expect(
       isChangelogDocPath("/api-reference/changelog", "Schema changes"),
     ).toBe(true);
+    expect(
+      isChangelogDocPath("/api-reference/changelog", "Changements du schéma"),
+    ).toBe(true);
     expect(isChangelogDocPath("/api-reference/changelog", "Changelog")).toBe(
+      false,
+    );
+    expect(isChangelogDocPath("/api-reference/changelog", " CHANGELOG ")).toBe(
       false,
     );
   });
