@@ -218,6 +218,10 @@ describe("git source edge cases", () => {
       await symlink(elsewhere, cacheDirOf(tmpDir));
       await run(dir, tmpDir, { runtime: { isDefaultTmpDir: true } });
       expect(await readdir(elsewhere)).toStrictEqual([]);
+      expect(logMock).toHaveBeenCalledWith(
+        expect.stringContaining("The changelog cache folder is not used"),
+        "warn",
+      );
     });
 
     test("works without the git executable in PATH (pure-JS git)", async () => {

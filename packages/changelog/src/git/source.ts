@@ -20,9 +20,9 @@ import { tmpdir } from "node:os";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 
-import { ensureSafeDir } from "@graphql-markdown/diff";
 import { log, LogLevel } from "@graphql-markdown/logger";
 import type { ChangelogConfig, GraphQLSchema } from "@graphql-markdown/types";
+import { ensureSafeDir } from "@graphql-markdown/utils";
 
 import {
   CACHE_DIR_NAME,
@@ -272,9 +272,21 @@ export interface GitSourceOptions {
   cwd: string;
   /** The maximum number of committed entries. */
   maxEntries: number;
-  /** Whether `tmpDir` is the default cache folder chosen by core; when true, the cache directory is validated with the diff package's `ensureSafeDir` before being read or written. */
+  /** Whether `tmpDir` is the default cache folder chosen by core; when true, the cache directory is validated with `ensureSafeDir` from `@graphql-markdown/utils` before being read or written. */
   isDefaultTmpDir?: boolean;
 }
+
+/**
+ * Reference files to delete when the cache directory had to be tightened. The
+ * history cache files are named by key (`history-<hash>.json`), so none is
+ * listed: a tightened directory is a cache miss and the atomic write replaces
+ * its content; only the atomic-write leftovers (`.tmp`) are cleared.
+ */
+const CACHE_REFERENCE_FILES: readonly string[] = [];
+
+/** Warning logged when the changelog cache directory cannot be trusted. */
+const UNSAFE_CACHE_DIR_WARNING: string =
+  "The changelog cache folder is not used, so the git history is recomputed on every run";
 
 /**
  * Builds the changelog entries from the git history of the schema files.
@@ -283,8 +295,8 @@ export interface GitSourceOptions {
  * repository root + HEAD sha + config hash (including a hash of the tag
  * list, so adding, removing, or moving a tag invalidates it): an unchanged
  * repository costs one schema load of HEAD (for the Unreleased entry)
- * instead of a full history walk. The cache directory is validated with the diff package's
- * `ensureSafeDir` when `tmpDir` is the default cache folder, and pruned to
+ * instead of a full history walk. The cache directory is validated with `ensureSafeDir`
+ * (`@graphql-markdown/utils`) when `tmpDir` is the default cache folder, and pruned to
  * the most recent cache files on every run. The "Unreleased" entry — the
  * diff of HEAD against the current working-tree schema — is computed on
  * every run and never cached; it is omitted when the working tree
@@ -328,7 +340,14 @@ export const getGitSourceEntries = async (
   // Cache poisoning protection: validate the cache directory before reading
   // or writing it. "safe" allows reads and writes, "tightened" distrusts the
   // existing content (cache miss) but allows writes, "unsafe" allows neither.
-  const dirSafety = await ensureSafeDir(cacheDir, isDefaultTmpDir);
+  const { safety: dirSafety, reason } = await ensureSafeDir(
+    cacheDir,
+    isDefaultTmpDir,
+    { referenceFiles: CACHE_REFERENCE_FILES },
+  );
+  if (dirSafety === "unsafe") {
+    log(`${UNSAFE_CACHE_DIR_WARNING} (${reason}).`, LogLevel.warn);
+  }
   // An unsafe cache directory is neither read, written nor pruned, and the
   // per-revision scratch directory (where schema blobs are extracted and loaded
   // back) moves out of it, so another user cannot tamper with them.
