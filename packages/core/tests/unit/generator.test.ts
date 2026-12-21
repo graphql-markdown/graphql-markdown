@@ -46,6 +46,7 @@ vi.mock("@graphql-markdown/graphql", () => {
 import { DiffMethod, TypeHierarchy } from "../../src/config";
 import * as CoreDiff from "../../src/diff";
 import type { SchemaChangeCheck } from "../../src/diff";
+import { DiffModuleLoadError } from "../../src/diff-errors";
 
 vi.mock("../../src/diff");
 import * as CoreRenderer from "../../src/renderer";
@@ -2436,9 +2437,7 @@ describe("generator", () => {
     test("rejects an unloadable module", async () => {
       expect.assertions(2);
 
-      // `../../src/diff` is automocked in this file, so the thrown
-      // `DiffModuleLoadError` is the mocked class: assert on the type, not
-      // on the message the real constructor would set.
+      // The error class lives in `diff-errors`, which is not mocked here.
       const error: unknown = await loadChangelogDiffModule({
         module: "@graphql-markdown/does-not-exist",
         method: "SCHEMA-DIFF",
@@ -2451,7 +2450,7 @@ describe("generator", () => {
         },
       );
 
-      expect(error).toBeInstanceOf(CoreDiff.DiffModuleLoadError);
+      expect(error).toBeInstanceOf(DiffModuleLoadError);
       expect(error).toBeDefined();
     });
 

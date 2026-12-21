@@ -27,6 +27,9 @@ import {
   isLegacyDiffMethodConfig,
   validateModuleSpecifierScheme,
 } from "./config.ts";
+import { DiffModuleLoadError } from "./diff-errors.ts";
+
+export { DiffModuleLoadError };
 import { OPTIONAL_DEPENDENCY_RANGES } from "./optional-dependencies.ts";
 
 /**
@@ -136,30 +139,6 @@ const moduleCache = new Map<string, Promise<DiffModule>>();
 // (module, method, options) tuples whose `validateOptions` already ran, so it
 // is called before the first comparison only.
 const validatedOptions = new Set<string>();
-
-/**
- * Error thrown when the configured diff module cannot be imported, as opposed
- * to a module that loads but does not honor the {@link DiffModule} contract.
- * {@link hasChanges} tells the two apart to preserve the legacy string form's
- * warn-and-regenerate fallback for its implicit module only, and
- * `resolveSchemaHasher` classifies the load failure on the error type and the
- * cause's code rather than on the message (the message always starts with
- * "Cannot find module", so message matching cannot distinguish "not
- * installed" from other load failures).
- *
- * Exported for call sites that classify the failure (e.g. watch/schema-hash);
- * not part of the public API.
- * @internal
- */
-export class DiffModuleLoadError extends Error {
-  public constructor(module: string, detail: string, options?: ErrorOptions) {
-    super(
-      `Cannot find module '${module}' from @graphql-markdown/core: ${detail}`,
-      options,
-    );
-    this.name = "DiffModuleLoadError";
-  }
-}
 
 /**
  * Merges the user-declared diff options with the core-level ones
