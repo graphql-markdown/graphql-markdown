@@ -22,7 +22,7 @@ import type {
   TypeDiffMethod,
 } from "@graphql-markdown/types";
 
-import { DiffModuleLoadError, loadDiffModule } from "../diff.ts";
+import { DiffModuleLoadError, loadDiffModule } from "../diff/index.ts";
 
 export type SchemaHasher = (schema: GraphQLSchema) => string;
 

@@ -46,7 +46,7 @@ vi.mock("@graphql-markdown/graphql", () => {
 import { DiffMethod, TypeHierarchy } from "../../src/config";
 import * as CoreDiff from "../../src/diff";
 import type { SchemaChangeCheck } from "../../src/diff";
-import { DiffModuleLoadError } from "../../src/diff-errors";
+import { DiffModuleLoadError } from "../../src/diff/errors";
 
 vi.mock("../../src/diff");
 import * as CoreRenderer from "../../src/renderer";

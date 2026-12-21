@@ -50,7 +50,7 @@ import {
   validateLoadersSpecifiers,
   validateModuleSpecifierScheme,
 } from "./config.ts";
-import { hasChanges, updateSchemaReference } from "./diff.ts";
+import { hasChanges, updateSchemaReference } from "./diff/index.ts";
 import {
   CHANGELOG_PAGE_NAME,
   generateChangelogPage,

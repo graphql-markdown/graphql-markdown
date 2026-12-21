@@ -2,10 +2,10 @@ import { GraphQLSchema } from "graphql/type";
 
 import type { DiffMethodConfig, SchemaChange } from "@graphql-markdown/types";
 
-import { hasChanges, updateSchemaReference } from "../../src/diff";
+import { hasChanges, updateSchemaReference } from "../../../src/diff";
 
 vi.mock("@graphql-markdown/diff", async () => {
-  return import("../__mocks__/@graphql-markdown/diff");
+  return import("../../__mocks__/@graphql-markdown/diff");
 });
 
 // A resolvable module whose mock declares the probed optional exports as

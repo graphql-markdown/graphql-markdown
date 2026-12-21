@@ -20,8 +20,8 @@ import type {
 import { log, LogLevel } from "@graphql-markdown/logger";
 import { runtimeModuleSpecifier } from "@graphql-markdown/utils";
 
-import { validateModuleSpecifierScheme } from "./config.ts";
-import { DiffModuleLoadError } from "./diff-errors.ts";
+import { validateModuleSpecifierScheme } from "../config.ts";
+import { DiffModuleLoadError } from "./errors.ts";
 
 export { DiffModuleLoadError };
 
@@ -257,7 +257,7 @@ const normalizeChanged = (rawChanged: unknown, moduleName: string): boolean => {
  *
  * @example
  * ```typescript
- * import { hasChanges } from "./diff.ts";
+ * import { hasChanges } from "./index.ts";
  * import { buildSchema } from "graphql";
  *
  * const schema = buildSchema(`
