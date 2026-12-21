@@ -95,7 +95,7 @@ Files written to the output.
 type GraphQLMarkdownCliType = Command;
 ```
 
-Defined in: [index.ts:87](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/cli/src/index.ts#L87)
+Defined in: cli/src/index.ts:98
 
 Type representing the GraphQL Markdown CLI.
 
@@ -104,38 +104,6 @@ Type representing the GraphQL Markdown CLI.
 [GraphQL Markdown Documentation](https://graphql-markdown.dev)
 
 ## Functions
-
-### getConfigFlagDeprecation()
-
-```ts
-function getConfigFlagDeprecation(id, isStandalone): string;
-```
-
-Defined in: [index.ts:66](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/cli/src/index.ts#L66)
-
-Builds the warning logged when the deprecated `--config` flag is used.
-
-#### Parameters
-
-##### id
-
-`string` \| `null` \| `undefined`
-
-Project id of the command.
-
-##### isStandalone
-
-`boolean`
-
-`true` under `gqlmd`, `false` under a framework CLI such as Docusaurus.
-
-#### Returns
-
-`string`
-
-The warning message, pointing to the replacement.
-
----
 
 ### getGraphQLMarkdownCli()
 
@@ -148,7 +116,7 @@ function getGraphQLMarkdownCli(
 ): Command;
 ```
 
-Defined in: [index.ts:194](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/cli/src/index.ts#L194)
+Defined in: cli/src/index.ts:219
 
 Configures and returns the GraphQL Markdown CLI.
 
@@ -209,12 +177,16 @@ function runGraphQLMarkdown(
 ): Promise<
   Omit<
     ConfigOptions,
-    "groupByDirective" | "homepage" | "linkRoot" | "pretty" | "rootPath"
+    | "homepage"
+    | "diffMethod"
+    | "groupByDirective"
+    | "linkRoot"
+    | "pretty"
+    | "rootPath"
   > &
     Required<
       Pick<
         ConfigOptions,
-        | "diffMethod"
         | "docOptions"
         | "metatags"
         | "onlyDocDirective"
@@ -227,7 +199,7 @@ function runGraphQLMarkdown(
 >;
 ```
 
-Defined in: [index.ts:113](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/cli/src/index.ts#L113)
+Defined in: cli/src/index.ts:124
 
 Runs the GraphQL Markdown CLI to generate documentation from a GraphQL schema.
 
@@ -262,8 +234,13 @@ Optional internal context (telemetry trigger, entry-point defaults).
 
 #### Returns
 
-`Promise`&lt;`Omit`&lt;`ConfigOptions`, `"groupByDirective"` \| `"homepage"` \| `"linkRoot"` \| `"pretty"` \| `"rootPath"`&gt; & `Required`&lt;`Pick`&lt;`ConfigOptions`,
+`Promise`&lt;`Omit`&lt;`ConfigOptions`,
+\| `"homepage"`
 \| `"diffMethod"`
+\| `"groupByDirective"`
+\| `"linkRoot"`
+\| `"pretty"`
+\| `"rootPath"`&gt; & `Required`&lt;`Pick`&lt;`ConfigOptions`,
 \| `"docOptions"`
 \| `"metatags"`
 \| `"onlyDocDirective"`

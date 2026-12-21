@@ -10,7 +10,7 @@ Override flags shared by `graphql-to-doc` and `gqlmd config show`.
 function addOverrideOptions<T>(command): T;
 ```
 
-Defined in: [override-options.ts:15](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/cli/src/override-options.ts#L15)
+Defined in: cli/src/config/override-options.ts:63
 
 Adds the flags that override the configuration to a command.
 
