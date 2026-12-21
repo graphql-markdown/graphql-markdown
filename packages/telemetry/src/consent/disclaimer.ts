@@ -1,5 +1,5 @@
 import type { CiInfo } from "./ci.ts";
-import { NOTICE_VERSION } from "./constants.ts";
+import { NOTICE_VERSION } from "../constants.ts";
 import type { TelemetryState } from "./state.ts";
 
 export const FULL_NOTICE = `ℹ GraphQL-Markdown collects anonymous usage data to help improve the tool.

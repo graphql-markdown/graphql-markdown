@@ -1,4 +1,4 @@
-import { isEnabled } from "../../src/enabled";
+import { isEnabled } from "../../../src/consent/enabled";
 
 const endpoint = { GRAPHQL_MARKDOWN_TELEMETRY_ENDPOINT: "https://t.test/v1" };
 const on = { enabled: true, noticeVersion: 1, lastSentConfigs: [] };

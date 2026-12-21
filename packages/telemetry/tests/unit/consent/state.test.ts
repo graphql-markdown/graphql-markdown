@@ -2,7 +2,7 @@ import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { readState, writeState } from "../../src/state";
+import { readState, writeState } from "../../../src/consent/state";
 
 describe("state", () => {
   let dir: string;

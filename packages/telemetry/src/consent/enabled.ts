@@ -1,6 +1,6 @@
 import type { TelemetryTrigger } from "@graphql-markdown/types";
 
-import { DEFAULT_ENDPOINT } from "./constants.ts";
+import { DEFAULT_ENDPOINT } from "../constants.ts";
 import type { TelemetryState } from "./state.ts";
 
 export interface EnabledContext {

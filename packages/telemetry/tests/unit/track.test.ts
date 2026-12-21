@@ -4,8 +4,8 @@ import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 
 import { DEFAULT_ENDPOINT } from "../../src/constants";
-import { resetDisclaimer } from "../../src/disclaimer";
-import { readState, writeState } from "../../src/state";
+import { resetDisclaimer } from "../../src/consent/disclaimer";
+import { readState, writeState } from "../../src/consent/state";
 import { encodeBody, track } from "../../src/track";
 
 const ENV = { GRAPHQL_MARKDOWN_TELEMETRY_ENDPOINT: "https://t.test/v1/event" };
