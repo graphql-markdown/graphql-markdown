@@ -88,6 +88,48 @@
         "default": "./dist/fs/safe-storage.js"
       }
     },
+    "./module": {
+      "require": {
+        "types": "./dist/module/module.d.ts",
+        "default": "./dist/module/module.js"
+      },
+      "import": {
+        "types": "./dist/module/module.d.ts",
+        "default": "./dist/module/module.js"
+      },
+      "default": {
+        "types": "./dist/module/module.d.ts",
+        "default": "./dist/module/module.js"
+      }
+    },
+    "./module-specifier": {
+      "require": {
+        "types": "./dist/module/module-specifier.d.ts",
+        "default": "./dist/module/module-specifier.js"
+      },
+      "import": {
+        "types": "./dist/module/module-specifier.d.ts",
+        "default": "./dist/module/module-specifier.js"
+      },
+      "default": {
+        "types": "./dist/module/module-specifier.d.ts",
+        "default": "./dist/module/module-specifier.js"
+      }
+    },
+    "./optional-dependencies": {
+      "require": {
+        "types": "./dist/module/optional-dependencies.d.ts",
+        "default": "./dist/module/optional-dependencies.js"
+      },
+      "import": {
+        "types": "./dist/module/optional-dependencies.d.ts",
+        "default": "./dist/module/optional-dependencies.js"
+      },
+      "default": {
+        "types": "./dist/module/optional-dependencies.d.ts",
+        "default": "./dist/module/optional-dependencies.js"
+      }
+    },
     "./*": {
       "require": {
         "types": "./dist/*.d.ts",

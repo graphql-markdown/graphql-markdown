@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { runtimeModuleSpecifier } from "../../src/module";
+import { runtimeModuleSpecifier } from "../../../src/module/module";
 
 const g = globalThis as Record<string, unknown>;
 
