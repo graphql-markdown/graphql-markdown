@@ -264,6 +264,39 @@ describe("snapshot", () => {
       expect(await readdir(dir)).toHaveLength(1);
     });
 
+    test("leaves exactly one lock holder-free directory after two concurrent stale takeovers", async () => {
+      const lock = join(dir, ".update.lock");
+      await writeFile(lock, "1");
+      const past = new Date(Date.now() - 120_000);
+      await utimes(lock, past, past);
+      const results = await Promise.allSettled([
+        updateSnapshot(schema, dir),
+        updateSnapshot(schema, dir),
+      ]);
+      expect(
+        results.filter((result) => {
+          return result.status === "fulfilled";
+        }).length,
+      ).toBeGreaterThanOrEqual(1);
+      const names = await readdir(dir);
+      expect(names).not.toContain(".update.lock");
+      expect(
+        names.filter((name) => {
+          return name.includes(".stale-");
+        }),
+      ).toEqual([]);
+    });
+
+    test("does not delete a lock that holds another token", async () => {
+      const lock = join(dir, ".update.lock");
+      const compareSchemas = async () => {
+        await writeFile(lock, "someone-else");
+        return [];
+      };
+      await updateSnapshot(schema, dir, { compareSchemas } as never);
+      expect(await readFile(lock, "utf8")).toBe("someone-else");
+    });
+
     test("writes a colon-free, hash-suffixed file holding the SDL", async () => {
       const entry = await updateSnapshot(schema, dir);
       const [name] = await readdir(dir);
