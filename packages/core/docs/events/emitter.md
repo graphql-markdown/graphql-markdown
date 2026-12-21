@@ -1,10 +1,10 @@
-# event-emitter
+# events/emitter
 
 ## Events
 
 ### CancellableEventEmitter
 
-Defined in: [packages/core/src/event-emitter.ts:34](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/event-emitter.ts#L34)
+Defined in: packages/core/src/events/emitter.ts:34
 
 Custom EventEmitter that supports cancellable events with sequential handler execution.
 
@@ -49,7 +49,7 @@ new CancellableEventEmitter(options?): CancellableEventEmitter;
 emitAsync(eventName, event): Promise<EmitResult>;
 ```
 
-Defined in: [packages/core/src/event-emitter.ts:77](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/event-emitter.ts#L77)
+Defined in: packages/core/src/events/emitter.ts:77
 
 Emit an event asynchronously with cancellable event support.
 
@@ -106,7 +106,7 @@ if (errors.length > 0) {
 
 ### EmitResult
 
-Defined in: [packages/core/src/event-emitter.ts:9](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/event-emitter.ts#L9)
+Defined in: packages/core/src/events/emitter.ts:9
 
 Result object returned when emitting a cancellable event.
 
@@ -118,7 +118,7 @@ Result object returned when emitting a cancellable event.
 defaultPrevented: boolean;
 ```
 
-Defined in: [packages/core/src/event-emitter.ts:20](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/event-emitter.ts#L20)
+Defined in: packages/core/src/events/emitter.ts:20
 
 Whether any handler called preventDefault() on the event.
 Only applicable if the event is cancellable.
@@ -129,7 +129,7 @@ Only applicable if the event is cancellable.
 errors: Error[];
 ```
 
-Defined in: [packages/core/src/event-emitter.ts:14](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/event-emitter.ts#L14)
+Defined in: packages/core/src/events/emitter.ts:14
 
 Array of errors that occurred during handler execution.
 Handlers continue executing even if previous handlers throw errors.
@@ -142,7 +142,7 @@ Handlers continue executing even if previous handlers throw errors.
 function getEvents(): CancellableEventEmitter;
 ```
 
-Defined in: [packages/core/src/event-emitter.ts:174](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/event-emitter.ts#L174)
+Defined in: packages/core/src/events/emitter.ts:174
 
 Get the singleton event emitter instance.
 
@@ -175,7 +175,7 @@ await events.emitAsync("beforeLoadSchema", event);
 function resetEvents(): void;
 ```
 
-Defined in: [packages/core/src/event-emitter.ts:198](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/event-emitter.ts#L198)
+Defined in: packages/core/src/events/emitter.ts:198
 
 Reset the event emitter singleton.
 

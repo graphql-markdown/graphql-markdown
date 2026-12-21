@@ -10,7 +10,7 @@ Fingerprint of the configuration values that affect generated output.
 function fingerprintConfig(config): string;
 ```
 
-Defined in: [packages/core/src/watch/fingerprint.ts:55](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/fingerprint.ts#L55)
+Defined in: packages/core/src/watch/fingerprint.ts:55
 
 Hashes a configuration into a stable sha256 hex digest.
 

@@ -6,7 +6,7 @@ Render root types event class.
 
 ### RenderRootTypesEvent
 
-Defined in: [packages/core/src/events/render-root-types.ts:15](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/events/render-root-types.ts#L15)
+Defined in: packages/core/src/events/render-root-types.ts:15
 
 Event emitted before/after rendering root types.
 
@@ -24,7 +24,7 @@ Event emitted before/after rendering root types.
 new RenderRootTypesEvent(data, options?): RenderRootTypesEvent;
 ```
 
-Defined in: [packages/core/src/events/render-root-types.ts:18](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/events/render-root-types.ts#L18)
+Defined in: packages/core/src/events/render-root-types.ts:18
 
 ###### Parameters
 

@@ -6,7 +6,7 @@ Config build event class.
 
 ### ConfigBuildEvent
 
-Defined in: [packages/core/src/events/config-build.ts:16](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/events/config-build.ts#L16)
+Defined in: packages/core/src/events/config-build.ts:16
 
 Event emitted after the final configuration has been resolved.
 
@@ -24,7 +24,7 @@ Event emitted after the final configuration has been resolved.
 new ConfigBuildEvent(data, options?): ConfigBuildEvent;
 ```
 
-Defined in: [packages/core/src/events/config-build.ts:19](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/events/config-build.ts#L19)
+Defined in: packages/core/src/events/config-build.ts:19
 
 ###### Parameters
 

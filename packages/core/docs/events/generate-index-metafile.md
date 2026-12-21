@@ -6,7 +6,7 @@ Generate index metafile event class.
 
 ### GenerateIndexMetafileEvent
 
-Defined in: [packages/core/src/events/generate-index-metafile.ts:16](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/events/generate-index-metafile.ts#L16)
+Defined in: packages/core/src/events/generate-index-metafile.ts:16
 
 Event emitted before/after generating index metafile.
 
@@ -27,7 +27,7 @@ Event emitted before/after generating index metafile.
 new GenerateIndexMetafileEvent(data, options?): GenerateIndexMetafileEvent;
 ```
 
-Defined in: [packages/core/src/events/generate-index-metafile.ts:23](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/events/generate-index-metafile.ts#L23)
+Defined in: packages/core/src/events/generate-index-metafile.ts:23
 
 ###### Parameters
 

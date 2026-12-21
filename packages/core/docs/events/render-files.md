@@ -6,7 +6,7 @@ Render files event class.
 
 ### RenderFilesEvent
 
-Defined in: [packages/core/src/events/render-files.ts:16](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/events/render-files.ts#L16)
+Defined in: packages/core/src/events/render-files.ts:16
 
 Event emitted after all output files (entities + homepage) have been written.
 
@@ -14,6 +14,7 @@ Event emitted after all output files (entities + homepage) have been written.
 
 - `DataEvent`&lt;\{
   `baseURL`: `string`;
+  `changelogPage?`: `string`;
   `outputAdapter?`: `OutputAdapter`;
   `outputDir`: `string`;
   `pages`: `unknown`;
@@ -28,13 +29,17 @@ Event emitted after all output files (entities + homepage) have been written.
 new RenderFilesEvent(data, options?): RenderFilesEvent;
 ```
 
-Defined in: [packages/core/src/events/render-files.ts:24](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/events/render-files.ts#L24)
+Defined in: packages/core/src/events/render-files.ts:26
 
 ###### Parameters
 
 ###### data
 
 ###### baseURL
+
+`string`
+
+###### changelogPage?
 
 `string`
 
@@ -64,7 +69,7 @@ Defined in: [packages/core/src/events/render-files.ts:24](https://github.com/gra
 
 ###### Overrides
 
-`DataEvent<{ baseURL: string; outputDir: string; rootDir: string; pages: unknown; /** Destination the pages were written to; use it for any summary file. */ outputAdapter?: OutputAdapter; }>.constructor`
+`DataEvent<{ baseURL: string; outputDir: string; rootDir: string; pages: unknown; /** File name of the changelog page at the output root, when one was written. */ changelogPage?: string; /** Destination the pages were written to; use it for any summary file. */ outputAdapter?: OutputAdapter; }>.constructor`
 
 #### Properties
 
@@ -83,6 +88,14 @@ Read-only event data payload.
 ```ts
 baseURL: string;
 ```
+
+###### changelogPage?
+
+```ts
+changelogPage?: string;
+```
+
+File name of the changelog page at the output root, when one was written.
 
 ###### outputAdapter?
 

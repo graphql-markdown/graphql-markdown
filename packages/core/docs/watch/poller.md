@@ -6,7 +6,7 @@ Interval poller for schema pointers that cannot be watched on disk.
 
 ### Poller
 
-Defined in: [packages/core/src/watch/poller.ts:67](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/poller.ts#L67)
+Defined in: packages/core/src/watch/poller.ts:67
 
 #### Properties
 
@@ -16,7 +16,7 @@ Defined in: [packages/core/src/watch/poller.ts:67](https://github.com/graphql-ma
 close: () => void;
 ```
 
-Defined in: [packages/core/src/watch/poller.ts:68](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/poller.ts#L68)
+Defined in: packages/core/src/watch/poller.ts:68
 
 ###### Returns
 
@@ -28,7 +28,7 @@ Defined in: [packages/core/src/watch/poller.ts:68](https://github.com/graphql-ma
 pause: () => void;
 ```
 
-Defined in: [packages/core/src/watch/poller.ts:69](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/poller.ts#L69)
+Defined in: packages/core/src/watch/poller.ts:69
 
 ###### Returns
 
@@ -40,7 +40,7 @@ Defined in: [packages/core/src/watch/poller.ts:69](https://github.com/graphql-ma
 resume: () => void;
 ```
 
-Defined in: [packages/core/src/watch/poller.ts:70](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/poller.ts#L70)
+Defined in: packages/core/src/watch/poller.ts:70
 
 ###### Returns
 
@@ -50,7 +50,7 @@ Defined in: [packages/core/src/watch/poller.ts:70](https://github.com/graphql-ma
 
 ### PollerOptions
 
-Defined in: [packages/core/src/watch/poller.ts:41](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/poller.ts#L41)
+Defined in: packages/core/src/watch/poller.ts:41
 
 #### Properties
 
@@ -60,7 +60,7 @@ Defined in: [packages/core/src/watch/poller.ts:41](https://github.com/graphql-ma
 hash: (schema) => string | (Promise<string>);
 ```
 
-Defined in: [packages/core/src/watch/poller.ts:48](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/poller.ts#L48)
+Defined in: packages/core/src/watch/poller.ts:48
 
 Stable hash of a schema (directives included, definition order kept).
 
@@ -80,7 +80,7 @@ Stable hash of a schema (directives included, definition order kept).
 initialHash?: string;
 ```
 
-Defined in: [packages/core/src/watch/poller.ts:53](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/poller.ts#L53)
+Defined in: packages/core/src/watch/poller.ts:53
 
 Hash of the schema the first run generated from. Without it, the first
 poll only records a hash, so a change made before that poll goes unseen.
@@ -91,7 +91,7 @@ poll only records a hash, so a change made before that poll goes unseen.
 intervalSec?: number;
 ```
 
-Defined in: [packages/core/src/watch/poller.ts:44](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/poller.ts#L44)
+Defined in: packages/core/src/watch/poller.ts:44
 
 Seconds between polls; defaults to [DEFAULT\_POLL\_INTERVAL\_SEC](#default_poll_interval_sec).
 
@@ -101,7 +101,7 @@ Seconds between polls; defaults to [DEFAULT\_POLL\_INTERVAL\_SEC](#default_poll_
 load: (signal) => Promise<GraphQLSchema>;
 ```
 
-Defined in: [packages/core/src/watch/poller.ts:46](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/poller.ts#L46)
+Defined in: packages/core/src/watch/poller.ts:46
 
 Loads the schema through the regular pipeline.
 
@@ -121,7 +121,7 @@ Loads the schema through the regular pipeline.
 onChange: (schema) => void;
 ```
 
-Defined in: [packages/core/src/watch/poller.ts:54](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/poller.ts#L54)
+Defined in: packages/core/src/watch/poller.ts:54
 
 ###### Parameters
 
@@ -139,7 +139,7 @@ Defined in: [packages/core/src/watch/poller.ts:54](https://github.com/graphql-ma
 onNotice?: (message) => void;
 ```
 
-Defined in: [packages/core/src/watch/poller.ts:60](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/poller.ts#L60)
+Defined in: packages/core/src/watch/poller.ts:60
 
 ###### Parameters
 
@@ -157,7 +157,7 @@ Defined in: [packages/core/src/watch/poller.ts:60](https://github.com/graphql-ma
 onStateChange?: (state, error?, info?) => void;
 ```
 
-Defined in: [packages/core/src/watch/poller.ts:55](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/poller.ts#L55)
+Defined in: packages/core/src/watch/poller.ts:55
 
 ###### Parameters
 
@@ -183,7 +183,7 @@ Defined in: [packages/core/src/watch/poller.ts:55](https://github.com/graphql-ma
 pointers: PolledPointer[];
 ```
 
-Defined in: [packages/core/src/watch/poller.ts:42](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/poller.ts#L42)
+Defined in: packages/core/src/watch/poller.ts:42
 
 ##### random?
 
@@ -191,7 +191,7 @@ Defined in: [packages/core/src/watch/poller.ts:42](https://github.com/graphql-ma
 random?: () => number;
 ```
 
-Defined in: [packages/core/src/watch/poller.ts:64](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/poller.ts#L64)
+Defined in: packages/core/src/watch/poller.ts:64
 
 Random source in [0, 1), for jitter.
 
@@ -205,7 +205,7 @@ Random source in [0, 1), for jitter.
 timeoutMs?: number;
 ```
 
-Defined in: [packages/core/src/watch/poller.ts:62](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/poller.ts#L62)
+Defined in: packages/core/src/watch/poller.ts:62
 
 Per-load timeout, 10 s by default.
 
@@ -213,7 +213,7 @@ Per-load timeout, 10 s by default.
 
 ### PollerStateInfo
 
-Defined in: [packages/core/src/watch/poller.ts:34](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/poller.ts#L34)
+Defined in: packages/core/src/watch/poller.ts:34
 
 #### Properties
 
@@ -223,7 +223,7 @@ Defined in: [packages/core/src/watch/poller.ts:34](https://github.com/graphql-ma
 gitHost: boolean;
 ```
 
-Defined in: [packages/core/src/watch/poller.ts:38](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/poller.ts#L38)
+Defined in: packages/core/src/watch/poller.ts:38
 
 `true` when a `github:` or `git:` pointer is polled (404 may mean no access).
 
@@ -233,7 +233,7 @@ Defined in: [packages/core/src/watch/poller.ts:38](https://github.com/graphql-ma
 hint?: PollerFailureHint;
 ```
 
-Defined in: [packages/core/src/watch/poller.ts:36](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/poller.ts#L36)
+Defined in: packages/core/src/watch/poller.ts:36
 
 Absent when the failure is not an HTTP status we can explain.
 
@@ -245,7 +245,7 @@ Absent when the failure is not an HTTP status we can explain.
 type PollerFailureHint = "auth" | "not-found";
 ```
 
-Defined in: [packages/core/src/watch/poller.ts:32](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/poller.ts#L32)
+Defined in: packages/core/src/watch/poller.ts:32
 
 What a failed poll most likely means, for the message shown to the user.
 
@@ -261,7 +261,7 @@ What a failed poll most likely means, for the message shown to the user.
 type PollerState = "down" | "up";
 ```
 
-Defined in: [packages/core/src/watch/poller.ts:24](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/poller.ts#L24)
+Defined in: packages/core/src/watch/poller.ts:24
 
 ## Variables
 
@@ -271,7 +271,7 @@ Defined in: [packages/core/src/watch/poller.ts:24](https://github.com/graphql-ma
 const DEFAULT_POLL_INTERVAL_SEC: 60 = 60;
 ```
 
-Defined in: [packages/core/src/watch/poller.ts:12](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/poller.ts#L12)
+Defined in: packages/core/src/watch/poller.ts:12
 
 Default seconds between two polls of a remote schema.
 
@@ -283,7 +283,7 @@ Default seconds between two polls of a remote schema.
 const MIN_POLL_INTERVAL_SEC: 20 = 20;
 ```
 
-Defined in: [packages/core/src/watch/poller.ts:14](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/poller.ts#L14)
+Defined in: packages/core/src/watch/poller.ts:14
 
 Shortest interval accepted, to keep load on remote endpoints reasonable.
 
@@ -295,7 +295,7 @@ Shortest interval accepted, to keep load on remote endpoints reasonable.
 function createPoller(options): Poller;
 ```
 
-Defined in: [packages/core/src/watch/poller.ts:150](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/poller.ts#L150)
+Defined in: packages/core/src/watch/poller.ts:145
 
 Starts polling.
 

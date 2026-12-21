@@ -9,7 +9,7 @@ scheduler shares one lock: two runs never overlap, whoever started them.
 
 ### Scheduler
 
-Defined in: [packages/core/src/watch/scheduler.ts:20](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/scheduler.ts#L20)
+Defined in: packages/core/src/watch/scheduler.ts:21
 
 #### Properties
 
@@ -19,7 +19,7 @@ Defined in: [packages/core/src/watch/scheduler.ts:20](https://github.com/graphql
 close: () => Promise<void>;
 ```
 
-Defined in: [packages/core/src/watch/scheduler.ts:22](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/scheduler.ts#L22)
+Defined in: packages/core/src/watch/scheduler.ts:23
 
 ###### Returns
 
@@ -31,7 +31,7 @@ Defined in: [packages/core/src/watch/scheduler.ts:22](https://github.com/graphql
 trigger: (reason) => void;
 ```
 
-Defined in: [packages/core/src/watch/scheduler.ts:21](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/scheduler.ts#L21)
+Defined in: packages/core/src/watch/scheduler.ts:22
 
 ###### Parameters
 
@@ -47,7 +47,7 @@ Defined in: [packages/core/src/watch/scheduler.ts:21](https://github.com/graphql
 
 ### SchedulerOptions
 
-Defined in: [packages/core/src/watch/scheduler.ts:14](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/scheduler.ts#L14)
+Defined in: packages/core/src/watch/scheduler.ts:15
 
 #### Properties
 
@@ -57,7 +57,7 @@ Defined in: [packages/core/src/watch/scheduler.ts:14](https://github.com/graphql
 debounceMs?: number;
 ```
 
-Defined in: [packages/core/src/watch/scheduler.ts:15](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/scheduler.ts#L15)
+Defined in: packages/core/src/watch/scheduler.ts:16
 
 ##### onError?
 
@@ -65,7 +65,7 @@ Defined in: [packages/core/src/watch/scheduler.ts:15](https://github.com/graphql
 onError?: (error) => void;
 ```
 
-Defined in: [packages/core/src/watch/scheduler.ts:17](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/scheduler.ts#L17)
+Defined in: packages/core/src/watch/scheduler.ts:18
 
 ###### Parameters
 
@@ -83,7 +83,7 @@ Defined in: [packages/core/src/watch/scheduler.ts:17](https://github.com/graphql
 run: (reasons) => void | Promise<void>;
 ```
 
-Defined in: [packages/core/src/watch/scheduler.ts:16](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/scheduler.ts#L16)
+Defined in: packages/core/src/watch/scheduler.ts:17
 
 ###### Parameters
 
@@ -103,7 +103,7 @@ Defined in: [packages/core/src/watch/scheduler.ts:16](https://github.com/graphql
 function createScheduler(options): Scheduler;
 ```
 
-Defined in: [packages/core/src/watch/scheduler.ts:38](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/scheduler.ts#L38)
+Defined in: packages/core/src/watch/scheduler.ts:39
 
 Creates a scheduler.
 

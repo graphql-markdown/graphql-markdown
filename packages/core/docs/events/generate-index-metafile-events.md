@@ -10,7 +10,7 @@ Generate index metafile event constants.
 const GenerateIndexMetafileEvents: object;
 ```
 
-Defined in: [packages/core/src/events/generate-index-metafile-events.ts:10](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/events/generate-index-metafile-events.ts#L10)
+Defined in: packages/core/src/events/generate-index-metafile-events.ts:10
 
 Event names for generating index metafile.
 

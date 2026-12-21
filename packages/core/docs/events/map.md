@@ -1,4 +1,4 @@
-# event-map
+# events/map
 
 Event callback mapping configuration.
 
@@ -13,7 +13,7 @@ callback names in MDX modules. Kept separate to avoid circular dependencies.
 const EVENT_CALLBACK_MAP: object;
 ```
 
-Defined in: [packages/core/src/event-map.ts:17](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/event-map.ts#L17)
+Defined in: packages/core/src/events/map.ts:17
 
 Event callback mapping configuration.
 Maps event names to their corresponding callback names in mdxModule.

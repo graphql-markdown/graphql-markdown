@@ -1,4 +1,4 @@
-# event-handlers
+# events/handlers
 
 MDX event handler registration functionality.
 
@@ -14,7 +14,7 @@ automatically detects and registers matching callbacks from MDX modules.
 function registerMDXEventHandlers(mdxModule): void;
 ```
 
-Defined in: [packages/core/src/event-handlers.ts:35](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/event-handlers.ts#L35)
+Defined in: packages/core/src/events/handlers.ts:56
 
 Registers MDX module lifecycle event handlers with the event emitter.
 

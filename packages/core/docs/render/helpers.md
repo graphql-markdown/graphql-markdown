@@ -1,10 +1,10 @@
-# rendererHelpers
+# render/helpers
 
 ## Enumerations
 
 ### CATEGORY\_STYLE\_CLASS
 
-Defined in: [packages/core/src/rendererHelpers.ts:38](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/rendererHelpers.ts#L38)
+Defined in: packages/core/src/render/helpers.ts:38
 
 CSS class names used for styling different categories in the generated documentation.
 These are applied to the generated index metafiles for different section types.
@@ -26,7 +26,7 @@ await generateIndexMetafile(dirPath, typeCat, {
 API: "graphql-markdown-api-section";
 ```
 
-Defined in: [packages/core/src/rendererHelpers.ts:42](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/rendererHelpers.ts#L42)
+Defined in: packages/core/src/render/helpers.ts:42
 
 CSS class applied to API sections (operations)
 
@@ -36,7 +36,7 @@ CSS class applied to API sections (operations)
 DEPRECATED: "graphql-markdown-deprecated-section";
 ```
 
-Defined in: [packages/core/src/rendererHelpers.ts:47](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/rendererHelpers.ts#L47)
+Defined in: packages/core/src/render/helpers.ts:47
 
 CSS class applied to deprecated entity sections
 
@@ -44,7 +44,7 @@ CSS class applied to deprecated entity sections
 
 ### SidebarPosition
 
-Defined in: [packages/core/src/rendererHelpers.ts:62](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/rendererHelpers.ts#L62)
+Defined in: packages/core/src/render/helpers.ts:62
 
 Enum defining sidebar position values for ordering categories in the documentation sidebar.
 Used to control the relative position of categories in the navigation.
@@ -66,7 +66,7 @@ await generateIndexMetafile(dirPath, DEPRECATED, {
 FIRST: 1;
 ```
 
-Defined in: [packages/core/src/rendererHelpers.ts:66](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/rendererHelpers.ts#L66)
+Defined in: packages/core/src/render/helpers.ts:66
 
 Position at the beginning of the sidebar
 
@@ -76,7 +76,7 @@ Position at the beginning of the sidebar
 LAST: 999;
 ```
 
-Defined in: [packages/core/src/rendererHelpers.ts:71](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/rendererHelpers.ts#L71)
+Defined in: packages/core/src/render/helpers.ts:71
 
 Position at the end of the sidebar
 
@@ -88,7 +88,7 @@ Position at the end of the sidebar
 const API_GROUPS: Required<ApiGroupOverrideType>;
 ```
 
-Defined in: [packages/core/src/rendererHelpers.ts:94](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/rendererHelpers.ts#L94)
+Defined in: packages/core/src/render/helpers.ts:94
 
 Default group names for API types and non-API types.
 This constant provides the base folder structure for organizing GraphQL schema entities.
@@ -117,7 +117,7 @@ const customGroups = { ...API_GROUPS, operations: "queries-and-mutations" };
 const DEPRECATED: "deprecated";
 ```
 
-Defined in: [packages/core/src/rendererHelpers.ts:24](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/rendererHelpers.ts#L24)
+Defined in: packages/core/src/render/helpers.ts:24
 
 Constant representing the string literal for deprecated entities.
 Used for grouping deprecated schema entities when the deprecated option is set to "group".
@@ -140,7 +140,7 @@ if (isDeprecated(type)) {
 function createLimiter(max): <T>(task) => Promise<T>;
 ```
 
-Defined in: [packages/core/src/rendererHelpers.ts:182](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/rendererHelpers.ts#L182)
+Defined in: packages/core/src/render/helpers.ts:182
 
 Creates a limiter that runs at most `max` async tasks at the same time.
 Extra tasks wait in a FIFO queue until a running task settles.
@@ -174,7 +174,7 @@ await Promise.all(files.map((file) => limit(() => write(file))));
 function getApiGroupFolder(type, groups?): string;
 ```
 
-Defined in: [packages/core/src/rendererHelpers.ts:115](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/rendererHelpers.ts#L115)
+Defined in: packages/core/src/render/helpers.ts:115
 
 Determines the appropriate folder for a GraphQL schema entity based on its type.
 
@@ -226,7 +226,7 @@ function isHierarchy(
 } & { hierarchy: TypeHierarchyObjectType };
 ```
 
-Defined in: [packages/core/src/rendererHelpers.ts:162](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/rendererHelpers.ts#L162)
+Defined in: packages/core/src/render/helpers.ts:162
 
 Type guard function that checks if the provided options include a specific hierarchy configuration.
 
@@ -266,7 +266,7 @@ if (isHierarchy(options, TypeHierarchy.FLAT)) {
 function stripNumericPrefix(folderName): string;
 ```
 
-Defined in: [packages/core/src/rendererHelpers.ts:144](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/rendererHelpers.ts#L144)
+Defined in: packages/core/src/render/helpers.ts:144
 
 Strips numeric prefix from a folder name if categorySort is enabled.
 Converts folder names like "01-query" back to "query" for category identification.

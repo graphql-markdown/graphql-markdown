@@ -1,4 +1,4 @@
-# printer
+# render/printer
 
 Printer loader helpers for bootstrapping GraphQL-Markdown renderers.
 
@@ -16,7 +16,7 @@ function getPrinter(
 ): Promise<typeof IPrinter>;
 ```
 
-Defined in: [packages/core/src/printer.ts:65](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/printer.ts#L65)
+Defined in: packages/core/src/render/printer.ts:65
 
 Loads and initializes a printer module for GraphQL schema documentation.
 

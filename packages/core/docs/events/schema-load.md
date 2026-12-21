@@ -6,7 +6,7 @@ Schema loading event class.
 
 ### SchemaEvent
 
-Defined in: [packages/core/src/events/schema-load.ts:16](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/events/schema-load.ts#L16)
+Defined in: packages/core/src/events/schema-load.ts:16
 
 Event emitted before/after loading a GraphQL schema.
 
@@ -26,7 +26,7 @@ Event emitted before/after loading a GraphQL schema.
 new SchemaEvent(data, options?): SchemaEvent;
 ```
 
-Defined in: [packages/core/src/events/schema-load.ts:21](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/events/schema-load.ts#L21)
+Defined in: packages/core/src/events/schema-load.ts:21
 
 ###### Parameters
 
