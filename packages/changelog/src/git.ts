@@ -199,15 +199,6 @@ const resolveRepoPaths = (
 };
 
 /**
- * Lists the commits touching the schema paths, newest first, bounded by the
- * `since` ref (exclusive: the schema at `since` is the baseline of the
- * oldest entry) and by `maxEntries` (+1 fetched to detect truncation).
- *
- * @param ctx - The git context
- * @returns A promise resolving to the commits and whether the history was
- *   truncated at `maxEntries`
- */
-/**
  * Fails when HEAD holds no GraphQL SDL file under the schema paths: the "git"
  * source can only diff `.graphql`, `.gql` and `.graphqls` files, so other
  * schema formats (introspection JSON, code-first modules) would otherwise
@@ -230,6 +221,15 @@ const assertSchemaFilesAtHead = async (
   }
 };
 
+/**
+ * Lists the commits touching the schema paths, newest first, bounded by the
+ * `since` ref (exclusive: the schema at `since` is the baseline of the
+ * oldest entry) and by `maxEntries` (+1 fetched to detect truncation).
+ *
+ * @param ctx - The git context
+ * @returns A promise resolving to the commits and whether the history was
+ *   truncated at `maxEntries`
+ */
 const listSchemaCommitsCached = async (
   ctx: GitContext,
 ): Promise<{ commits: GitCommit[]; truncated: boolean }> => {
@@ -251,12 +251,7 @@ const NUMERIC_VERSION_TAG: RegExp = /^v?\d+(?:\.\d+)*$/;
  * @returns The numeric segments
  */
 const versionSegments = (name: string): number[] => {
-  return name
-    .replace(/^v/, "")
-    .split(".")
-    .map((segment) => {
-      return Number(segment);
-    });
+  return name.replace(/^v/, "").split(".").map(Number);
 };
 
 /**
@@ -517,7 +512,18 @@ const readPackageVersion = (specifier: string): string => {
 };
 
 /**
- * Hashes the content of a relative-path diff module (best effort), so editing
+ * Tells whether a diff module specifier is a relative or absolute file path
+ * (package names and URLs are not).
+ *
+ * @param specifier - The configured module specifier
+ * @returns `true` for a relative (`.`-prefixed) or absolute path
+ */
+const isFileModuleSpecifier = (specifier: string): boolean => {
+  return specifier.startsWith(".") || isAbsolute(specifier);
+};
+
+/**
+ * Hashes the content of a file-path diff module (best effort), so editing
  * the module invalidates the cached history. Package-name modules and
  * unreadable files yield `undefined`.
  *
@@ -529,7 +535,7 @@ const hashDiffModule = async (
   cwd: string,
   diff: ChangelogConfig["diff"],
 ): Promise<string | undefined> => {
-  if (!diff?.module.startsWith(".")) {
+  if (diff === undefined || !isFileModuleSpecifier(diff.module)) {
     return undefined;
   }
   try {

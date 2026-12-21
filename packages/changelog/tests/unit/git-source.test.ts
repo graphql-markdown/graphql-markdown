@@ -816,6 +816,21 @@ describe("git source edge cases", () => {
       expect(countGitLogCalls()).toBeGreaterThan(0);
     });
 
+    test("invalidates the cache when an absolute-path diff module changes", async () => {
+      const { dir, tmpDir } = await setup();
+      const modulePath = join(dir, "abs-diff.mjs");
+      const config = { diff: { module: modulePath, method: "x" } };
+      await writeFile(modulePath, "export const a = 1;\n");
+      await run(dir, tmpDir, { config });
+      gitLogMock.mockClear();
+      await run(dir, tmpDir, { config });
+      expect(countGitLogCalls()).toBe(0);
+      await writeFile(modulePath, "export const a = 2;\n");
+      gitLogMock.mockClear();
+      await run(dir, tmpDir, { config });
+      expect(countGitLogCalls()).toBeGreaterThan(0);
+    });
+
     test("skips malformed cached entries with a plural warning", async () => {
       const { dir, tmpDir, cacheFile, cache } = await setup();
       await writeFile(

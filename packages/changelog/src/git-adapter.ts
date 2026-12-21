@@ -118,7 +118,7 @@ const DEL_CODE: number = 0x7f;
  */
 const hasUnsafeRefChar = (value: string): boolean => {
   return [...value].some((char) => {
-    const code = char.charCodeAt(0);
+    const code = char.codePointAt(0) ?? 0;
     return char === "\\" || code <= MAX_CONTROL_CODE || code === DEL_CODE;
   });
 };
@@ -301,16 +301,18 @@ const toGitCommit = (entry: LogEntry): GitCommit => {
  * lists can be ordered by ancestry instead of by forgeable timestamps.
  *
  * @param repoRoot - The repository root
+ * @param walkBound - The maximum number of commits walked from HEAD
  * @returns A promise resolving to the sha to position map
  */
 const ancestryPositions = async (
   repoRoot: string,
+  walkBound: number,
 ): Promise<Map<string, number>> => {
   const walked = await git.log({
     fs,
     dir: repoRoot,
     ref: "HEAD",
-    depth: WALK_BOUND,
+    depth: walkBound,
     force: true,
   });
   return new Map(
@@ -333,6 +335,8 @@ const ancestryPositions = async (
  * @param schemaPaths - Repository-relative schema paths
  * @param depth - The maximum number of commits to return (maxEntries + 1)
  * @param maxEntries - The entry cap, for the truncation flag
+ * @param walkBound - The ancestry walk bound; commits beyond it have no
+ *   ancestry position, so they are dropped and the result is truncated
  * @returns The merged commits and whether the history was truncated
  */
 const listCommitsPerPath = async (
@@ -340,6 +344,7 @@ const listCommitsPerPath = async (
   schemaPaths: string[],
   depth: number,
   maxEntries: number,
+  walkBound: number,
 ): Promise<{ commits: GitCommit[]; truncated: boolean }> => {
   const perPath = await Promise.all(
     schemaPaths.map(async (path) => {
@@ -354,19 +359,22 @@ const listCommitsPerPath = async (
       }
     }
   }
-  const all = [...byOid.values()];
+  let all = [...byOid.values()];
+  let beyondWalk = false;
   if (perPath.length > 1) {
-    const positions = await ancestryPositions(repoRoot);
+    const positions = await ancestryPositions(repoRoot, walkBound);
+    const total = all.length;
+    all = all.filter((commit) => {
+      return positions.has(commit.sha);
+    });
+    beyondWalk = all.length < total;
     all.sort((a, b) => {
-      return (
-        (positions.get(a.sha) ?? Number.MAX_SAFE_INTEGER) -
-        (positions.get(b.sha) ?? Number.MAX_SAFE_INTEGER)
-      );
+      return (positions.get(a.sha) ?? 0) - (positions.get(b.sha) ?? 0);
     });
   }
   return {
     commits: all.slice(0, depth),
-    truncated: all.length > maxEntries,
+    truncated: beyondWalk || all.length > maxEntries,
   };
 };
 
@@ -481,6 +489,7 @@ const listCommitsSince = async (
  * @param schemaPaths - Repository-relative schema paths (posix separators)
  * @param maxEntries - The maximum number of entries wanted
  * @param sinceSha - The exclusive lower bound commit sha, when set
+ * @param walkBound - The ancestry walk bound (defaults to {@link WALK_BOUND})
  * @returns A promise resolving to the commits (newest first) and whether
  *   the history was truncated at `maxEntries`
  */
@@ -489,10 +498,17 @@ export const listSchemaCommits = async (
   schemaPaths: string[],
   maxEntries: number,
   sinceSha: string | undefined,
+  walkBound: number = WALK_BOUND,
 ): Promise<{ commits: GitCommit[]; truncated: boolean }> => {
   const depth = maxEntries + 1;
   if (sinceSha === undefined) {
-    return listCommitsPerPath(repoRoot, schemaPaths, depth, maxEntries);
+    return listCommitsPerPath(
+      repoRoot,
+      schemaPaths,
+      depth,
+      maxEntries,
+      walkBound,
+    );
   }
   return listCommitsSince(repoRoot, schemaPaths, maxEntries, sinceSha);
 };
