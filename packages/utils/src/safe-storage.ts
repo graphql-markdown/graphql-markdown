@@ -149,56 +149,68 @@ const inspectDir = async (
 const TOOL_BASE = new RegExp(`^${TOOL_CACHE_BASE_NAME}(-\\d+)?$`);
 
 /**
- * Checks the default folder `<root>/graphql-markdown[-uid]/diff/<id>` (or any
- * deeper folder below the tool-owned base, e.g. `.../diff/<id>/changelog`),
- * from the outermost level inwards: a folder is inspected (and tightened) only
- * once its parent is trusted, so nobody else can swap it between `lstat` and
- * `chmod`. The hierarchy is anchored on the tool-owned base folder: its parent
- * is the cache root (the user cache folder or the sticky OS temp folder), which
- * is validated but never tightened, as it is shared infrastructure the tool
- * does not own. Every level below the cache root is part of the tool's own
- * cache hierarchy and is tightened when found with loose permissions. When the
- * path is not anchored on the tool-owned base (e.g. a relative folder resolving
- * into the cwd), the walk falls back to the fixed 4-level hierarchy.
- *
- * Log messages identify a failing level by its basename only, so absolute paths
- * are not disclosed in logs.
+ * Outcome of {@link ensureSafeDir}: the safety, with the reason when unsafe.
+ */
+export interface EnsureSafeDirResult {
+  /** The safety outcome of the folder. */
+  safety: DirSafety;
+  /** Why the folder is unsafe (only set when `safety` is `unsafe`). */
+  reason?: string;
+}
+
+/**
+ * Lists the levels of the hierarchy to inspect, outermost first: the cache
+ * root, then the folders down to `dir`. The hierarchy is anchored on the
+ * tool-owned base folder (`graphql-markdown[-uid]`), whose parent is the cache
+ * root, so any depth below it is supported. When the path is not anchored on
+ * the tool-owned base (e.g. a relative folder resolving into the cwd), the
+ * fixed 4-level hierarchy ending at `dir` is used.
  *
  * @param dir - The folder holding the reference (absolute)
- * @param allowChmod - Whether inner levels may be tightened; false for paths
- *   that do not look like the tool's own cache hierarchy (e.g. a single-segment
- *   relative folder resolving into the cwd)
- * @returns The safety outcome, with the reason when unsafe
+ * @returns The levels to inspect, the cache root first
  */
-const checkDirs = async (
-  dir: string,
-  allowChmod: boolean = true,
-): Promise<{ safety: DirSafety; reason?: string }> => {
-  // Walk up from `dir` to the tool-owned base folder; its parent is the
-  // cache root. Anchoring on the base (rather than a fixed depth) keeps the
-  // per-level rules correct at any depth below it.
+const collectLevels = (dir: string): string[] => {
   const inner: string[] = [dir];
   let cur = dir;
-  let baseFound = TOOL_BASE.test(basename(cur));
-  while (!baseFound) {
+  while (!TOOL_BASE.test(basename(cur))) {
     const parent = dirname(cur);
     if (parent === cur) {
-      break; // filesystem root reached without finding the tool-owned base
-    }
-    inner.unshift(parent);
-    cur = parent;
-    baseFound = TOOL_BASE.test(basename(cur));
-  }
-  const levels = baseFound
-    ? [dirname(cur), ...inner]
-    : [
+      // filesystem root reached without finding the tool-owned base
+      return [
         dirname(dirname(dirname(dir))),
         dirname(dirname(dir)),
         dirname(dir),
         dir,
       ];
+    }
+    inner.unshift(parent);
+    cur = parent;
+  }
+  return [dirname(cur), ...inner];
+};
+
+/**
+ * Checks the default folder `<root>/graphql-markdown[-uid]/diff/<id>` (or any
+ * deeper folder below the tool-owned base, e.g. `.../diff/<id>/changelog`),
+ * from the outermost level inwards: a folder is inspected (and tightened) only
+ * once its parent is trusted, so nobody else can swap it between `lstat` and
+ * `chmod`. The first level (see {@link collectLevels}) is the cache root: it is
+ * validated but never tightened, as it is shared infrastructure the tool does
+ * not own. Every level below it is tightened when found with loose permissions.
+ *
+ * Log messages identify a failing level by its basename only, so absolute paths
+ * are not disclosed in logs.
+ *
+ * @param dir - The folder holding the reference (absolute)
+ * @param allowChmod - Whether inner levels may be tightened
+ * @returns The safety outcome, with the reason when unsafe
+ */
+const checkDirs = async (
+  dir: string,
+  allowChmod: boolean = true,
+): Promise<EnsureSafeDirResult> => {
   let tightened = false;
-  for (const [index, level] of levels.entries()) {
+  for (const [index, level] of collectLevels(dir).entries()) {
     const inspection =
       index === 0
         ? {
@@ -241,57 +253,66 @@ const clearReferences = async (
 };
 
 /**
+ * Tells whether a path is nested, i.e. absolute or made of several segments.
+ * A single-segment relative path (e.g. "output") resolves directly into the
+ * cwd, not into the tool's own cache hierarchy, so it is not tightened.
+ *
+ * @param dir - The folder path as given by the caller
+ * @returns `true` when the path is absolute or has several segments
+ */
+const isNestedPath = (dir: string): boolean => {
+  return isAbsolute(dir) || dir.includes("/") || dir.includes("\\");
+};
+
+/**
  * Options of {@link ensureSafeDir}.
  */
 export interface EnsureSafeDirOptions {
   /** Names of the reference files to delete when the folder had to be tightened. */
   referenceFiles?: readonly string[];
-  /** Called with the reason when the folder is unsafe (e.g. to log a warning). */
-  onUnsafe?: (reason: string | undefined) => void;
+  /**
+   * Whether folders with loose permissions may be tightened (otherwise they
+   * are reported as unsafe). Defaults to `true` for nested paths (absolute or
+   * with several segments) and `false` for a single-segment relative path,
+   * which resolves into the cwd rather than the tool's cache hierarchy.
+   */
+  allowTighten?: boolean;
 }
 
 /**
  * Creates the folder holding a reference (private to the user) and checks it can be trusted.
- * The checks only apply to the default folder: a folder set by the user is used as is.
+ * The checks only apply when `enforce` is set: otherwise the folder is used as is.
  * - `safe`: the folder can be read and written.
  * - `tightened`: a folder had loose permissions, someone else may have planted content,
  *   so the existing reference must not be trusted; writing is fine (the atomic write replaces it).
- *
- * - `unsafe`: `options.onUnsafe` is called and the folder must neither be read nor written.
+ * - `unsafe`: the folder must neither be read nor written; `reason` tells why.
  *
  * @param dir - The folder holding the reference
- * @param isDefaultTmpDir - Whether `dir` is the default folder chosen by core
- * @param options - Reference files to clear when tightened, and the unsafe callback
- * @returns A promise resolving to the safety outcome
+ * @param enforce - Whether to run the checks (the default folder chosen by core); when false they are skipped and "safe" is returned
+ * @param options - Reference files to clear when tightened, and whether to tighten
+ * @returns A promise resolving to the safety outcome, with the reason when unsafe
  */
 export const ensureSafeDir = async (
   dir: string,
-  isDefaultTmpDir: boolean = false,
+  enforce: boolean = false,
   options: EnsureSafeDirOptions = {},
-): Promise<DirSafety> => {
-  if (!isDefaultTmpDir) {
-    return "safe";
+): Promise<EnsureSafeDirResult> => {
+  if (!enforce) {
+    return { safety: "safe" };
   }
   // Resolve to an absolute path first: a relative `dir` would make the folder
   // walk reach the cwd and its ancestors, which the tool does not own.
   const absoluteDir = resolve(dir);
-  // A single-segment relative `dir` (e.g. "output") resolves directly into the
-  // cwd; the hierarchy is then not the tool's own cache hierarchy, so nothing
-  // is tightened — loose folders are reported as unsafe instead.
-  const allowChmod = isAbsolute(dir) || dir.includes("/") || dir.includes("\\");
-  let result: { safety: DirSafety; reason?: string };
+  const allowTighten = options.allowTighten ?? isNestedPath(dir);
   try {
     await mkdir(absoluteDir, { recursive: true, mode: PRIVATE_DIR_MODE });
-    result = await checkDirs(absoluteDir, allowChmod);
+    const result = await checkDirs(absoluteDir, allowTighten);
     if (result.safety === "tightened") {
       await clearReferences(absoluteDir, options.referenceFiles ?? []);
     }
+    return result;
   } catch (error: unknown) {
     const reason = error instanceof Error ? error.message : String(error);
-    result = { safety: "unsafe", reason };
+    return { safety: "unsafe", reason };
   }
-  if (result.safety === "unsafe") {
-    options.onUnsafe?.(result.reason);
-  }
-  return result.safety;
 };

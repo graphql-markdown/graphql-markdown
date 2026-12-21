@@ -9,7 +9,16 @@ vi.mock("node:fs/promises", async () => {
 
 import * as fsp from "node:fs/promises";
 
-import { ensureSafeDir } from "../../src/safe-storage";
+import { ensureSafeDir as ensureSafeDirResult } from "../../src/safe-storage";
+import type { EnsureSafeDirOptions } from "../../src/safe-storage";
+
+const ensureSafeDir = async (
+  dir: string,
+  enforce?: boolean,
+  options?: EnsureSafeDirOptions,
+) => {
+  return (await ensureSafeDirResult(dir, enforce, options)).safety;
+};
 
 describe("safe-storage", () => {
   beforeEach(() => {
@@ -325,24 +334,29 @@ describe("safe-storage", () => {
       } as unknown as Awaited<ReturnType<typeof fsp.lstat>>;
     };
 
-    test("calls onUnsafe with the reason when the folder is unsafe", async () => {
-      expect.assertions(2);
+    test("returns the reason when the folder is unsafe", async () => {
+      expect.assertions(1);
       vi.spyOn(fsp, "lstat").mockResolvedValue(dirStats({ uid: uid + 1 }));
-      const onUnsafe = vi.fn();
-      await expect(ensureSafeDir(dir, true, { onUnsafe })).resolves.toBe(
-        "unsafe",
-      );
-      expect(onUnsafe).toHaveBeenCalledWith(
-        '"graphql-markdown-1": it is owned by another user',
-      );
+      await expect(ensureSafeDirResult(dir, true)).resolves.toStrictEqual({
+        safety: "unsafe",
+        reason: '"graphql-markdown-1": it is owned by another user',
+      });
     });
 
-    test("does not call onUnsafe for a safe folder", async () => {
+    test("returns no reason for a safe folder", async () => {
       expect.assertions(1);
       vi.spyOn(fsp, "lstat").mockResolvedValue(dirStats());
-      const onUnsafe = vi.fn();
-      await ensureSafeDir(dir, true, { onUnsafe });
-      expect(onUnsafe).not.toHaveBeenCalled();
+      await expect(ensureSafeDirResult(dir, true)).resolves.toStrictEqual({
+        safety: "safe",
+      });
+    });
+
+    test("does not tighten when allowTighten is false", async () => {
+      expect.assertions(1);
+      vi.spyOn(fsp, "lstat").mockResolvedValue(dirStats({ mode: 0o40775 }));
+      await expect(
+        ensureSafeDir(dir, true, { allowTighten: false }),
+      ).resolves.toBe("unsafe");
     });
 
     test("deletes the reference files and leftovers of a tightened folder", async () => {

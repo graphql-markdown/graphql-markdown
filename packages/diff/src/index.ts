@@ -193,26 +193,25 @@ export const compareSchemas = async (
  * other diff modules can apply the same reference folder safety rules.
  *
  * @param dir - The folder holding the schema reference
- * @param isDefaultTmpDir - Whether `dir` is the default folder chosen by core
+ * @param enforce - Whether `dir` is the default folder chosen by core (checks are skipped otherwise)
  * @param quiet - Whether to skip the warning when the folder is unsafe (already logged in this run)
  * @returns A promise resolving to the safety outcome
  */
 export const ensureSafeDir = async (
   dir: string,
-  isDefaultTmpDir: boolean = false,
+  enforce: boolean = false,
   quiet: boolean = false,
 ): Promise<DirSafety> => {
-  return utilsEnsureSafeDir(dir, isDefaultTmpDir, {
+  const { safety, reason } = await utilsEnsureSafeDir(dir, enforce, {
     referenceFiles: [SCHEMA_REF, SCHEMA_HASH_FILE],
-    onUnsafe: (reason) => {
-      if (!quiet) {
-        log(
-          `The schema reference folder is not used (${reason}). The schema is considered changed.`,
-          LogLevel.warn,
-        );
-      }
-    },
   });
+  if (safety === "unsafe" && !quiet) {
+    log(
+      `The schema reference folder is not used (${reason}). The schema is considered changed.`,
+      LogLevel.warn,
+    );
+  }
+  return safety;
 };
 
 /**
