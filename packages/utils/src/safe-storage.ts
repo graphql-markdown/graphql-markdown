@@ -1,30 +1,41 @@
 /**
- * Safe storage helpers: folder safety checks ("safe", "tightened", "unsafe")
- * and atomic file writes, shared by the diff modules for their reference
- * storage. Schema agnostic.
+ * Safe storage helpers: folder safety checks ("safe", "tightened", "unsafe"),
+ * shared by the diff modules for their reference storage. Schema agnostic.
  *
  * @module \@graphql-markdown/utils/safe-storage
  */
 
-import {
-  chmod,
-  lstat,
-  mkdir,
-  readdir,
-  rename,
-  unlink,
-  writeFile,
-} from "node:fs/promises";
+import { chmod, lstat, mkdir, readdir } from "node:fs/promises";
 import type { Stats } from "node:fs";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
-import { randomBytes } from "node:crypto";
+
+import { TOOL_CACHE_BASE_NAME } from "./cache-dir.ts";
+import { PRIVATE_DIR_MODE, removeFile, TMP_FILE_SUFFIX } from "./fs.ts";
+
+// Group-write and other-write bits: either one lets another user alter the cache.
+const GROUP_OTHER_WRITE_MODE = 0o022;
+// Sticky bit (S_ISVTX): on a world-writable folder (e.g. the OS temp folder),
+// only the owner of an entry can rename or delete it, so others cannot swap
+// our folders.
+const STICKY_MODE = 0o1000;
+
+const LOOSE_PERMISSIONS = "it is writable by other users";
 
 /**
- * Number of random bytes in the atomic-write tmp-file suffix: 12 hex
- * characters, enough to prevent collisions between concurrent runs sharing
- * the same pid namespace (e.g. containers on one host).
+ * Reports a folder that is a symbolic link or not a directory.
+ *
+ * @param stats - The `lstat` result of the folder
+ * @returns The reason, or `undefined` when it is a real directory
  */
-const TMP_FILE_RANDOM_SUFFIX_BYTES = 6;
+const getTypeReason = (stats: Stats): string | undefined => {
+  if (stats.isSymbolicLink()) {
+    return "it is a symbolic link";
+  }
+  if (!stats.isDirectory()) {
+    return "it is not a directory";
+  }
+  return undefined;
+};
 
 /**
  * Explains why a folder cannot hold the reference safely.
@@ -32,23 +43,10 @@ const TMP_FILE_RANDOM_SUFFIX_BYTES = 6;
  * @param stats - The `lstat` result of the folder
  * @returns The reason, or `undefined` when the folder is safe
  */
-// Group-write and other-write bits: either one lets another user alter the cache.
-const GROUP_OTHER_WRITE_MODE = 0o022;
-// Sticky bit (S_ISVTX): on a world-writable folder (e.g. the OS temp folder),
-// only the owner of an entry can rename or delete it, so others cannot swap
-// our folders.
-const STICKY_MODE = 0o1000;
-// Owner-only access (rwx------) so no other user can read or tamper with the cache.
-const PRIVATE_DIR_MODE = 0o700;
-
-const LOOSE_PERMISSIONS = "it is writable by other users";
-
 const getUnsafeReason = (stats: Stats): string | undefined => {
-  if (stats.isSymbolicLink()) {
-    return "it is a symbolic link";
-  }
-  if (!stats.isDirectory()) {
-    return "it is not a directory";
+  const typeReason = getTypeReason(stats);
+  if (typeReason !== undefined) {
+    return typeReason;
   }
   const uid = process.getuid?.();
   if (uid === undefined) {
@@ -74,11 +72,9 @@ const getUnsafeReason = (stats: Stats): string | undefined => {
  * @returns The reason, or `undefined` when the cache root is acceptable
  */
 const getCacheRootUnsafeReason = (stats: Stats): string | undefined => {
-  if (stats.isSymbolicLink()) {
-    return "it is a symbolic link";
-  }
-  if (!stats.isDirectory()) {
-    return "it is not a directory";
+  const typeReason = getTypeReason(stats);
+  if (typeReason !== undefined) {
+    return typeReason;
   }
   if (
     (stats.mode & GROUP_OTHER_WRITE_MODE) !== 0 &&
@@ -150,7 +146,7 @@ const inspectDir = async (
  * folders at any depth below it (e.g. the changelog's extra `changelog`
  * level) are checked with the correct per-level rules.
  */
-const TOOL_BASE = /^graphql-markdown(-\d+)?$/;
+const TOOL_BASE = new RegExp(`^${TOOL_CACHE_BASE_NAME}(-\\d+)?$`);
 
 /**
  * Checks the default folder `<root>/graphql-markdown[-uid]/diff/<id>` (or any
@@ -221,16 +217,6 @@ const checkDirs = async (
   return { safety: tightened ? "tightened" : "safe" };
 };
 
-const unlinkIfExists = async (file: string): Promise<void> => {
-  try {
-    await unlink(file);
-  } catch (error: unknown) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
-      throw error;
-    }
-  }
-};
-
 /**
  * Deletes the reference files, and the leftovers of an atomic write, from a folder that
  * had to be tightened: someone else may have planted them, and the "tightened" outcome
@@ -245,11 +231,11 @@ const clearReferences = async (
   referenceFiles: readonly string[],
 ): Promise<void> => {
   const leftovers = (await readdir(dir)).filter((name) => {
-    return name.endsWith(".tmp");
+    return name.endsWith(TMP_FILE_SUFFIX);
   });
   await Promise.all(
     [...referenceFiles, ...leftovers].map(async (name) => {
-      return unlinkIfExists(join(dir, name));
+      return removeFile(join(dir, name));
     }),
   );
 };
@@ -295,7 +281,7 @@ export const ensureSafeDir = async (
   const allowChmod = isAbsolute(dir) || dir.includes("/") || dir.includes("\\");
   let result: { safety: DirSafety; reason?: string };
   try {
-    await mkdir(absoluteDir, { recursive: true, mode: 0o700 });
+    await mkdir(absoluteDir, { recursive: true, mode: PRIVATE_DIR_MODE });
     result = await checkDirs(absoluteDir, allowChmod);
     if (result.safety === "tightened") {
       await clearReferences(absoluteDir, options.referenceFiles ?? []);
@@ -308,37 +294,4 @@ export const ensureSafeDir = async (
     options.onUnsafe?.(result.reason);
   }
   return result.safety;
-};
-
-const removeQuietly = async (file: string): Promise<void> => {
-  try {
-    await unlink(file);
-  } catch {
-    // nothing to remove
-  }
-};
-
-/**
- * Writes a file atomically: to a temporary file, then renamed into place.
- * The rename replaces a symbolic link instead of following it.
- *
- * @param file - The file location
- * @param content - The file content
- */
-export const writeFileAtomically = async (
-  file: string,
-  content: string,
-): Promise<void> => {
-  // The random suffix prevents tmp-file collisions between concurrent runs
-  // sharing the same pid namespace (e.g. containers on one host).
-  const tmpFile = `${file}.${process.pid}.${randomBytes(TMP_FILE_RANDOM_SUFFIX_BYTES).toString("hex")}.tmp`;
-  await mkdir(dirname(file), { recursive: true, mode: 0o700 });
-  await removeQuietly(tmpFile);
-  try {
-    await writeFile(tmpFile, content, { flag: "wx" });
-    await rename(tmpFile, file);
-  } catch (error: unknown) {
-    await removeQuietly(tmpFile);
-    throw error;
-  }
 };

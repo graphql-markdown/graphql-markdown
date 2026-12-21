@@ -9,7 +9,7 @@ vi.mock("node:fs/promises", async () => {
 
 import * as fsp from "node:fs/promises";
 
-import { ensureSafeDir, writeFileAtomically } from "../../src/safe-storage";
+import { ensureSafeDir } from "../../src/safe-storage";
 
 describe("safe-storage", () => {
   beforeEach(() => {
@@ -305,43 +305,6 @@ describe("safe-storage", () => {
         await expect(ensureSafeDir(deepDir, true)).resolves.toBe("tightened");
         expect(chmod).toHaveBeenCalledWith(deepDir, 0o700);
       });
-    });
-  });
-
-  describe("writeFileAtomically()", () => {
-    test("writes through a temporary file renamed into place", async () => {
-      expect.assertions(4);
-      const rename = vi.spyOn(fsp, "rename");
-      await writeFileAtomically("/output/ref", "content");
-      expect(vol.readFileSync("/output/ref", "utf8")).toBe("content");
-      const tmpPath = String(rename.mock.calls[0]?.[0]);
-      // The tmp file name carries a random suffix to avoid collisions.
-      expect(tmpPath).toMatch(
-        new RegExp(`^/output/ref\\.${process.pid}\\.[0-9a-f]{12}\\.tmp$`),
-      );
-      expect(rename.mock.calls[0]?.[1]).toBe("/output/ref");
-      expect(vol.existsSync(tmpPath)).toBe(false);
-    });
-
-    test("replaces a symlink instead of following it", async () => {
-      expect.assertions(2);
-      vol.fromJSON({ "/elsewhere": "victim" });
-      vol.symlinkSync("/elsewhere", "/output/ref");
-      await writeFileAtomically("/output/ref", "content");
-      expect(vol.readFileSync("/elsewhere", "utf8")).toBe("victim");
-      expect(vol.readFileSync("/output/ref", "utf8")).toBe("content");
-    });
-
-    test("removes the temporary file when the rename fails", async () => {
-      expect.assertions(2);
-      vi.spyOn(fsp, "rename").mockRejectedValue(new Error("boom"));
-      await expect(
-        writeFileAtomically("/output/ref", "content"),
-      ).rejects.toThrow("boom");
-      const leftovers = vol.readdirSync("/output").filter((name) => {
-        return name.endsWith(".tmp");
-      });
-      expect(leftovers).toHaveLength(0);
     });
   });
 
