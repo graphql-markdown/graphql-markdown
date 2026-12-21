@@ -15,7 +15,7 @@ export type Rule =
   | { kind: "formatter" }
   | { kind: "loaders" }
   | { kind: "map"; value: Rule } // user-defined keys become `<key:n>`
-  | { kind: "object"; fields: Record<string, Rule> } // known keys kept
+  | { kind: "object"; fields: Record<string, Rule>; strict?: boolean } // known keys kept; unknown keys dropped when strict
   | { kind: "opaque" }
   | { kind: "path" }
   | { kind: "pointer" }
@@ -60,12 +60,9 @@ export const CONFIG_RULES: Readonly<Record<keyof ConfigOptions, Rule>> = {
   baseURL: url,
   changelog: {
     kind: "object",
+    strict: true, // only `source` is reported; every other key is dropped
     fields: {
       source: enumOf(["git", "snapshot"]),
-      since: string,
-      labels: enumOf(["tags", "dates"]),
-      diff: { kind: "opaque" }, // presence only, not the diff module config
-      file: path,
     },
   },
   decorators: { kind: "map", value: any },
@@ -227,6 +224,41 @@ const sanitizeStringByRule = (value: string, rule: Rule): string => {
   }
 };
 
+/**
+ * Sanitizes the value of a field declared by an object rule.
+ * @param item - Raw field value.
+ * @param fieldRule - Rule declared for the field.
+ * @param depth - Current nesting depth.
+ * @returns The sanitized value, or `undefined` when it must be dropped.
+ */
+const sanitizeKnownField = (
+  item: unknown,
+  fieldRule: Rule,
+  depth: number,
+): unknown => {
+  return sanitizeValue(item, fieldRule, depth + 1);
+};
+
+/**
+ * Sanitizes the value of a key not declared by the rule.
+ * Strict object rules drop unknown keys; map rules use their value rule, others `any`.
+ * @param item - Raw value.
+ * @param rule - Rule of the enclosing object or map.
+ * @param depth - Current nesting depth.
+ * @returns The sanitized value, or `undefined` when it must be dropped.
+ */
+const sanitizeUnknownKey = (
+  item: unknown,
+  rule: Rule,
+  depth: number,
+): unknown => {
+  if (rule.kind === "object" && rule.strict === true) {
+    return undefined;
+  }
+  const itemRule = rule.kind === "map" ? rule.value : any;
+  return sanitizeValue(item, itemRule, depth + 1);
+};
+
 const sanitizeObjectByRule = (
   value: object,
   rule: Rule,
@@ -235,19 +267,17 @@ const sanitizeObjectByRule = (
   if (!isPlainObject(value)) {
     return "<object>";
   }
-  const entries = Object.entries(value as Record<string, unknown>);
   const out: Record<string, unknown> = {};
   let n = 0;
-  for (const [key, item] of entries) {
+  for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
     if (rule.kind === "object" && Object.hasOwn(rule.fields, key)) {
-      const next = sanitizeValue(item, rule.fields[key], depth + 1);
-      if (next !== undefined) {
-        out[key] = next;
+      const known = sanitizeKnownField(item, rule.fields[key], depth);
+      if (known !== undefined) {
+        out[key] = known;
       }
       continue;
     }
-    const itemRule = rule.kind === "map" ? rule.value : any;
-    const next = sanitizeValue(item, itemRule, depth + 1);
+    const next = sanitizeUnknownKey(item, rule, depth);
     if (next !== undefined) {
       out[`<key:${n}>`] = next;
       n += 1;
