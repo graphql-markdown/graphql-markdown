@@ -414,13 +414,11 @@ describe("git source edge cases", () => {
         undefined,
         { cwd: dir },
       );
-      // Only the second commit is after the since ref.
-      expect(entries.length).toBeGreaterThan(0);
-      expect(
-        entries.some((e) => {
-          return e.changes.length > 0;
-        }),
-      ).toBe(true);
+      // Only the second commit is after the since ref: were `since` ignored,
+      // the first commit would produce a second entry.
+      expect(entries).toHaveLength(1);
+      expect(entries[0]!.ref).not.toBe(sha1);
+      expect(entries[0]!.changes.length).toBeGreaterThan(0);
     });
 
     test("accepts an annotated tag as since ref", async () => {
