@@ -5,10 +5,7 @@
  * `diffMethod` option ({@link DiffMethodConfig}). Core loads the configured
  * module lazily on the first diff check and detects its optional exports
  * (`updateSchemaReference`, `validateOptions`, `getSchemaChanges`) at runtime.
- * There is no default module: a module that cannot be loaded is an error,
- * except for the legacy string form of `diffMethod`, which implicitly loads
- * the optional `@graphql-markdown/diff` package and falls back to
- * warn-and-regenerate when that package is not installed.
+ * There is no default module: a module that cannot be loaded is an error.
  *
  * @packageDocumentation
  */
@@ -23,19 +20,7 @@ import type {
 import { log, LogLevel } from "@graphql-markdown/logger";
 import { runtimeModuleSpecifier } from "@graphql-markdown/utils";
 
-import {
-  isLegacyDiffMethodConfig,
-  validateModuleSpecifierScheme,
-} from "./config.ts";
-import { OPTIONAL_DEPENDENCY_RANGES } from "./optional-dependencies.ts";
-
-/**
- * Legacy diff module implicitly loaded by the string form of `diffMethod`.
- * Mirrors `LEGACY_DIFF_MODULE` in config.ts (not exported to keep the public
- * API surface minimal).
- * @internal
- */
-const LEGACY_DIFF_MODULE = "@graphql-markdown/diff";
+import { validateModuleSpecifierScheme } from "./config.ts";
 
 /**
  * Maximum number of entries in {@link moduleCache} and {@link validatedOptions}
@@ -123,8 +108,7 @@ export interface SchemaChangeCheck {
   /**
    * The loaded diff module, so callers can detect optional capabilities
    * (e.g. `typeof mod.updateSchemaReference === "function"`). Absent when no
-   * module was loaded: the legacy string form of `diffMethod` falls back to
-   * "changed" when its implicit module is not installed.
+   * module was loaded.
    */
   module?: DiffModule;
 }
@@ -140,8 +124,6 @@ const validatedOptions = new Set<string>();
 /**
  * Error thrown when the configured diff module cannot be imported, as opposed
  * to a module that loads but does not honor the {@link DiffModule} contract.
- * {@link hasChanges} tells the two apart to preserve the legacy string form's
- * warn-and-regenerate fallback for its implicit module only, and
  * `resolveSchemaHasher` classifies the load failure on the error type and the
  * cause's code rather than on the message (the message always starts with
  * "Cannot find module", so message matching cannot distinguish "not
@@ -201,21 +183,10 @@ export const loadDiffModule = async (
   // or remote code; absolute paths stay allowed for programmatic use.
   validateModuleSpecifierScheme(config.module, "diffMethod.module");
 
-  // L2: the Deno version pin applies whenever the module is the legacy
-  // @graphql-markdown/diff package — whether it was mapped implicitly (the
-  // legacy string form) or configured explicitly in the object form. The
-  // deprecation warning tells users to migrate to the object form, which
-  // must not silently lose the pin. The pin itself is deprecated and will be
-  // removed in a future version.
-  const range =
-    config.module === LEGACY_DIFF_MODULE
-      ? OPTIONAL_DEPENDENCY_RANGES[LEGACY_DIFF_MODULE]
-      : undefined;
-
   // Specifier is only known at runtime (user-configurable diff module).
   // Resolved into a variable first: tsgo's CJS emit of `import(fn(x))` with
   // rewriteRelativeImportExtensions leaves `fn` unqualified (ReferenceError).
-  const specifier = runtimeModuleSpecifier(config.module, range);
+  const specifier = runtimeModuleSpecifier(config.module);
 
   let pending = moduleCache.get(specifier);
   if (pending === undefined) {
@@ -261,26 +232,6 @@ export const loadDiffModule = async (
 };
 
 /**
- * Logs a legacy diff module failure and falls back to regeneration.
- *
- * @param config - The diff method configuration.
- * @param error - The error raised by the diff computation.
- * @returns A check result flagging the schema as changed.
- * @internal
- */
-const legacyFallback = (
-  config: DiffMethodConfig,
-  error: unknown,
-): SchemaChangeCheck => {
-  const message = error instanceof Error ? error.message : String(error);
-  log(
-    `The legacy diff module '${config.module}' failed to check the schema (${message}). The documentation is regenerated as if the schema had changed.`,
-    LogLevel.warn,
-  );
-  return { changed: true };
-};
-
-/**
  * M6: fail toward regeneration, not staleness. A non-boolean return means the
  * module is broken; treating it as "changed" triggers a regeneration rather
  * than silently serving stale docs.
@@ -306,13 +257,7 @@ const normalizeChanged = (rawChanged: unknown, moduleName: string): boolean => {
  * configured diff module.
  *
  * The module is loaded lazily on the first check. A module that cannot be
- * loaded throws (there is no silent fallback), except for the legacy string
- * form of `diffMethod`: its implicitly mapped `@graphql-markdown/diff` module
- * is an optional package users may never have installed, and historically an
- * unloadable module meant "warn and regenerate" rather than a crash. That
- * fallback is preserved for the implicit mapping only — it covers both module
- * load failures and errors thrown by the diff computation itself; an
- * explicitly configured module keeps the throw behavior.
+ * loaded throws (there is no silent fallback).
  *
  * When the module exports `getSchemaChanges`, it is called first: a
  * non-undefined result (a change list) lets the boolean be derived directly
@@ -346,9 +291,7 @@ const normalizeChanged = (rawChanged: unknown, moduleName: string): boolean => {
  * console.log(result.changed); // true or false
  * ```
  *
- * @throws Error when the configured module cannot be loaded or is invalid,
- *   except for the legacy string form whose implicit module is missing (see
- *   above).
+ * @throws Error when the configured module cannot be loaded or is invalid.
  * @see {@link DiffMethodConfig} for the configuration shape
  * @see {@link DiffModule} for the contract implemented by diff modules
  * @category Schema
@@ -359,34 +302,8 @@ export const hasChanges = async (
   config: DiffMethodConfig,
   options?: DiffOptions,
 ): Promise<SchemaChangeCheck> => {
-  let mod: DiffModule;
-  try {
-    mod = await loadDiffModule(config, options);
-  } catch (error: unknown) {
-    // The legacy string form of `diffMethod` (e.g. "SCHEMA-DIFF") implicitly
-    // maps to the optional @graphql-markdown/diff package, which many users
-    // never installed. Historically an unloadable module meant "warn and
-    // regenerate", not a crash: keep that contract for the implicit mapping
-    // only. An explicitly configured module keeps the throw behavior, and so
-    // does a module that loads but breaks the DiffModule contract.
-    if (
-      error instanceof DiffModuleLoadError &&
-      isLegacyDiffMethodConfig(config)
-    ) {
-      log(
-        `${error.message} The legacy string diffMethod "${config.method}" implicitly loads this optional package: install it, or set \`diffMethod\` to the object form, e.g. { module: "${config.module}", method: "${config.method}" }. The documentation is regenerated as if the schema had changed.`,
-        LogLevel.warn,
-      );
-      return { changed: true };
-    }
-    throw error;
-  }
+  const mod = await loadDiffModule(config, options);
   const mergedOptions = mergeOptions(config, options);
-
-  // M2: for legacy-marked configs, errors from the diff computation itself
-  // (not just module load failures) also fall back to warn-and-regenerate.
-  // Explicit object-form configs keep the throw behavior.
-  const isLegacy = isLegacyDiffMethodConfig(config);
 
   // M4: avoid running the diff twice. When the module exports
   // getSchemaChanges, call it first. A non-undefined result (an array of
@@ -399,38 +316,23 @@ export const hasChanges = async (
   // is not exported at all, checkSchemaChanges is the only option.
   let changes: SchemaChange[] | undefined;
   if (typeof mod.getSchemaChanges === "function") {
-    try {
-      changes = await mod.getSchemaChanges(
-        schema,
-        tmpDir,
-        config.method,
-        mergedOptions,
-      );
-    } catch (error: unknown) {
-      if (isLegacy) {
-        return legacyFallback(config, error);
-      }
-      throw error;
-    }
-    if (changes !== undefined) {
-      return { changed: changes.length > 0, changes, module: mod };
-    }
-  }
-
-  let rawChanged: boolean;
-  try {
-    rawChanged = await mod.checkSchemaChanges(
+    changes = await mod.getSchemaChanges(
       schema,
       tmpDir,
       config.method,
       mergedOptions,
     );
-  } catch (error: unknown) {
-    if (isLegacy) {
-      return legacyFallback(config, error);
+    if (changes !== undefined) {
+      return { changed: changes.length > 0, changes, module: mod };
     }
-    throw error;
   }
+
+  const rawChanged = await mod.checkSchemaChanges(
+    schema,
+    tmpDir,
+    config.method,
+    mergedOptions,
+  );
 
   // M6: fail toward regeneration, not staleness. A non-boolean return means
   // the module is broken; treating it as "changed" triggers a regeneration

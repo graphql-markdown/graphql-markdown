@@ -446,7 +446,7 @@ describe("config", () => {
         rootPath: "output",
         linkRoot: "/docs",
         homepage: "assets/my-homepage.md",
-        diffMethod: "NO-DIFF" as TypeDiffMethod,
+        diffMethod: "NONE" as TypeDiffMethod,
         tmpDir: "./tmp",
         loaders: {
           ["UrlLoader" as ClassName]:
@@ -480,12 +480,8 @@ describe("config", () => {
       expect(config).toStrictEqual({
         baseURL: configFileOpts.baseURL,
         decorators: DEFAULT_OPTIONS.decorators,
-        // The legacy string form resolves to the object form naming the
-        // implicitly loaded `@graphql-markdown/diff` module.
-        diffMethod: {
-          module: "@graphql-markdown/diff",
-          method: "NO-DIFF",
-        },
+        // A string form never maps to a diff module: it is kept as-is.
+        diffMethod: "NONE",
         docOptions: {
           ...configFileOpts.docOptions,
           categorySort: DEFAULT_OPTIONS.docOptions!.categorySort,
@@ -526,7 +522,7 @@ describe("config", () => {
         rootPath: "output",
         linkRoot: "/docs",
         homepage: "assets/my-homepage.md",
-        diffMethod: "NO-DIFF" as TypeDiffMethod,
+        diffMethod: "NONE" as TypeDiffMethod,
         tmpDir: "./tmp",
         loaders: {
           ["UrlLoader" as ClassName]:
@@ -548,7 +544,7 @@ describe("config", () => {
       const cliOpts: CliOptions = {
         base: "cli/schema",
         deprecated: "group",
-        diff: "CLI" as TypeDiffMethod,
+        diff: "FORCE" as TypeDiffMethod,
         groupByDirective: "@group(name|=misc)",
         homepage: "cli/my-homepage.md",
         index: true,
@@ -567,9 +563,8 @@ describe("config", () => {
       expect(config).toStrictEqual({
         id: DEFAULT_OPTIONS.id,
         baseURL: cliOpts.base,
-        // The legacy string form resolves to the object form naming the
-        // implicitly loaded `@graphql-markdown/diff` module.
-        diffMethod: { module: "@graphql-markdown/diff", method: "CLI" },
+        // A string form never maps to a diff module: it is kept as-is.
+        diffMethod: "FORCE",
         force: DEFAULT_OPTIONS.force,
         groupByDirective: {
           directive: "group",
@@ -616,7 +611,7 @@ describe("config", () => {
         rootPath: "output",
         linkRoot: "/docs",
         homepage: "assets/my-homepage.md",
-        diffMethod: "NO-DIFF" as TypeDiffMethod,
+        diffMethod: "NONE" as TypeDiffMethod,
         tmpDir: "./tmp",
         loaders: {
           ["UrlLoader" as ClassName]:
@@ -649,12 +644,8 @@ describe("config", () => {
       expect(config).toStrictEqual({
         id: DEFAULT_OPTIONS.id,
         baseURL: configFileOpts.baseURL,
-        // The legacy string form resolves to the object form naming the
-        // implicitly loaded `@graphql-markdown/diff` module.
-        diffMethod: {
-          module: "@graphql-markdown/diff",
-          method: "NO-DIFF",
-        },
+        // A string form never maps to a diff module: it is kept as-is.
+        diffMethod: "NONE",
         force: DEFAULT_OPTIONS.force,
         groupByDirective: {
           directive: "doc",
@@ -1280,13 +1271,52 @@ describe("config", () => {
     test("leaves the string form unaffected", async () => {
       expect.assertions(1);
       const config = await buildConfig(
-        { diffMethod: "NO-DIFF" as TypeDiffMethod },
+        { diffMethod: "NONE" as TypeDiffMethod },
         undefined,
       );
-      expect(config.diffMethod).toStrictEqual({
-        module: "@graphql-markdown/diff",
-        method: "NO-DIFF",
-      });
+      expect(config.diffMethod).toBe("NONE");
+    });
+  });
+
+  describe("string diffMethod validation", () => {
+    test.each(["NONE", "FORCE", "none", "force"])("accepts %s", (method) => {
+      expect.assertions(1);
+      expect(getDiffMethod(method as TypeDiffMethod)).toBe(
+        method.toUpperCase(),
+      );
+    });
+
+    test.each(["SCHEMA-DIFF", "schema-hash"])(
+      "resolves the legacy %s to NONE",
+      (method) => {
+        expect.assertions(1);
+        expect(getDiffMethod(method as TypeDiffMethod)).toBe("NONE");
+      },
+    );
+
+    test("throws on a typo with a suggestion", () => {
+      expect.assertions(1);
+      expect(() => {
+        return getDiffMethod("SCHEMA_DIFF" as TypeDiffMethod);
+      }).toThrow(
+        'Unsupported diffMethod "SCHEMA_DIFF" (did you mean "SCHEMA-DIFF"?)',
+      );
+    });
+
+    test("throws on an unknown string, listing accepted values and the object form", () => {
+      expect.assertions(1);
+      expect(() => {
+        return getDiffMethod("NO-DIFF" as TypeDiffMethod);
+      }).toThrow(
+        "Accepted strings are NONE, FORCE, SCHEMA-DIFF, SCHEMA-HASH; use the object form { module, method }",
+      );
+    });
+
+    test("throws from buildConfig", async () => {
+      expect.assertions(1);
+      await expect(
+        buildConfig({ diffMethod: "NO-DIFF" as TypeDiffMethod }, undefined),
+      ).rejects.toThrow(TypeError);
     });
   });
 
@@ -2031,27 +2061,14 @@ describe("getDiffMethod", () => {
     expect(result).toBe(DiffMethod.FORCE);
   });
 
-  test("maps a legacy string method to the implicit diff module", () => {
-    expect.assertions(1);
+  test.each([["SCHEMA-DIFF"], ["SCHEMA-HASH"], ["schema-diff"]])(
+    "resolves the legacy string method %s to NONE without any diff module",
+    (method) => {
+      expect.assertions(1);
 
-    const result = getDiffMethod("SCHEMA-DIFF" as TypeDiffMethod);
-
-    expect(result).toStrictEqual({
-      module: "@graphql-markdown/diff",
-      method: "SCHEMA-DIFF",
-    });
-  });
-
-  test("normalizes a legacy string method to uppercase", () => {
-    expect.assertions(1);
-
-    const result = getDiffMethod("schema-diff" as TypeDiffMethod);
-
-    expect(result).toStrictEqual({
-      module: "@graphql-markdown/diff",
-      method: "SCHEMA-DIFF",
-    });
-  });
+      expect(getDiffMethod(method as TypeDiffMethod)).toBe(DiffMethod.NONE);
+    },
+  );
 
   test.each([["SCHEMA-DIFF"], ["SCHEMA-HASH"]])(
     "logs a deprecation warning for the legacy string method %s",
@@ -2064,12 +2081,26 @@ describe("getDiffMethod", () => {
 
       expect(log).toHaveBeenCalledWith(
         expect.stringContaining(
-          `The string diffMethod "${method}" implicitly loads the @graphql-markdown/diff module. This is deprecated`,
+          `The string diffMethod "${method}" is deprecated and no longer loads any diff module`,
         ),
         "warn",
       );
     },
   );
+
+  test("the deprecation warning points to the object form and the upgrade guide", () => {
+    expect.assertions(2);
+
+    vi.mocked(log).mockClear();
+
+    getDiffMethod("SCHEMA-DIFF" as TypeDiffMethod);
+
+    const message = String(vi.mocked(log).mock.calls[0][0]);
+    expect(message).toContain(
+      '{ module: "@graphql-markdown/diff", method: "SCHEMA-DIFF" }',
+    );
+    expect(message).toContain("/docs/guides/upgrade-1-47");
+  });
 
   test("does not log a deprecation warning for NONE or FORCE", () => {
     expect.assertions(1);

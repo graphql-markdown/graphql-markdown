@@ -13,9 +13,13 @@ keywords:
 
 # Upgrade to 1.47
 
-GraphQL-Markdown 1.47 makes schema change detection pluggable. [`diffMethod`](/docs/reference/settings#diffmethod) accepts a new object form — `{ module, method, options? }` — that names the diff module to load, and module method strings such as `SCHEMA-DIFF` are deprecated: they still work, but log a migration warning. Core no longer declares `@graphql-markdown/diff` as an optional dependency, and a configured diff module that cannot be loaded now stops the generation with an error instead of skipping the check with a warning. A new package, `@graphql-markdown/diff-inspector`, provides GraphQL Inspector comparison with configurable rules.
+GraphQL-Markdown 1.47 makes schema change detection pluggable. [`diffMethod`](/docs/reference/settings#diffmethod) accepts a new object form — `{ module, method, options? }` — that names the diff module to load, and the string forms `SCHEMA-DIFF` and `SCHEMA-HASH` are deprecated and **no longer load any diff module**: they log a migration warning and the documentation is always regenerated. Core no longer declares `@graphql-markdown/diff` as an optional dependency, and a configured diff module that cannot be loaded now stops the generation with an error instead of skipping the check with a warning. A new package, `@graphql-markdown/diff-inspector`, provides GraphQL Inspector comparison with configurable rules.
 
 Check this guide if you set `diffMethod` in your configuration. Projects that never set it are not affected: the default remains `NONE`, no diff module is loaded, and the documentation is always regenerated.
+
+## ⚠️ Breaking change: the string forms no longer compare schemas
+
+Before 1.47, `diffMethod: "SCHEMA-DIFF"` and `diffMethod: "SCHEMA-HASH"` implicitly loaded `@graphql-markdown/diff`. Since 1.47, `@graphql-markdown/diff` is loaded only when you declare it with the object form. With the string forms, no comparison is done and the documentation is always regenerated, so incremental builds silently stop skipping unchanged schemas until you migrate. A single deprecation warning is logged per run. `"NONE"` and `"FORCE"` keep working with no warning.
 
 ## Migrate `diffMethod` to the object form
 
@@ -38,23 +42,23 @@ The object form names the module explicitly: `module` is a package name or a pat
 
 `NONE` and `FORCE` are core settings, not module methods, so the object form rejects them: omit `diffMethod` (or keep the string `"NONE"`) to skip diffing, and use [`force`](/docs/reference/settings#force) to always regenerate.
 
-Until you migrate, the string form keeps working. Core maps any value other than `NONE` and `FORCE` to `{ module: "@graphql-markdown/diff", method: "<value>" }`; `SCHEMA-DIFF` and `SCHEMA-HASH` also log a deprecation warning with a migration hint:
+Until you migrate, `SCHEMA-DIFF` and `SCHEMA-HASH` strings do no comparison and log this deprecation warning once per run:
 
 ```text
-The string diffMethod "SCHEMA-DIFF" implicitly loads the @graphql-markdown/diff module. This is deprecated: set `diffMethod` to the object form, e.g. { module: "@graphql-markdown/diff", method: "SCHEMA-DIFF" }, or configure another diff module.
+The string diffMethod "SCHEMA-DIFF" is deprecated and no longer loads any diff module: no schema comparison is done and the documentation is always generated. Set `diffMethod` to { module: "@graphql-markdown/diff", method: "SCHEMA-DIFF" } (and install that package) to compare schemas. See https://graphql-markdown.dev/docs/guides/upgrade-1-47
 ```
 
 Migrating with the same module and method keeps your stored schema reference in [`tmpDir`](/docs/reference/settings#tmpdir): the next run compares against it as before, and nothing is regenerated for that reason alone.
 
 ## Install the diff module you configure
 
-`@graphql-markdown/diff` remains an optional peer dependency of core, used only by the deprecated string form. A module you configure with the object form that cannot be loaded now stops the generation with an error:
+`@graphql-markdown/diff` is no longer a dependency of core, optional or not: install it yourself when you configure it. A module you configure with the object form that cannot be loaded now stops the generation with an error:
 
 ```text
 Cannot find module '@graphql-markdown/diff' from @graphql-markdown/core: ...
 ```
 
-Earlier releases logged a warning and always regenerated when the package was missing; the deprecated string form still does. If you keep the deprecated string form, install `@graphql-markdown/diff` explicitly. If you migrate to the object form, install the module you name:
+Earlier releases logged a warning and always regenerated when the package was missing. Install the module you name in the object form:
 
 ```shell
 npm install @graphql-markdown/diff
