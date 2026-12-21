@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { normalizeMarkdownWhitespace } from "../../src/markdown";
+import { normalizeMarkdownWhitespace } from "../../../src/text/markdown";
 
 describe("markdown whitespace helpers", () => {
   describe("normalizeMarkdownWhitespace", () => {
