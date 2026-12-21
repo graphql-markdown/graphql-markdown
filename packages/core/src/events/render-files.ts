@@ -18,6 +18,8 @@ export class RenderFilesEvent extends DataEvent<{
   outputDir: string;
   rootDir: string;
   pages: unknown;
+  /** File name of the changelog page at the output root, when one was written. */
+  changelogPage?: string;
   /** Destination the pages were written to; use it for any summary file. */
   outputAdapter?: OutputAdapter;
 }> {
@@ -27,6 +29,7 @@ export class RenderFilesEvent extends DataEvent<{
       outputDir: string;
       rootDir: string;
       pages: unknown;
+      changelogPage?: string;
       outputAdapter?: OutputAdapter;
     },
     options?: CancellableEventOptions,

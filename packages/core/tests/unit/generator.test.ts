@@ -1229,6 +1229,28 @@ describe("generator", () => {
         expect(mockRenderer.renderHomepage).toHaveBeenCalledTimes(1);
       });
 
+      test.each([
+        ["enabled", { source: "snapshot" as const }, "changelog.md"],
+        ["disabled", undefined, undefined],
+      ])(
+        "reports the written changelog page to the render files hook when %s",
+        async (_label, changelog, expected) => {
+          expect.assertions(1);
+
+          setupGeneration();
+          const pageSpy = vi.fn();
+          getEvents().on(RenderFilesEvents.AFTER_RENDER, (event) => {
+            pageSpy((event as { data: { changelogPage?: string } }).data);
+          });
+
+          await generateDocFromSchema({ ...options, changelog });
+
+          expect(pageSpy).toHaveBeenCalledWith(
+            expect.objectContaining({ changelogPage: expected }),
+          );
+        },
+      );
+
       test("passes the project root and the trusted flag to the changelog package", async () => {
         expect.assertions(2);
 

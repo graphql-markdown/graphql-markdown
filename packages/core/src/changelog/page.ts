@@ -139,6 +139,7 @@ interface GenerateChangelogPageOptions {
  * pipeline (prettify, `transformRenderedPage` hook, adapter write).
  *
  * @param options - The changelog page options
+ * @returns `true` when the page was written, `false` when it was not
  *
  * @internal
  */
@@ -154,10 +155,10 @@ export const generateChangelogPage = async ({
   formatter,
   frontMatter,
   writePage,
-}: GenerateChangelogPageOptions): Promise<void> => {
+}: GenerateChangelogPageOptions): Promise<boolean> => {
   const changelogModule = await loadChangelogModule();
   if (!changelogModule) {
-    return;
+    return false;
   }
 
   try {
@@ -190,11 +191,13 @@ export const generateChangelogPage = async ({
     });
 
     await writePage(content);
+    return true;
   } catch (error: unknown) {
     const errorMessage = error instanceof Error ? error.message : String(error);
     log(
       `An error occurred while generating the changelog: ${errorMessage}. The documentation is generated without the changelog page.`,
       LogLevel.warn,
     );
+    return false;
   }
 };
