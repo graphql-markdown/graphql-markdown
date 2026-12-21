@@ -15,14 +15,7 @@
  */
 
 import { createHash } from "node:crypto";
-import {
-  mkdir,
-  readdir,
-  readFile,
-  rm,
-  stat,
-  writeFile,
-} from "node:fs/promises";
+import { mkdir, open, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import {
@@ -148,17 +141,39 @@ interface ReadSnapshotFilesOptions {
  * @returns A promise resolving to the parsed entry file
  * @throws Error if the file is unreadable, not JSON, or has an unexpected shape
  */
+const readBoundedFile = async (filePath: string): Promise<string> => {
+  const handle = await open(filePath, "r");
+  try {
+    const stats = await handle.stat();
+    if (!stats.isFile()) {
+      throw new Error("not a regular file");
+    }
+    if (stats.size > MAX_SNAPSHOT_FILE_BYTES) {
+      throw new Error(`file larger than ${MAX_SNAPSHOT_FILE_BYTES} bytes`);
+    }
+    const buffer = Buffer.alloc(MAX_SNAPSHOT_FILE_BYTES + 1);
+    const { bytesRead } = await handle.read(
+      buffer,
+      0,
+      MAX_SNAPSHOT_FILE_BYTES + 1,
+      0,
+    );
+    if (bytesRead > MAX_SNAPSHOT_FILE_BYTES) {
+      throw new Error(`file larger than ${MAX_SNAPSHOT_FILE_BYTES} bytes`);
+    }
+    return buffer.toString("utf8", 0, bytesRead);
+  } finally {
+    await handle.close();
+  }
+};
+
 const readSnapshotFile = async (
   dir: string,
   fileName: string,
   includeSdl: boolean,
 ): Promise<SnapshotFile> => {
   const filePath = join(dir, fileName);
-  const { size } = await stat(filePath);
-  if (size > MAX_SNAPSHOT_FILE_BYTES) {
-    throw new Error(`file larger than ${MAX_SNAPSHOT_FILE_BYTES} bytes`);
-  }
-  const parsed: unknown = JSON.parse(await readFile(filePath, "utf8"));
+  const parsed: unknown = JSON.parse(await readBoundedFile(filePath));
   if (!isSnapshotEntryFile(parsed)) {
     throw new Error("unexpected entry shape");
   }

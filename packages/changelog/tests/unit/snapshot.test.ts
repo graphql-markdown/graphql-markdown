@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import {
+  mkdir,
   mkdtemp,
+  symlink,
   readFile,
   readdir,
   rm,
@@ -198,6 +200,22 @@ describe("snapshot", () => {
         join(dir, "b.json"),
         entryFile({ sdl: "x".repeat(MAX_SNAPSHOT_FILE_BYTES) }),
       );
+      const entries = await readSnapshotEntries(dir);
+      expect(
+        entries.map((entry) => {
+          return entry.ref;
+        }),
+      ).toEqual(["a"]);
+      expect(logMock).toHaveBeenCalledWith(
+        expect.stringContaining('"b.json" could not be read'),
+        "warn",
+      );
+    });
+
+    test("skips an entry that is a symlink to a non-regular file", async () => {
+      await writeFile(join(dir, "a.json"), entryFile());
+      await mkdir(join(dir, "target-dir"));
+      await symlink(join(dir, "target-dir"), join(dir, "b.json"));
       const entries = await readSnapshotEntries(dir);
       expect(
         entries.map((entry) => {
