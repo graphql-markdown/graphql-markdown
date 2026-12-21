@@ -650,3 +650,32 @@ describe("transformRenderedPage", () => {
     expect(result).toContain("(https://github.com/example)");
   });
 });
+
+describe("afterRenderFilesHook changelog entry", () => {
+  const run = async (changelogPage: string | undefined): Promise<string> => {
+    const { mkdtempSync, readFileSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const { join: pathJoin } = await import("node:path");
+    const rootDir = mkdtempSync(pathJoin(tmpdir(), "mdbook-cl-"));
+    await afterRenderFilesHook({
+      data: {
+        baseURL: "graphql",
+        outputDir: pathJoin(rootDir, "graphql"),
+        rootDir,
+        pages: [],
+        changelogPage,
+      },
+    });
+    return readFileSync(pathJoin(rootDir, "SUMMARY.md"), "utf-8");
+  };
+
+  test("lists the changelog page when one was written", async () => {
+    expect(await run("changelog.md")).toContain(
+      "[Changelog](graphql/changelog.md)",
+    );
+  });
+
+  test("omits the changelog page when the changelog is disabled", async () => {
+    expect(await run(undefined)).not.toContain("Changelog");
+  });
+});

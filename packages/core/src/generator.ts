@@ -624,9 +624,9 @@ const runGeneration = async (
   // path so the page goes through the same write pipeline either way:
   // front matter, prettify, the transformRenderedPage hook, then the adapter
   // write (see writePageOutput, also used by Renderer.writeOutput).
-  const writeChangelogPage = async (): Promise<void> => {
+  const writeChangelogPage = async (): Promise<boolean> => {
     if (changelog === undefined || changelog === null) {
-      return;
+      return false;
     }
     const filePath = join(outputDir, `${CHANGELOG_PAGE_NAME}${mdxExtension}`);
     const transform =
@@ -640,7 +640,7 @@ const runGeneration = async (
               linkRoot,
             });
           };
-    await generateChangelogPage({
+    return generateChangelogPage({
       config: changelog,
       schema,
       schemaLocation: location,
@@ -834,7 +834,7 @@ const runGeneration = async (
   // Changelog page, written at the output root after the homepage. Errors are
   // logged as warnings and never fail the generation. Written after the
   // renderer exists: its ensureDir (force-empty) must not wipe the page.
-  await writeChangelogPage();
+  const changelogWritten = await writeChangelogPage();
 
   const { errors: renderFilesErrors } = await events.emitAsync(
     RenderFilesEvents.AFTER_RENDER,
@@ -843,6 +843,10 @@ const runGeneration = async (
       outputDir,
       rootDir: dirname(outputDir),
       pages,
+      // lets a preset with a generated navigation list the page
+      changelogPage: changelogWritten
+        ? `${CHANGELOG_PAGE_NAME}${mdxExtension}`
+        : undefined,
       // the resolved adapter, so a hook never has to fall back for itself
       outputAdapter: renderer.outputAdapter,
     }),

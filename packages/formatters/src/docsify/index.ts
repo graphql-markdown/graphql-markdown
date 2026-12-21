@@ -163,10 +163,11 @@ const newNode = (): DirNode => {
 export const afterRenderFilesHook: RenderFilesHook = async (
   event,
 ): Promise<void> => {
-  const { baseURL, outputDir, rootDir, pages, outputAdapter } = (
+  const { baseURL, changelogPage, outputDir, rootDir, pages, outputAdapter } = (
     event as {
       data: {
         baseURL: string;
+        changelogPage?: string;
         outputDir: string;
         rootDir: string;
         pages: unknown[];
@@ -289,6 +290,9 @@ export const afterRenderFilesHook: RenderFilesHook = async (
   const sidebar = [
     "* [Home](/)",
     `* [GraphQL API](/${baseURL}/README.md)`,
+    ...(changelogPage === undefined
+      ? []
+      : [`* [Changelog](${toRoute(join(outputDir, changelogPage))})`]),
     ...body,
     "",
   ].join(MARKDOWN_EOL);

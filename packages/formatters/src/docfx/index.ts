@@ -18,6 +18,7 @@ import type {
   OutputAdapter,
   MDXString,
   MetaInfo,
+  RenderFilesHook,
   RenderTypeEntitiesHook,
   TransformRenderedPageHook,
   TypeLink,
@@ -554,4 +555,40 @@ export const afterRenderTypeEntitiesHook: RenderTypeEntitiesHook = async (
   }
 
   await updateTocChain({ filePath, name, outputDir, pagePath }, outputAdapter);
+};
+
+/**
+ * Name of the root `toc.yml` entry pointing to the changelog page.
+ */
+const TOC_CHANGELOG_NAME = "Changelog";
+
+/**
+ * Adds the changelog page to the root `toc.yml`, when core wrote one.
+ *
+ * The page is written outside the per-page render step that maintains the
+ * `toc.yml` chain, so it is registered here once all files are written.
+ */
+export const afterRenderFilesHook: RenderFilesHook = async (
+  event,
+): Promise<void> => {
+  const { changelogPage, outputAdapter, outputDir } = (
+    event as {
+      data: {
+        changelogPage?: string;
+        outputAdapter?: OutputAdapter;
+        outputDir: string;
+      };
+    }
+  ).data;
+
+  if (changelogPage === undefined) {
+    return;
+  }
+
+  await updateToc(
+    join(outputDir, "toc.yml"),
+    TOC_CHANGELOG_NAME,
+    changelogPage,
+    outputAdapter,
+  );
 };
