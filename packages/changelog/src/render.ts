@@ -28,6 +28,11 @@ import {
  */
 export const MAX_MESSAGE_LENGTH: number = 500;
 
+/** Matches a UTF-16 high (leading) surrogate. */
+const HIGH_SURROGATE: RegExp = /^[\uD800-\uDBFF]$/;
+/** Matches a UTF-16 low (trailing) surrogate. */
+const LOW_SURROGATE: RegExp = /^[\uDC00-\uDFFF]$/;
+
 /** Title of the rendered changelog page. */
 const PAGE_TITLE: string = "Schema changes";
 
@@ -45,6 +50,16 @@ const CRITICALITY_GROUPS: {
   { level: "UNKNOWN", title: "Other" },
 ];
 
+/** Level used for changes whose criticality level is not recognized. */
+const UNKNOWN_LEVEL: SchemaChange["criticality"]["level"] = "UNKNOWN";
+
+/** The criticality levels that have their own group. */
+const KNOWN_LEVELS = new Set<string>(
+  CRITICALITY_GROUPS.map((group) => {
+    return group.level;
+  }),
+);
+
 /**
  * Prepares a change message for a single-line MDX bullet: truncated to
  * {@link MAX_MESSAGE_LENGTH}, newlines collapsed (a bullet must stay on one
@@ -54,10 +69,15 @@ const CRITICALITY_GROUPS: {
  * @returns The escaped, single-line, truncated message
  */
 const formatMessage = (message: string): string => {
-  const truncated =
-    message.length > MAX_MESSAGE_LENGTH
-      ? `${message.slice(0, MAX_MESSAGE_LENGTH)}…`
-      : message;
+  let truncated = message;
+  if (message.length > MAX_MESSAGE_LENGTH) {
+    // Cut one earlier when the cut would split a surrogate pair.
+    const splitsPair =
+      LOW_SURROGATE.test(message.charAt(MAX_MESSAGE_LENGTH)) &&
+      HIGH_SURROGATE.test(message.charAt(MAX_MESSAGE_LENGTH - 1));
+    const cut = splitsPair ? MAX_MESSAGE_LENGTH - 1 : MAX_MESSAGE_LENGTH;
+    truncated = `${message.slice(0, cut)}…`;
+  }
   // Collapse any run of whitespace containing a line break (LF, CR, CRLF,
   // U+2028, U+2029) into a single space. Two simple single-class regexes
   // avoid the super-linear backtracking of a combined X*Y+X* pattern (S8786).
@@ -125,7 +145,11 @@ export const renderChangelog = (
     }
     for (const group of CRITICALITY_GROUPS) {
       const changes = entry.changes.filter((change) => {
-        return change.criticality.level === group.level;
+        // Unrecognized levels are treated as UNKNOWN, never dropped.
+        const level = KNOWN_LEVELS.has(change.criticality.level)
+          ? change.criticality.level
+          : UNKNOWN_LEVEL;
+        return level === group.level;
       });
       if (changes.length === 0) {
         continue;

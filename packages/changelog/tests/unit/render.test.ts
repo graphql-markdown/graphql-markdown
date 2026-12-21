@@ -3,7 +3,7 @@ import type { ChangelogEntry } from "../../src/types";
 
 const change = (
   message: string,
-  level: "BREAKING" | "DANGEROUS" | "SAFE" | "UNKNOWN",
+  level: "BREAKING" | "DANGEROUS" | "SAFE" | "UNKNOWN" | "WEIRD",
 ) => {
   return {
     message,
@@ -139,6 +139,32 @@ describe("renderChangelog", () => {
     expect(page).toContain("- cr only\n");
     expect(page).toContain("- ls sep\n");
     expect(page).toContain("- ps sep\n");
+  });
+
+  test("renders unrecognized criticality levels under Other", () => {
+    const page = renderChangelog([
+      {
+        ref: "a",
+        date: "2026-01-01",
+        changes: [change("weird change", "WEIRD")],
+      },
+    ]);
+    expect(page).toContain("### Other\n\n- weird change");
+  });
+
+  test("does not split a surrogate pair when truncating", () => {
+    const message = `${"a".repeat(MAX_MESSAGE_LENGTH - 1)}😀tail`;
+    const page = renderChangelog([
+      {
+        ref: "a",
+        date: "2026-01-01",
+        changes: [change(message, "SAFE")],
+      },
+    ]);
+    expect(page).toContain("…");
+    expect(page).not.toMatch(
+      /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/,
+    );
   });
 
   test("strips control characters from labels", () => {

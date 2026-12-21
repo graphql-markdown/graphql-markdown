@@ -210,6 +210,14 @@ const C0_CONTROL_CHAR_CODE_BOUND: number = 0x20;
 const DEL_CHAR_CODE: number = 0x7f;
 
 /**
+ * Matches C1 controls (U+0080–U+009F) and bidi/format controls (U+200E,
+ * U+200F, U+202A–U+202E, U+2066–U+2069), which can visually reorder or hide
+ * label text.
+ */
+const C1_AND_BIDI_CONTROLS: RegExp =
+  /[\u0080-\u009F\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
+
+/**
  * Strips control characters (including newlines) from a display label and
  * collapses the whitespace, so a hostile label cannot inject MDX heading
  * structure or break out of its line. MDX escaping itself is applied by the
@@ -227,7 +235,10 @@ export const sanitizeLabel = (label: string): string => {
         ? " "
         : label.charAt(index);
   }
-  return stripped.replace(/\s+/g, " ").trim();
+  return stripped
+    .replaceAll(C1_AND_BIDI_CONTROLS, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 };
 
 /**

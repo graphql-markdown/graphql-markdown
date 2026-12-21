@@ -41,6 +41,13 @@ describe("sanitizeLabel", () => {
     expect(sanitizeLabel("  a \n\t b  ")).toBe("a b");
   });
 
+  test("replaces C1 and bidi/format controls with a space", () => {
+    expect(sanitizeLabel("a\u0085b\u009fc")).toBe("a b c");
+    expect(sanitizeLabel("a\u202Eb\u200Ec\u200Fd\u2066e\u2069f")).toBe(
+      "a b c d e f",
+    );
+  });
+
   test("keeps the space character and printable characters", () => {
     expect(sanitizeLabel("v1.0 ~ final")).toBe("v1.0 ~ final");
     expect(sanitizeLabel("a\u0020b")).toBe("a b");
