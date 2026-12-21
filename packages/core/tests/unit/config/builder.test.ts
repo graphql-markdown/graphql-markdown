@@ -2,7 +2,7 @@
  * Tests for OptionBuilder utility.
  */
 
-import { OptionBuilder } from "../../../src/options/builder";
+import { OptionBuilder } from "../../../src/config/builder";
 
 interface TestOptions extends Record<string, unknown> {
   name: string;

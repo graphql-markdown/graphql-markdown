@@ -25,7 +25,7 @@ import {
 } from "@graphql-markdown/utils";
 
 import { log, LogLevel } from "@graphql-markdown/logger";
-import { ASSET_HOMEPAGE_LOCATION, TypeHierarchy } from "../config.ts";
+import { ASSET_HOMEPAGE_LOCATION, TypeHierarchy } from "../config/index.ts";
 import {
   DEFAULT_HOMEPAGE_FILENAME,
   DEFAULT_HOMEPAGE_TEMPLATE,

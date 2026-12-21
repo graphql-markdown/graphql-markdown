@@ -4,7 +4,7 @@
 
 export { generateDocFromSchema } from "./generator.ts";
 export type { GenerationOutcome } from "./generator.ts";
-export { buildConfig } from "./config.ts";
+export { buildConfig } from "./config/index.ts";
 export type { BuildConfigContext } from "./telemetry.ts";
 export { maskPointer, maskUrlsInText } from "./watch/mask.ts";
 export { startWatchSession } from "./watch/session.ts";

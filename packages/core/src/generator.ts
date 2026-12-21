@@ -49,7 +49,7 @@ import {
   getDiffMethod,
   validateLoadersSpecifiers,
   validateModuleSpecifierScheme,
-} from "./config.ts";
+} from "./config/index.ts";
 import { hasChanges, updateSchemaReference } from "./diff/index.ts";
 import {
   CHANGELOG_PAGE_NAME,

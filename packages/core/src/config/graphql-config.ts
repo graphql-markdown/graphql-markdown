@@ -19,12 +19,12 @@ import type {
 import { log } from "@graphql-markdown/logger";
 import { runtimeModuleSpecifier } from "@graphql-markdown/utils";
 
-import { OPTIONAL_DEPENDENCY_RANGES } from "./optional-dependencies.ts";
+import { OPTIONAL_DEPENDENCY_RANGES } from "../optional-dependencies.ts";
 import {
   isLoaderString,
   isSchemaString,
   isSchemaObject,
-} from "./directives/validation.ts";
+} from "../directives/validation.ts";
 
 // Kept out of static analysis so JSR does not turn the optional peer into a hard dependency.
 const GRAPHQL_CONFIG_MODULE: string = "graphql-config";

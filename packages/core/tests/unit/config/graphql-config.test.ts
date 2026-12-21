@@ -4,12 +4,12 @@ import { vol } from "memfs";
 
 import { join } from "node:path";
 
-import * as CoreGraphQLConfig from "../../src/graphql-config";
+import * as CoreGraphQLConfig from "../../../src/config/graphql-config";
 import {
   buildConfig,
   DEFAULT_HIERARCHY,
   DEFAULT_OPTIONS,
-} from "../../src/config";
+} from "../../../src/config";
 
 vi.mock("graphql-config");
 import * as GraphQLConfig from "graphql-config";

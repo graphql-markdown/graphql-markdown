@@ -20,7 +20,7 @@ import type {
 import { log, LogLevel } from "@graphql-markdown/logger";
 import { runtimeModuleSpecifier } from "@graphql-markdown/utils";
 
-import { validateModuleSpecifierScheme } from "../config.ts";
+import { validateModuleSpecifierScheme } from "../config/index.ts";
 import { DiffModuleLoadError } from "./errors.ts";
 
 export { DiffModuleLoadError };

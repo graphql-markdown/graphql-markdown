@@ -50,21 +50,21 @@ import {
 } from "@graphql-markdown/utils";
 import { RESERVED_SECTION_NAMES as PrinterReservedSectionNames } from "@graphql-markdown/printer-legacy";
 
-import { getChangelogOption } from "./changelog/index.ts";
+import { getChangelogOption } from "../changelog/index.ts";
 import {
   resolveObjectDiffMethod,
   validateModuleSpecifier,
   validateModuleSpecifierScheme,
-} from "./config-validation.ts";
+} from "./validation.ts";
 import { loadConfiguration } from "./graphql-config.ts";
 
 // Re-exported: the module specifier checks live in config-validation.ts but
 // remain part of this module's public surface.
 export { validateModuleSpecifier, validateModuleSpecifierScheme };
-import { reportTelemetry, resolveTelemetryContext } from "./telemetry.ts";
-import type { BuildConfigContext, TelemetryReport } from "./telemetry.ts";
-import { PATTERNS, CONFIG_CONSTANTS } from "./const/patterns.ts";
-import { OptionBuilder } from "./options/builder.ts";
+import { reportTelemetry, resolveTelemetryContext } from "../telemetry.ts";
+import type { BuildConfigContext, TelemetryReport } from "../telemetry.ts";
+import { PATTERNS, CONFIG_CONSTANTS } from "../const/patterns.ts";
+import { OptionBuilder } from "./builder.ts";
 
 /**
  * Type hierarchy options for organizing schema documentation.

@@ -39,9 +39,9 @@ import {
   getDecoratorsOption,
   validateModuleSpecifier,
   validateModuleSpecifierScheme,
-} from "../../src/config";
+} from "../../../src/config";
 
-import * as graphqlConfigModule from "../../src/graphql-config";
+import * as graphqlConfigModule from "../../../src/config/graphql-config";
 
 vi.mock(
   "@graphql-markdown/logger",
@@ -59,7 +59,7 @@ import { log } from "@graphql-markdown/logger";
 vi.mock("@graphql-markdown/utils");
 import * as utils from "@graphql-markdown/utils";
 
-vi.mock("../../src/graphql-config");
+vi.mock("../../../src/config/graphql-config");
 
 describe("config", () => {
   beforeAll(() => {

@@ -4,7 +4,7 @@ import type { OutputAdapter } from "@graphql-markdown/types";
 import type * as PollerModule from "../../../src/watch/poller";
 import type * as LoggerModule from "@graphql-markdown/logger";
 
-import { getConfigFilepath } from "../../../src/graphql-config";
+import { getConfigFilepath } from "../../../src/config/graphql-config";
 import { startWatchSession } from "../../../src/watch/session";
 import type { WatchSessionParams } from "../../../src/watch/session";
 
@@ -37,7 +37,7 @@ vi.mock("../../../src/generator", () => {
     loadGraphqlSchema: mocks.loadSchema,
   };
 });
-vi.mock("../../../src/graphql-config", () => {
+vi.mock("../../../src/config/graphql-config", () => {
   return {
     loadConfiguration: vi.fn().mockResolvedValue({}),
     getConfigFilepath: vi.fn().mockReturnValue("/p/.graphqlrc.yml"),
