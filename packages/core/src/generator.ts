@@ -870,9 +870,18 @@ const runGeneration = async (
   // renderer exists: its ensureDir (force-empty) must not wipe the page.
   // The printer is initialized by now, so its options give the exact page URL
   // of every type and directive.
-  const changelogWritten = await writeChangelogPage(
-    createEntityLinkResolver(schema, Printer.options),
-  );
+  let resolveLink: EntityLinkResolver | undefined;
+  if (changelog !== undefined && changelog !== null) {
+    try {
+      resolveLink = createEntityLinkResolver(schema, Printer.options);
+    } catch (error: unknown) {
+      // Links are an optional enhancement of the changelog page: a resolver
+      // that cannot be created must not fail the whole generation.
+      const detail = error instanceof Error ? error.message : String(error);
+      log(`The changelog entities are not linked: ${detail}`, LogLevel.warn);
+    }
+  }
+  const changelogWritten = await writeChangelogPage(resolveLink);
 
   const { errors: renderFilesErrors } = await events.emitAsync(
     RenderFilesEvents.AFTER_RENDER,

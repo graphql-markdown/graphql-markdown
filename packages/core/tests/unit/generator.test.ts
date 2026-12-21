@@ -59,6 +59,7 @@ import {
 } from "../../src/events";
 
 vi.mock("../../src/renderer");
+import { Printer } from "@graphql-markdown/printer-legacy";
 import * as CorePrinter from "../../src/printer";
 
 vi.mock("../../src/printer");
@@ -1227,6 +1228,40 @@ describe("generator", () => {
           undefined,
         );
         expect(mockRenderer.renderHomepage).toHaveBeenCalledTimes(1);
+      });
+
+      test("still writes the changelog page when the link resolver cannot be created on a full generation", async () => {
+        expect.assertions(3);
+
+        mockSchemaLoad({
+          getDirective,
+          getQueryType: () => {
+            throw new Error("bad schema");
+          },
+        } as unknown as GraphQLSchema);
+        vi.spyOn(GraphQL, "getSchemaMap").mockReturnValueOnce({} as SchemaMap);
+        vi.spyOn(CorePrinter, "getPrinter").mockResolvedValueOnce(
+          {} as unknown as typeof IPrinter,
+        );
+        vi.spyOn(CoreRenderer, "getRenderer").mockResolvedValueOnce(
+          mockRenderer,
+        );
+        vi.spyOn(Printer, "options", "get").mockReturnValue({} as never);
+        const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+        await generateDocFromSchema({
+          ...options,
+          changelog: { source: "snapshot" },
+        });
+
+        expect(
+          changelogStub.renderChangelogPage.mock.calls[0][1].resolveLink,
+        ).toBeUndefined();
+        expect(CoreRenderer.writePageOutput).toHaveBeenCalledTimes(1);
+        expect(warnSpy).toHaveBeenCalledWith(
+          expect.stringContaining("The changelog entities are not linked"),
+        );
+        warnSpy.mockRestore();
       });
 
       test.each([
