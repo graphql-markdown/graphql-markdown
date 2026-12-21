@@ -9,7 +9,7 @@ import {
 import { dirname, join } from "node:path";
 
 import { resolveConfigDir } from "./config-dir.ts";
-import { MAX_SENT_CONFIGS } from "./constants.ts";
+import { MAX_SENT_CONFIGS } from "../constants.ts";
 
 export interface TelemetryState {
   enabled: boolean;

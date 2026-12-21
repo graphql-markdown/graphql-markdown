@@ -9,7 +9,7 @@ import type {
   TelemetryTrigger,
 } from "@graphql-markdown/types";
 
-import { detectCi } from "../ci.ts";
+import { detectCi } from "../consent/ci.ts";
 import { classifyPointer } from "../loader.ts";
 import { CLI_RULES, CONFIG_RULES, sanitizeConfig } from "./sanitize.ts";
 
