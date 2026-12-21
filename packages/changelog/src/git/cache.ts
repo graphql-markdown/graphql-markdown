@@ -13,10 +13,9 @@ import { createRequire } from "node:module";
 import { readdir, readFile, rm, stat } from "node:fs/promises";
 import { isAbsolute, join, resolve } from "node:path";
 
-import { writeReferenceAtomically } from "@graphql-markdown/diff";
 import { log, LogLevel } from "@graphql-markdown/logger";
 import type { ChangelogConfig } from "@graphql-markdown/types";
-import { fileExists } from "@graphql-markdown/utils";
+import { fileExists, writeFileAtomically } from "@graphql-markdown/utils";
 
 import { isChangelogEntry } from "../entry/validation.ts";
 import type { ChangelogEntry } from "../types.ts";
@@ -256,7 +255,7 @@ export const writeCache = async (
     configHash,
     entries,
   };
-  await writeReferenceAtomically(cacheFile, JSON.stringify(cache, null, 2));
+  await writeFileAtomically(cacheFile, JSON.stringify(cache, null, 2));
 };
 
 /**

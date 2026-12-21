@@ -121,14 +121,12 @@
       },
       "peerDependencies": {
         "@graphql-markdown/changelog": "workspace:^",
-        "@graphql-markdown/diff": "workspace:^",
         "@graphql-markdown/helpers": "workspace:^",
         "graphql": "catalog:",
         "graphql-config": "catalog:",
       },
       "optionalPeers": [
         "@graphql-markdown/changelog",
-        "@graphql-markdown/diff",
         "@graphql-markdown/helpers",
         "graphql-config",
       ],

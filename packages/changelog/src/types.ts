@@ -48,8 +48,8 @@ export interface ChangelogRuntimeOptions {
   maxEntries?: number;
   /**
    * Whether `tmpDir` is the default cache folder chosen by core. When true,
-   * the changelog cache directory is validated with the diff package's
-   * `ensureSafeDir` before being read or written (cache poisoning
+   * the changelog cache directory is validated with `ensureSafeDir`
+   * (`@graphql-markdown/utils`) before being read or written (cache poisoning
    * protection). Defaults to `false`.
    */
   isDefaultTmpDir?: boolean;

@@ -2576,13 +2576,10 @@ describe("generator", () => {
       });
     });
 
-    test("resolves a legacy string diffMethod to the legacy diff module config", async () => {
+    test("a legacy string diffMethod does no comparison and always regenerates", async () => {
       expect.assertions(2);
 
-      const module = diffModuleStub();
-      const hasChangesSpy = vi
-        .spyOn(CoreDiff, "hasChanges")
-        .mockResolvedValueOnce({ changed: true, module } as SchemaChangeCheck);
+      const hasChangesSpy = vi.spyOn(CoreDiff, "hasChanges");
 
       const result = await checkSchemaDifferences(
         mockSchema,
@@ -2591,16 +2588,8 @@ describe("generator", () => {
         tmpDir,
       );
 
-      expect(hasChangesSpy).toHaveBeenCalledWith(
-        mockSchema,
-        tmpDir,
-        { module: "@graphql-markdown/diff", method: "SCHEMA-DIFF" },
-        { isDefaultTmpDir: false },
-      );
-      expect(result.diffConfig).toStrictEqual({
-        module: "@graphql-markdown/diff",
-        method: "SCHEMA-DIFF",
-      });
+      expect(hasChangesSpy).not.toHaveBeenCalled();
+      expect(result.changed).toBe(true);
     });
 
     test("forwards the changes reported by the diff module", async () => {

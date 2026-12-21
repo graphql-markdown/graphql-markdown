@@ -46,6 +46,7 @@ import { log, LogLevel } from "@graphql-markdown/logger";
 import {
   describeUnsupportedSettings,
   getDefaultDiffDir,
+  suggestSetting,
 } from "@graphql-markdown/utils";
 import { RESERVED_SECTION_NAMES as PrinterReservedSectionNames } from "@graphql-markdown/printer-legacy";
 
@@ -490,93 +491,21 @@ const getNormalizedDiffMethod = (diff: TypeDiffMethod): TypeDiffMethod => {
 };
 
 /**
- * Diff module implicitly loaded by the legacy string form of `diffMethod`.
- * Kept for backward compatibility only: the string form is deprecated in
- * favour of the explicit {@link DiffMethodConfig} object form.
- * @internal
- */
-const LEGACY_DIFF_MODULE = "@graphql-markdown/diff";
-
-/**
- * Diff method configs produced by the legacy string form mapping, tracked by
- * identity. The string form implicitly loads {@link LEGACY_DIFF_MODULE}, an
- * optional package: users who never installed it must keep the historical
- * warn-and-regenerate behavior instead of a hard crash (see `hasChanges`),
- * while an explicitly configured module keeps the throw behavior. A WeakSet
- * leaves the config shape untouched, so the marker stays invisible to
- * serialization, fingerprints and equality checks.
- * @internal
- */
-const legacyDiffMethodConfigs = new WeakSet<DiffMethodConfig>();
-
-/**
- * Name of the non-enumerable backup marker property set on legacy diff
- * method configs (L11). The WeakSet marker is identity-based: a clone that
- * copies property descriptors drops it. The property backup survives such
- * clones while staying invisible to JSON serialization, spreads,
- * fingerprints and equality checks (non-enumerable).
- * @internal
- */
-const LEGACY_DIFF_METHOD_MARKER = "legacy";
-
-/**
- * Records a diff method config as produced by the legacy string form mapping.
- * @internal
- */
-const markLegacyDiffMethodConfig = (
-  config: DiffMethodConfig,
-): DiffMethodConfig => {
-  legacyDiffMethodConfigs.add(config);
-  // L11: backup marker, checked by isLegacyDiffMethodConfig alongside the
-  // WeakSet. Non-enumerable so the config shape is untouched for
-  // serialization, fingerprints and equality checks.
-  Object.defineProperty(config, LEGACY_DIFF_METHOD_MARKER, {
-    value: true,
-    enumerable: false,
-    configurable: true,
-    writable: false,
-  });
-  return config;
-};
-
-/**
- * Tells whether a diff method config was produced by the legacy string form
- * mapping of {@link getDiffMethod}, rather than explicitly configured in the
- * object form.
- *
- * @param config - The diff method config to check.
- * @returns `true` when the config comes from a legacy string `diffMethod`.
- * @internal
- */
-export const isLegacyDiffMethodConfig = (config: DiffMethodConfig): boolean => {
-  // L11: check both the WeakSet (identity) and the non-enumerable backup
-  // property (survives descriptor-copying clones).
-  return (
-    legacyDiffMethodConfigs.has(config) ||
-    (config as unknown as Record<string, unknown>)[
-      LEGACY_DIFF_METHOD_MARKER
-    ] === true
-  );
-};
-
-/**
- * Normalized legacy method names for which {@link buildConfig} already
- * logged the deprecation warning in this process (L5). Watch mode rebuilds
- * the configuration on every run; without this dedup the warning would
- * repeat on every rerun. Direct calls to {@link getDiffMethod} always log.
+ * Legacy method names for which {@link buildConfig} already logged the
+ * deprecation warning in this process. Watch mode rebuilds the configuration
+ * on every run; without this dedup the warning would repeat on every rerun.
+ * Direct calls to {@link getDiffMethod} always log.
  * @internal
  */
 const legacyDiffWarningLogged = new Set<string>();
 
 /**
- * Scoped suppression of the legacy deprecation warning (L5), set by
- * {@link getDiffMethodWithDedupedWarning} around a {@link getDiffMethod}
- * call whose warning was already logged by {@link buildConfig}. Config
- * building is sequential and the wrapped call is synchronous, so a simple
- * flag with try/finally is safe.
+ * Link to the upgrade guide describing the removal of the implicit
+ * `@graphql-markdown/diff` module.
  * @internal
  */
-let suppressLegacyDiffWarning = false;
+const DIFF_UPGRADE_GUIDE_URL =
+  "https://graphql-markdown.dev/docs/guides/upgrade-1-47";
 
 /** Prefix of the option name reported for each loader entry. */
 const LOADERS_OPTION_PREFIX = "loaders.";
@@ -622,32 +551,66 @@ export const validateLoadersSpecifiers = (
 };
 
 /**
- * Resolves the legacy string form of `diffMethod`.
+ * Logs the deprecation warning of the legacy `SCHEMA-DIFF` / `SCHEMA-HASH`
+ * string forms, which no longer load any diff module.
  *
- * @param diff - The string diff method (case-insensitive).
- * @returns `NONE`/`FORCE` as-is, else a legacy-marked object form bound to
- *   the {@link LEGACY_DIFF_MODULE} module.
+ * @internal
+ */
+const warnLegacyDiffMethod = (method: string): void => {
+  log(
+    `The string diffMethod "${method}" is deprecated and no longer loads any diff module: no schema comparison is done and the documentation is always generated. Set \`diffMethod\` to { module: "@graphql-markdown/diff", method: "${method}" } (and install that package) to compare schemas. See ${DIFF_UPGRADE_GUIDE_URL}`,
+    LogLevel.warn,
+  );
+};
+
+/**
+ * String `diffMethod` values accepted by core (case-insensitive).
+ * @internal
+ */
+const SUPPORTED_DIFF_METHOD_STRINGS: ReadonlySet<string> = new Set([
+  "NONE",
+  "FORCE",
+  "SCHEMA-DIFF",
+  "SCHEMA-HASH",
+]);
+
+/**
+ * Throws when a string `diffMethod` is not one of the supported values.
+ *
+ * @throws TypeError listing the accepted values, with a suggestion for likely typos.
+ * @internal
+ */
+const assertSupportedDiffMethodString = (method: string): void => {
+  if (SUPPORTED_DIFF_METHOD_STRINGS.has(method)) {
+    return;
+  }
+  const suggestion = suggestSetting(method, SUPPORTED_DIFF_METHOD_STRINGS);
+  const hint =
+    suggestion === undefined ? "" : ` (did you mean "${suggestion}"?)`;
+  throw new TypeError(
+    `Unsupported diffMethod "${method}"${hint}. Accepted strings are ${[...SUPPORTED_DIFF_METHOD_STRINGS].join(", ")}; use the object form { module, method } for a custom diff module.`,
+  );
+};
+
+/**
+ * Resolves a string `diffMethod` to a core setting. The legacy
+ * `SCHEMA-DIFF` / `SCHEMA-HASH` names do no comparison and resolve to `NONE`.
+ *
+ * @internal
  */
 const resolveStringDiffMethod = (
   diff: TypeDiffMethod,
-): DiffMethodConfig | TypeDiffMethod => {
+  warn: boolean,
+): TypeDiffMethod => {
   const method = getNormalizedDiffMethod(diff);
-  // "NONE" / "FORCE" (DiffMethod.NONE / DiffMethod.FORCE): core settings,
-  // not diff module methods.
-  if (method === "NONE" || method === "FORCE") {
-    return method;
-  }
+  assertSupportedDiffMethodString(method);
   if (method === "SCHEMA-DIFF" || method === "SCHEMA-HASH") {
-    // L5: buildConfig suppresses the warning on reruns (see
-    // getDiffMethodWithDedupedWarning); direct calls always log.
-    if (!suppressLegacyDiffWarning) {
-      log(
-        `The string diffMethod "${method}" implicitly loads the ${LEGACY_DIFF_MODULE} module. This is deprecated: set \`diffMethod\` to the object form, e.g. { module: "${LEGACY_DIFF_MODULE}", method: "${method}" }, or configure another diff module.`,
-        LogLevel.warn,
-      );
+    if (warn) {
+      warnLegacyDiffMethod(method);
     }
+    return "NONE";
   }
-  return markLegacyDiffMethodConfig({ module: LEGACY_DIFF_MODULE, method });
+  return method;
 };
 
 /**
@@ -655,10 +618,9 @@ const resolveStringDiffMethod = (
  * and the pluggable {@link DiffMethodConfig} object form.
  *
  * - String form: `NONE` and `FORCE` are returned as-is (normalized to upper
- *   case). Any other method name is mapped to the legacy
- *   `@graphql-markdown/diff` module, exactly like previous versions that
- *   defaulted to it; `SCHEMA-DIFF` and `SCHEMA-HASH` additionally log a
- *   deprecation warning with a migration hint.
+ *   case). The deprecated `SCHEMA-DIFF` and `SCHEMA-HASH` names no longer
+ *   load any diff module: they resolve to `NONE` (no comparison, generation
+ *   always runs) and log a deprecation warning with a migration hint.
  * - Object form: `{ module, method }` are validated and `options` are passed
  *   through untouched. `NONE` and `FORCE` are rejected: they are core
  *   settings, not diff module methods. The `module` specifier must be a bare
@@ -676,7 +638,7 @@ const resolveStringDiffMethod = (
  *   Defaults to `"diffMethod"`; the changelog feature passes
  *   `"changelog.diff"` so validation errors name the right setting.
  * @returns The normalized string (`NONE`/`FORCE`) or the validated object form.
- * @throws TypeError if the object form misses `module` or `method`.
+ * @throws TypeError if the string form is not a supported value, or the object form misses `module` or `method`.
  * @throws Error if the object form uses `NONE` or `FORCE`, or a `module`
  *   specifier with a URL scheme or an absolute path (untrusted sources only).
  */
@@ -687,7 +649,7 @@ export const getDiffMethod = (
   option: string = "diffMethod",
 ): DiffMethodConfig | TypeDiffMethod => {
   if (typeof diff === "string") {
-    return resolveStringDiffMethod(diff);
+    return resolveStringDiffMethod(diff, true);
   }
 
   return resolveObjectDiffMethod(diff, trusted, option);
@@ -695,10 +657,10 @@ export const getDiffMethod = (
 
 /**
  * Resolves the diff method like {@link getDiffMethod}, but logs the legacy
- * string form's deprecation warning only once per process and per method
- * (L5). Watch mode calls {@link buildConfig} on every run, and the warning
- * must not repeat on each rerun; direct {@link getDiffMethod} calls (unit
- * tests, programmatic use) keep logging on every call.
+ * string form's deprecation warning only once per process and per method.
+ * Watch mode calls {@link buildConfig} on every run, and the warning must
+ * not repeat on each rerun; direct {@link getDiffMethod} calls (unit tests,
+ * programmatic use) keep logging on every call.
  *
  * @internal
  */
@@ -710,19 +672,9 @@ const getDiffMethodWithDedupedWarning = (
     return getDiffMethod(diff, trusted);
   }
   const method = getNormalizedDiffMethod(diff);
-  if (method !== "SCHEMA-DIFF" && method !== "SCHEMA-HASH") {
-    return getDiffMethod(diff, trusted);
-  }
-  if (!legacyDiffWarningLogged.has(method)) {
-    legacyDiffWarningLogged.add(method);
-    return getDiffMethod(diff, trusted);
-  }
-  suppressLegacyDiffWarning = true;
-  try {
-    return getDiffMethod(diff, trusted);
-  } finally {
-    suppressLegacyDiffWarning = false;
-  }
+  const alreadyLogged = legacyDiffWarningLogged.has(method);
+  legacyDiffWarningLogged.add(method);
+  return resolveStringDiffMethod(diff, !alreadyLogged);
 };
 
 // Used only by unit tests for direct whitebox coverage; not part of the production public API.

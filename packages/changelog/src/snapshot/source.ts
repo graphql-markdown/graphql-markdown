@@ -21,10 +21,10 @@ import { join } from "node:path";
 import {
   compareSchemas as defaultCompareSchemas,
   printSchemaReference,
-  writeReferenceAtomically,
 } from "@graphql-markdown/diff";
 import { log, LogLevel } from "@graphql-markdown/logger";
 import type { DiffModule, GraphQLSchema } from "@graphql-markdown/types";
+import { writeFileAtomically } from "@graphql-markdown/utils";
 
 import { compareCodeUnits } from "../compare.ts";
 import { emptySchema, loadSchemaFromSdl } from "../schema/loader.ts";
@@ -429,7 +429,7 @@ const updateSnapshotLocked = async (
     .slice(0, SNAPSHOT_HASH_LENGTH);
   const fileName = `${sanitizeFileDate(date)}-${hash}.json`;
   const entryFile: SnapshotEntryFile = { date, changes, sdl };
-  await writeReferenceAtomically(
+  await writeFileAtomically(
     join(dir, fileName),
     JSON.stringify(entryFile, null, 2),
   );
