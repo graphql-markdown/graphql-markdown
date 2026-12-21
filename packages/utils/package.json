@@ -32,6 +32,62 @@
         "default": "./dist/index.js"
       }
     },
+    "./fs": {
+      "require": {
+        "types": "./dist/fs/fs.d.ts",
+        "default": "./dist/fs/fs.js"
+      },
+      "import": {
+        "types": "./dist/fs/fs.d.ts",
+        "default": "./dist/fs/fs.js"
+      },
+      "default": {
+        "types": "./dist/fs/fs.d.ts",
+        "default": "./dist/fs/fs.js"
+      }
+    },
+    "./cache-dir": {
+      "require": {
+        "types": "./dist/fs/cache-dir.d.ts",
+        "default": "./dist/fs/cache-dir.js"
+      },
+      "import": {
+        "types": "./dist/fs/cache-dir.d.ts",
+        "default": "./dist/fs/cache-dir.js"
+      },
+      "default": {
+        "types": "./dist/fs/cache-dir.d.ts",
+        "default": "./dist/fs/cache-dir.js"
+      }
+    },
+    "./staging-adapter": {
+      "require": {
+        "types": "./dist/fs/staging-adapter.d.ts",
+        "default": "./dist/fs/staging-adapter.js"
+      },
+      "import": {
+        "types": "./dist/fs/staging-adapter.d.ts",
+        "default": "./dist/fs/staging-adapter.js"
+      },
+      "default": {
+        "types": "./dist/fs/staging-adapter.d.ts",
+        "default": "./dist/fs/staging-adapter.js"
+      }
+    },
+    "./safe-storage": {
+      "require": {
+        "types": "./dist/fs/safe-storage.d.ts",
+        "default": "./dist/fs/safe-storage.js"
+      },
+      "import": {
+        "types": "./dist/fs/safe-storage.d.ts",
+        "default": "./dist/fs/safe-storage.js"
+      },
+      "default": {
+        "types": "./dist/fs/safe-storage.d.ts",
+        "default": "./dist/fs/safe-storage.js"
+      }
+    },
     "./*": {
       "require": {
         "types": "./dist/*.d.ts",

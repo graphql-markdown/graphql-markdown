@@ -2,14 +2,15 @@ import { vol } from "memfs";
 
 // `vi.mock` is hoisted above the imports below, so `node:fs/promises` is
 // already replaced by the memfs-backed manual mock by the time
-// `../../src/fs` is evaluated.
+// `../../../src/fs/fs` is evaluated.
 // The factory runs in an ESM context: it cannot close over outer bindings
 // (hence no reference to `vol` above) and cannot use CJS `require`, so the
 // manual mock is pulled in with a dynamic `import()`. `memfs` exports a single
 // shared `vol`, so the instance seeded in `beforeEach` is the one the mock
 // serves.
 vi.mock("node:fs/promises", async () => {
-  const memfsPromises = (await import("../__mocks__/node:fs/promises")).default;
+  const memfsPromises = (await import("../../__mocks__/node:fs/promises"))
+    .default;
   return { ...memfsPromises, default: memfsPromises };
 });
 
@@ -21,7 +22,7 @@ import {
   fsOutputAdapter,
   saveFile,
   writeFileAtomically,
-} from "../../src/fs";
+} from "../../../src/fs/fs";
 
 describe("fs", () => {
   beforeEach(() => {
