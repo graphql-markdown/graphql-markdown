@@ -29,7 +29,7 @@ import type {
 import { log, LogLevel } from "@graphql-markdown/logger";
 
 import {
-  ensureSafeDir,
+  ensureSafeDir as ensureSafeDirInUtils,
   fileExists,
   readFile,
   writeFileAtomically,
@@ -199,7 +199,7 @@ export const ensureReferenceDir = async (
   enforce: boolean = false,
   quiet: boolean = false,
 ): Promise<DirSafety> => {
-  const { safety, reason } = await ensureSafeDir(dir, enforce, {
+  const { safety, reason } = await ensureSafeDirInUtils(dir, enforce, {
     referenceFiles: [SCHEMA_REF, SCHEMA_HASH_FILE],
   });
   if (safety === "unsafe" && !quiet) {
@@ -210,6 +210,40 @@ export const ensureReferenceDir = async (
   }
   return safety;
 };
+
+/**
+ * Outcome of the folder check, kept for compatibility with `@graphql-markdown/diff` 1.2.0.
+ *
+ * @deprecated Use `DirSafety` from `@graphql-markdown/utils`; will be removed in a future minor release.
+ */
+export type { DirSafety };
+
+/**
+ * Checks the schema reference folder, as in `@graphql-markdown/diff` 1.2.0.
+ *
+ * @param dir - The folder holding the schema reference
+ * @param isDefaultTmpDir - Whether `dir` is the default folder chosen by core
+ * @param quiet - Whether to skip the warning when the folder is unsafe
+ * @returns A promise resolving to the safety outcome
+ * @deprecated Use `ensureSafeDir` from `@graphql-markdown/utils` (returns `\{ safety, reason \}`); will be removed in a future minor release.
+ */
+export const ensureSafeDir = async (
+  dir: string,
+  isDefaultTmpDir: boolean = false,
+  quiet: boolean = false,
+): Promise<DirSafety> => {
+  return ensureReferenceDir(dir, isDefaultTmpDir, quiet);
+};
+
+/**
+ * Writes a reference file atomically, as in `@graphql-markdown/diff` 1.2.0.
+ *
+ * @deprecated Use `writeFileAtomically` from `@graphql-markdown/utils`; will be removed in a future minor release.
+ */
+export const writeReferenceAtomically: (
+  file: string,
+  content: string,
+) => Promise<void> = writeFileAtomically;
 
 // References already reported as unloadable, so one run warns once even when
 // both `getSchemaChanges` and `checkSchemaChanges` hit the same reference.

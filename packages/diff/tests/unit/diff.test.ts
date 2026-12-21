@@ -28,6 +28,8 @@ import {
   printSchemaReference,
   resetUnloadableReferenceWarnings,
   ensureReferenceDir,
+  ensureSafeDir,
+  writeReferenceAtomically,
   SCHEMA_HASH_FILE,
   SCHEMA_REF,
   updateSchemaReference,
@@ -886,5 +888,34 @@ describe("lib", () => {
         );
       });
     });
+  });
+});
+
+describe("deprecated 1.2.0 exports", () => {
+  beforeEach(() => {
+    vol.reset();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  test("ensureSafeDir returns 'safe' for a folder that is not the default one", async () => {
+    expect.assertions(1);
+    await expect(ensureSafeDir("/custom/dir")).resolves.toBe("safe");
+  });
+
+  test("ensureSafeDir returns 'unsafe' when the default folder cannot be checked", async () => {
+    expect.assertions(1);
+    vi.spyOn(fsp, "mkdir").mockRejectedValue(new Error("EACCES"));
+    await expect(ensureSafeDir("/cache/a/b", true, true)).resolves.toBe(
+      "unsafe",
+    );
+  });
+
+  test("writeReferenceAtomically writes the file content", async () => {
+    expect.assertions(1);
+    await writeReferenceAtomically("/ref/schema.graphql", "content");
+    expect(vol.readFileSync("/ref/schema.graphql", "utf8")).toBe("content");
   });
 });
