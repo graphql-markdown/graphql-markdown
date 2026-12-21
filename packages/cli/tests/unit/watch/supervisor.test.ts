@@ -14,7 +14,7 @@ import {
   RESTART_EXIT_CODE,
   superviseWatch,
   WATCH_RESTART_ENV,
-} from "../../src/supervisor";
+} from "../../../src/watch/supervisor";
 
 vi.mock("@graphql-markdown/logger", () => {
   return { log: vi.fn(), LogLevel: { warn: "warn" } };

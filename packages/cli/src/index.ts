@@ -29,12 +29,12 @@ import {
   printGraphQLMarkdownConfig,
   usesConfigFlag,
 } from "./config/print";
-import { runWatchCommand } from "./watch";
-import type { RunContext } from "./watch";
-import { assertWatchFlags, parseWatchInterval } from "./watch-flags";
+import { runWatchCommand } from "./watch/watch";
+import type { RunContext } from "./watch/watch";
+import { assertWatchFlags, parseWatchInterval } from "./watch/flags";
 
-export { watchGraphQLMarkdown } from "./watch";
-export type { WatchHandle, WatchHooks } from "./watch";
+export { watchGraphQLMarkdown } from "./watch/watch";
+export type { WatchHandle, WatchHooks } from "./watch/watch";
 export type { WatchRunInfo } from "@graphql-markdown/core";
 export { getChangelogCommand, runChangelogUpdate } from "./commands/changelog";
 export type { ChangelogCommandDeps } from "./commands/changelog";

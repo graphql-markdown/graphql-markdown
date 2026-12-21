@@ -22,7 +22,7 @@ import {
   WATCH_CHILD_ENV,
   WATCH_RESTART_ENV,
 } from "./supervisor";
-import { assertWatchFlags } from "./watch-flags";
+import { assertWatchFlags } from "./flags";
 
 /**
  * Internal context set by GraphQL-Markdown entry points.

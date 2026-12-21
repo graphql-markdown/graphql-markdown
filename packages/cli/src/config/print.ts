@@ -20,7 +20,7 @@ import {
   formatConfig,
   maskSecrets,
 } from "./format";
-import type { RunContext } from "../watch";
+import type { RunContext } from "../watch/watch";
 
 /**
  * Description of the `--format` flag.

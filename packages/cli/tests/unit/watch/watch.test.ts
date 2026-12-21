@@ -1,10 +1,10 @@
 import * as core from "@graphql-markdown/core";
 import Logger from "@graphql-markdown/logger";
-import type * as SupervisorModule from "../../src/supervisor";
+import type * as SupervisorModule from "../../../src/watch/supervisor";
 
-import { getGraphQLMarkdownCli, runGraphQLMarkdown } from "../../src";
-import { watchGraphQLMarkdown } from "../../src/watch";
-import * as supervisor from "../../src/supervisor";
+import { getGraphQLMarkdownCli, runGraphQLMarkdown } from "../../../src";
+import { watchGraphQLMarkdown } from "../../../src/watch/watch";
+import * as supervisor from "../../../src/watch/supervisor";
 
 vi.mock("@graphql-markdown/core", () => {
   return {
@@ -24,7 +24,7 @@ vi.mock("@graphql-markdown/logger", () => {
     LogLevel: { info: "info", warn: "warn" },
   };
 });
-vi.mock("../../src/supervisor", async (importOriginal) => {
+vi.mock("../../../src/watch/supervisor", async (importOriginal) => {
   const actual = await importOriginal<typeof SupervisorModule>();
   return { ...actual, superviseWatch: vi.fn() };
 });
