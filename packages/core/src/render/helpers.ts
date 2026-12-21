@@ -6,7 +6,7 @@ import type {
   TypeHierarchyValueType,
 } from "@graphql-markdown/types";
 import { isApiType } from "@graphql-markdown/graphql";
-import { isGroupsObject } from "./directives/validation.ts";
+import { isGroupsObject } from "../directives/validation.ts";
 
 /**
  * Constant representing the string literal for deprecated entities.

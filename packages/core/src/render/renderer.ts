@@ -25,19 +25,19 @@ import {
 } from "@graphql-markdown/utils";
 
 import { log, LogLevel } from "@graphql-markdown/logger";
-import { ASSET_HOMEPAGE_LOCATION, TypeHierarchy } from "./config.ts";
+import { ASSET_HOMEPAGE_LOCATION, TypeHierarchy } from "../config.ts";
 import {
   DEFAULT_HOMEPAGE_FILENAME,
   DEFAULT_HOMEPAGE_TEMPLATE,
-} from "./const/homepage.ts";
-import { isPath } from "./directives/validation.ts";
-import { getEvents } from "./events/emitter.ts";
+} from "../const/homepage.ts";
+import { isPath } from "../directives/validation.ts";
+import { getEvents } from "../events/emitter.ts";
 import {
   GenerateIndexMetafileEvent,
   GenerateIndexMetafileEvents,
   RenderTypeEntitiesEvent,
   RenderTypeEntitiesEvents,
-} from "./events/index.ts";
+} from "../events/index.ts";
 
 // Re-exported only for unit tests (direct whitebox coverage); not part of the
 // production public API.
@@ -49,7 +49,7 @@ export {
   getApiGroupFolder,
   stripNumericPrefix,
   isHierarchy,
-} from "./rendererHelpers.ts";
+} from "./helpers.ts";
 
 import {
   DEPRECATED,
@@ -60,7 +60,7 @@ import {
   stripNumericPrefix,
   isHierarchy,
   createLimiter,
-} from "./rendererHelpers.ts";
+} from "./helpers.ts";
 
 // Regex patterns to parse page metadata from file paths
 // Matches: path/to/category/page-name.md(x) or path\to\category\page-name.md(x)

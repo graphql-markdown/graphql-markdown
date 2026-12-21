@@ -55,8 +55,12 @@ import {
   CHANGELOG_PAGE_NAME,
   generateChangelogPage,
 } from "./changelog/index.ts";
-import { getPrinter } from "./printer.ts";
-import { getRenderer, logHandlerErrors, writePageOutput } from "./renderer.ts";
+import { getPrinter } from "./render/printer.ts";
+import {
+  getRenderer,
+  logHandlerErrors,
+  writePageOutput,
+} from "./render/renderer.ts";
 import { getEvents } from "./events/emitter.ts";
 import {
   ConfigBuildEvent,

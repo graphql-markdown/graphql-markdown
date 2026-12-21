@@ -49,7 +49,7 @@ import type { SchemaChangeCheck } from "../../src/diff";
 import { DiffModuleLoadError } from "../../src/diff/errors";
 
 vi.mock("../../src/diff");
-import * as CoreRenderer from "../../src/renderer";
+import * as CoreRenderer from "../../src/render/renderer";
 import type { DiffCheckEvent } from "../../src/events";
 import {
   ConfigBuildEvents,
@@ -58,10 +58,10 @@ import {
   SchemaEvents,
 } from "../../src/events";
 
-vi.mock("../../src/renderer");
-import * as CorePrinter from "../../src/printer";
+vi.mock("../../src/render/renderer");
+import * as CorePrinter from "../../src/render/printer";
 
-vi.mock("../../src/printer");
+vi.mock("../../src/render/printer");
 import * as CoreTelemetry from "../../src/telemetry";
 
 vi.mock("../../src/telemetry");

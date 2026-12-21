@@ -1,4 +1,4 @@
-import { createLimiter } from "../../src/rendererHelpers";
+import { createLimiter } from "../../../src/render/helpers";
 
 const deferred = <T = void>() => {
   let resolve!: (value: T) => void;

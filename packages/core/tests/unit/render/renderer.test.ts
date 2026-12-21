@@ -75,27 +75,27 @@ vi.mock(
 );
 import { log, LogLevel } from "@graphql-markdown/logger";
 
-import type { Renderer } from "../../src/renderer";
+import type { Renderer } from "../../../src/render/renderer";
 import {
   API_GROUPS,
   getRenderer,
   getApiGroupFolder,
   getMaxConcurrentWrites,
   writePageOutput,
-} from "../../src/renderer";
+} from "../../../src/render/renderer";
 import {
   ASSET_HOMEPAGE_LOCATION,
   DEFAULT_OPTIONS,
   DEFAULT_HIERARCHY,
   TypeHierarchy,
-} from "../../src/config";
-import { DEFAULT_HOMEPAGE_TEMPLATE } from "../../src/const/homepage";
-import { resetEvents, getEvents } from "../../src/events/emitter";
+} from "../../../src/config";
+import { DEFAULT_HOMEPAGE_TEMPLATE } from "../../../src/const/homepage";
+import { resetEvents, getEvents } from "../../../src/events/emitter";
 import {
   GenerateIndexMetafileEvents,
   RenderTypeEntitiesEvents,
-} from "../../src/events";
-import { replaceProperty } from "../__utils__/replace-property";
+} from "../../../src/events";
+import { replaceProperty } from "../../__utils__/replace-property";
 
 const DEFAULT_RENDERER_OPTIONS: RendererDocOptions = {
   ...DEFAULT_OPTIONS.docOptions,

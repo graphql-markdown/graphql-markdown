@@ -2,7 +2,7 @@ import { GraphQLSchema } from "graphql/type";
 
 import type { Formatter } from "@graphql-markdown/types";
 
-import { getPrinter } from "../../src/printer";
+import { getPrinter } from "../../../src/render/printer";
 
 import { Printer } from "@graphql-markdown/printer-legacy";
 
