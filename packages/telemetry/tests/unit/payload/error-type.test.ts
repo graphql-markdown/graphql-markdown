@@ -1,4 +1,4 @@
-import { errorTypeOf } from "../../src/error-type";
+import { errorTypeOf } from "../../../src/payload/error-type";
 
 describe("errorTypeOf", () => {
   test("allowlisted classes are reported", () => {

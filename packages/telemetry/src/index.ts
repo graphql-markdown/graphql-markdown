@@ -8,16 +8,16 @@ export { isEnabled, getEndpoint } from "./enabled.ts";
 export type { EnabledContext } from "./enabled.ts";
 export { classifyPointer } from "./loader.ts";
 export type { LoaderKind } from "./loader.ts";
-export { sanitizeConfig, CONFIG_RULES, CLI_RULES } from "./sanitize.ts";
-export type { Rule, SanitizeResult } from "./sanitize.ts";
-export { buildPayload, fingerprint } from "./payload.ts";
-export type { PayloadInput } from "./payload.ts";
+export { sanitizeConfig, CONFIG_RULES, CLI_RULES } from "./payload/sanitize.ts";
+export type { Rule, SanitizeResult } from "./payload/sanitize.ts";
+export { buildPayload, fingerprint } from "./payload/payload.ts";
+export type { PayloadInput } from "./payload/payload.ts";
 export {
   errorTypeOf,
   ERROR_TYPES,
   NO_SCHEMA_ERROR,
   POST_ERROR_PREFIX,
-} from "./error-type.ts";
+} from "./payload/error-type.ts";
 export {
   printDisclaimer,
   isNoticeDue,

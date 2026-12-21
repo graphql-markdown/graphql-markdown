@@ -1,6 +1,6 @@
 import type { CliOptions, ConfigOptions } from "@graphql-markdown/types";
 
-import { maskPointer } from "./loader.ts";
+import { maskPointer } from "../loader.ts";
 import {
   DEPRECATED_OPTIONS,
   DIFF_METHODS,

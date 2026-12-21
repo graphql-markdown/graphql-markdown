@@ -4,8 +4,8 @@ import { detectCi } from "./ci.ts";
 import { GZIP_THRESHOLD, NOTICE_VERSION, TIMEOUT_MS } from "./constants.ts";
 import { printDisclaimer } from "./disclaimer.ts";
 import { getEndpoint, isEnabled } from "./enabled.ts";
-import { buildPayload, fingerprint } from "./payload.ts";
-import type { PayloadInput } from "./payload.ts";
+import { buildPayload, fingerprint } from "./payload/payload.ts";
+import type { PayloadInput } from "./payload/payload.ts";
 import { getStatePath, readState, writeState } from "./state.ts";
 
 // Ingest answers 202 when it accepted the event.
