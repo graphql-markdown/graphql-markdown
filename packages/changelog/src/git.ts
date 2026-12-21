@@ -48,6 +48,7 @@ import {
   resolveHead,
 } from "./git-adapter.ts";
 import { compareCodeUnits } from "./compare.ts";
+import { MAX_SCHEMA_FILE_BYTES } from "./schema-files.ts";
 import { emptySchema, loadSchemaFromDir } from "./schema-loader.ts";
 import {
   dateOnly,
@@ -70,6 +71,9 @@ export const MAX_CHANGELOG_ENTRIES: number = 100;
 export const UNRELEASED_LABEL: string = "Unreleased";
 
 /** Version of the cache file format; bumped to invalidate old caches. */
+/** Length of the abbreviated revision shown in log messages. */
+const SHORT_REF_LENGTH: number = 7;
+
 const CACHE_VERSION: number = 1;
 
 /** Sub-directory of `tmpDir` holding the changelog cache and scratch data. */
@@ -202,6 +206,29 @@ const resolveRepoPaths = (
  * @returns A promise resolving to the commits and whether the history was
  *   truncated at `maxEntries`
  */
+/**
+ * Fails when HEAD holds no GraphQL SDL file under the schema paths: the "git"
+ * source can only diff `.graphql`, `.gql` and `.graphqls` files, so other
+ * schema formats (introspection JSON, code-first modules) would otherwise
+ * produce an empty history and an "Unreleased" entry listing every type.
+ */
+const assertSchemaFilesAtHead = async (
+  repoRoot: string,
+  schemaPaths: string[],
+): Promise<void> => {
+  const blobs = await listSchemaBlobsAtRef(repoRoot, "HEAD", schemaPaths);
+  if (blobs.length === 0) {
+    const shown = schemaPaths
+      .map((path) => {
+        return JSON.stringify(path === "" ? "." : path);
+      })
+      .join(", ");
+    throw new Error(
+      `The "git" changelog source found no .graphql, .gql or .graphqls file committed under ${shown}. Other schema formats are not supported: use "source: snapshot" instead.`,
+    );
+  }
+};
+
 const listSchemaCommitsCached = async (
   ctx: GitContext,
 ): Promise<{ commits: GitCommit[]; truncated: boolean }> => {
@@ -293,6 +320,13 @@ const loadSchemaAtRef = async (
     );
     for (const { path, oid } of blobs) {
       const content = await readBlobContent(ctx.repoRoot, oid);
+      if (content.byteLength > MAX_SCHEMA_FILE_BYTES) {
+        log(
+          `The schema file "${path}" is larger than ${MAX_SCHEMA_FILE_BYTES} bytes at revision ${ref.slice(0, SHORT_REF_LENGTH)} and is skipped by the changelog.`,
+          LogLevel.warn,
+        );
+        continue;
+      }
       const destination = join(extractDir, path);
       // Defense in depth: git tree entries are repository-relative, but a
       // crafted tree object can hold `..` segments; never write outside the
@@ -666,6 +700,7 @@ export const getGitSourceEntries = async (
       ? undefined
       : await validateSinceRef(repoRoot, config.since);
   const headSha = await resolveHead(repoRoot);
+  await assertSchemaFilesAtHead(repoRoot, resolvedPaths);
 
   const cacheDir = join(tmpDir, CACHE_DIR_NAME);
   await mkdir(cacheDir, { recursive: true });

@@ -19,12 +19,7 @@ import { GraphQLSchema } from "graphql";
 import { SCHEMA_REF } from "@graphql-markdown/diff";
 
 import { compareCodeUnits } from "./compare.ts";
-
-/**
- * File extensions `GraphQLFileLoader` handles, matched case-insensitively
- * when collecting extracted schema files.
- */
-const GRAPHQL_FILE_PATTERN: RegExp = /\.(graphql|gql|graphqls)$/i;
+import { GRAPHQL_FILE_PATTERN } from "./schema-files.ts";
 
 /**
  * Recursively collects the GraphQL files under a directory.

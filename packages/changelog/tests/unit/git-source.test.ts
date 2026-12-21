@@ -49,6 +49,7 @@ import { log as gitLog } from "isomorphic-git";
 import { log } from "@graphql-markdown/logger";
 
 import { generateChangelog } from "../../src/index";
+import { MAX_SCHEMA_FILE_BYTES } from "../../src/schema-files";
 import type { ChangelogEntry } from "../../src/index";
 
 const gitLogMock = vi.mocked(gitLog);
@@ -293,6 +294,47 @@ describe("git source edge cases", () => {
         'The "git" changelog source could not resolve HEAD: the repository has no commits yet. Commit the schema files first, or use "source: snapshot" for schemas without git history.',
       );
       expect(error.cause).toBeInstanceOf(Error);
+    });
+
+    test("rejects schema paths holding no GraphQL SDL file", async () => {
+      const dir = await track(initRepo());
+      await commitSchema(dir, "schema.graphql", "type Query { a: Int }\n");
+      await commitSchema(dir, "introspection.json", "{}\n");
+      const error = await run(dir, await newTmpDir(), {
+        paths: ["introspection.json"],
+      }).catch((e: unknown) => {
+        return e as Error;
+      });
+      expect(error.message).toContain("found no .graphql, .gql or .graphqls");
+      expect(error.message).toContain('"introspection.json"');
+    });
+
+    test("extracts only the GraphQL files of a schema directory", async () => {
+      const dir = await track(initRepo());
+      await commitSchema(dir, "api/schema.graphql", "type Query { a: Int }\n");
+      await commitSchema(dir, "api/notes.txt", "x".repeat(1000));
+      const entries = await run(dir, await newTmpDir(), {
+        paths: ["api"],
+        file: "api/schema.graphql",
+      });
+      expect(entries).toHaveLength(2);
+      expect(
+        entries.map((e) => {
+          return e.changes.length > 0;
+        }),
+      ).toEqual([false, true]);
+    });
+
+    test("skips a schema file above the size limit with a warning", async () => {
+      const dir = await track(initRepo());
+      const huge = `type Query { a: Int }\n# ${"x".repeat(MAX_SCHEMA_FILE_BYTES)}\n`;
+      await commitSchema(dir, "schema.graphql", huge);
+      const entries = await run(dir, await newTmpDir());
+      expect(entries.at(-1)?.changes).toHaveLength(0);
+      expect(vi.mocked(log)).toHaveBeenCalledWith(
+        expect.stringContaining("is larger than"),
+        "warn",
+      );
     });
 
     test("keeps the cause of an invalid since ref", async () => {

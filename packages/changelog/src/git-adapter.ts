@@ -13,6 +13,11 @@ import { isAbsolute, join, resolve } from "node:path";
 
 import git from "isomorphic-git";
 
+import {
+  GRAPHQL_FILE_PATTERN,
+  MAX_SCHEMA_FILES,
+  MAX_TREE_DEPTH,
+} from "./schema-files.ts";
 import type { GitCommit } from "./types.ts";
 
 /** Prefix of the pointer line in a `.git` file (worktree/submodule). */
@@ -444,7 +449,14 @@ export const listSchemaBlobsAtRef = async (
   const commit = await git.readCommit({ fs, dir: repoRoot, oid: commitOid });
   const result: { path: string; oid: string }[] = [];
 
-  const walkTree = async (treeOid: string, prefix: string): Promise<void> => {
+  const walkTree = async (
+    treeOid: string,
+    prefix: string,
+    depth: number,
+  ): Promise<void> => {
+    if (depth > MAX_TREE_DEPTH) {
+      return;
+    }
     const { tree } = await git.readTree({ fs, dir: repoRoot, oid: treeOid });
     for (const entry of tree) {
       const entryPath = prefix === "" ? entry.path : `${prefix}/${entry.path}`;
@@ -460,14 +472,22 @@ export const listSchemaBlobsAtRef = async (
             );
           })
         ) {
-          await walkTree(entry.oid, entryPath);
+          await walkTree(entry.oid, entryPath, depth + 1);
         }
-      } else if (entry.type === "blob") {
+      } else if (
+        entry.type === "blob" &&
+        GRAPHQL_FILE_PATTERN.test(entryPath)
+      ) {
         if (
           schemaPaths.some((p) => {
             return p === "" || entryPath === p || entryPath.startsWith(`${p}/`);
           })
         ) {
+          if (result.length >= MAX_SCHEMA_FILES) {
+            throw new Error(
+              `The schema paths match more than ${MAX_SCHEMA_FILES} GraphQL files at one revision: narrow "schema" to the schema directory.`,
+            );
+          }
           result.push({ path: entryPath, oid: entry.oid });
         }
       }
@@ -475,7 +495,7 @@ export const listSchemaBlobsAtRef = async (
     }
   };
 
-  await walkTree(commit.commit.tree, "");
+  await walkTree(commit.commit.tree, "", 0);
   return result;
 };
 
