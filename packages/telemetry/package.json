@@ -34,16 +34,16 @@
     },
     "./schema": {
       "require": {
-        "types": "./dist/schema.d.ts",
-        "default": "./dist/schema.js"
+        "types": "./dist/payload/schema.d.ts",
+        "default": "./dist/payload/schema.js"
       },
       "import": {
-        "types": "./dist/schema.d.ts",
-        "default": "./dist/schema.js"
+        "types": "./dist/payload/schema.d.ts",
+        "default": "./dist/payload/schema.js"
       },
       "default": {
-        "types": "./dist/schema.d.ts",
-        "default": "./dist/schema.js"
+        "types": "./dist/payload/schema.d.ts",
+        "default": "./dist/payload/schema.js"
       }
     },
     "./package.json": "./package.json"

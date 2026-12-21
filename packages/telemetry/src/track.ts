@@ -1,12 +1,12 @@
 import { gzipSync } from "node:zlib";
 
-import { detectCi } from "./ci.ts";
+import { detectCi } from "./consent/ci.ts";
 import { GZIP_THRESHOLD, NOTICE_VERSION, TIMEOUT_MS } from "./constants.ts";
-import { printDisclaimer } from "./disclaimer.ts";
-import { getEndpoint, isEnabled } from "./enabled.ts";
-import { buildPayload, fingerprint } from "./payload.ts";
-import type { PayloadInput } from "./payload.ts";
-import { getStatePath, readState, writeState } from "./state.ts";
+import { printDisclaimer } from "./consent/disclaimer.ts";
+import { getEndpoint, isEnabled } from "./consent/enabled.ts";
+import { buildPayload, fingerprint } from "./payload/payload.ts";
+import type { PayloadInput } from "./payload/payload.ts";
+import { getStatePath, readState, writeState } from "./consent/state.ts";
 
 // Ingest answers 202 when it accepted the event.
 const HTTP_ACCEPTED = 202;
