@@ -30,16 +30,15 @@ import type {
 } from "@graphql-markdown/types";
 
 import {
-  ensureSafeDir,
+  ensureReferenceDir,
   mapChangeToSchemaChange,
   printSchemaReference,
   SCHEMA_REF,
   resetUnloadableReferenceWarnings,
   warnUnloadableReference,
-  writeReferenceAtomically,
 } from "@graphql-markdown/diff";
 
-import { fileExists } from "@graphql-markdown/utils";
+import { fileExists, writeFileAtomically } from "@graphql-markdown/utils";
 
 /**
  * Options for the `@graphql-markdown/diff-inspector` module.
@@ -431,7 +430,7 @@ export const checkSchemaChanges = async (
     return true;
   }
   const opts = options as DiffInspectorOptions | undefined;
-  if ((await ensureSafeDir(dir, opts?.isDefaultTmpDir)) !== "safe") {
+  if ((await ensureReferenceDir(dir, opts?.isDefaultTmpDir)) !== "safe") {
     return true;
   }
   const changes = await loadReferenceChanges(schema, dir, opts);
@@ -464,11 +463,11 @@ export const updateSchemaReference = async (
     return;
   }
   const opts = options as DiffInspectorOptions | undefined;
-  if ((await ensureSafeDir(dir, opts?.isDefaultTmpDir)) === "unsafe") {
+  if ((await ensureReferenceDir(dir, opts?.isDefaultTmpDir)) === "unsafe") {
     return;
   }
   resetUnloadableReferenceWarnings(join(dir, SCHEMA_REF));
-  await writeReferenceAtomically(
+  await writeFileAtomically(
     join(dir, SCHEMA_REF),
     printSchemaReference(schema),
   );
@@ -505,7 +504,7 @@ export const getSchemaChanges = async (
     return undefined;
   }
   const opts = options as DiffInspectorOptions | undefined;
-  if ((await ensureSafeDir(dir, opts?.isDefaultTmpDir)) !== "safe") {
+  if ((await ensureReferenceDir(dir, opts?.isDefaultTmpDir)) !== "safe") {
     return undefined;
   }
   const changes = await loadReferenceChanges(schema, dir, opts);
