@@ -126,14 +126,10 @@ vi.mock("@graphql-markdown/diff", () => {
 });
 
 /**
- * Virtual mock of a diff module WITHOUT a `compareSchemas` export:
- * invalid for the changelog. `compareSchemas` is declared as `undefined`
- * because Vitest throws when a mocked module is asked for an export its
- * factory did not declare.
+ * Real, unmocked package used as a diff module WITHOUT a `compareSchemas`
+ * export: invalid for the changelog.
  */
-vi.mock("virtual-diff-module-without-compare-schemas", () => {
-  return { checkSchemaChanges: vi.fn(), compareSchemas: undefined };
-});
+const MODULE_WITHOUT_COMPARE_SCHEMAS = "@graphql-markdown/helpers" as const;
 
 /**
  * Drives the internal `loadGraphqlSchema()` call through the
@@ -1435,7 +1431,7 @@ describe("generator", () => {
           changelog: {
             source: "snapshot",
             diff: {
-              module: "virtual-diff-module-without-compare-schemas",
+              module: MODULE_WITHOUT_COMPARE_SCHEMAS,
               method: "SCHEMA-DIFF",
             },
           },
@@ -2426,11 +2422,11 @@ describe("generator", () => {
 
       await expect(
         loadChangelogDiffModule({
-          module: "virtual-diff-module-without-compare-schemas",
+          module: MODULE_WITHOUT_COMPARE_SCHEMAS,
           method: "SCHEMA-DIFF",
         }),
       ).rejects.toThrow(
-        "Module 'virtual-diff-module-without-compare-schemas' does not export a 'compareSchemas' function: it is not a valid changelog diff module.",
+        `Module '${MODULE_WITHOUT_COMPARE_SCHEMAS}' does not export a 'compareSchemas' function: it is not a valid changelog diff module.`,
       );
     });
 
