@@ -27,8 +27,7 @@ import {
   mapChangeToSchemaChange,
   printSchemaReference,
   resetUnloadableReferenceWarnings,
-  ensureSafeDir,
-  writeReferenceAtomically,
+  ensureReferenceDir,
   SCHEMA_HASH_FILE,
   SCHEMA_REF,
   updateSchemaReference,
@@ -212,7 +211,7 @@ describe("lib", () => {
           }
           return stats(loose ? { mode: 0o40775 } : {});
         });
-        await expect(ensureSafeDir(dir, true)).resolves.toBe("tightened");
+        await expect(ensureReferenceDir(dir, true)).resolves.toBe("tightened");
         expect(vol.existsSync(`${dir}/${SCHEMA_REF}`)).toBe(false);
         expect(vol.existsSync(`${dir}/${SCHEMA_HASH_FILE}`)).toBe(false);
         expect(vol.existsSync(`${dir}/${SCHEMA_REF}.1.tmp`)).toBe(false);
@@ -241,7 +240,7 @@ describe("lib", () => {
         vi.spyOn(fsp, "unlink").mockRejectedValue(
           Object.assign(new Error("EACCES"), { code: "EACCES" }),
         );
-        await expect(ensureSafeDir(dir, true)).resolves.toBe("unsafe");
+        await expect(ensureReferenceDir(dir, true)).resolves.toBe("unsafe");
       });
 
       test("logs the warning unless quiet", async () => {
@@ -251,9 +250,9 @@ describe("lib", () => {
         const warn = vi
           .spyOn(globalThis.console, "warn")
           .mockImplementation(() => {});
-        await ensureSafeDir(dir, true, true);
+        await ensureReferenceDir(dir, true, true);
         expect(warn).not.toHaveBeenCalled();
-        await ensureSafeDir(dir, true);
+        await ensureReferenceDir(dir, true);
         expect(warn).toHaveBeenCalledTimes(1);
       });
 
@@ -297,14 +296,6 @@ describe("lib", () => {
           CompareMethod.HASH as DiffMethodName,
         );
         expect(lstat).not.toHaveBeenCalled();
-      });
-    });
-
-    describe("re-exports", () => {
-      test("exposes the writeReferenceAtomically helper of utils", async () => {
-        expect.assertions(1);
-        await writeReferenceAtomically("/output/ref", "content");
-        expect(vol.readFileSync("/output/ref", "utf8")).toBe("content");
       });
     });
 

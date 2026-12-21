@@ -5,9 +5,8 @@
  * Implements the pluggable diff module contract ({@link DiffModule}): core
  * detects the optional exports (`updateSchemaReference`, `getSchemaChanges`,
  * `compareSchemas`) at runtime. The reference storage helpers
- * ({@link ensureSafeDir}, {@link writeReferenceAtomically},
- * {@link printSchemaReference}, {@link getSchemaHash}, {@link SCHEMA_REF},
- * {@link SCHEMA_HASH_FILE}, {@link DirSafety}) are public so other diff
+ * ({@link ensureReferenceDir}, {@link printSchemaReference},
+ * {@link getSchemaHash}, {@link SCHEMA_REF}, {@link SCHEMA_HASH_FILE}) are public so other diff
  * modules (e.g. `@graphql-markdown/diff-inspector`) can reuse them.
  *
  * @module \@graphql-markdown/diff
@@ -30,7 +29,7 @@ import type {
 import { log, LogLevel } from "@graphql-markdown/logger";
 
 import {
-  ensureSafeDir as utilsEnsureSafeDir,
+  ensureSafeDir,
   fileExists,
   readFile,
   writeFileAtomically,
@@ -185,24 +184,22 @@ export const compareSchemas = async (
 };
 
 /**
- * Checks the schema reference folder: see {@link utilsEnsureSafeDir}, with the
- * schema reference files cleared when the folder had to be tightened, and a
- * warning logged when the folder is unsafe.
- *
- * Its home is `@graphql-markdown/utils` (`ensureSafeDir`); it is public here so
- * other diff modules can apply the same reference folder safety rules.
+ * Checks the schema reference folder: see `ensureSafeDir` in
+ * `@graphql-markdown/utils`, with the schema reference files cleared when the
+ * folder had to be tightened, and a warning logged when the folder is unsafe.
+ * Public so other diff modules can apply the same reference folder safety rules.
  *
  * @param dir - The folder holding the schema reference
  * @param enforce - Whether `dir` is the default folder chosen by core (checks are skipped otherwise)
  * @param quiet - Whether to skip the warning when the folder is unsafe (already logged in this run)
  * @returns A promise resolving to the safety outcome
  */
-export const ensureSafeDir = async (
+export const ensureReferenceDir = async (
   dir: string,
   enforce: boolean = false,
   quiet: boolean = false,
 ): Promise<DirSafety> => {
-  const { safety, reason } = await utilsEnsureSafeDir(dir, enforce, {
+  const { safety, reason } = await ensureSafeDir(dir, enforce, {
     referenceFiles: [SCHEMA_REF, SCHEMA_HASH_FILE],
   });
   if (safety === "unsafe" && !quiet) {
@@ -214,21 +211,6 @@ export const ensureSafeDir = async (
   return safety;
 };
 
-/**
- * Writes a reference file atomically (temporary file renamed into place).
- * Its home is `@graphql-markdown/utils` (`writeFileAtomically`); re-exported so
- * other diff modules can write reference files with the same guarantees.
- */
-export const writeReferenceAtomically: (
-  file: string,
-  content: string,
-) => Promise<void> = writeFileAtomically;
-
-/**
- * Outcome of the folder safety check performed by {@link ensureSafeDir}.
- * Its home is `@graphql-markdown/utils`; re-exported for other diff modules.
- */
-export type { DirSafety };
 // References already reported as unloadable, so one run warns once even when
 // both `getSchemaChanges` and `checkSchemaChanges` hit the same reference.
 // Cleared when the reference is rewritten.
@@ -355,7 +337,7 @@ export const checkSchemaChanges = async (
 ): Promise<boolean> => {
   if (
     usesReference(method) &&
-    (await ensureSafeDir(outputDir, options?.isDefaultTmpDir)) !== "safe"
+    (await ensureReferenceDir(outputDir, options?.isDefaultTmpDir)) !== "safe"
   ) {
     return true;
   }
@@ -403,7 +385,9 @@ export const getSchemaChanges = async (
   if (method.valueOf() !== CompareMethod.DIFF.valueOf()) {
     return undefined;
   }
-  if ((await ensureSafeDir(outputDir, options?.isDefaultTmpDir)) !== "safe") {
+  if (
+    (await ensureReferenceDir(outputDir, options?.isDefaultTmpDir)) !== "safe"
+  ) {
     return undefined;
   }
   const schemaRef = join(outputDir, SCHEMA_REF);
@@ -443,7 +427,7 @@ export const updateSchemaReference = async (
 ): Promise<void> => {
   if (
     !usesReference(method) ||
-    (await ensureSafeDir(
+    (await ensureReferenceDir(
       outputDir,
       options?.isDefaultTmpDir,
       options?.quiet,
@@ -455,14 +439,14 @@ export const updateSchemaReference = async (
   resetUnloadableReferenceWarnings(join(outputDir, SCHEMA_REF));
   resetUnloadableReferenceWarnings(join(outputDir, SCHEMA_HASH_FILE));
   if (method.valueOf() === CompareMethod.DIFF.valueOf()) {
-    await writeReferenceAtomically(
+    await writeFileAtomically(
       join(outputDir, SCHEMA_REF),
       printSchemaReference(schema),
     );
     return;
   }
 
-  await writeReferenceAtomically(
+  await writeFileAtomically(
     join(outputDir, SCHEMA_HASH_FILE),
     getSchemaHash(schema),
   );

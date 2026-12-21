@@ -1,6 +1,7 @@
 ---
 "@graphql-markdown/utils": minor
 "@graphql-markdown/diff": patch
+"@graphql-markdown/diff-inspector": patch
 ---
 
-The schema-agnostic reference storage helpers now live in `@graphql-markdown/utils`: `ensureSafeDir` (folder safety check returning `safe`, `tightened` or `unsafe`), the `DirSafety` type and `writeFileAtomically`. `@graphql-markdown/diff` keeps exporting `ensureSafeDir`, `DirSafety` and `writeReferenceAtomically`, so existing consumers are unaffected.
+Added the schema-agnostic reference storage helpers to `@graphql-markdown/utils`: `ensureSafeDir` (folder safety check returning a result with `safety` set to `safe`, `tightened` or `unsafe`), the `DirSafety` and `EnsureSafeDirResult` types and `writeFileAtomically`. `@graphql-markdown/diff` and `@graphql-markdown/diff-inspector` now use them internally.
