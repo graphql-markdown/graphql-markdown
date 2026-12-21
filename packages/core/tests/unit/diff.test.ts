@@ -143,33 +143,6 @@ describe("diff", () => {
       );
     });
 
-    test("warns and regenerates when a legacy config's module is not installed (L13a)", async () => {
-      expect.assertions(3);
-
-      // The legacy string form's implicit module is an optional package:
-      // when it is not installed, the check must warn and regenerate instead
-      // of crashing. Build a legacy-marked config via getDiffMethod, then
-      // point it at an unresolvable module — the marker tracks the config by
-      // identity, so mutating it keeps the legacy marking.
-      const { getDiffMethod } = await import("../../src/config");
-      const legacyConfig = getDiffMethod(
-        "SCHEMA-DIFF" as never,
-      ) as DiffMethodConfig;
-      legacyConfig.module = "foobar";
-
-      const result = await hasChanges(
-        new GraphQLSchema({}),
-        "/tmp",
-        legacyConfig,
-      );
-
-      expect(result.changed).toBe(true);
-      expect(result.module).toBeUndefined();
-      expect(console.warn).toHaveBeenCalledWith(
-        expect.stringContaining("implicitly loads this optional package"),
-      );
-    });
-
     test("rejects when the module is not a valid diff module", async () => {
       expect.assertions(1);
 
@@ -291,7 +264,7 @@ describe("diff", () => {
       });
     });
 
-    describe("M2: legacy fallback for diff computation errors", () => {
+    describe("diff computation errors", () => {
       beforeEach(() => {
         vi.spyOn(globalThis.console, "warn").mockImplementation(() => {});
       });
@@ -301,33 +274,7 @@ describe("diff", () => {
         vi.resetAllMocks();
       });
 
-      test("falls back to changed: true when checkSchemaChanges throws for a legacy config", async () => {
-        expect.assertions(2);
-
-        // Build a legacy-marked config via getDiffMethod string form
-        const { getDiffMethod } = await import("../../src/config");
-        const legacyConfig = getDiffMethod(
-          "SCHEMA-DIFF" as never,
-        ) as DiffMethodConfig;
-
-        vi.spyOn(diff, "getSchemaChanges").mockResolvedValueOnce(undefined);
-        vi.spyOn(diff, "checkSchemaChanges").mockRejectedValueOnce(
-          new Error("disk full"),
-        );
-
-        const result = await hasChanges(
-          new GraphQLSchema({}),
-          "/tmp",
-          legacyConfig,
-        );
-
-        expect(result.changed).toBe(true);
-        expect(console.warn).toHaveBeenCalledWith(
-          expect.stringContaining("failed to check the schema"),
-        );
-      });
-
-      test("still throws for an explicit object-form config when checkSchemaChanges throws", async () => {
+      test("throws when checkSchemaChanges throws", async () => {
         expect.assertions(1);
 
         const explicitConfig: DiffMethodConfig = {

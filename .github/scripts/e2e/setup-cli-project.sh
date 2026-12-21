@@ -15,6 +15,6 @@ SHARED_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 mkdir -p "$PROJECT_DIR"
 cd "$PROJECT_DIR"
 
-node "$SHARED_DIR/install-gqlmd.mjs" "$PKG_DIR" cli
+node "$SHARED_DIR/install-gqlmd.mjs" "$PKG_DIR" cli diff
 "$SHARED_DIR/install-graphql.sh" "$GRAPHQL_VERSION"
-npm install --save "$PKG_DIR/graphql-markdown-cli.tgz"
+npm install --save "$PKG_DIR/graphql-markdown-cli.tgz" "$PKG_DIR/graphql-markdown-diff.tgz"

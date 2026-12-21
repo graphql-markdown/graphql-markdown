@@ -37,7 +37,7 @@ const SHORT_KEY_MAX_LENGTH = 4;
  * i.e. within one edit for short names and two for longer ones.
  * @internal
  */
-const suggestSetting = (
+export const suggestSetting = (
   key: string,
   supported: ReadonlySet<string>,
 ): string | undefined => {

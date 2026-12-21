@@ -27,7 +27,6 @@ import type {
   GeneratorOptions,
   MDXString,
   PackageName,
-  TypeDiffMethod,
 } from "@graphql-markdown/types";
 
 vi.mock("@graphql-markdown/printer-legacy");
@@ -197,7 +196,7 @@ describe("renderer", () => {
 
       const config: GeneratorOptions = {
         baseURL: "graphql",
-        diffMethod: "SCHEMA-HASH" as TypeDiffMethod,
+        diffMethod: { module: "@graphql-markdown/diff", method: "SCHEMA-HASH" },
         docOptions: {},
         homepageLocation: "/assets/generated.md",
         linkRoot: "docs",
