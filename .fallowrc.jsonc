@@ -122,6 +122,10 @@
   "boundaries": {
     "zones": [
       {
+        "name": "changelog",
+        "patterns": ["packages/changelog/src/**"],
+      },
+      {
         "name": "cli",
         "patterns": ["packages/cli/src/**"],
       },
@@ -195,8 +199,12 @@
     ],
     "rules": [
       {
+        "from": "changelog",
+        "allow": ["diff", "logger", "types", "utils"],
+      },
+      {
         "from": "cli",
-        "allow": ["core", "logger", "telemetry", "types"],
+        "allow": ["core", "logger", "telemetry", "types", "utils"],
       },
       {
         "from": "core",

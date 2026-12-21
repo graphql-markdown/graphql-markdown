@@ -10,6 +10,9 @@ export type * from "./event.ts";
 // @graphql-markdown/core - Diff module
 export type * from "./diff.ts";
 
+// @graphql-markdown/core - Changelog
+export type * from "./changelog.ts";
+
 // @graphql-markdown/core - Formatter
 export type * from "./formatter.ts";
 

@@ -34,6 +34,34 @@ describe("sanitizeConfig masking table", () => {
     });
   });
 
+  test("changelog reports only its source and drops every other key", () => {
+    const { value } = run({
+      changelog: {
+        source: "git",
+        since: "v1.0.0",
+        labels: "tags",
+        file: "./secret/CHANGELOG.md",
+        diff: { module: "./my-diff.js", options: { token: "abc" } },
+      },
+    });
+    expect(value).toEqual({ changelog: { source: "git" } });
+  });
+
+  test("changelog keeps the snapshot source and masks a hostile one", () => {
+    expect(run({ changelog: { source: "snapshot" } }).value).toEqual({
+      changelog: { source: "snapshot" },
+    });
+    expect(run({ changelog: { source: "../../etc/passwd" } }).value).toEqual({
+      changelog: { source: "<path>" },
+    });
+  });
+
+  test("changelog without a source is sent as presence only", () => {
+    expect(run({ changelog: { since: "v1" } }).value).toEqual({
+      changelog: {},
+    });
+  });
+
   test("unknown enum value is masked", () => {
     expect(run({ diffMethod: "my-secret" }).value).toEqual({
       diffMethod: "<string>",

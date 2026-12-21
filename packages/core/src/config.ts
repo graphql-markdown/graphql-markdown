@@ -43,10 +43,24 @@ import type {
 } from "@graphql-markdown/types";
 
 import { log, LogLevel } from "@graphql-markdown/logger";
-import { getDefaultDiffDir, hasStrippableChars } from "@graphql-markdown/utils";
+import {
+  describeUnsupportedSettings,
+  getDefaultDiffDir,
+  suggestSetting,
+} from "@graphql-markdown/utils";
 import { RESERVED_SECTION_NAMES as PrinterReservedSectionNames } from "@graphql-markdown/printer-legacy";
 
+import { getChangelogOption } from "./changelog/index.ts";
+import {
+  resolveObjectDiffMethod,
+  validateModuleSpecifier,
+  validateModuleSpecifierScheme,
+} from "./config-validation.ts";
 import { loadConfiguration } from "./graphql-config.ts";
+
+// Re-exported: the module specifier checks live in config-validation.ts but
+// remain part of this module's public surface.
+export { validateModuleSpecifier, validateModuleSpecifierScheme };
 import { reportTelemetry, resolveTelemetryContext } from "./telemetry.ts";
 import type { BuildConfigContext, TelemetryReport } from "./telemetry.ts";
 import { PATTERNS, CONFIG_CONSTANTS } from "./const/patterns.ts";
@@ -132,6 +146,7 @@ export const DOCS_URL = "https://graphql-markdown.dev/docs" as const;
  */
 const CONFIG_OPTION_KEYS = {
   baseURL: true,
+  changelog: true,
   decorators: true,
   diffMethod: true,
   docOptions: true,
@@ -167,56 +182,6 @@ const GRAPHQL_CONFIG_PROJECT_KEYS = [
 ] as const;
 
 /**
- * Levenshtein distance between two strings, compared case-insensitively.
- * @internal
- */
-const editDistance = (a: string, b: string): number => {
-  const left = a.toLowerCase();
-  const right = b.toLowerCase();
-  let previous = Array.from({ length: right.length + 1 }, (_, index) => {
-    return index;
-  });
-  for (let i = 1; i <= left.length; i++) {
-    const current = [i];
-    for (let j = 1; j <= right.length; j++) {
-      const cost = left[i - 1] === right[j - 1] ? 0 : 1;
-      current[j] = Math.min(
-        previous[j] + 1,
-        current[j - 1] + 1,
-        previous[j - 1] + cost,
-      );
-    }
-    previous = current;
-  }
-  return previous[right.length];
-};
-
-/** Keys this short are too easily confused to tolerate more than one typo. */
-const SHORT_KEY_MAX_LENGTH = 4;
-
-/**
- * Returns the supported setting closest to `key` when it looks like a typo,
- * i.e. within one edit for short names and two for longer ones.
- * @internal
- */
-const suggestSetting = (
-  key: string,
-  supported: ReadonlySet<string>,
-): string | undefined => {
-  const maxDistance = key.length > SHORT_KEY_MAX_LENGTH ? 2 : 1;
-  let best: string | undefined;
-  let bestDistance = maxDistance + 1;
-  for (const candidate of supported) {
-    const distance = editDistance(key, candidate);
-    if (distance < bestDistance) {
-      best = candidate;
-      bestDistance = distance;
-    }
-  }
-  return best;
-};
-
-/**
  * Throws when a configuration contains a top-level key that is not a supported setting.
  *
  * @param config - the merged configuration object to check.
@@ -240,23 +205,11 @@ export const assertSupportedOptions = (config: unknown): void => {
     ...Object.keys(CONFIG_OPTION_KEYS),
     ...GRAPHQL_CONFIG_PROJECT_KEYS,
   ]);
-  const unsupported = Object.keys(
-    (config ?? {}) as Record<string, unknown>,
-  ).filter((key) => {
-    return !supported.has(key);
-  });
-  if (unsupported.length === 0) {
+  const unsupported = describeUnsupportedSettings(config ?? {}, supported);
+  if (unsupported === undefined) {
     return;
   }
-  const label = unsupported.length === 1 ? "setting" : "settings";
-  const names = unsupported
-    .map((key) => {
-      const suggestion = suggestSetting(key, supported);
-      return suggestion === undefined
-        ? `"${key}"`
-        : `"${key}" (did you mean "${suggestion}"?)`;
-    })
-    .join(", ");
+  const { label, names } = unsupported;
   throw new Error(
     `Unsupported ${label} ${names}. See ${DOCS_URL}/reference/settings for the list of supported settings.`,
   );
@@ -299,6 +252,7 @@ export const DEFAULT_OPTIONS: Readonly<
     Required<
       Omit<
         ConfigOptions,
+        | "changelog"
         | "decorators"
         | "formatter"
         | "groupByDirective"
@@ -553,144 +507,6 @@ const legacyDiffWarningLogged = new Set<string>();
 const DIFF_UPGRADE_GUIDE_URL =
   "https://graphql-markdown.dev/docs/guides/upgrade-1-47";
 
-/**
- * Matches a URL scheme prefix (`data:`, `http:`, `node:`, …). A scheme makes
- * `import()` execute inline code or fetch a remote module instead of
- * resolving a package or a local file, which a configuration file must never
- * be able to trigger.
- * @internal
- */
-const MODULE_SPECIFIER_SCHEME = /^([a-z][a-z0-9+.-]*):/i;
-
-/**
- * Returns the URL scheme of a module specifier, if any. A single letter is a
- * Windows drive letter, not a URL scheme.
- * @internal
- */
-const moduleSchemeOf = (specifier: string): string | undefined => {
-  const scheme = MODULE_SPECIFIER_SCHEME.exec(specifier)?.[1];
-  return scheme !== undefined && scheme.length > 1 ? scheme : undefined;
-};
-
-const MODULE_SPECIFIER_HINT =
-  'Use a bare package name or a path relative to the current working directory, starting with "./" or "../".';
-
-/**
- * Rejects a module specifier that uses a URL scheme (`data:`, `http:`,
- * `https:`, `file:`, `node:`, …): a scheme would make `import()` execute
- * inline code or fetch a remote module.
- *
- * Also rejects specifiers containing characters the WHATWG URL parser removes
- * before scheme detection (leading/trailing C0 controls or space, embedded
- * tab/LF/CR): Node's `import()` normalizes them away, so they would bypass
- * the anchored scheme regex while still executing (e.g.
- * `" data:text/javascript,…"`).
- *
- * This is the check applied at the import sites, as defense in depth for
- * programmatic use that bypasses {@link buildConfig}: programmatic callers
- * are trusted code, but no caller should be able to smuggle inline or remote
- * code through a specifier. Absolute paths remain allowed here — they are a
- * supported programmatic pattern — and are rejected only at the config
- * parsing boundary, by {@link validateModuleSpecifier}.
- *
- * @param specifier - The module specifier to validate.
- * @param option - The configuration option the specifier comes from, used in
- *   the error message (e.g. `diffMethod.module`, `formatter`, `loaders`).
- * @throws Error when the specifier uses a URL scheme, or contains leading/
- *   trailing whitespace or control characters.
- */
-export const validateModuleSpecifierScheme = (
-  specifier: string,
-  option: string,
-): void => {
-  // Guard first: characters the URL parser strips or removes would hide a
-  // scheme from the anchored regex below while import() still executes it.
-  if (hasStrippableChars(specifier)) {
-    throw new Error(
-      `Invalid module specifier "${specifier}" for "${option}": leading or trailing whitespace, or control characters, are not allowed. ${MODULE_SPECIFIER_HINT}`,
-    );
-  }
-  const scheme = moduleSchemeOf(specifier);
-  if (scheme !== undefined) {
-    throw new Error(
-      `Invalid module specifier "${specifier}" for "${option}": the "${scheme}:" URL scheme is not allowed. ${MODULE_SPECIFIER_HINT}`,
-    );
-  }
-};
-
-/**
- * Strict shape of a bare module specifier: an npm package name, optionally
- * scoped (`@scope/name`), followed by optional subpath segments. Names and
- * scopes start with an alphanumeric or `~`; subpath segments never start with
- * `.`, so `.` and `..` segments cannot appear, and `%` (percent-encoded
- * dots), `\` and empty segments are excluded.
- */
-const BARE_MODULE_SPECIFIER =
-  /^(?:@[a-z0-9~][a-z0-9._~-]*\/)?[a-z0-9~][a-z0-9._~-]*(?:\/[^./\\%][^/\\%]*)*$/i;
-
-/** Matches a `..` path segment, or a percent-encoded dot, in a relative path. */
-const MODULE_SPECIFIER_TRAVERSAL = /(?:^|\/)\.\.(?:\/|$)|%2e/i;
-
-/**
- * Validates a user-configured module specifier at the config parsing
- * boundary, before it can reach `import()`.
- *
- * Only two forms are allowed: a bare package name matching
- * {@link BARE_MODULE_SPECIFIER} (e.g. `@graphql-markdown/diff`), and a path
- * relative to the current working directory starting with `./`. URL schemes
- * (`data:`, `http:`, `https:`, `file:`, `node:`, …), absolute paths and `..`
- * path traversal (also percent-encoded, or hidden behind a package name) are
- * rejected: a configuration file — which may be a plain data file such as
- * `.graphqlrc.yml` rather than code — must not be able to make `import()`
- * fetch a remote module, execute inline code, or load a file outside the
- * project and its installed packages. A `./x.js` path or an installed
- * package may still run repo-local code: that is the same trust level as the
- * repository itself, and is not blocked here.
- *
- * Trusted sources (CLI flags, JS config files) use the permissive
- * {@link validateModuleSpecifierScheme} instead.
- *
- * @param specifier - The module specifier to validate.
- * @param option - The configuration option the specifier comes from, used in
- *   the error message (e.g. `diffMethod.module`, `formatter`, `loaders`).
- * @throws Error when the specifier uses a URL scheme, an absolute path, `..`
- *   traversal, is not a valid package name, or contains leading/trailing
- *   whitespace or control characters.
- */
-export const validateModuleSpecifier = (
-  specifier: string,
-  option: string,
-): void => {
-  validateModuleSpecifierScheme(specifier, option);
-  // A single-letter scheme is a Windows drive letter; a leading slash is a
-  // POSIX or UNC absolute path.
-  if (
-    MODULE_SPECIFIER_SCHEME.test(specifier) ||
-    specifier.startsWith("/") ||
-    specifier.startsWith("\\")
-  ) {
-    throw new Error(
-      `Invalid module specifier "${specifier}" for "${option}": absolute paths are not allowed. ${MODULE_SPECIFIER_HINT}`,
-    );
-  }
-  const normalized = specifier.replaceAll("\\", "/");
-  if (MODULE_SPECIFIER_TRAVERSAL.test(normalized)) {
-    throw new Error(
-      `Invalid module specifier "${specifier}" for "${option}": ".." path traversal is not allowed. ${MODULE_SPECIFIER_HINT}`,
-    );
-  }
-  // Check the raw specifier: `normalized` rewrites backslashes, so a `.\x.mjs`
-  // would otherwise pass as `./x.mjs` while the raw value is what gets imported.
-  if (
-    specifier.includes("\\") ||
-    (!normalized.startsWith("./") && !BARE_MODULE_SPECIFIER.test(specifier))
-  ) {
-    throw new Error(
-      `Invalid module specifier "${specifier}" for "${option}": expected a package name or a "./" relative path. ${MODULE_SPECIFIER_HINT}`,
-    );
-  }
-};
-
 /** Prefix of the option name reported for each loader entry. */
 const LOADERS_OPTION_PREFIX = "loaders.";
 
@@ -731,54 +547,6 @@ export const validateLoadersSpecifiers = (
         validate(module, option);
       }
     }
-  }
-};
-
-/** Non-object values a configuration file can hold at runtime. */
-type Primitive = bigint | boolean | number | string | symbol | null | undefined;
-
-/**
- * Validates the `options` of the object form of `diffMethod`.
- *
- * A configuration file is untrusted runtime JavaScript: `options` can be
- * null at runtime, which {@link DiffMethodConfig} cannot express.
- *
- * @param options - The raw `options` value.
- * @throws TypeError when `options` is defined but not a plain object.
- * @internal
- */
-const assertDiffOptions = (options: unknown): void => {
-  if (
-    options !== undefined &&
-    (typeof options !== "object" || options === null || Array.isArray(options))
-  ) {
-    throw new TypeError(
-      `Option 'diffMethod' requires 'options' to be a plain object, got ${Array.isArray(options) ? "an array" : String(options as Primitive)}.`,
-    );
-  }
-};
-
-/**
- * Rejects `NONE` / `FORCE` as the method of the object form of `diffMethod`.
- *
- * M1: matched case-insensitively, but the method is passed through as-is by
- * the caller: case-sensitive custom diff modules must not be uppercased.
- *
- * @param method - The object form `method`.
- * @throws Error when the method is `NONE` or `FORCE`.
- * @internal
- */
-const assertObjectFormMethod = (method: string): void => {
-  const normalized = method.toUpperCase();
-  if (normalized === "NONE") {
-    throw new Error(
-      `Diff method "NONE" cannot be used in the object form of 'diffMethod': use the string form "NONE" or omit the option.`,
-    );
-  }
-  if (normalized === "FORCE") {
-    throw new Error(
-      `Diff method "FORCE" cannot be used in the object form of 'diffMethod': use the 'force' option instead.`,
-    );
   }
 };
 
@@ -866,6 +634,9 @@ const resolveStringDiffMethod = (
  *   JS config file, entry-point defaults). Trusted sources allow absolute
  *   paths (only URL schemes are rejected); untrusted data config files
  *   (`.graphqlrc.yml`) reject absolute paths too. Defaults to `false` (strict).
+ * @param option - The configuration option name used in error messages.
+ *   Defaults to `"diffMethod"`; the changelog feature passes
+ *   `"changelog.diff"` so validation errors name the right setting.
  * @returns The normalized string (`NONE`/`FORCE`) or the validated object form.
  * @throws TypeError if the string form is not a supported value, or the object form misses `module` or `method`.
  * @throws Error if the object form uses `NONE` or `FORCE`, or a `module`
@@ -875,44 +646,13 @@ const resolveStringDiffMethod = (
 export const getDiffMethod = (
   diff: DiffMethodConfig | TypeDiffMethod,
   trusted: boolean = false,
+  option: string = "diffMethod",
 ): DiffMethodConfig | TypeDiffMethod => {
   if (typeof diff === "string") {
     return resolveStringDiffMethod(diff, true);
   }
 
-  // A configuration file is untrusted runtime JavaScript: guard against
-  // values the types cannot express (null, arrays, numbers...).
-  const candidate: unknown = diff;
-  if (typeof candidate !== "object" || candidate === null) {
-    throw new TypeError(`Invalid "diffMethod": ${String(candidate)}`);
-  }
-
-  const { module, method, options } = candidate as DiffMethodConfig;
-  if (typeof module !== "string" || module.length === 0) {
-    throw new TypeError(
-      `Option 'diffMethod' requires a non-empty 'module' string.`,
-    );
-  }
-  // M5: trusted sources (CLI flags, JS config files) allow absolute paths;
-  // untrusted data config files (.graphqlrc.yml) get the strict rejection.
-  if (trusted) {
-    validateModuleSpecifierScheme(module, "diffMethod.module");
-  } else {
-    validateModuleSpecifier(module, "diffMethod.module");
-  }
-  if (typeof method !== "string" || method.length === 0) {
-    throw new TypeError(
-      `Option 'diffMethod' requires a non-empty 'method' string.`,
-    );
-  }
-  assertDiffOptions(options);
-  assertObjectFormMethod(method);
-
-  return {
-    module,
-    method,
-    ...(options === undefined ? {} : { options }),
-  };
+  return resolveObjectDiffMethod(diff, trusted, option);
 };
 
 /**
@@ -1636,6 +1376,34 @@ const isUntrustedDiffMethod = (
 };
 
 /**
+ * Tells whether the effective `changelog` option carries untrusted data. The
+ * options are deep-merged across sources, so trust is decided per
+ * security-sensitive field (`file`, `diff.module`), like
+ * {@link isUntrustedDiffMethod}: a value is trusted only when the trusted
+ * config file itself provides that exact value. A field supplied by the
+ * GraphQL Config data file, even merged under a trusted object that lacks it,
+ * is untrusted.
+ *
+ * @internal
+ */
+const isUntrustedChangelog = (
+  config: ConfigOptions,
+  configFileOpts: Maybe<ConfigOptions>,
+  graphqlConfigOpts: Maybe<ConfigOptions>,
+): boolean => {
+  if (graphqlConfigOpts?.changelog === undefined) {
+    return false;
+  }
+  const effective = config.changelog;
+  const trusted = configFileOpts?.changelog;
+  return (
+    effective?.file !== trusted?.file ||
+    getDiffModuleSpecifier(effective?.diff) !==
+      getDiffModuleSpecifier(trusted?.diff)
+  );
+};
+
+/**
  * Resolves the diff method option: forced, or CLI over config.
  *
  * @internal
@@ -1771,6 +1539,21 @@ export const buildConfig = async (
   );
   validateConfigLoaders(config.loaders, configFileOpts, graphqlConfigOpts);
 
+  // Same trusted/untrusted distinction as diffMethod (there is no CLI flag for
+  // changelog). Carried on the built options (`changelogTrusted`) so the
+  // changelog page generation and `changelog update` can forward it as
+  // `runtime.trusted`: an untrusted `changelog.file` must stay inside the
+  // project directory, a trusted one (JS config file) may point anywhere.
+  const changelogTrusted = !isUntrustedChangelog(
+    config,
+    configFileOpts,
+    graphqlConfigOpts,
+  );
+  const changelog = await getChangelogOption(
+    config.changelog,
+    changelogTrusted,
+  );
+
   const telemetryReport = {
     configFileOpts,
     extension: graphqlConfig as Maybe<ConfigOptions>,
@@ -1783,6 +1566,10 @@ export const buildConfig = async (
 
   return {
     baseURL,
+    // Omitted entirely when unset (not `undefined`): consumers fingerprint and
+    // compare the built options, and an explicit undefined key would change
+    // their shape.
+    ...(changelog === undefined ? {} : { changelog, changelogTrusted }),
     decorators: getDecoratorsOption(config.decorators),
     diffMethod: resolveDiffMethodOption(
       force,

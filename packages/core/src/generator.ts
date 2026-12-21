@@ -36,10 +36,14 @@ import {
   loadSchema,
 } from "@graphql-markdown/graphql";
 
-import { runtimeModuleSpecifier, toString } from "@graphql-markdown/utils";
+import {
+  fsOutputAdapter,
+  runtimeModuleSpecifier,
+  toString,
+} from "@graphql-markdown/utils";
 
 import { readdir } from "node:fs/promises";
-import { dirname } from "node:path";
+import { dirname, join } from "node:path";
 
 import {
   getDiffMethod,
@@ -47,8 +51,12 @@ import {
   validateModuleSpecifierScheme,
 } from "./config.ts";
 import { hasChanges, updateSchemaReference } from "./diff.ts";
+import {
+  CHANGELOG_PAGE_NAME,
+  generateChangelogPage,
+} from "./changelog/index.ts";
 import { getPrinter } from "./printer.ts";
-import { getRenderer, logHandlerErrors } from "./renderer.ts";
+import { getRenderer, logHandlerErrors, writePageOutput } from "./renderer.ts";
 import { getEvents } from "./event-emitter.ts";
 import {
   ConfigBuildEvent,
@@ -474,12 +482,15 @@ const runGeneration = async (
 
   const {
     baseURL,
+    changelog,
+    changelogTrusted,
     decorators,
     diffMethod,
     docOptions,
     force,
     groupByDirective,
     homepageLocation,
+    id,
     linkRoot,
     loaders: loadersList,
     metatags,
@@ -496,6 +507,34 @@ const runGeneration = async (
 
   // The configuration loader keeps a string or a list of strings.
   const location = schemaLocation as SchemaLocation;
+
+  // MDX module-derived values, extracted up front (before the diff check) so
+  // the changelog page can be generated even when the diff decision skips
+  // type page generation.
+  const mdxFormatter = getFormatterFromMDXModule(mdxModule, docOptions);
+
+  // allow mdxModule to specify custom extension
+  const mdxExtensionFromModule = getMDXModuleProperty<string>(
+    mdxModule,
+    "mdxExtension",
+  );
+  let mdxExtension: string;
+  if (mdxExtensionFromModule) {
+    mdxExtension = mdxExtensionFromModule;
+  } else if (mdxModule) {
+    mdxExtension = FILE_EXTENSION.MDX;
+  } else {
+    mdxExtension = FILE_EXTENSION.MD;
+  }
+
+  const transformRenderedPage = getMDXModuleProperty<TransformRenderedPageHook>(
+    mdxModule,
+    "transformRenderedPage",
+  );
+
+  // The resolved destination adapter, shared by the renderer and by the
+  // changelog page write.
+  const resolvedOutputAdapter = outputAdapter ?? fsOutputAdapter;
 
   await events.emitAsync(
     SchemaEvents.BEFORE_LOAD,
@@ -581,6 +620,57 @@ const runGeneration = async (
   // except under `NONE`/`FORCE`.
   const hookVetoed = hookCanDecide && hookOutput === false;
 
+  // The changelog page writer, shared by the skip path and the generation
+  // path so the page goes through the same write pipeline either way:
+  // front matter, prettify, the transformRenderedPage hook, then the adapter
+  // write (see writePageOutput, also used by Renderer.writeOutput).
+  const writeChangelogPage = async (): Promise<void> => {
+    if (changelog === undefined || changelog === null) {
+      return;
+    }
+    const filePath = join(outputDir, `${CHANGELOG_PAGE_NAME}${mdxExtension}`);
+    const transform =
+      transformRenderedPage === undefined
+        ? undefined
+        : (text: string): string => {
+            return transformRenderedPage(text, {
+              filePath,
+              outputDir,
+              baseURL,
+              linkRoot,
+            });
+          };
+    await generateChangelogPage({
+      config: changelog,
+      schema,
+      schemaLocation: location,
+      tmpDir,
+      isDefaultTmpDir,
+      // The project root: core resolves every relative path against the
+      // process working directory, so that is the base the changelog package
+      // must resolve `changelog.file` against too.
+      cwd: process.cwd(),
+      // Fail closed: without the flag from `buildConfig` (programmatic
+      // options that bypass it), the changelog configuration is treated as
+      // untrusted and `changelog.file` must stay inside the project.
+      trusted: changelogTrusted ?? false,
+      // The project instance id: the default snapshot directory is per instance.
+      instanceId: id ?? undefined,
+      formatter: mdxFormatter,
+      frontMatter: docOptions?.frontMatter,
+      writePage: async (content: string): Promise<void> => {
+        await writePageOutput(
+          resolvedOutputAdapter,
+          filePath,
+          content,
+          prettify,
+          transform,
+        );
+      },
+    });
+  };
+
+  let skipTypePages = false;
   if (!schemaHasChanges) {
     const schemaName = formatSchemaLocation(location);
     // Decision 2A: a hook setting event.output = false is an authoritative
@@ -592,19 +682,41 @@ const runGeneration = async (
       log(
         `Generation skipped for schema "${schemaName}" by a diff hook decision (event.output = false).`,
       );
-      outcome.skipped = true;
-      return;
-    }
-    if (await hasExistingOutput(outputDir, outputAdapter)) {
+      skipTypePages = true;
+    } else if (await hasExistingOutput(outputDir, outputAdapter)) {
       log(
         `No changes detected in schema "${schemaName}": documentation not regenerated. Use --force to regenerate.`,
       );
-      outcome.skipped = true;
+      skipTypePages = true;
+    } else {
+      log(
+        `No changes detected in schema "${schemaName}", but "${outputDir}" has no documentation yet: generating it.`,
+      );
+    }
+  }
+
+  if (skipTypePages) {
+    outcome.skipped = true;
+    // Tech lead decision (adversarial review, Finding 5): the changelog page
+    // is always generated, regardless of the diff skip decision — the
+    // changelog has its own notion of change (git history). Only type page
+    // generation is skipped: the homepage, the render-files event and the
+    // schema reference refresh stay skipped, and the renderer is never
+    // created (its ensureDir could empty the output directory).
+    //
+    // Tech lead decision 2C: a hook veto can opt the changelog page into
+    // the skip by setting event.data.skipChangelogOnVeto = true on the
+    // AFTER_CHECK event. Default false: the changelog page is written even
+    // when the hook vetoes. The flag only applies to a hook veto, not to a
+    // plain "no changes" diff skip.
+    if (hookVetoed && afterCheckEvent.data.skipChangelogOnVeto === true) {
+      log(
+        `Changelog page skipped for schema "${formatSchemaLocation(location)}": the diff hook vetoed generation with skipChangelogOnVeto set.`,
+      );
       return;
     }
-    log(
-      `No changes detected in schema "${schemaName}", but "${outputDir}" has no documentation yet: generating it.`,
-    );
+    await writeChangelogPage();
+    return;
   }
 
   const [onlyDocDirectives, skipDocDirectives] = resolveSkipAndOnlyDirectives(
@@ -618,9 +730,6 @@ const runGeneration = async (
   events.emit(SchemaEvents.AFTER_MAP, new SchemaEvent({ schema, rootTypes }));
 
   const groups = getGroups(rootTypes, groupByDirective);
-
-  // Extract formatter from the MDX module (for direct function calls)
-  const mdxFormatter = getFormatterFromMDXModule(mdxModule, docOptions);
 
   // Extract mdxDeclaration from the MDX module (if available)
   const mdxDeclaration = getMDXModuleProperty<string>(
@@ -654,25 +763,6 @@ const runGeneration = async (
     mdxDeclaration,
     // Pass event emitter to enable print events
     events,
-  );
-
-  // allow mdxModule to specify custom extension
-  const mdxExtensionFromModule = getMDXModuleProperty<string>(
-    mdxModule,
-    "mdxExtension",
-  );
-  let mdxExtension: string;
-  if (mdxExtensionFromModule) {
-    mdxExtension = mdxExtensionFromModule;
-  } else if (mdxModule) {
-    mdxExtension = FILE_EXTENSION.MDX;
-  } else {
-    mdxExtension = FILE_EXTENSION.MD;
-  }
-
-  const transformRenderedPage = getMDXModuleProperty<TransformRenderedPageHook>(
-    mdxModule,
-    "transformRenderedPage",
   );
 
   const renderer = await getRenderer({
@@ -740,6 +830,11 @@ const runGeneration = async (
     RenderHomepageEvents.AFTER_RENDER,
     afterRenderHomepageEvent,
   );
+
+  // Changelog page, written at the output root after the homepage. Errors are
+  // logged as warnings and never fail the generation. Written after the
+  // renderer exists: its ensureDir (force-empty) must not wipe the page.
+  await writeChangelogPage();
 
   const { errors: renderFilesErrors } = await events.emitAsync(
     RenderFilesEvents.AFTER_RENDER,

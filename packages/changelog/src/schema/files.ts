@@ -1,0 +1,18 @@
+/**
+ * Shared limits and file matching for the schema files the "git" source
+ * extracts from the repository history.
+ *
+ * @module
+ */
+
+/** File names the changelog loads as GraphQL SDL (the other schema formats cannot be diffed from the history). */
+export const GRAPHQL_FILE_PATTERN: RegExp = /\.(graphql|gql|graphqls)$/i;
+
+/** Maximum number of schema files extracted for a single revision. */
+export const MAX_SCHEMA_FILES: number = 1000;
+
+/** Maximum size, in bytes, of a single extracted schema file (10 MiB). */
+export const MAX_SCHEMA_FILE_BYTES: number = 10_485_760;
+
+/** Maximum directory depth walked when listing the schema files of a revision. */
+export const MAX_TREE_DEPTH: number = 64;

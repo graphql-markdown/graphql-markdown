@@ -72,10 +72,12 @@ jobs:
             --previewVersion \
             --comment=update \
             --packageManager=pnpm,npm,bun \
+            ./packages/changelog \
             ./packages/cli \
             ./packages/core \
             ./packages/create-graphql-markdown-docs \
             ./packages/diff \
+            ./packages/diff-inspector \
             ./packages/docusaurus \
             ./packages/formatters \
             ./packages/graphql \

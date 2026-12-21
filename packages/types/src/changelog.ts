@@ -1,0 +1,36 @@
+/**
+ * Changelog type definitions for GraphQL-Markdown.
+ * Contains the configuration type for the schema changelog feature
+ * (the optional `@graphql-markdown/changelog` package), which generates a
+ * "what changed in the API" page from git history or snapshot files.
+ *
+ * @packageDocumentation
+ */
+
+import type { DiffMethodConfig } from "./diff.ts";
+
+/**
+ * Configuration for the schema changelog feature.
+ *
+ * @remarks
+ * Runtime constraints that the type system cannot express: `since` and
+ * `file` must be non-empty strings when set, and `diff` must be a valid
+ * {@link DiffMethodConfig} object (non-empty `module` and `method`, no
+ * `NONE`/`FORCE` method). Core's `buildConfig` rejects configurations
+ * violating these rules.
+ */
+export interface ChangelogConfig {
+  /** Source of changelog history. Defaults to `"git"`. */
+  source?: "git" | "snapshot";
+  /** Oldest git ref to include (tag or commit sha) */
+  since?: string;
+  /** Entry label format. Defaults to `"tags"`. */
+  labels?: "dates" | "tags";
+  /**
+   * Diff module config used to compare schema versions.
+   * Defaults to plain `@graphql-markdown/diff` (no rules).
+   */
+  diff?: DiffMethodConfig;
+  /** Snapshot directory (for `source: "snapshot"`) */
+  file?: string;
+}

@@ -66,6 +66,7 @@
     "@graphql-markdown/logger": "workspace:^",
     "@graphql-markdown/telemetry": "workspace:^",
     "@graphql-markdown/types": "workspace:^",
+    "@graphql-markdown/utils": "workspace:^",
     "commander": "^15.0.0",
     "graphql-config": "catalog:",
     "yaml": "^2.9.1"
@@ -73,6 +74,18 @@
   "devDependencies": {
     "commander5": "npm:commander@5.1.0",
     "@graphql-markdown/tooling-config": "workspace:^"
+  },
+  "peerDependencies": {
+    "@graphql-markdown/changelog": "workspace:^",
+    "@graphql-markdown/graphql": "workspace:^"
+  },
+  "peerDependenciesMeta": {
+    "@graphql-markdown/changelog": {
+      "optional": true
+    },
+    "@graphql-markdown/graphql": {
+      "optional": true
+    }
   },
   "directories": {
     "test": "tests"

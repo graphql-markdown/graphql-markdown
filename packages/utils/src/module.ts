@@ -21,9 +21,9 @@ const PASSTHROUGH = /^(?:\/|(?:file|http|https|jsr|npm|node|data):)/;
  * Char code below which characters are C0 controls (U+0000–U+001F), which
  * WHATWG URL parsing strips anywhere in a module specifier.
  */
-const C0_CONTROL_CHAR_CODE_BOUND = 0x20;
+export const C0_CONTROL_CHAR_CODE_BOUND = 0x20;
 /** Char code of the space (U+0020), stripped at a specifier's edges. */
-const SPACE_CHAR_CODE = 0x20;
+export const SPACE_CHAR_CODE = 0x20;
 
 /**
  * Tells whether a specifier contains characters that WHATWG URL parsing
@@ -34,9 +34,12 @@ const SPACE_CHAR_CODE = 0x20;
  * scheme regex in callers yet still execute as a `data:` URL. Such specifiers
  * are rejected outright, never normalized.
  *
- * Shared with `@graphql-markdown/graphql`'s `validateLoaderSpecifierScheme`;
- * keep in sync with the same guard in `@graphql-markdown/core`'s
- * `validateModuleSpecifierScheme`.
+ * This is the single source of truth for the guard, shared by
+ * `@graphql-markdown/utils`'s `runtimeModuleSpecifier`,
+ * `@graphql-markdown/core`'s `validateModuleSpecifierScheme`,
+ * `@graphql-markdown/cli`'s changelog command and
+ * `@graphql-markdown/graphql`'s `validateLoaderSpecifierScheme`; consumers
+ * import it from here instead of reimplementing it.
  */
 export const hasStrippableChars = (specifier: string): boolean => {
   for (let index = 0; index < specifier.length; index++) {

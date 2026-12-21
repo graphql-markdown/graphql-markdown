@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig.json",
+  "extends": "../../tsconfig.base.json",
+
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist",
+
+    "isolatedDeclarations": true,
+
+    "paths": {
+      "@graphql-markdown/types": ["../types/dist/index.d.ts"],
+      "@graphql-markdown/*": ["../*/dist/index.d.ts"]
+    }
+  },
+
+  "references": [
+    { "path": "../diff" },
+    { "path": "../logger" },
+    { "path": "../types" },
+    { "path": "../utils" }
+  ]
+}

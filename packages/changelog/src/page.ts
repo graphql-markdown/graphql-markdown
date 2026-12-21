@@ -1,0 +1,99 @@
+/**
+ * The complete changelog page: the rendered body, titled through the active
+ * formatter's front matter.
+ *
+ * @packageDocumentation
+ */
+import type { Formatter, FrontMatterOptions } from "@graphql-markdown/types";
+
+import { formatFrontMatterObject, MARKDOWN_EOP } from "@graphql-markdown/utils";
+
+import { renderChangelog } from "./render.ts";
+import type { ChangelogEntry } from "./types.ts";
+
+/** Front matter title and sidebar label of the changelog page. */
+const CHANGELOG_PAGE_TITLE = "Changelog";
+
+/** Indentation level of the front matter object (none: a flat block). */
+const FRONT_MATTER_INDENT = -1;
+
+/** A level-1 heading line. */
+const TITLE_HEADING = /^# /m;
+
+/** The line closing a YAML front matter block. */
+const FRONT_MATTER_FENCE = "\n---";
+
+/** The first heading of the rendered page, and the blank lines after it. */
+const LEADING_HEADING = /^# [^\n]*\n+/;
+
+/** Options of {@link renderChangelogPage}. */
+export interface ChangelogPageOptions {
+  /** The active formatter, when any */
+  formatter?: Partial<Formatter>;
+  /** The `docOptions.frontMatter` setting (`false` disables the front matter) */
+  frontMatter?: FrontMatterOptions | null;
+}
+
+/**
+ * The part of the formatter's block that renders on the page: everything
+ * after the closing fence of a YAML front matter block (a `# ` line inside the
+ * fence is a YAML comment, not a title), or the whole block when it has none.
+ */
+const visibleContent = (block: string): string => {
+  if (!block.startsWith("---")) {
+    return block;
+  }
+  const closing = block.indexOf(FRONT_MATTER_FENCE);
+  return closing === -1 ? "" : block.slice(closing + FRONT_MATTER_FENCE.length);
+};
+
+/**
+ * Prepends the front matter to the rendered body, as on type pages: skipped
+ * when disabled in the configuration or when the formatter cannot format it.
+ * A formatter whose front matter includes a visible heading (title-only
+ * presets, or a block followed by `# Title`) already titles the page, so the
+ * body's own first heading is dropped: the page must not start with two
+ * level-1 headings.
+ */
+const withFrontMatter = (
+  body: string,
+  { formatter, frontMatter }: ChangelogPageOptions,
+): string => {
+  if (
+    frontMatter === false ||
+    typeof formatter?.formatMDXFrontmatter !== "function"
+  ) {
+    return body;
+  }
+  const props = { sidebar_label: CHANGELOG_PAGE_TITLE };
+  const formatted = formatFrontMatterObject(
+    { ...props, title: CHANGELOG_PAGE_TITLE },
+    FRONT_MATTER_INDENT,
+  );
+  const block = formatter.formatMDXFrontmatter(props, formatted);
+  if (!block) {
+    return body;
+  }
+  const content = TITLE_HEADING.test(visibleContent(block))
+    ? body.replace(LEADING_HEADING, "")
+    : body;
+  return `${block}${MARKDOWN_EOP}${content}`;
+};
+
+/**
+ * Renders the whole changelog page.
+ *
+ * @param entries - The changelog entries, newest first
+ * @param options - The formatter and the front matter setting
+ * @returns The page content, front matter included
+ */
+export const renderChangelogPage = (
+  entries: ChangelogEntry[],
+  options: ChangelogPageOptions = {},
+): string => {
+  const body = renderChangelog(
+    entries,
+    options.formatter as Formatter | undefined,
+  );
+  return withFrontMatter(body, options);
+};

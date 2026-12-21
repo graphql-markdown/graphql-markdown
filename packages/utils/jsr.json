@@ -11,9 +11,11 @@
     "./guards": "./src/guards.ts",
     "./markdown": "./src/markdown.ts",
     "./module": "./src/module.ts",
+    "./module-specifier": "./src/module-specifier.ts",
     "./object": "./src/object.ts",
     "./prettier": "./src/prettier.ts",
     "./safe-storage": "./src/safe-storage.ts",
+    "./settings": "./src/settings.ts",
     "./string": "./src/string.ts",
     "./url": "./src/url.ts"
   },

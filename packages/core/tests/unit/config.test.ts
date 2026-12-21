@@ -74,6 +74,16 @@ describe("config", () => {
     vi.mocked(utils.getDefaultDiffDir).mockImplementation(
       actual.getDefaultDiffDir,
     );
+    vi.mocked(utils.describeUnsupportedSettings).mockImplementation(
+      actual.describeUnsupportedSettings,
+    );
+    vi.mocked(utils.suggestSetting).mockImplementation(actual.suggestSetting);
+    vi.mocked(utils.describeInvalidValue).mockImplementation(
+      actual.describeInvalidValue,
+    );
+    vi.mocked(utils.validateModuleSpecifierScheme).mockImplementation(
+      actual.validateModuleSpecifierScheme,
+    );
   });
 
   afterEach(() => {
@@ -1317,6 +1327,71 @@ describe("config", () => {
       await expect(
         buildConfig({ diffMethod: "NO-DIFF" as TypeDiffMethod }, undefined),
       ).rejects.toThrow(TypeError);
+    });
+  });
+
+  describe("buildConfig() changelogTrusted flag", () => {
+    test("is true when the changelog option comes from a JS config file", async () => {
+      expect.assertions(2);
+
+      const config = await buildConfig(
+        { changelog: { source: "snapshot" } } as ConfigOptions,
+        undefined,
+      );
+
+      expect(config.changelog).toStrictEqual({ source: "snapshot" });
+      expect(config.changelogTrusted).toBe(true);
+    });
+
+    test("is false when the changelog option comes from graphql-config (untrusted data file)", async () => {
+      expect.assertions(1);
+
+      vi.mocked(graphqlConfigModule.loadConfiguration).mockResolvedValueOnce({
+        changelog: { source: "snapshot", file: "../../outside" },
+      } as never);
+
+      const config = await buildConfig(undefined, undefined);
+
+      expect(config.changelogTrusted).toBe(false);
+    });
+
+    test("is false when graphql-config supplies the file merged under a trusted object", async () => {
+      expect.assertions(1);
+
+      vi.mocked(graphqlConfigModule.loadConfiguration).mockResolvedValueOnce({
+        changelog: { file: "../../outside" },
+      } as never);
+
+      const config = await buildConfig(
+        { changelog: { source: "snapshot" } } as ConfigOptions,
+        undefined,
+      );
+
+      expect(config.changelogTrusted).toBe(false);
+    });
+
+    test("is true when the config file provides the same file as graphql-config", async () => {
+      expect.assertions(1);
+
+      vi.mocked(graphqlConfigModule.loadConfiguration).mockResolvedValueOnce({
+        changelog: { source: "snapshot" },
+      } as never);
+
+      const config = await buildConfig(
+        { changelog: { source: "snapshot" } } as ConfigOptions,
+        undefined,
+      );
+
+      expect(config.changelogTrusted).toBe(true);
+    });
+
+    test("is omitted when no changelog is configured", async () => {
+      expect.assertions(2);
+
+      const config = await buildConfig(undefined, undefined);
+
+      expect(config.changelog).toBeUndefined();
+      expect("changelogTrusted" in config).toBe(false);
     });
   });
 
