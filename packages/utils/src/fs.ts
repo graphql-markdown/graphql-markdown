@@ -4,7 +4,16 @@
  * @packageDocumentation
  */
 
-import { mkdir, readFile, rm, stat, unlink, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  readFile,
+  rename,
+  rm,
+  stat,
+  unlink,
+  writeFile,
+} from "node:fs/promises";
+import { randomBytes } from "node:crypto";
 import { dirname } from "node:path";
 
 import type {
@@ -108,6 +117,72 @@ export const saveFile = async (
 };
 
 /**
+ * Owner-only access (rwx------) so no other user can read or tamper with the
+ * folders created for private storage.
+ */
+export const PRIVATE_DIR_MODE = 0o700;
+
+/**
+ * Suffix of the temporary files created by {@link writeFileAtomically}.
+ */
+export const TMP_FILE_SUFFIX = ".tmp";
+
+/**
+ * Number of random bytes in the atomic-write tmp-file suffix: 12 hex
+ * characters, enough to prevent collisions between concurrent runs sharing
+ * the same pid namespace (e.g. containers on one host).
+ */
+const TMP_FILE_RANDOM_SUFFIX_BYTES = 6;
+
+/**
+ * Asynchronously removes a file; a missing file is not an error.
+ *
+ * @param file - file location.
+ * @param options - `quiet` swallows every error instead of only the missing file one.
+ */
+export const removeFile = async (
+  file: string,
+  options: { quiet?: boolean } = {},
+): Promise<void> => {
+  try {
+    await unlink(file);
+  } catch (error: unknown) {
+    if (
+      options.quiet !== true &&
+      (error as NodeJS.ErrnoException).code !== "ENOENT"
+    ) {
+      throw error;
+    }
+  }
+};
+
+/**
+ * Writes a file atomically: to a temporary file, then renamed into place.
+ * The rename replaces a symbolic link instead of following it. Missing parent
+ * folders are created private to the user.
+ *
+ * @param file - The file location
+ * @param content - The file content
+ */
+export const writeFileAtomically = async (
+  file: string,
+  content: string,
+): Promise<void> => {
+  // The random suffix prevents tmp-file collisions between concurrent runs
+  // sharing the same pid namespace (e.g. containers on one host).
+  const tmpFile = `${file}.${process.pid}.${randomBytes(TMP_FILE_RANDOM_SUFFIX_BYTES).toString("hex")}${TMP_FILE_SUFFIX}`;
+  await mkdir(dirname(file), { recursive: true, mode: PRIVATE_DIR_MODE });
+  await removeFile(tmpFile, { quiet: true });
+  try {
+    await writeFile(tmpFile, content, { flag: "wx" });
+    await rename(tmpFile, file);
+  } catch (error: unknown) {
+    await removeFile(tmpFile, { quiet: true });
+    throw error;
+  }
+};
+
+/**
  * The default output destination: the local filesystem.
  *
  * Used whenever no custom `outputAdapter` is configured, so the out-of-the-box
@@ -145,13 +220,7 @@ export const fsOutputAdapter: OutputAdapter = {
     }
   },
   removeFile: async (filePath: string): Promise<void> => {
-    try {
-      await unlink(filePath);
-    } catch (error) {
-      // nothing to remove is the expected end state, not a failure
-      if ((error as { code?: string }).code !== "ENOENT") {
-        throw error;
-      }
-    }
+    // nothing to remove is the expected end state, not a failure
+    await removeFile(filePath);
   },
 };

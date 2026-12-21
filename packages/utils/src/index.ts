@@ -9,6 +9,7 @@ export * from "./module.ts";
 export * from "./module-specifier.ts";
 export * from "./object.ts";
 export * from "./prettier.ts";
+export * from "./safe-storage.ts";
 export * from "./settings.ts";
 export * from "./staging-adapter.ts";
 export * from "./string.ts";
