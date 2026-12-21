@@ -55,7 +55,7 @@ import {
   DiffMethod,
   TypeHierarchy,
 } from "../../src/config";
-import { resetEvents } from "../../src/event-emitter";
+import { resetEvents } from "../../src/events/emitter";
 
 describe("renderer", () => {
   beforeEach(() => {

@@ -57,7 +57,7 @@ import {
 } from "./changelog/index.ts";
 import { getPrinter } from "./printer.ts";
 import { getRenderer, logHandlerErrors, writePageOutput } from "./renderer.ts";
-import { getEvents } from "./event-emitter.ts";
+import { getEvents } from "./events/emitter.ts";
 import {
   ConfigBuildEvent,
   ConfigBuildEvents,
@@ -72,7 +72,7 @@ import {
   RenderFilesEvent,
   RenderFilesEvents,
 } from "./events/index.ts";
-import { registerMDXEventHandlers } from "./event-handlers.ts";
+import { registerMDXEventHandlers } from "./events/handlers.ts";
 import { reportGeneration } from "./telemetry.ts";
 
 /**

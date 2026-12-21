@@ -26,9 +26,9 @@ export {
   resetEvents,
   type CancellableEventEmitter,
   type EmitResult,
-} from "./event-emitter.ts";
-export { registerMDXEventHandlers } from "./event-handlers.ts";
-export { EVENT_CALLBACK_MAP } from "./event-map.ts";
+} from "./events/emitter.ts";
+export { registerMDXEventHandlers } from "./events/handlers.ts";
+export { EVENT_CALLBACK_MAP } from "./events/map.ts";
 
 // Event constant exports
 export { SchemaEvents } from "./events/schema-events.ts";

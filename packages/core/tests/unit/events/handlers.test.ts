@@ -1,5 +1,5 @@
-import { getEvents, resetEvents } from "../../src/event-emitter";
-import { registerMDXEventHandlers } from "../../src/event-handlers";
+import { getEvents, resetEvents } from "../../../src/events/emitter";
+import { registerMDXEventHandlers } from "../../../src/events/handlers";
 
 /** Same literal the formatters package sets on its deprecated alias. */
 const DEPRECATED_ALIAS_OF = "transformRenderedPageAlias";

@@ -90,7 +90,7 @@ import {
   TypeHierarchy,
 } from "../../src/config";
 import { DEFAULT_HOMEPAGE_TEMPLATE } from "../../src/const/homepage";
-import { resetEvents, getEvents } from "../../src/event-emitter";
+import { resetEvents, getEvents } from "../../src/events/emitter";
 import {
   GenerateIndexMetafileEvents,
   RenderTypeEntitiesEvents,

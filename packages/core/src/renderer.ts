@@ -31,7 +31,7 @@ import {
   DEFAULT_HOMEPAGE_TEMPLATE,
 } from "./const/homepage.ts";
 import { isPath } from "./directives/validation.ts";
-import { getEvents } from "./event-emitter.ts";
+import { getEvents } from "./events/emitter.ts";
 import {
   GenerateIndexMetafileEvent,
   GenerateIndexMetafileEvents,

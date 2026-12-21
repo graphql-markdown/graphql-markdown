@@ -66,7 +66,7 @@ import * as CoreTelemetry from "../../src/telemetry";
 
 vi.mock("../../src/telemetry");
 
-import { getEvents, resetEvents } from "../../src/event-emitter";
+import { getEvents, resetEvents } from "../../src/events/emitter";
 
 /*
  * `generateDocFromSchema()` calls the helpers exported by `src/generator.ts`

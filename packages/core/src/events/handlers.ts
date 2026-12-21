@@ -9,8 +9,8 @@
  */
 import { log, LogLevel } from "@graphql-markdown/logger";
 
-import { getEvents, resetEvents } from "./event-emitter.ts";
-import { EVENT_CALLBACK_MAP } from "./event-map.ts";
+import { getEvents, resetEvents } from "./emitter.ts";
+import { EVENT_CALLBACK_MAP } from "./map.ts";
 
 /**
  * Property key a formatter preset sets on its deprecated

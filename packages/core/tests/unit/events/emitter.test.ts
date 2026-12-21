@@ -1,12 +1,12 @@
-import { CancellableEvent } from "../../src";
-import { getEvents, resetEvents } from "../../src/event-emitter";
+import { CancellableEvent } from "../../../src";
+import { getEvents, resetEvents } from "../../../src/events/emitter";
 import {
   SchemaEvent,
   SchemaEvents,
   GenerateIndexMetafileEvent,
   RenderTypeEntitiesEvent,
   PrintTypeEvents,
-} from "../../src/events";
+} from "../../../src/events";
 import { CancellableEvent as UtilsCancellableEvent } from "@graphql-markdown/utils";
 
 describe("core public exports", () => {
