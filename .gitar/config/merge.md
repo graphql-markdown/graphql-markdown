@@ -32,7 +32,7 @@ says "never", a maintainer merges the PR by hand.
   - This file, `.gitar/config/merge.md`.
 - **Security-sensitive code.**
   - Output escaping: `escapeMDX` and the other helpers in
-    `packages/utils/src/string.ts`.
+    `packages/utils/src/text/string.ts`.
   - Telemetry collection: `packages/telemetry/src/payload/payload.ts` and
     `packages/telemetry/src/payload/sanitize.ts`.
   - Any PR that references a security advisory or a CVE.

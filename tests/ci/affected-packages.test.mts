@@ -27,7 +27,7 @@ const allPackages = ["cli", "core", "graphql", "logger", "utils"];
 describe("computeAffected() dependency closure", () => {
   test("expands a package change into its transitive dependents", () => {
     const outputs = computeAffected(
-      ["packages/utils/src/string.ts"],
+      ["packages/utils/src/text/string.ts"],
       packagesMap,
     );
 
@@ -43,7 +43,7 @@ describe("computeAffected() dependency closure", () => {
 
   test("keeps mutation scoped to the packages changed directly", () => {
     const outputs = computeAffected(
-      ["packages/utils/src/string.ts"],
+      ["packages/utils/src/text/string.ts"],
       packagesMap,
     );
 
