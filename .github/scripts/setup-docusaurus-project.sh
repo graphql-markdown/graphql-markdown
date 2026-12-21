@@ -38,9 +38,9 @@ mkdir -p static src
 cp -R "$REPO_ROOT/website/static/img" ./static/img
 cp -R "$REPO_ROOT/website/src/css" ./src/css
 
-node "$SCRIPT_DIR/install-gqlmd.mjs" "$PKG_DIR" cli docusaurus
+node "$SCRIPT_DIR/install-gqlmd.mjs" "$PKG_DIR" cli docusaurus diff
 "$SCRIPT_DIR/install-graphql.sh" "$GRAPHQL_VERSION"
-npm install --save "$PKG_DIR/graphql-markdown-cli.tgz" "$PKG_DIR/graphql-markdown-docusaurus.tgz"
+npm install --save "$PKG_DIR/graphql-markdown-cli.tgz" "$PKG_DIR/graphql-markdown-docusaurus.tgz" "$PKG_DIR/graphql-markdown-diff.tgz"
 
 cp "$REPO_ROOT/tests/e2e/docusaurus/__data__/scripts/config-plugin.mjs" ./config-plugin.mjs
 node config-plugin.mjs
