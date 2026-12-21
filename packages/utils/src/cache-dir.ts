@@ -5,6 +5,12 @@ import { isAbsolute, join, resolve } from "node:path";
 // 16 hex chars (64 bits) keep directory names short while avoiding collisions.
 const HASH_LENGTH = 16;
 
+/**
+ * Base name of the tool-owned cache folder: `graphql-markdown`, or
+ * `graphql-markdown-<uid>` in the OS temp folder.
+ */
+export const TOOL_CACHE_BASE_NAME = "graphql-markdown";
+
 const nonEmpty = (value: string | undefined): string | undefined => {
   return value === undefined || value === "" ? undefined : value;
 };
@@ -78,11 +84,11 @@ export const getDefaultDiffDir = (
     // others, from this root down to the leaf); when a check fails nothing is
     // read or written there and the schema is treated as changed.
     const uid = process.getuid?.() ?? "user";
-    return join(tmpdir(), `graphql-markdown-${uid}`, "diff", id);
+    return join(tmpdir(), `${TOOL_CACHE_BASE_NAME}-${uid}`, "diff", id);
   }
   return join(
     resolveCacheDir(platform, env, home),
-    "graphql-markdown",
+    TOOL_CACHE_BASE_NAME,
     "diff",
     id,
   );
