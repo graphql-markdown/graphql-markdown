@@ -18,10 +18,13 @@ import type {
   GraphQLSchema,
 } from "@graphql-markdown/types";
 
-import { MAX_CHANGELOG_ENTRIES, getGitSourceEntries } from "./git.ts";
-import { MAX_SNAPSHOT_ENTRIES, readSnapshotEntries } from "./snapshot.ts";
-import { resolveSnapshotDir } from "./snapshot-dir.ts";
-import { schemaLocationToPaths } from "./schema-location.ts";
+import { MAX_CHANGELOG_ENTRIES, getGitSourceEntries } from "./git/source.ts";
+import {
+  MAX_SNAPSHOT_ENTRIES,
+  readSnapshotEntries,
+} from "./snapshot/source.ts";
+import { resolveSnapshotDir } from "./snapshot/dir.ts";
+import { schemaLocationToPaths } from "./schema/location.ts";
 import type {
   ChangelogEntry,
   ChangelogRuntimeOptions,
@@ -32,7 +35,7 @@ export {
   MAX_CHANGELOG_ENTRIES,
   UNRELEASED_LABEL,
   getGitSourceEntries,
-} from "./git.ts";
+} from "./git/source.ts";
 export { parseChangelogConfig } from "./config.ts";
 export { renderChangelogPage } from "./page.ts";
 export type { ChangelogPageOptions } from "./page.ts";
@@ -41,14 +44,14 @@ export {
   assertSnapshotDirInside,
   defaultSnapshotDir,
   isWithinDirectory,
-} from "./snapshot-dir.ts";
+} from "./snapshot/dir.ts";
 export {
   DEFAULT_SNAPSHOT_DIR,
   MAX_SNAPSHOT_ENTRIES,
   MAX_SNAPSHOT_FILE_BYTES,
   readSnapshotEntries,
   updateSnapshot,
-} from "./snapshot.ts";
+} from "./snapshot/source.ts";
 export type {
   ChangelogEntry,
   ChangelogRuntimeOptions,

@@ -17,7 +17,7 @@ import {
   GRAPHQL_FILE_PATTERN,
   MAX_SCHEMA_FILES,
   MAX_TREE_DEPTH,
-} from "./schema-files.ts";
+} from "../schema/files.ts";
 
 /** Prefix of the pointer line in a `.git` file (worktree/submodule). */
 const GITDIR_PREFIX = "gitdir:";

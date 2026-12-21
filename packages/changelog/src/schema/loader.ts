@@ -18,8 +18,8 @@ import { GraphQLSchema } from "graphql";
 
 import { SCHEMA_REF } from "@graphql-markdown/diff";
 
-import { compareCodeUnits } from "./compare.ts";
-import { GRAPHQL_FILE_PATTERN } from "./schema-files.ts";
+import { compareCodeUnits } from "../compare.ts";
+import { GRAPHQL_FILE_PATTERN } from "./files.ts";
 
 /**
  * Recursively collects the GraphQL files under a directory.

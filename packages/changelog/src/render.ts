@@ -15,8 +15,8 @@
 import type { Formatter, SchemaChange } from "@graphql-markdown/types";
 import { escapeMDX } from "@graphql-markdown/utils";
 
-import { compareEntryDates, dateOnly } from "./entry-dates.ts";
-import { sanitizeLabel } from "./labels.ts";
+import { compareEntryDates, dateOnly } from "./entry/dates.ts";
+import { sanitizeLabel } from "./entry/labels.ts";
 import type { ChangelogEntry } from "./types.ts";
 
 /**

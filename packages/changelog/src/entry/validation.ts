@@ -6,7 +6,7 @@
 
 import type { SchemaChange } from "@graphql-markdown/types";
 
-import type { ChangelogEntry } from "./types.ts";
+import type { ChangelogEntry } from "../types.ts";
 
 /**
  * Type guard for a structural {@link SchemaChange}. Stored data (snapshot

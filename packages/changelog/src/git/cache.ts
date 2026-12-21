@@ -18,8 +18,8 @@ import { log, LogLevel } from "@graphql-markdown/logger";
 import type { ChangelogConfig } from "@graphql-markdown/types";
 import { fileExists } from "@graphql-markdown/utils";
 
-import { isChangelogEntry } from "./entry-validation.ts";
-import type { ChangelogEntry } from "./types.ts";
+import { isChangelogEntry } from "../entry/validation.ts";
+import type { ChangelogEntry } from "../types.ts";
 
 /** Version of the cache file format; bumped to invalidate old caches. */
 const CACHE_VERSION: number = 1;

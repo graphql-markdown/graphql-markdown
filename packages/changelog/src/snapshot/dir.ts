@@ -10,8 +10,8 @@ import { dirname, isAbsolute, relative, resolve } from "node:path";
 
 import type { ChangelogConfig } from "@graphql-markdown/types";
 
-import { isUpwardRelative } from "./paths.ts";
-import { DEFAULT_SNAPSHOT_DIR } from "./snapshot.ts";
+import { isUpwardRelative } from "../paths.ts";
+import { DEFAULT_SNAPSHOT_DIR } from "./source.ts";
 
 /** Instance id of the default project, which keeps the unsuffixed directory. */
 const DEFAULT_INSTANCE_ID = "default";

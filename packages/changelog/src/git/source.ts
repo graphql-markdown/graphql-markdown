@@ -32,24 +32,24 @@ import {
   pruneCache,
   readCache,
   writeCache,
-} from "./git-cache.ts";
+} from "./cache.ts";
 import {
   findRepoRoot,
   isShallowClone,
   resolveCommitRef,
   resolveHead,
-} from "./git-adapter.ts";
-import { assertSchemaFilesAtHead, loadSchemaAtRef } from "./git-extract.ts";
-import { listSchemaCommits } from "./git-log.ts";
-import { computeLabel, hashTagRefs, listTagsByCommit } from "./git-tags.ts";
-import { emptySchema } from "./schema-loader.ts";
-import { isUpwardRelative } from "./paths.ts";
+} from "./adapter.ts";
+import { assertSchemaFilesAtHead, loadSchemaAtRef } from "./extract.ts";
+import { listSchemaCommits } from "./log.ts";
+import { computeLabel, hashTagRefs, listTagsByCommit } from "./tags.ts";
+import { emptySchema } from "../schema/loader.ts";
+import { isUpwardRelative } from "../paths.ts";
 import type {
   ChangelogEntry,
   CompareSchemasFn,
   GitCommit,
   GitContext,
-} from "./types.ts";
+} from "../types.ts";
 
 /**
  * Maximum number of committed history entries kept in the changelog.

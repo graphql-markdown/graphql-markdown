@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { defaultSnapshotDir } from "../../src/snapshot-dir";
+import { defaultSnapshotDir } from "../../../src/snapshot/dir";
 
 describe("defaultSnapshotDir", () => {
   test.each([undefined, null, "default"])(

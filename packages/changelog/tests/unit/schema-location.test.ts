@@ -1,6 +1,6 @@
 import { log } from "@graphql-markdown/logger";
 
-import { schemaLocationToPaths } from "../../src/schema-location";
+import { schemaLocationToPaths } from "../../src/schema/location";
 
 vi.mock("@graphql-markdown/logger", () => {
   return { log: vi.fn(), LogLevel: { warn: "warn" } };

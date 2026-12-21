@@ -11,7 +11,7 @@ import * as fs from "node:fs";
 
 import git from "isomorphic-git";
 
-import type { GitCommit } from "./types.ts";
+import type { GitCommit } from "../types.ts";
 
 /** An entry of isomorphic-git's `log` result. */
 type LogEntry = Awaited<ReturnType<typeof git.log>>[number];

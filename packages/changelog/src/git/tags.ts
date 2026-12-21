@@ -8,10 +8,10 @@
 
 import { createHash } from "node:crypto";
 
-import { listTagRefs } from "./git-adapter.ts";
-import { compareCodeUnits } from "./compare.ts";
-import { dateOnly } from "./entry-dates.ts";
-import type { GitCommit, GitContext } from "./types.ts";
+import { listTagRefs } from "./adapter.ts";
+import { compareCodeUnits } from "../compare.ts";
+import { dateOnly } from "../entry/dates.ts";
+import type { GitCommit, GitContext } from "../types.ts";
 
 /** Matches a plain dotted numeric version tag such as `v1.10.0` or `2.3`. */
 const NUMERIC_VERSION_TAG: RegExp = /^v?\d+(?:\.\d+)*$/;

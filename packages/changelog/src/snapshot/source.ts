@@ -26,20 +26,20 @@ import {
 import { log, LogLevel } from "@graphql-markdown/logger";
 import type { DiffModule, GraphQLSchema } from "@graphql-markdown/types";
 
-import { compareCodeUnits } from "./compare.ts";
-import { emptySchema, loadSchemaFromSdl } from "./schema-loader.ts";
-import { withSnapshotLock } from "./snapshot-lock.ts";
+import { compareCodeUnits } from "../compare.ts";
+import { emptySchema, loadSchemaFromSdl } from "../schema/loader.ts";
+import { withSnapshotLock } from "./lock.ts";
 import {
   compareEntryDates,
   dateOnly,
   isValidEntryDate,
-} from "./entry-dates.ts";
-import { isSchemaChange } from "./entry-validation.ts";
+} from "../entry/dates.ts";
+import { isSchemaChange } from "../entry/validation.ts";
 import type {
   ChangelogEntry,
   CompareSchemasFn,
   SnapshotEntryFile,
-} from "./types.ts";
+} from "../types.ts";
 
 /**
  * Default snapshot directory, relative to the project root, when

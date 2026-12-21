@@ -12,11 +12,11 @@ import { dirname, isAbsolute, join, relative } from "node:path";
 import { log, LogLevel } from "@graphql-markdown/logger";
 import type { GraphQLSchema } from "@graphql-markdown/types";
 
-import { listSchemaBlobsAtRef, readBlobContent } from "./git-adapter.ts";
-import { MAX_SCHEMA_FILE_BYTES } from "./schema-files.ts";
-import { loadSchemaFromDir } from "./schema-loader.ts";
-import { isUpwardRelative } from "./paths.ts";
-import type { GitContext } from "./types.ts";
+import { listSchemaBlobsAtRef, readBlobContent } from "./adapter.ts";
+import { MAX_SCHEMA_FILE_BYTES } from "../schema/files.ts";
+import { loadSchemaFromDir } from "../schema/loader.ts";
+import { isUpwardRelative } from "../paths.ts";
+import type { GitContext } from "../types.ts";
 
 /** Length of the abbreviated revision shown in log messages. */
 const SHORT_REF_LENGTH: number = 7;
