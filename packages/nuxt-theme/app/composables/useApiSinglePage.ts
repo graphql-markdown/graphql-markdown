@@ -183,7 +183,10 @@ export const useApiSinglePage = async (
 
       const rawPages = items
         .filter((item) => {
-          return !isLandingDocPath(item.path) && !isChangelogDocPath(item.path);
+          return (
+            !isLandingDocPath(item.path) &&
+            !isChangelogDocPath(item.path, item.title)
+          );
         })
         .map<RawPage>((item) => {
           return {
@@ -335,12 +338,16 @@ export const useChangelogPath = async (
   const { data } = await useAsyncData(
     "api-reference-changelogs",
     async (): Promise<string[]> => {
-      const items = await queryCollection("content").select("path").all();
+      const items = await queryCollection("content")
+        .select("path", "title")
+        .all();
       return items
+        .filter((item) => {
+          return isChangelogDocPath(item.path, item.title);
+        })
         .map((item) => {
           return item.path;
-        })
-        .filter(isChangelogDocPath);
+        });
     },
   );
   return computed(() => {

@@ -36,4 +36,19 @@ describe("isChangelogDocPath", () => {
     expect(isChangelogDocPath("/api-reference/changelog-entries")).toBe(false);
     expect(isChangelogDocPath("/api-reference/changelog/types")).toBe(false);
   });
+
+  it("rejects an entity named Changelog in a custom group folder", () => {
+    expect(
+      isChangelogDocPath("/api-reference/billing/changelog", "Changelog"),
+    ).toBe(false);
+  });
+
+  it("matches the generated page by its title", () => {
+    expect(
+      isChangelogDocPath("/api-reference/changelog", "Schema changes"),
+    ).toBe(true);
+    expect(isChangelogDocPath("/api-reference/changelog", "Changelog")).toBe(
+      false,
+    );
+  });
 });
