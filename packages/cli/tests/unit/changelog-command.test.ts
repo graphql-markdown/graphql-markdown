@@ -1,4 +1,10 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -34,14 +40,14 @@ vi.mock("@graphql-markdown/graphql", () => {
   throw new Error("Cannot find package '@graphql-markdown/graphql'");
 });
 
-// The real `isWithinDirectory` guard, loaded from the aliased workspace
+// The real `assertSnapshotDirInside` guard, loaded from the aliased workspace
 // source with `importActual` (which bypasses the throwing mock above). The
 // injected `loadChangelogModule` mocks below expose it so the
 // project-directory guard under test is the production one, not a
 // reimplementation.
-const { isWithinDirectory } = await vi.importActual<typeof ChangelogPackage>(
-  "@graphql-markdown/changelog",
-);
+const { assertSnapshotDirInside } = await vi.importActual<
+  typeof ChangelogPackage
+>("@graphql-markdown/changelog");
 
 describe("changelog update command", () => {
   let output: string[];
@@ -114,7 +120,7 @@ describe("changelog update command", () => {
       loadChangelogModule: async () => {
         return {
           DEFAULT_SNAPSHOT_DIR: ".graphql-markdown/changelog",
-          isWithinDirectory,
+          assertSnapshotDirInside,
           updateSnapshot,
         };
       },
@@ -166,7 +172,7 @@ describe("changelog update command", () => {
           loadChangelogModule: async () => {
             return {
               DEFAULT_SNAPSHOT_DIR: ".graphql-markdown/changelog",
-              isWithinDirectory,
+              assertSnapshotDirInside,
               updateSnapshot,
             };
           },
@@ -179,6 +185,43 @@ describe("changelog update command", () => {
       expect(updateSnapshot).not.toHaveBeenCalled();
     },
   );
+
+  test("rejects a symlinked snapshot directory leaving the project from an untrusted config", async () => {
+    expect.assertions(2);
+
+    const root = mkdtempSync(join(tmpdir(), "changelog-cmd-link-"));
+    try {
+      const project = join(root, "project");
+      const outside = join(root, "outside");
+      mkdirSync(project);
+      mkdirSync(outside);
+      symlinkSync(outside, join(project, "link"));
+      mockConfig({
+        changelog: { source: "snapshot", file: "link/changelog" },
+        loaders: {},
+        schemaLocation: "./schema.graphql",
+      });
+      const updateSnapshot = vi.fn();
+
+      await expect(
+        runChangelogUpdate({}, undefined, {
+          cwd: project,
+          write,
+          loadChangelogModule: async () => {
+            return {
+              DEFAULT_SNAPSHOT_DIR: ".graphql-markdown/changelog",
+              assertSnapshotDirInside,
+              updateSnapshot,
+            };
+          },
+          loadGraphqlModule: vi.fn(),
+        }),
+      ).rejects.toThrow(/must stay inside the project directory/);
+      expect(updateSnapshot).not.toHaveBeenCalled();
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
 
   test("allows an out-of-project snapshot directory from a trusted config", async () => {
     expect.assertions(2);
@@ -206,7 +249,7 @@ describe("changelog update command", () => {
       loadChangelogModule: async () => {
         return {
           DEFAULT_SNAPSHOT_DIR: ".graphql-markdown/changelog",
-          isWithinDirectory,
+          assertSnapshotDirInside,
           updateSnapshot,
         };
       },
@@ -236,7 +279,7 @@ describe("changelog update command", () => {
         loadChangelogModule: async () => {
           return {
             DEFAULT_SNAPSHOT_DIR: "snapshot",
-            isWithinDirectory,
+            assertSnapshotDirInside,
             updateSnapshot,
           };
         },
@@ -292,7 +335,7 @@ describe("changelog update command", () => {
       loadChangelogModule: async () => {
         return {
           DEFAULT_SNAPSHOT_DIR: ".graphql-markdown/changelog",
-          isWithinDirectory,
+          assertSnapshotDirInside,
           updateSnapshot: vi
             .fn()
             .mockResolvedValue({ ref: "v1", date: "2025-01-01", changes: [] }),
@@ -341,7 +384,7 @@ describe("changelog update command", () => {
         loadChangelogModule: async () => {
           return {
             DEFAULT_SNAPSHOT_DIR: ".graphql-markdown/changelog",
-            isWithinDirectory,
+            assertSnapshotDirInside,
             updateSnapshot,
           };
         },

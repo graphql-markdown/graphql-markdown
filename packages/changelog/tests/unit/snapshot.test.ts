@@ -1,5 +1,12 @@
 import { createHash } from "node:crypto";
-import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import {
+  mkdtemp,
+  readFile,
+  readdir,
+  rm,
+  utimes,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -21,7 +28,11 @@ vi.mock("@graphql-markdown/logger", () => {
 
 import { log } from "@graphql-markdown/logger";
 
-import { readSnapshotEntries, updateSnapshot } from "../../src/snapshot";
+import {
+  MAX_SNAPSHOT_FILE_BYTES,
+  readSnapshotEntries,
+  updateSnapshot,
+} from "../../src/snapshot";
 
 const logMock = vi.mocked(log);
 
@@ -180,8 +191,60 @@ describe("snapshot", () => {
     });
   });
 
+  describe("snapshot read limits", () => {
+    test("skips an entry file larger than the cap with a warning", async () => {
+      await writeFile(join(dir, "a.json"), entryFile());
+      await writeFile(
+        join(dir, "b.json"),
+        entryFile({ sdl: "x".repeat(MAX_SNAPSHOT_FILE_BYTES) }),
+      );
+      const entries = await readSnapshotEntries(dir);
+      expect(
+        entries.map((entry) => {
+          return entry.ref;
+        }),
+      ).toEqual(["a"]);
+      expect(logMock).toHaveBeenCalledWith(
+        expect.stringContaining('"b.json" could not be read'),
+        "warn",
+      );
+    });
+
+    test("does not parse files beyond the cap to detect truncation", async () => {
+      await writeFile(join(dir, "a.json"), "not json");
+      await writeFile(join(dir, "b.json"), entryFile());
+      await readSnapshotEntries(dir, 1);
+      expect(logMock).toHaveBeenCalledWith(
+        "The changelog history is truncated to the newest 1 entries.",
+        "info",
+      );
+      expect(logMock).not.toHaveBeenCalledWith(
+        expect.stringContaining('"a.json"'),
+        "warn",
+      );
+    });
+  });
+
   describe("updateSnapshot", () => {
     const schema = buildSchema("type Query { a: Int }");
+
+    test("rejects when a fresh update lock exists", async () => {
+      await writeFile(join(dir, ".update.lock"), "1");
+      await expect(updateSnapshot(schema, dir)).rejects.toThrow(
+        /another changelog update is running/i,
+      );
+      expect(await readdir(dir)).toEqual([".update.lock"]);
+    });
+
+    test("replaces a stale update lock and releases it", async () => {
+      const lock = join(dir, ".update.lock");
+      await writeFile(lock, "1");
+      const past = new Date(Date.now() - 120_000);
+      await utimes(lock, past, past);
+      await updateSnapshot(schema, dir);
+      expect(await readdir(dir)).not.toContain(".update.lock");
+      expect(await readdir(dir)).toHaveLength(1);
+    });
 
     test("writes a colon-free, hash-suffixed file holding the SDL", async () => {
       const entry = await updateSnapshot(schema, dir);

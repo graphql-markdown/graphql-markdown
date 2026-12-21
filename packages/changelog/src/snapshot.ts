@@ -15,7 +15,14 @@
  */
 
 import { createHash } from "node:crypto";
-import { readdir, readFile } from "node:fs/promises";
+import {
+  mkdir,
+  readdir,
+  readFile,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 import { join } from "node:path";
 
 import {
@@ -50,6 +57,22 @@ export const DEFAULT_SNAPSHOT_DIR: string = ".graphql-markdown/changelog";
  * win and a log line reports the truncation.
  */
 export const MAX_SNAPSHOT_ENTRIES: number = 100;
+
+/**
+ * Maximum size in bytes (1 MiB) of a snapshot entry file read from the
+ * directory. A committed directory is untrusted input: larger files are
+ * skipped with a warning instead of being loaded into memory.
+ */
+export const MAX_SNAPSHOT_FILE_BYTES: number = 1_048_576;
+
+/** Name of the lock file serializing {@link updateSnapshot} writers. */
+const UPDATE_LOCK_FILE_NAME = ".update.lock";
+
+/**
+ * Age in milliseconds (60 s) after which an update lock is considered stale
+ * (left by a crashed process) and is replaced.
+ */
+const STALE_LOCK_MS: number = 60_000;
 
 /** Length of the SDL hash prefix used in snapshot file names. */
 const SNAPSHOT_HASH_LENGTH: number = 12;
@@ -130,9 +153,12 @@ const readSnapshotFile = async (
   fileName: string,
   includeSdl: boolean,
 ): Promise<SnapshotFile> => {
-  const parsed: unknown = JSON.parse(
-    await readFile(join(dir, fileName), "utf8"),
-  );
+  const filePath = join(dir, fileName);
+  const { size } = await stat(filePath);
+  if (size > MAX_SNAPSHOT_FILE_BYTES) {
+    throw new Error(`file larger than ${MAX_SNAPSHOT_FILE_BYTES} bytes`);
+  }
+  const parsed: unknown = JSON.parse(await readFile(filePath, "utf8"));
   if (!isSnapshotEntryFile(parsed)) {
     throw new Error("unexpected entry shape");
   }
@@ -157,6 +183,26 @@ const readSnapshotFile = async (
 const compareSnapshotFiles = (a: SnapshotFile, b: SnapshotFile): number => {
   const byDate = compareEntryDates(a.date, b.date);
   return byDate !== 0 ? byDate : compareCodeUnits(a.fileName, b.fileName);
+};
+
+/**
+ * Tells whether any of the named entries is a plain file, without reading it.
+ *
+ * @param dir - The snapshot directory
+ * @param names - The candidate entry file names
+ * @returns A promise resolving to `true` when a plain file exists
+ */
+const hasPlainFile = async (dir: string, names: string[]): Promise<boolean> => {
+  for (const name of names) {
+    try {
+      if ((await stat(join(dir, name))).isFile()) {
+        return true;
+      }
+    } catch {
+      // Unreadable entries do not count.
+    }
+  }
+  return false;
 };
 
 /**
@@ -201,18 +247,13 @@ const readSnapshotFiles = async (
   let truncated = false;
   // Newest names first; the cap is applied after validation so skipped
   // (malformed or foreign) files never consume a slot. Once the cap is
-  // reached, keep validating the remaining names and set `truncated` only
-  // when an extra valid entry is found, so a directory whose only leftover
-  // files are malformed does not report a truncation.
-  for (const fileName of [...entryNames].reverse()) {
+  // reached the remaining files are not parsed: `truncated` is set when any
+  // remaining `.json` name is a plain file.
+  const newestFirst = [...entryNames].reverse();
+  for (const [index, fileName] of newestFirst.entries()) {
     if (files.length >= maxEntries) {
-      try {
-        await readSnapshotFile(dir, fileName, false);
-        truncated = true;
-        break;
-      } catch {
-        continue;
-      }
+      truncated = await hasPlainFile(dir, newestFirst.slice(index));
+      break;
     }
     try {
       files.push(await readSnapshotFile(dir, fileName, includeSdl));
@@ -290,6 +331,53 @@ const resolveCompare = (
 };
 
 /**
+ * Creates the lock file exclusively.
+ *
+ * @param lockPath - The lock file path
+ * @returns A promise resolving to `true` when created, `false` when it exists
+ */
+const tryCreateLock = async (lockPath: string): Promise<boolean> => {
+  try {
+    await writeFile(lockPath, String(process.pid), { flag: "wx" });
+    return true;
+  } catch (error: unknown) {
+    if ((error as NodeJS.ErrnoException).code === "EEXIST") {
+      return false;
+    }
+    throw error;
+  }
+};
+
+/**
+ * Takes the update lock of a snapshot directory by creating
+ * `<dir>/.update.lock` exclusively. A lock older than {@link STALE_LOCK_MS}
+ * is removed and taken once more.
+ *
+ * @param dir - The snapshot directory
+ * @returns A promise resolving to the lock file path
+ * @throws Error if another update holds a fresh lock
+ */
+const acquireUpdateLock = async (dir: string): Promise<string> => {
+  await mkdir(dir, { recursive: true });
+  const lockPath = join(dir, UPDATE_LOCK_FILE_NAME);
+  if (await tryCreateLock(lockPath)) {
+    return lockPath;
+  }
+  const { mtimeMs } = await stat(lockPath).catch(() => {
+    return { mtimeMs: 0 };
+  });
+  if (Date.now() - mtimeMs > STALE_LOCK_MS) {
+    await rm(lockPath, { force: true });
+    if (await tryCreateLock(lockPath)) {
+      return lockPath;
+    }
+  }
+  throw new Error(
+    `Another changelog update is running (lock file "${UPDATE_LOCK_FILE_NAME}" in the snapshot directory). If no update is running, remove the lock file and retry.`,
+  );
+};
+
+/**
  * Records a new snapshot entry: diffs the current schema against the newest
  * existing entry (or against an empty schema for the first entry), and
  * writes a new entry file holding the changes and the full SDL of the
@@ -320,7 +408,7 @@ const resolveCompare = (
  * @returns A promise resolving to the written entry, or to the no-op result
  *   when nothing changed since the newest entry
  */
-export const updateSnapshot = async (
+const updateSnapshotLocked = async (
   schema: GraphQLSchema,
   dir: string,
   diffModule?: DiffModule | null,
@@ -389,4 +477,29 @@ export const updateSnapshot = async (
     label: dateOnly(date),
     changes,
   };
+};
+
+/**
+ * Records a new snapshot entry while holding the directory's update lock, so
+ * concurrent updates are serialized (see {@link updateSnapshotLocked}).
+ *
+ * @param schema - The current schema
+ * @param dir - The snapshot directory (`changelog.file`)
+ * @param diffModule - The configured diff module, when any
+ * @param options - Options forwarded to the comparison
+ * @returns A promise resolving to the written entry, or to the no-op result
+ * @throws Error if another update is running
+ */
+export const updateSnapshot = async (
+  schema: GraphQLSchema,
+  dir: string,
+  diffModule?: DiffModule | null,
+  options?: Record<string, unknown>,
+): Promise<ChangelogEntry> => {
+  const lockPath = await acquireUpdateLock(dir);
+  try {
+    return await updateSnapshotLocked(schema, dir, diffModule, options);
+  } finally {
+    await rm(lockPath, { force: true });
+  }
 };

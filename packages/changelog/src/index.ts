@@ -10,7 +10,8 @@
  * @module \@graphql-markdown/changelog
  */
 
-import { isAbsolute, relative, resolve } from "node:path";
+import { realpath } from "node:fs/promises";
+import { dirname, isAbsolute, relative, resolve } from "node:path";
 
 import { compareSchemas as defaultCompareSchemas } from "@graphql-markdown/diff";
 import { log, LogLevel } from "@graphql-markdown/logger";
@@ -46,6 +47,7 @@ export { MAX_MESSAGE_LENGTH, renderChangelog } from "./render.ts";
 export {
   DEFAULT_SNAPSHOT_DIR,
   MAX_SNAPSHOT_ENTRIES,
+  MAX_SNAPSHOT_FILE_BYTES,
   readSnapshotEntries,
   updateSnapshot,
 } from "./snapshot.ts";
@@ -118,31 +120,84 @@ const warnGitOnlyOptions = (config: ChangelogConfig): void => {
 };
 
 /**
+ * Resolves the real path of a directory, or of its nearest existing ancestor
+ * when it does not exist yet (the snapshot directory is created on first
+ * update), so symlinks anywhere along the path are followed.
+ *
+ * @param path - The absolute path to resolve
+ * @returns The real path of the path or of its nearest existing ancestor
+ */
+const realpathOfNearestAncestor = async (path: string): Promise<string> => {
+  let current = path;
+  for (;;) {
+    try {
+      return await realpath(current);
+    } catch {
+      const parent = dirname(current);
+      if (parent === current) {
+        return current;
+      }
+      current = parent;
+    }
+  }
+};
+
+/**
+ * Asserts that an untrusted snapshot directory stays inside the project: it
+ * must not escape lexically (`..` traversal, absolute path) nor through a
+ * symlink (its real path, or that of its nearest existing ancestor, must be
+ * inside the real path of the project directory).
+ *
+ * Exported so the CLI's `changelog update` command applies the same guard
+ * as `generateChangelog`. Callers skip it for trusted configuration sources.
+ *
+ * @param cwd - The project directory (absolute)
+ * @param dir - The resolved snapshot directory (absolute)
+ * @param file - The configured `changelog.file`, used in the error message
+ * @throws Error if the directory escapes the project directory
+ */
+export const assertSnapshotDirInside = async (
+  cwd: string,
+  dir: string,
+  file: string = dir,
+): Promise<void> => {
+  if (
+    !isWithinDirectory(cwd, dir) ||
+    !isWithinDirectory(
+      await realpathOfNearestAncestor(cwd),
+      await realpathOfNearestAncestor(dir),
+    )
+  ) {
+    throw new Error(
+      `Invalid "changelog.file" ${JSON.stringify(file)}: the snapshot directory must stay inside the project directory (use a relative path without ".." traversal, and no symlink leaving the project). Absolute paths outside the project are only allowed from a trusted configuration source.`,
+    );
+  }
+};
+
+/**
  * Resolves the snapshot directory, rejecting escapes from untrusted sources.
  *
  * An untrusted configuration source (e.g. a `.graphqlrc.yml` data file) must
  * not point the snapshot directory outside the project: no `..` traversal, no
- * absolute paths escaping the project directory. Trusted sources (JS config
- * files, `runtime.trusted`) may use any path.
+ * absolute paths escaping the project directory, no symlinks leaving it.
+ * Trusted sources (JS config files, `runtime.trusted`) may use any path.
  *
  * @param config - The normalized changelog configuration.
  * @param cwd - The project directory.
  * @param trusted - Whether the configuration source is trusted.
- * @returns The absolute snapshot directory.
+ * @returns A promise resolving to the absolute snapshot directory.
  * @throws Error if an untrusted source points outside the project directory.
  */
-const resolveSnapshotDir = (
+const resolveSnapshotDir = async (
   config: ChangelogConfig,
   cwd: string,
   trusted: boolean,
-): string => {
+): Promise<string> => {
   const file = config.file ?? DEFAULT_SNAPSHOT_DIR;
   // `resolve` keeps an absolute `changelog.file` as-is.
   const dir = resolve(cwd, file);
-  if (!trusted && !isWithinDirectory(cwd, dir)) {
-    throw new Error(
-      `Invalid "changelog.file" ${JSON.stringify(file)}: the snapshot directory must stay inside the project directory (use a relative path without ".." traversal). Absolute paths outside the project are only allowed from a trusted configuration source.`,
-    );
+  if (!trusted) {
+    await assertSnapshotDirInside(cwd, dir, file);
   }
   return dir;
 };
@@ -188,7 +243,7 @@ export const generateChangelog = async (
 
   if ((config.source ?? "git") === "snapshot") {
     warnGitOnlyOptions(config);
-    const dir = resolveSnapshotDir(config, cwd, runtime.trusted === true);
+    const dir = await resolveSnapshotDir(config, cwd, runtime.trusted === true);
     return readSnapshotEntries(dir, runtime.maxEntries ?? MAX_SNAPSHOT_ENTRIES);
   }
 

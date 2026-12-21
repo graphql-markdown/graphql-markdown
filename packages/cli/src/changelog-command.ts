@@ -68,12 +68,16 @@ interface ChangelogModule {
   /** Default snapshot directory, relative to the project root. */
   DEFAULT_SNAPSHOT_DIR: string;
   /**
-   * Checks whether a path stays inside the project directory (see
-   * `@graphql-markdown/changelog`). Applied to the resolved snapshot
-   * directory so an untrusted configuration cannot write outside the
-   * project.
+   * Rejects a snapshot directory leaving the project directory, lexically or
+   * through a symlink (see `@graphql-markdown/changelog`). Applied to the
+   * resolved snapshot directory so an untrusted configuration cannot write
+   * outside the project.
    */
-  isWithinDirectory: (root: string, candidate: string) => boolean;
+  assertSnapshotDirInside: (
+    cwd: string,
+    dir: string,
+    file?: string,
+  ) => Promise<void>;
   /** Records a new snapshot entry (see `@graphql-markdown/changelog`). */
   updateSnapshot: (
     schema: GraphQLSchema,
@@ -385,12 +389,11 @@ export const runChangelogUpdate = async (
   // config files, `changelogTrusted` from `buildConfig`) may use any path,
   // mirroring what documentation generation allows. Fail closed: without
   // the flag, the configuration is treated as untrusted.
-  if (
-    config.changelogTrusted !== true &&
-    !changelogModule.isWithinDirectory(cwd, dir)
-  ) {
-    throw new Error(
-      `Invalid "changelog.file" ${JSON.stringify(changelog?.file ?? changelogModule.DEFAULT_SNAPSHOT_DIR)}: the snapshot directory must stay inside the project directory (use a relative path without ".." traversal). Absolute paths outside the project are only allowed from a trusted configuration source.`,
+  if (config.changelogTrusted !== true) {
+    await changelogModule.assertSnapshotDirInside(
+      cwd,
+      dir,
+      changelog?.file ?? changelogModule.DEFAULT_SNAPSHOT_DIR,
     );
   }
 

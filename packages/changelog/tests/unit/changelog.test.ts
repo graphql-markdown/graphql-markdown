@@ -5,6 +5,7 @@ import {
   readdir,
   realpath,
   rm,
+  symlink,
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -839,6 +840,43 @@ describe("changelog", () => {
       );
 
       expect(entries).toHaveLength(1);
+    });
+
+    test("generateChangelog rejects a symlink leaving the project for an untrusted config, allows it when trusted", async () => {
+      expect.assertions(2);
+      const dir = await mkdtemp(join(tmpdir(), "gqlmd-snapshot-"));
+      cleanup.push(dir);
+      const outside = await mkdtemp(join(tmpdir(), "gqlmd-outside-"));
+      cleanup.push(outside);
+      await symlink(outside, join(dir, "link"));
+      const config = { source: "snapshot", file: "link/changelog" } as const;
+      const schema = buildSchema("type Query { a: String }");
+
+      await expect(
+        generateChangelog(
+          config,
+          schema,
+          [],
+          join(dir, "unused-tmp"),
+          undefined,
+          {
+            cwd: dir,
+          },
+        ),
+      ).rejects.toThrow(/must stay inside the project directory/);
+      await expect(
+        generateChangelog(
+          config,
+          schema,
+          [],
+          join(dir, "unused-tmp"),
+          undefined,
+          {
+            cwd: dir,
+            trusted: true,
+          },
+        ),
+      ).resolves.toEqual([]);
     });
 
     test("generateChangelog rejects a .. traversal snapshot directory for an untrusted config", async () => {
