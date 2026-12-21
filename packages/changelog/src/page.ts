@@ -4,7 +4,11 @@
  *
  * @packageDocumentation
  */
-import type { Formatter, FrontMatterOptions } from "@graphql-markdown/types";
+import type {
+  EntityLinkResolver,
+  Formatter,
+  FrontMatterOptions,
+} from "@graphql-markdown/types";
 
 import { formatFrontMatterObject, MARKDOWN_EOP } from "@graphql-markdown/utils";
 
@@ -32,6 +36,8 @@ export interface ChangelogPageOptions {
   formatter?: Partial<Formatter>;
   /** The `docOptions.frontMatter` setting (`false` disables the front matter) */
   frontMatter?: FrontMatterOptions | null;
+  /** Links the types and directives named in change messages to their page */
+  resolveLink?: EntityLinkResolver;
 }
 
 /**
@@ -84,7 +90,8 @@ const withFrontMatter = (
  * Renders the whole changelog page.
  *
  * @param entries - The changelog entries, newest first
- * @param options - The formatter and the front matter setting
+ * @param options - The formatter, the front matter setting and the entity
+ *   link resolver
  * @returns The page content, front matter included
  */
 export const renderChangelogPage = (
@@ -94,6 +101,7 @@ export const renderChangelogPage = (
   const body = renderChangelog(
     entries,
     options.formatter as Formatter | undefined,
+    options.resolveLink,
   );
   return withFrontMatter(body, options);
 };

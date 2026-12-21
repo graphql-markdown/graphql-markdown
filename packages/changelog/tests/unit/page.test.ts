@@ -55,6 +55,30 @@ describe("renderChangelogPage()", () => {
     expect(page).not.toContain("# Schema changes");
   });
 
+  test("links the entities named in the messages through the resolver", () => {
+    const page = renderChangelogPage(
+      [
+        {
+          ref: "abc1234",
+          date: "2026-01-01",
+          changes: [
+            {
+              criticality: { level: "SAFE" },
+              message: "Type 'A' was added",
+            },
+          ],
+        } as unknown as ChangelogEntry,
+      ],
+      {
+        resolveLink: (name) => {
+          return name === "A" ? "/types/a" : undefined;
+        },
+      },
+    );
+
+    expect(page).toContain("[A](/types/a)");
+  });
+
   test("does not take a YAML comment in the front matter for a title", () => {
     const page = renderChangelogPage(entries, {
       formatter: formatterWith("---\n# a comment\ntitle: Changelog\n---"),
