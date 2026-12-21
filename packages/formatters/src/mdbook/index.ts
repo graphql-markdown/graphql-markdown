@@ -216,10 +216,11 @@ const SECTION_ORDER = [
 export const afterRenderFilesHook: RenderFilesHook = async (
   event,
 ): Promise<void> => {
-  const { baseURL, outputDir, rootDir, pages, outputAdapter } = (
+  const { baseURL, changelogPage, outputDir, rootDir, pages, outputAdapter } = (
     event as {
       data: {
         baseURL: string;
+        changelogPage?: string;
         outputDir: string;
         rootDir: string;
         pages: unknown[];
@@ -275,6 +276,11 @@ export const afterRenderFilesHook: RenderFilesHook = async (
     `[GraphQL API Reference](${baseURL}/index${mdxExtension})`,
     "",
   ];
+
+  if (changelogPage !== undefined) {
+    const changelogPath = relative(rootDir, join(outputDir, changelogPage));
+    lines.push(`[Changelog](${changelogPath.replaceAll("\\", "/")})`, "");
+  }
 
   let lastTopSection: string | null = null;
 

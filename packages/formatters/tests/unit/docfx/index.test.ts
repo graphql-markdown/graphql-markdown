@@ -1,4 +1,5 @@
 import {
+  afterRenderFilesHook,
   afterRenderTypeEntitiesHook,
   transformRenderedPage,
   formatMDXAdmonition,
@@ -396,5 +397,31 @@ describe("afterRenderTypeEntitiesHook", () => {
         "- name: Overview\n  href: index.md\n- name: Types\n  href: types/toc.yml\n",
       );
     });
+  });
+});
+
+describe("afterRenderFilesHook", () => {
+  const run = async (
+    changelogPage: string | undefined,
+  ): Promise<string | undefined> => {
+    const { mkdtempSync, existsSync, readFileSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const { join: pathJoin } = await import("node:path");
+    const outputDir = pathJoin(mkdtempSync(pathJoin(tmpdir(), "docfx-cl-")));
+    await afterRenderFilesHook({
+      data: { baseURL: "graphql", outputDir, changelogPage },
+    });
+    const tocPath = pathJoin(outputDir, "toc.yml");
+    return existsSync(tocPath) ? readFileSync(tocPath, "utf-8") : undefined;
+  };
+
+  test("adds a root Changelog entry when a changelog page was written", async () => {
+    expect(await run("changelog.md")).toBe(
+      "- name: Changelog\n  href: changelog.md\n",
+    );
+  });
+
+  test("adds no entry when the changelog is disabled", async () => {
+    expect(await run(undefined)).toBeUndefined();
   });
 });

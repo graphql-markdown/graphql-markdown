@@ -280,3 +280,32 @@ describe("createMDXFormatter", () => {
     expect(mdxExtension).toBe(".md");
   });
 });
+
+describe("afterRenderFilesHook changelog entry", () => {
+  const rootDir = "/site/docs";
+  const outputDir = "/site/docs/graphql";
+  const run = async (changelogPage: string | undefined): Promise<string> => {
+    const { adapter, files } = createAdapter();
+    await afterRenderFilesHook({
+      data: {
+        baseURL: "graphql",
+        outputDir,
+        rootDir,
+        outputAdapter: adapter,
+        pages: [],
+        changelogPage,
+      },
+    } as never);
+    return files[`${rootDir}/_sidebar.md`];
+  };
+
+  test("lists the changelog page when one was written", async () => {
+    expect(await run("changelog.md")).toContain(
+      "* [Changelog](/graphql/changelog.md)",
+    );
+  });
+
+  test("omits the changelog page when the changelog is disabled", async () => {
+    expect(await run(undefined)).not.toContain("Changelog");
+  });
+});
