@@ -80,6 +80,9 @@ describe("config", () => {
     vi.mocked(utils.describeInvalidValue).mockImplementation(
       actual.describeInvalidValue,
     );
+    vi.mocked(utils.validateModuleSpecifierScheme).mockImplementation(
+      actual.validateModuleSpecifierScheme,
+    );
   });
 
   afterEach(() => {

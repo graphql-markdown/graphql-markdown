@@ -6,6 +6,7 @@ export * from "./fs.ts";
 export * from "./guards.ts";
 export * from "./markdown.ts";
 export * from "./module.ts";
+export * from "./module-specifier.ts";
 export * from "./object.ts";
 export * from "./prettier.ts";
 export * from "./settings.ts";

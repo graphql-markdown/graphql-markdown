@@ -11,6 +11,7 @@
     "./guards": "./src/guards.ts",
     "./markdown": "./src/markdown.ts",
     "./module": "./src/module.ts",
+    "./module-specifier": "./src/module-specifier.ts",
     "./object": "./src/object.ts",
     "./prettier": "./src/prettier.ts",
     "./settings": "./src/settings.ts",

@@ -26,14 +26,10 @@ import type {
   SchemaChange,
 } from "@graphql-markdown/types";
 
-// Commander v15 is ESM-only; this package requires Node.js >=22.12.0 which
-// supports synchronous require(esm) natively. TypeScript's node16 module mode
-// does not model this capability, so the error is suppressed intentionally.
-// @ts-expect-error TS1378
-import { Command } from "commander";
+import { Command } from "./commander";
 
 import { buildConfig, type BuildConfigContext } from "@graphql-markdown/core";
-import { hasStrippableChars } from "@graphql-markdown/utils";
+import { validateModuleSpecifierScheme } from "@graphql-markdown/utils";
 
 /** Name of the `changelog` command (default project id). */
 const COMMAND = "changelog" as const;
@@ -134,54 +130,8 @@ const defaultWrite = (message: string): void => {
   process.stderr.write(`${message}\n`);
 };
 
-/** Matches a URL scheme prefix (`data:`, `http:`, `node:`, …). */
-const MODULE_SPECIFIER_SCHEME = /^([a-z][a-z0-9+.-]*):/i;
-
-/** Matches a relative path (`./` or `../`, with `/` or `\` separators). */
+/** Matches a relative path (`./` or `../`, with `/` or `\\` separators). */
 const RELATIVE_PATH = /^\.{1,2}[/\\]/;
-
-const MODULE_SPECIFIER_HINT =
-  'Use a bare package name or a path relative to the current working directory, starting with "./".';
-
-/**
- * Rejects a module specifier that uses a URL scheme (`data:`, `http:`,
- * `https:`, `file:`, `node:`, …): a scheme would make `import()` execute
- * inline code or fetch a remote module.
- *
- * Also rejects specifiers containing characters the WHATWG URL parser removes
- * before scheme detection (leading/trailing C0 controls or space, embedded
- * tab/LF/CR): Node's `import()` normalizes them away, so they would bypass
- * the anchored scheme regex while still executing (e.g.
- * `" data:text/javascript,…"`).
- *
- * Defense in depth: `buildConfig` validates the `changelog.diff` specifier
- * when parsing the configuration; the import site re-checks it so no caller
- * can smuggle inline or remote code through a specifier.
- *
- * @param specifier - The module specifier to check.
- * @param option - The configuration option the specifier comes from.
- * @throws Error when the specifier uses a URL scheme, or contains leading/
- *   trailing whitespace or control characters.
- */
-const assertModuleSpecifierScheme = (
-  specifier: string,
-  option: string,
-): void => {
-  // Guard first: characters the URL parser strips or removes would hide a
-  // scheme from the anchored regex below while import() still executes it.
-  if (hasStrippableChars(specifier)) {
-    throw new Error(
-      `Invalid module specifier "${specifier}" for "${option}": leading or trailing whitespace, or control characters, are not allowed. ${MODULE_SPECIFIER_HINT}`,
-    );
-  }
-  const scheme = MODULE_SPECIFIER_SCHEME.exec(specifier)?.[1];
-  // A single letter is a Windows drive letter, not a URL scheme.
-  if (scheme !== undefined && scheme.length > 1) {
-    throw new Error(
-      `Invalid module specifier "${specifier}" for "${option}": the "${scheme}:" URL scheme is not allowed. ${MODULE_SPECIFIER_HINT}`,
-    );
-  }
-};
 
 /**
  * Resolves a module specifier for dynamic `import()`: a relative path (`./`
@@ -189,6 +139,11 @@ const assertModuleSpecifierScheme = (
  * would otherwise resolve it from the importing module, a file inside the
  * installed CLI package, so a path set in the user's configuration would not
  * be found. Bare package names pass through untouched.
+ *
+ * Mirrors `runtimeModuleSpecifier` in `@graphql-markdown/utils` for relative
+ * paths, but resolves from the given `cwd` instead of `process.cwd()` (the
+ * command accepts a working directory) and skips its Deno `jsr:`/`npm:`
+ * prefixing, which does not apply to a user-configured diff module.
  *
  * @param specifier - The module specifier to resolve.
  * @param cwd - The working directory relative paths resolve from.
@@ -260,7 +215,7 @@ const defaultLoadDiffModule = async (
   diffConfig: DiffMethodConfig,
   cwd: string,
 ): Promise<DiffModule> => {
-  assertModuleSpecifierScheme(diffConfig.module, "changelog.diff.module");
+  validateModuleSpecifierScheme(diffConfig.module, "changelog.diff.module");
   const specifier = resolveModuleSpecifier(diffConfig.module, cwd);
   let mod: DiffModule;
   try {

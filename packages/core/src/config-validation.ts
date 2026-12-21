@@ -6,74 +6,13 @@
 
 import {
   describeInvalidValue,
-  hasStrippableChars,
+  MODULE_SPECIFIER_HINT,
+  MODULE_SPECIFIER_SCHEME,
+  validateModuleSpecifierScheme,
 } from "@graphql-markdown/utils";
 import type { DiffMethodConfig, TypeDiffMethod } from "@graphql-markdown/types";
 
-/**
- * Matches a URL scheme prefix (`data:`, `http:`, `node:`, …). A scheme makes
- * `import()` execute inline code or fetch a remote module instead of
- * resolving a package or a local file, which a configuration file must never
- * be able to trigger.
- * @internal
- */
-const MODULE_SPECIFIER_SCHEME = /^([a-z][a-z0-9+.-]*):/i;
-
-/**
- * Returns the URL scheme of a module specifier, if any. A single letter is a
- * Windows drive letter, not a URL scheme.
- * @internal
- */
-const moduleSchemeOf = (specifier: string): string | undefined => {
-  const scheme = MODULE_SPECIFIER_SCHEME.exec(specifier)?.[1];
-  return scheme !== undefined && scheme.length > 1 ? scheme : undefined;
-};
-
-const MODULE_SPECIFIER_HINT =
-  'Use a bare package name or a path relative to the current working directory, starting with "./".';
-
-/**
- * Rejects a module specifier that uses a URL scheme (`data:`, `http:`,
- * `https:`, `file:`, `node:`, …): a scheme would make `import()` execute
- * inline code or fetch a remote module.
- *
- * Also rejects specifiers containing characters the WHATWG URL parser removes
- * before scheme detection (leading/trailing C0 controls or space, embedded
- * tab/LF/CR): Node's `import()` normalizes them away, so they would bypass
- * the anchored scheme regex while still executing (e.g.
- * `" data:text/javascript,…"`).
- *
- * This is the check applied at the import sites, as defense in depth for
- * programmatic use that bypasses {@link buildConfig}: programmatic callers
- * are trusted code, but no caller should be able to smuggle inline or remote
- * code through a specifier. Absolute paths remain allowed here — they are a
- * supported programmatic pattern — and are rejected only at the config
- * parsing boundary, by {@link validateModuleSpecifier}.
- *
- * @param specifier - The module specifier to validate.
- * @param option - The configuration option the specifier comes from, used in
- *   the error message (e.g. `diffMethod.module`, `formatter`, `loaders`).
- * @throws Error when the specifier uses a URL scheme, or contains leading/
- *   trailing whitespace or control characters.
- */
-export const validateModuleSpecifierScheme = (
-  specifier: string,
-  option: string,
-): void => {
-  // Guard first: characters the URL parser strips or removes would hide a
-  // scheme from the anchored regex below while import() still executes it.
-  if (hasStrippableChars(specifier)) {
-    throw new Error(
-      `Invalid module specifier "${specifier}" for "${option}": leading or trailing whitespace, or control characters, are not allowed. ${MODULE_SPECIFIER_HINT}`,
-    );
-  }
-  const scheme = moduleSchemeOf(specifier);
-  if (scheme !== undefined) {
-    throw new Error(
-      `Invalid module specifier "${specifier}" for "${option}": the "${scheme}:" URL scheme is not allowed. ${MODULE_SPECIFIER_HINT}`,
-    );
-  }
-};
+export { validateModuleSpecifierScheme };
 
 /**
  * Strict shape of a bare module specifier: an npm package name, optionally
