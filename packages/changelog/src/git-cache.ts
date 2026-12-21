@@ -1,0 +1,333 @@
+/**
+ * History cache of the git source: the committed history is cached in
+ * `<tmpDir>/changelog/`, keyed by repository root + HEAD sha + a config hash
+ * (schema paths, labels, entry bound, `since` sha, tag list, diff module
+ * and package versions). Reading is fail-soft (any problem is a cache miss),
+ * and pruning bounds the cache growth.
+ *
+ * @module
+ */
+
+import { createHash } from "node:crypto";
+import { createRequire } from "node:module";
+import { readdir, readFile, rm, stat } from "node:fs/promises";
+import { isAbsolute, join, resolve } from "node:path";
+
+import { writeReferenceAtomically } from "@graphql-markdown/diff";
+import { log, LogLevel } from "@graphql-markdown/logger";
+import type { ChangelogConfig } from "@graphql-markdown/types";
+import { fileExists } from "@graphql-markdown/utils";
+
+import { isChangelogEntry, type ChangelogEntry } from "./types.ts";
+
+/** Version of the cache file format; bumped to invalidate old caches. */
+const CACHE_VERSION: number = 1;
+
+/** Sub-directory of `tmpDir` holding the changelog cache and scratch data. */
+export const CACHE_DIR_NAME: string = "changelog";
+
+/** Length of the sha/hash prefixes used in cache file names. */
+const CACHE_KEY_PREFIX_LENGTH: number = 12;
+
+/**
+ * Maximum number of history cache files kept in the cache directory. Older
+ * files are pruned so the cache does not accumulate without bound.
+ */
+const MAX_CACHE_FILES: number = 10;
+
+/**
+ * Age (in milliseconds) after which a leftover `work-*` scratch directory is
+ * considered stale (left behind by a crashed run) and pruned: one hour.
+ * Younger directories may belong to a concurrent run and are left alone.
+ */
+const STALE_WORK_DIR_MS: number = 3_600_000;
+
+/** The on-disk cache file shape. */
+interface ChangelogCacheFile {
+  version: number;
+  headSha: string;
+  configHash: string;
+  entries: ChangelogEntry[];
+}
+
+/** Value used in the cache key when a version or file cannot be read. */
+const UNKNOWN_HASH_INPUT: string = "unknown";
+
+/**
+ * Reads the version of an installed package, for the cache key.
+ *
+ * @param specifier - The `package.json` specifier, resolved from this module
+ * @returns The version, or `"unknown"` when it cannot be resolved
+ */
+const readPackageVersion = (specifier: string): string => {
+  try {
+    const pkg = createRequire(__filename)(specifier) as {
+      version?: unknown;
+    };
+    return typeof pkg.version === "string" ? pkg.version : UNKNOWN_HASH_INPUT;
+  } catch {
+    return UNKNOWN_HASH_INPUT;
+  }
+};
+
+/**
+ * Tells whether a diff module specifier is a relative or absolute file path
+ * (package names and URLs are not).
+ *
+ * @param specifier - The configured module specifier
+ * @returns `true` for a relative (`.`-prefixed) or absolute path
+ */
+const isFileModuleSpecifier = (specifier: string): boolean => {
+  return specifier.startsWith(".") || isAbsolute(specifier);
+};
+
+/**
+ * Hashes the content of a file-path diff module (best effort), so editing
+ * the module invalidates the cached history. Package-name modules and
+ * unreadable files yield `undefined`.
+ *
+ * @param cwd - The directory relative module paths resolve from
+ * @param diff - The changelog diff configuration
+ * @returns A promise resolving to the content hash, or `undefined`
+ */
+export const hashDiffModule = async (
+  cwd: string,
+  diff: ChangelogConfig["diff"],
+): Promise<string | undefined> => {
+  if (diff === undefined || !isFileModuleSpecifier(diff.module)) {
+    return undefined;
+  }
+  try {
+    const content = await readFile(resolve(cwd, diff.module));
+    return createHash("sha256").update(content).digest("hex");
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * Hashes the inputs that determine the committed history entries, so a
+ * change to any of them invalidates the cache. The HEAD sha is part of the
+ * cache file name; the resolved `since` sha is hashed so a moved tag
+ * invalidates too. The repository root is part of the hash so two
+ * repositories sharing the same `tmpDir` never collide on a cache file
+ * (cross-repo cache poisoning). The tag list hash makes adding, removing, or
+ * moving a tag invalidate the cache, since labels come from tags. The
+ * changelog and diff package versions and the content of a relative-path diff
+ * module are hashed too, so upgrading or editing them recomputes the history.
+ *
+ * @param input - The cache key inputs
+ * @returns The hex config hash
+ */
+export const hashConfig = (input: {
+  repoRoot: string;
+  sinceSha: string | undefined;
+  labels: string;
+  schemaPaths: string[];
+  maxEntries: number;
+  diff: ChangelogConfig["diff"];
+  tagsHash: string;
+  diffModuleHash: string | undefined;
+}): string => {
+  return createHash("sha256")
+    .update(
+      JSON.stringify({
+        version: CACHE_VERSION,
+        changelogVersion: readPackageVersion("../package.json"),
+        diffVersion: readPackageVersion("@graphql-markdown/diff/package.json"),
+        ...input,
+      }),
+    )
+    .digest("hex");
+};
+
+/**
+ * Tells whether a parsed cache file matches the current cache version, HEAD
+ * and configuration.
+ *
+ * @param parsed - The parsed cache file
+ * @param headSha - The current HEAD sha
+ * @param configHash - The current config hash
+ * @returns `true` when the cache can be reused
+ */
+const isCacheCurrent = (
+  parsed: Partial<ChangelogCacheFile>,
+  headSha: string,
+  configHash: string,
+): boolean => {
+  return (
+    parsed.version === CACHE_VERSION &&
+    parsed.headSha === headSha &&
+    parsed.configHash === configHash
+  );
+};
+
+/**
+ * Reads the committed history cache. Any missing, unreadable, or mismatched
+ * cache is a cache miss: the cache is disposable derived data, never a
+ * source of truth. Entries that fail shape validation are skipped with a
+ * warning rather than crashing the render.
+ *
+ * @param cacheFile - The cache file path
+ * @param headSha - The current HEAD sha
+ * @param configHash - The current config hash
+ * @returns A promise resolving to the cached entries, or `undefined` on a
+ *   miss
+ */
+export const readCache = async (
+  cacheFile: string,
+  headSha: string,
+  configHash: string,
+): Promise<ChangelogEntry[] | undefined> => {
+  if (!(await fileExists(cacheFile))) {
+    return undefined;
+  }
+  try {
+    const parsed = JSON.parse(
+      await readFile(cacheFile, "utf8"),
+    ) as Partial<ChangelogCacheFile>;
+    if (
+      !isCacheCurrent(parsed, headSha, configHash) ||
+      !Array.isArray(parsed.entries)
+    ) {
+      return undefined;
+    }
+    const entries = parsed.entries.filter(isChangelogEntry);
+    if (entries.length !== parsed.entries.length) {
+      const skipped = parsed.entries.length - entries.length;
+      log(
+        `The changelog cache contained ${skipped} malformed ${skipped === 1 ? "entry" : "entries"} (skipped); ${entries.length} valid ${entries.length === 1 ? "entry was" : "entries were"} kept.`,
+        LogLevel.warn,
+      );
+    }
+    return entries;
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * Builds the history cache file path. The repository identity is part of the
+ * file name, so two repositories sharing the same tmpDir never collide on a
+ * cache file.
+ *
+ * @param cacheDir - The changelog cache directory
+ * @param repoRoot - The repository root
+ * @param headSha - The current HEAD sha
+ * @param configHash - The current config hash
+ * @returns The cache file path
+ */
+export const getCacheFilePath = (
+  cacheDir: string,
+  repoRoot: string,
+  headSha: string,
+  configHash: string,
+): string => {
+  const repoHash = createHash("sha256")
+    .update(repoRoot)
+    .digest("hex")
+    .slice(0, CACHE_KEY_PREFIX_LENGTH);
+  return join(
+    cacheDir,
+    `history-${repoHash}-${headSha.slice(0, CACHE_KEY_PREFIX_LENGTH)}-${configHash.slice(0, CACHE_KEY_PREFIX_LENGTH)}.json`,
+  );
+};
+
+/**
+ * Writes the committed history cache atomically (same guarantee as the
+ * schema reference writes of `@graphql-markdown/diff`).
+ *
+ * @param cacheFile - The cache file path
+ * @param headSha - The HEAD sha the entries were computed at
+ * @param configHash - The config hash the entries were computed with
+ * @param entries - The committed history entries
+ * @returns A promise resolving once the cache is written
+ */
+export const writeCache = async (
+  cacheFile: string,
+  headSha: string,
+  configHash: string,
+  entries: ChangelogEntry[],
+): Promise<void> => {
+  const cache: ChangelogCacheFile = {
+    version: CACHE_VERSION,
+    headSha,
+    configHash,
+    entries,
+  };
+  await writeReferenceAtomically(cacheFile, JSON.stringify(cache, null, 2));
+};
+
+/**
+ * Removes a file or directory if it exists, ignoring any error. Used by the
+ * best-effort cache pruning, which must never fail the run.
+ *
+ * @param path - The path to remove
+ */
+const removeQuietly = async (path: string): Promise<void> => {
+  try {
+    await rm(path, { recursive: true, force: true });
+  } catch {
+    // Best-effort cleanup: nothing to do when the removal fails.
+  }
+};
+
+/**
+ * Prunes the cache directory so it does not accumulate without bound:
+ * keeps only the {@link MAX_CACHE_FILES} most recent history cache files
+ * (by modification time) and deletes older ones, and removes stale `work-*`
+ * scratch directories left behind by crashed runs (younger ones may belong
+ * to a concurrent run and are left alone). Best-effort: never throws.
+ *
+ * @param cacheDir - The changelog cache directory
+ * @returns A promise resolving once pruning ran
+ */
+export const pruneCache = async (cacheDir: string): Promise<void> => {
+  try {
+    const names = await readdir(cacheDir);
+    const now = Date.now();
+    await Promise.all(
+      names
+        .filter((name) => {
+          return name.startsWith("work-");
+        })
+        .map(async (name) => {
+          const path = join(cacheDir, name);
+          try {
+            const stats = await stat(path);
+            if (now - stats.mtimeMs > STALE_WORK_DIR_MS) {
+              await removeQuietly(path);
+            }
+          } catch {
+            // Already gone: nothing to prune.
+          }
+        }),
+    );
+    const historyFiles = names.filter((name) => {
+      return name.startsWith("history-") && name.endsWith(".json");
+    });
+    if (historyFiles.length <= MAX_CACHE_FILES) {
+      return;
+    }
+    const withMtime = await Promise.all(
+      historyFiles.map(async (name) => {
+        try {
+          return { name, mtimeMs: (await stat(join(cacheDir, name))).mtimeMs };
+        } catch {
+          return { name, mtimeMs: 0 };
+        }
+      }),
+    );
+    // Newest first; files beyond the bound are deleted.
+    withMtime.sort((a, b) => {
+      return b.mtimeMs - a.mtimeMs;
+    });
+    await Promise.all(
+      withMtime.slice(MAX_CACHE_FILES).map(async ({ name }) => {
+        await removeQuietly(join(cacheDir, name));
+      }),
+    );
+  } catch {
+    // Pruning is best-effort cleanup; never fail the run over it.
+  }
+};

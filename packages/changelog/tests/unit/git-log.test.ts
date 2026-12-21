@@ -3,7 +3,7 @@ import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { listSchemaCommits } from "../../src/git-adapter";
+import { listSchemaCommits } from "../../src/git-log";
 
 const git = (cwd: string, ...args: string[]): string => {
   return execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
