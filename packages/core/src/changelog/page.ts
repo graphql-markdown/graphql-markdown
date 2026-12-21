@@ -107,6 +107,11 @@ interface GenerateChangelogPageOptions {
    * Defaults to `false` (strict) when unknown — fail closed.
    */
   trusted: boolean;
+  /**
+   * The project instance id (`config.id`), forwarded as `runtime.instanceId`
+   * so the default snapshot directory is per instance.
+   */
+  instanceId?: string;
   /** The active formatter, when any */
   formatter: Partial<Formatter> | undefined;
   /** The configured front matter option (`false` disables front matter) */
@@ -145,6 +150,7 @@ export const generateChangelogPage = async ({
   isDefaultTmpDir,
   cwd,
   trusted,
+  instanceId,
   formatter,
   frontMatter,
   writePage,
@@ -176,7 +182,7 @@ export const generateChangelogPage = async ({
       // relative path) and the trusted flag from config parsing (so a JS
       // config file may use an out-of-project `changelog.file` while a
       // `.graphqlrc.yml` data file may not).
-      { cwd, trusted, isDefaultTmpDir },
+      { cwd, trusted, isDefaultTmpDir, instanceId },
     );
     const content = changelogModule.renderChangelogPage(entries, {
       formatter,

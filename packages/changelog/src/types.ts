@@ -61,6 +61,12 @@ export interface ChangelogRuntimeOptions {
    * Defaults to `false` (strict).
    */
   trusted?: boolean;
+  /**
+   * The project instance id (`default` when unset). It selects the default
+   * snapshot directory when `changelog.file` is not set, so instances do not
+   * share one (see `defaultSnapshotDir`).
+   */
+  instanceId?: string;
 }
 
 /**

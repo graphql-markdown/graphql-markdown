@@ -22,11 +22,8 @@ import type {
 } from "@graphql-markdown/types";
 
 import { MAX_CHANGELOG_ENTRIES, getGitSourceEntries } from "./git.ts";
-import {
-  DEFAULT_SNAPSHOT_DIR,
-  MAX_SNAPSHOT_ENTRIES,
-  readSnapshotEntries,
-} from "./snapshot.ts";
+import { MAX_SNAPSHOT_ENTRIES, readSnapshotEntries } from "./snapshot.ts";
+import { defaultSnapshotDir } from "./snapshot-dir.ts";
 import { schemaLocationToPaths } from "./schema-location.ts";
 import { isUpwardRelative } from "./types.ts";
 import type {
@@ -44,6 +41,7 @@ export { parseChangelogConfig } from "./config.ts";
 export { renderChangelogPage } from "./page.ts";
 export type { ChangelogPageOptions } from "./page.ts";
 export { MAX_MESSAGE_LENGTH, renderChangelog } from "./render.ts";
+export { defaultSnapshotDir } from "./snapshot-dir.ts";
 export {
   DEFAULT_SNAPSHOT_DIR,
   MAX_SNAPSHOT_ENTRIES,
@@ -185,6 +183,7 @@ export const assertSnapshotDirInside = async (
  * @param config - The normalized changelog configuration.
  * @param cwd - The project directory.
  * @param trusted - Whether the configuration source is trusted.
+ * @param instanceId - The project instance id, selecting the default directory.
  * @returns A promise resolving to the absolute snapshot directory.
  * @throws Error if an untrusted source points outside the project directory.
  */
@@ -192,8 +191,9 @@ const resolveSnapshotDir = async (
   config: ChangelogConfig,
   cwd: string,
   trusted: boolean,
+  instanceId?: string,
 ): Promise<string> => {
-  const file = config.file ?? DEFAULT_SNAPSHOT_DIR;
+  const file = config.file ?? defaultSnapshotDir(instanceId);
   // `resolve` keeps an absolute `changelog.file` as-is.
   const dir = resolve(cwd, file);
   if (!trusted) {
@@ -209,7 +209,8 @@ const resolveSnapshotDir = async (
  *   `schemaPaths` (see `getGitSourceEntries`), plus an "Unreleased" entry
  *   when the working tree differs from HEAD.
  * - `source: "snapshot"`: entries are read from the snapshot directory
- *   (`changelog.file`, default `.graphql-markdown/changelog/`), capped at
+ *   (`changelog.file`, default `.graphql-markdown/changelog/`, or
+ *   `.graphql-markdown/changelog-<id>/` for a non-default `runtime.instanceId`), capped at
  *   `runtime.maxEntries` (default `MAX_SNAPSHOT_ENTRIES`, the newest entries
  *   win); recording a new entry is done separately with `updateSnapshot`.
  *   The git-only options `since` and `labels` are ignored with a warning.
@@ -226,7 +227,7 @@ const resolveSnapshotDir = async (
  * @param diffModule - The configured diff module, when any; defaults to the
  *   plain `@graphql-markdown/diff` comparison
  * @param runtime - Runtime options (`cwd`, `maxEntries`, `isDefaultTmpDir`,
- *   `trusted`)
+ *   `trusted`, `instanceId`)
  * @returns A promise resolving to the entries, newest first
  */
 export const generateChangelog = async (
@@ -243,7 +244,12 @@ export const generateChangelog = async (
 
   if ((config.source ?? "git") === "snapshot") {
     warnGitOnlyOptions(config);
-    const dir = await resolveSnapshotDir(config, cwd, runtime.trusted === true);
+    const dir = await resolveSnapshotDir(
+      config,
+      cwd,
+      runtime.trusted === true,
+      runtime.instanceId,
+    );
     return readSnapshotEntries(dir, runtime.maxEntries ?? MAX_SNAPSHOT_ENTRIES);
   }
 

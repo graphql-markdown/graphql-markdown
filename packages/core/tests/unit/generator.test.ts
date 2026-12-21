@@ -1255,6 +1255,28 @@ describe("generator", () => {
         expect(CoreRenderer.writePageOutput).toHaveBeenCalledTimes(1);
       });
 
+      test("passes the project instance id to the changelog package", async () => {
+        expect.assertions(1);
+
+        setupGeneration();
+
+        await generateDocFromSchema({
+          ...options,
+          id: "docs-v2",
+          changelog: { source: "snapshot" },
+          changelogTrusted: true,
+        });
+
+        expect(changelogStub.generateChangelog).toHaveBeenCalledWith(
+          expect.anything(),
+          expect.anything(),
+          expect.anything(),
+          "temp dir",
+          null,
+          expect.objectContaining({ instanceId: "docs-v2" }),
+        );
+      });
+
       test("treats the changelog config as untrusted when the flag is unknown", async () => {
         expect.assertions(1);
 

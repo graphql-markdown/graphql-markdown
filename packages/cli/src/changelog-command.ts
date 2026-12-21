@@ -61,8 +61,8 @@ const GIT_SOURCE_MESSAGE =
  * command runs.
  */
 interface ChangelogModule {
-  /** Default snapshot directory, relative to the project root. */
-  DEFAULT_SNAPSHOT_DIR: string;
+  /** Default snapshot directory of an instance, relative to the project root. */
+  defaultSnapshotDir: (instanceId?: string | null) => string;
   /**
    * Rejects a snapshot directory leaving the project directory, lexically or
    * through a symlink (see `@graphql-markdown/changelog`). Applied to the
@@ -331,10 +331,14 @@ export const runChangelogUpdate = async (
     deps.loadChangelogModule ?? defaultLoadChangelogModule;
   const changelogModule = await loadChangelogModule();
 
-  const dir = resolve(
-    cwd,
-    changelog?.file ?? changelogModule.DEFAULT_SNAPSHOT_DIR,
-  );
+  // An explicit `changelog.file` wins; otherwise the default directory is per
+  // instance so projects do not share one snapshot folder.
+  const file =
+    changelog?.file ??
+    changelogModule.defaultSnapshotDir(
+      isDefaultId(options) ? undefined : options.id,
+    );
+  const dir = resolve(cwd, file);
 
   // Same guard as the changelog package's `generateChangelog`: an untrusted
   // configuration source (e.g. a `.graphqlrc.yml` data file) must not point
@@ -345,11 +349,7 @@ export const runChangelogUpdate = async (
   // mirroring what documentation generation allows. Fail closed: without
   // the flag, the configuration is treated as untrusted.
   if (config.changelogTrusted !== true) {
-    await changelogModule.assertSnapshotDirInside(
-      cwd,
-      dir,
-      changelog?.file ?? changelogModule.DEFAULT_SNAPSHOT_DIR,
-    );
+    await changelogModule.assertSnapshotDirInside(cwd, dir, file);
   }
 
   // No changelog configured: update only when a snapshot directory already

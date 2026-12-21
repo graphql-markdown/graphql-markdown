@@ -130,6 +130,8 @@ changelog: {
 },
 ```
 
+The default folder is per project instance: the default instance uses `.graphql-markdown/changelog`, and an instance with another `id` (several graphql-config projects, or several Docusaurus plugin instances) uses `.graphql-markdown/changelog-<id>`, so instances never share a snapshot folder. An explicit `file` always wins.
+
 **2. Record an entry locally** each time the schema changes:
 
 <Tabs groupId="package-manager" queryString>

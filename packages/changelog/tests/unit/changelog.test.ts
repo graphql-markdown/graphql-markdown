@@ -49,6 +49,7 @@ import type { SchemaChange } from "@graphql-markdown/types";
 
 import {
   DEFAULT_SNAPSHOT_DIR,
+  defaultSnapshotDir,
   MAX_CHANGELOG_ENTRIES,
   MAX_MESSAGE_LENGTH,
   MAX_SNAPSHOT_ENTRIES,
@@ -801,6 +802,34 @@ describe("changelog", () => {
 
       expect(entries).toHaveLength(1);
       expect(DEFAULT_SNAPSHOT_DIR).toBe(".graphql-markdown/changelog");
+    });
+
+    test("generateChangelog reads the per-instance default snapshot directory", async () => {
+      expect.assertions(2);
+      const dir = await mkdtemp(join(tmpdir(), "gqlmd-snapshot-"));
+      cleanup.push(dir);
+      const schema = buildSchema("type Query { a: String }");
+      await updateSnapshot(schema, join(dir, defaultSnapshotDir("docs-v2")));
+
+      const withId = await generateChangelog(
+        { source: "snapshot" },
+        schema,
+        [],
+        join(dir, "unused-tmp"),
+        undefined,
+        { cwd: dir, instanceId: "docs-v2" },
+      );
+      const withoutId = await generateChangelog(
+        { source: "snapshot" },
+        schema,
+        [],
+        join(dir, "unused-tmp"),
+        undefined,
+        { cwd: dir },
+      );
+
+      expect(withId).toHaveLength(1);
+      expect(withoutId).toHaveLength(0);
     });
 
     test("generateChangelog rejects an out-of-project snapshot directory for an untrusted config", async () => {

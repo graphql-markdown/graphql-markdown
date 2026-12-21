@@ -50,6 +50,7 @@ export interface ChangelogModule {
       maxEntries?: number;
       isDefaultTmpDir?: boolean;
       trusted?: boolean;
+      instanceId?: string;
     },
   ) => Promise<ChangelogEntryLike[]>;
   renderChangelogPage: (

@@ -45,7 +45,7 @@ vi.mock("@graphql-markdown/graphql", () => {
 // injected `loadChangelogModule` mocks below expose it so the
 // project-directory guard under test is the production one, not a
 // reimplementation.
-const { assertSnapshotDirInside } = await vi.importActual<
+const { assertSnapshotDirInside, defaultSnapshotDir } = await vi.importActual<
   typeof ChangelogPackage
 >("@graphql-markdown/changelog");
 
@@ -67,6 +67,36 @@ describe("changelog update command", () => {
   const mockConfig = (config: unknown): void => {
     vi.mocked(core.buildConfig).mockResolvedValue(config as Options);
   };
+
+  test("a non-default instance id uses its own default snapshot directory", async () => {
+    mockConfig({ changelog: { source: "snapshot" }, id: "docs-v2" });
+    const updateSnapshot = vi.fn().mockResolvedValue({
+      ref: "v1",
+      date: "2025-01-01",
+      changes: [],
+    });
+
+    await runChangelogUpdate({ id: "docs-v2" }, undefined, {
+      cwd: "/project",
+      write,
+      loadChangelogModule: async () => {
+        return { defaultSnapshotDir, assertSnapshotDirInside, updateSnapshot };
+      },
+      loadGraphqlModule: async () => {
+        return {
+          getDocumentLoaders: vi.fn().mockResolvedValue({}),
+          loadSchema: vi.fn().mockResolvedValue({}),
+        };
+      },
+    });
+
+    expect(updateSnapshot).toHaveBeenCalledWith(
+      expect.anything(),
+      resolve("/project", ".graphql-markdown/changelog-docs-v2"),
+      null,
+      undefined,
+    );
+  });
 
   test.each([
     ["explicit", { source: "git" }],
@@ -119,7 +149,7 @@ describe("changelog update command", () => {
       write,
       loadChangelogModule: async () => {
         return {
-          DEFAULT_SNAPSHOT_DIR: ".graphql-markdown/changelog",
+          defaultSnapshotDir,
           assertSnapshotDirInside,
           updateSnapshot,
         };
@@ -171,7 +201,7 @@ describe("changelog update command", () => {
           write,
           loadChangelogModule: async () => {
             return {
-              DEFAULT_SNAPSHOT_DIR: ".graphql-markdown/changelog",
+              defaultSnapshotDir,
               assertSnapshotDirInside,
               updateSnapshot,
             };
@@ -209,7 +239,7 @@ describe("changelog update command", () => {
           write,
           loadChangelogModule: async () => {
             return {
-              DEFAULT_SNAPSHOT_DIR: ".graphql-markdown/changelog",
+              defaultSnapshotDir,
               assertSnapshotDirInside,
               updateSnapshot,
             };
@@ -248,7 +278,7 @@ describe("changelog update command", () => {
       write,
       loadChangelogModule: async () => {
         return {
-          DEFAULT_SNAPSHOT_DIR: ".graphql-markdown/changelog",
+          defaultSnapshotDir,
           assertSnapshotDirInside,
           updateSnapshot,
         };
@@ -278,7 +308,9 @@ describe("changelog update command", () => {
         write,
         loadChangelogModule: async () => {
           return {
-            DEFAULT_SNAPSHOT_DIR: "snapshot",
+            defaultSnapshotDir: () => {
+              return "snapshot";
+            },
             assertSnapshotDirInside,
             updateSnapshot,
           };
@@ -334,7 +366,7 @@ describe("changelog update command", () => {
       write,
       loadChangelogModule: async () => {
         return {
-          DEFAULT_SNAPSHOT_DIR: ".graphql-markdown/changelog",
+          defaultSnapshotDir,
           assertSnapshotDirInside,
           updateSnapshot: vi
             .fn()
@@ -383,7 +415,7 @@ describe("changelog update command", () => {
         write,
         loadChangelogModule: async () => {
           return {
-            DEFAULT_SNAPSHOT_DIR: ".graphql-markdown/changelog",
+            defaultSnapshotDir,
             assertSnapshotDirInside,
             updateSnapshot,
           };

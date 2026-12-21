@@ -490,6 +490,7 @@ const runGeneration = async (
     force,
     groupByDirective,
     homepageLocation,
+    id,
     linkRoot,
     loaders: loadersList,
     metatags,
@@ -653,6 +654,8 @@ const runGeneration = async (
       // options that bypass it), the changelog configuration is treated as
       // untrusted and `changelog.file` must stay inside the project.
       trusted: changelogTrusted ?? false,
+      // The project instance id: the default snapshot directory is per instance.
+      instanceId: id ?? undefined,
       formatter: mdxFormatter,
       frontMatter: docOptions?.frontMatter,
       writePage: async (content: string): Promise<void> => {
