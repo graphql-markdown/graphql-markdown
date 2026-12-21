@@ -175,7 +175,7 @@ const resolveRepoPaths = (
 ): string[] => {
   if (schemaPaths.length === 0) {
     throw new Error(
-      'The "git" changelog source requires at least one schema path.',
+      'The "git" changelog source requires at least one schema path. Use "source: snapshot" for remote or generated schemas.',
     );
   }
   return schemaPaths.map((schemaPath) => {

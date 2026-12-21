@@ -246,7 +246,7 @@ describe("git source edge cases", () => {
       const dir = await track(initRepo());
       await commitSchema(dir, "schema.graphql", "type Query { a: Int }\n");
       await expect(run(dir, await newTmpDir(), { paths: [] })).rejects.toThrow(
-        'The "git" changelog source requires at least one schema path.',
+        'The "git" changelog source requires at least one schema path. Use "source: snapshot" for remote or generated schemas.',
       );
     });
 
