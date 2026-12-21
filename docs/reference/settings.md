@@ -551,7 +551,7 @@ How and when generation runs.
 
 ### `force`
 
-Force generating documentation in an empty folder and set [`diffMethod`](#diffmethod) to `FORCE`: the schema comparison is skipped and the documentation is always regenerated. If the folder located at `rootPath/baseURL` is not empty, then the plugin will delete the folder recursively and recreate it.
+Force generating documentation in an empty folder. `force` is its own setting, independent of [`diffMethod`](#diffmethod): the schema comparison is skipped and the documentation is always regenerated. If the folder located at `rootPath/baseURL` is not empty, then the plugin will delete the folder recursively and recreate it.
 
 | Setting | CLI flag      | Default |
 | ------- | ------------- | ------- |
@@ -606,9 +606,9 @@ The string form still works, but module method strings are deprecated:
 
 - `"NONE"` (default): no diff module is loaded and the documentation is always regenerated. Omit the setting, or keep the string.
 - `"FORCE"`: same as `"NONE"`; use [`force`](#force) instead.
-- any other value, such as `"SCHEMA-DIFF"` or `"SCHEMA-HASH"`: core maps it to `{ module: "@graphql-markdown/diff", method: "<value>" }`. This implicit mapping is deprecated — `SCHEMA-DIFF` and `SCHEMA-HASH` log a deprecation warning with a migration hint. Install `@graphql-markdown/diff` and migrate to the object form (see [Upgrade to 1.47](/docs/guides/upgrade-1-47)).
+- `"SCHEMA-DIFF"` and `"SCHEMA-HASH"`: deprecated. These strings no longer load any diff module (including `@graphql-markdown/diff`): no schema comparison is done, the documentation is always regenerated, and one deprecation warning is logged per run. Install `@graphql-markdown/diff` and migrate to the object form (see [Upgrade to 1.47](/docs/guides/upgrade-1-47)).
 
-With `SCHEMA-DIFF` and `SCHEMA-HASH`, the schema reference is saved in [`tmpDir`](#tmpdir) after each successful generation (never after a failed one). When the schema is unchanged and the output folder already contains files, generation is skipped and a message says so. The documentation is generated when the schema changed, when there is no reference yet, or when the output folder is empty or missing. A custom `outputAdapter` is never skipped.
+With a diff module that stores a schema reference (such as `@graphql-markdown/diff`), the schema reference is saved in [`tmpDir`](#tmpdir) after each successful generation (never after a failed one). When the schema is unchanged and the output folder already contains files, generation is skipped and a message says so. The documentation is generated when the schema changed, when there is no reference yet, or when the output folder is empty or missing. A custom `outputAdapter` is never skipped.
 
 :::note Settings-only changes
 The comparison only looks at the schema. After changing a setting that affects the output (`formatter`, `hierarchy`, `groupByDirective`...) with an unchanged schema, run the generation with [`--force`](#force) to regenerate.
