@@ -2,7 +2,7 @@ import { inspect } from "node:util";
 
 import { buildConfig } from "@graphql-markdown/core";
 
-import { formatConfig, maskSecrets } from "../../src/config-format";
+import { formatConfig, maskSecrets } from "../../../src/config/format";
 
 describe("config-format", () => {
   describe("serialization of functions and cycles", () => {

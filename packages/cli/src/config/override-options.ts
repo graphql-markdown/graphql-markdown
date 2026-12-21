@@ -5,8 +5,8 @@
  */
 import { log, LogLevel } from "@graphql-markdown/logger";
 
-import { Option } from "./commander";
-import type { Command } from "./commander";
+import { Option } from "../commander";
+import type { Command } from "../commander";
 
 /**
  * Description of the help flag. `-h` is handled separately (it still accepts a

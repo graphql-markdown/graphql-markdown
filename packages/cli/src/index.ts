@@ -20,7 +20,7 @@ import {
 } from "@graphql-markdown/core";
 import Logger, { log, LogLevel } from "@graphql-markdown/logger";
 
-import { addOverrideOptions } from "./override-options";
+import { addOverrideOptions } from "./config/override-options";
 import {
   FORMAT_FLAG_DESCRIPTION,
   FORMAT_WITHOUT_PRINT_MESSAGE,
@@ -28,7 +28,7 @@ import {
   parseConfigFormat,
   printGraphQLMarkdownConfig,
   usesConfigFlag,
-} from "./print-config";
+} from "./config/print";
 import { runWatchCommand } from "./watch";
 import type { RunContext } from "./watch";
 import { assertWatchFlags, parseWatchInterval } from "./watch-flags";

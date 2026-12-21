@@ -3,7 +3,7 @@ import type { Options } from "@graphql-markdown/types";
 import * as core from "@graphql-markdown/core";
 import Logger from "@graphql-markdown/logger";
 
-import { FORMAT_WITHOUT_PRINT_MESSAGE } from "../../src/print-config";
+import { FORMAT_WITHOUT_PRINT_MESSAGE } from "../../src/config/print";
 import { getGraphQLMarkdownCli, runGraphQLMarkdown } from "../../src/index";
 
 // Mock dependencies

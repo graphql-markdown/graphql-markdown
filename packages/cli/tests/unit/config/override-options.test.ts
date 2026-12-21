@@ -1,7 +1,7 @@
 import { Command } from "commander";
 import { log } from "@graphql-markdown/logger";
 
-import { addOverrideOptions } from "../../src/override-options";
+import { addOverrideOptions } from "../../../src/config/override-options";
 
 vi.mock("@graphql-markdown/logger", () => {
   return {
@@ -70,7 +70,7 @@ describe("override options -h", () => {
     // The warning is once per process: load a fresh module so tests that ran
     // before (in any order) have not used it up.
     vi.resetModules();
-    const fresh = await import("../../src/override-options");
+    const fresh = await import("../../../src/config/override-options");
 
     expect(parse(["-h", "./home.md"], fresh.addOverrideOptions)).toStrictEqual({
       homepage: "./home.md",
