@@ -17,15 +17,14 @@ import type {
   ChangeBadge,
   ChangeBadgeIndex,
   ChangeBadgeLookup,
+  ChangelogConfig,
   GraphQLSchema,
+  Maybe,
 } from "@graphql-markdown/types";
 
 import { log, LogLevel } from "@graphql-markdown/logger";
 
 import { loadChangelogModule, type ChangelogEntryLike } from "./loader.ts";
-
-/** Separator between a type name and a member name in an index key. */
-const MEMBER_SEPARATOR = ".";
 
 /**
  * Finds the schema object of a member (field, input field or enum value).
@@ -53,11 +52,11 @@ const findMember = (
 };
 
 /**
- * Resolves a name-keyed badge index against a schema.
+ * Resolves a structured badge index against a schema.
  *
- * Keys naming an entity absent from the schema (removed, renamed) are skipped.
+ * Entries naming an entity absent from the schema (removed, renamed) are skipped.
  *
- * @param index - The badges by `"Type"` or `"Type.member"` key
+ * @param index - The badges by type name, and by member name within each type
  * @param schema - The current schema
  * @returns The badges by schema object
  */
@@ -66,18 +65,18 @@ export const resolveChangeBadges = (
   schema: GraphQLSchema,
 ): Map<object, ChangeBadge> => {
   const badges = new Map<object, ChangeBadge>();
-  for (const [key, badge] of index) {
-    const separator = key.indexOf(MEMBER_SEPARATOR);
-    const entity =
-      separator === -1
-        ? (schema.getType(key) ?? undefined)
-        : findMember(
-            schema,
-            key.slice(0, separator),
-            key.slice(separator + MEMBER_SEPARATOR.length),
-          );
-    if (entity !== undefined) {
-      badges.set(entity, badge);
+  for (const [typeName, badge] of index.types) {
+    const type = schema.getType(typeName);
+    if (type) {
+      badges.set(type, badge);
+    }
+  }
+  for (const [typeName, members] of index.members) {
+    for (const [memberName, badge] of members) {
+      const member = findMember(schema, typeName, memberName);
+      if (member !== undefined) {
+        badges.set(member, badge);
+      }
     }
   }
   return badges;
@@ -98,33 +97,40 @@ const hasStructuredChanges = (entries: ChangelogEntryLike[]): boolean => {
   });
 };
 
+/** Options of {@link loadChangeBadges}. */
+interface LoadChangeBadgesOptions {
+  /** The changelog configuration, the badges are off unless `badges` is `true`. */
+  config: Maybe<ChangelogConfig>;
+  /** The loaded changelog entries, `undefined` when unavailable. */
+  entries: ChangelogEntryLike[] | undefined;
+  /** The current schema. */
+  schema: GraphQLSchema;
+}
+
 /**
  * Builds the change badge lookup of the latest schema version.
  *
- * Never throws: when the entries or the changelog package are unavailable, a
- * warning is logged and no badges are shown.
+ * Never throws: when the changelog package or the structured changes are
+ * unavailable, a warning is logged and no badges are shown. Unavailable
+ * entries are silent, the cause is already logged when they are loaded.
  *
- * @param entries - The loaded changelog entries, `undefined` when unavailable
- * @param schema - The current schema
+ * @param options - The changelog configuration, entries and schema
  * @returns The lookup, or `undefined` when there is no badge to show
  *
  * @internal
  */
-export const loadChangeBadges = async (
-  entries: ChangelogEntryLike[] | undefined,
-  schema: GraphQLSchema,
-): Promise<ChangeBadgeLookup | undefined> => {
+export const loadChangeBadges = async ({
+  config,
+  entries,
+  schema,
+}: LoadChangeBadgesOptions): Promise<ChangeBadgeLookup | undefined> => {
+  if (config?.badges !== true || entries === undefined) {
+    return undefined;
+  }
   try {
-    if (entries === undefined) {
-      log(
-        "The change badges are not shown: the changelog could not be loaded.",
-        LogLevel.warn,
-      );
-      return undefined;
-    }
     if (entries.length > 0 && !hasStructuredChanges(entries)) {
       log(
-        "The change badges are not shown: the diff module does not report the changePath and category of the changes. Use @graphql-markdown/diff-inspector or a custom diff module reporting them.",
+        "The change badges are not shown: the diff module does not report the changePath and category of the changes. Use a diff module that reports them.",
         LogLevel.warn,
       );
       return undefined;

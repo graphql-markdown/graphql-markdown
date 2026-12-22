@@ -6,7 +6,11 @@ import {
   type GraphQLObjectType,
 } from "graphql";
 
-import type { ChangeBadge, GraphQLSchema } from "@graphql-markdown/types";
+import type {
+  ChangeBadge,
+  ChangeBadgeIndex,
+  GraphQLSchema,
+} from "@graphql-markdown/types";
 
 import { resolveChangeBadges } from "../../../src/changelog/badges";
 
@@ -26,15 +30,26 @@ const nodeType = schema.getType("Node") as GraphQLInterfaceType;
 const inputType = schema.getType("UserInput") as GraphQLInputObjectType;
 const roleType = schema.getType("Role") as GraphQLEnumType;
 
+/** Builds an index from `"Type"` or `"Type.member"` keys. */
+const indexOf = (
+  keys: string[],
+  badge: ChangeBadge = "new",
+): ChangeBadgeIndex => {
+  const types = new Map<string, ChangeBadge>();
+  const members = new Map<string, Map<string, ChangeBadge>>();
+  for (const key of keys) {
+    const [type, member] = key.split(".") as [string, string | undefined];
+    if (member === undefined) {
+      types.set(type, badge);
+    } else {
+      members.set(type, (members.get(type) ?? new Map()).set(member, badge));
+    }
+  }
+  return { types, members };
+};
+
 const resolve = (...keys: string[]): Map<object, ChangeBadge> => {
-  return resolveChangeBadges(
-    new Map(
-      keys.map((key) => {
-        return [key, "new" as ChangeBadge];
-      }),
-    ),
-    schema,
-  );
+  return resolveChangeBadges(indexOf(keys), schema);
 };
 
 describe("resolveChangeBadges()", () => {
@@ -72,10 +87,7 @@ describe("resolveChangeBadges()", () => {
   test("keeps the badge of each key", () => {
     expect.hasAssertions();
 
-    const badges = resolveChangeBadges(
-      new Map<string, ChangeBadge>([["User", "updated"]]),
-      schema,
-    );
+    const badges = resolveChangeBadges(indexOf(["User"], "updated"), schema);
 
     expect(badges.get(schema.getType("User") as object)).toBe("updated");
   });

@@ -822,10 +822,11 @@ const runGeneration = async (
 
   const changelogEntries = await loadEntries();
 
-  const changeBadges =
-    changelog?.badges === true
-      ? await loadChangeBadges(changelogEntries, schema)
-      : undefined;
+  const changeBadges = await loadChangeBadges({
+    config: changelog,
+    entries: changelogEntries,
+    schema,
+  });
 
   const printer = await initPrinter(groups, changeBadges);
 
