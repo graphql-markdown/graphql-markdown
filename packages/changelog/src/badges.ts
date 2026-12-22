@@ -13,15 +13,19 @@ import type {
 
 import type { ChangelogEntry } from "./types.ts";
 
-/** Categories counted as a change of the entity; descriptions and deprecations are ignored. */
+/**
+ * Categories counted as a change of the entity; descriptions and deprecations
+ * are ignored. "removed" is counted because a removed member marks its parent
+ * type as updated (see {@link recordMemberChange}).
+ */
 const BADGE_CATEGORIES: ReadonlySet<SchemaChangeCategory> = new Set([
   "added",
   "changed",
   "removed",
 ]);
 
-/** Separator between a type name and a member name in an index key. */
-const MEMBER_SEPARATOR = ".";
+/** Member names by type name. */
+type MembersByType = Map<string, Set<string>>;
 
 /**
  * Types and members touched by the changes of one entry.
@@ -29,22 +33,29 @@ const MEMBER_SEPARATOR = ".";
 interface TouchedEntities {
   /** Types added by the entry. */
   newTypes: Set<string>;
-  /** Members (`Type.member`) added by the entry. */
-  newMembers: Set<string>;
+  /** Members added by the entry, by type. */
+  newMembers: MembersByType;
   /** Types with any change to themselves or to a member. */
   updatedTypes: Set<string>;
-  /** Members (`Type.member`) changed, or whose argument changed. */
-  updatedMembers: Set<string>;
+  /** Members changed, or whose argument changed, by type. */
+  updatedMembers: MembersByType;
 }
 
 /**
- * Builds the `Type.member` index key.
+ * Adds a member to a per-type member collection.
  *
- * @param path - A path with a type and a member
- * @returns The key
+ * @param members - The collection
+ * @param type - The type name
+ * @param member - The member name
  */
-const memberKey = (path: { type: string; member: string }): string => {
-  return `${path.type}${MEMBER_SEPARATOR}${path.member}`;
+const addMember = (
+  members: MembersByType,
+  type: string,
+  member: string,
+): void => {
+  const names = members.get(type) ?? new Set<string>();
+  names.add(member);
+  members.set(type, names);
 };
 
 /**
@@ -71,21 +82,21 @@ const recordTypeChange = (
  * is updated.
  *
  * @param touched - The accumulator
- * @param key - The `Type.member` key
  * @param type - The type name
+ * @param member - The member name
  * @param category - The change category
  */
 const recordMemberChange = (
   touched: TouchedEntities,
-  key: string,
   type: string,
+  member: string,
   category: SchemaChangeCategory,
 ): void => {
   touched.updatedTypes.add(type);
   if (category === "added") {
-    touched.newMembers.add(key);
+    addMember(touched.newMembers, type, member);
   } else if (category === "changed") {
-    touched.updatedMembers.add(key);
+    addMember(touched.updatedMembers, type, member);
   }
 };
 
@@ -108,10 +119,10 @@ const recordChange = (touched: TouchedEntities, change: SchemaChange): void => {
   if (path.kind === "type") {
     recordTypeChange(touched, path.type, category);
   } else if (path.kind === "member") {
-    recordMemberChange(touched, memberKey(path), path.type, category);
+    recordMemberChange(touched, path.type, path.member, category);
   } else if (path.kind === "argument") {
     touched.updatedTypes.add(path.type);
-    touched.updatedMembers.add(memberKey(path));
+    addMember(touched.updatedMembers, path.type, path.member);
   }
 };
 
@@ -131,12 +142,14 @@ const recordChange = (touched: TouchedEntities, change: SchemaChange): void => {
  * - "new" wins over "updated".
  *
  * @param entries - The changelog entries, newest first
- * @returns The badges by `"Type"` or `"Type.member"` key, empty when there is none
+ * @returns The badges by type and by member, empty when there is none
  */
 export const buildChangeBadgeIndex = (
   entries: readonly ChangelogEntry[],
 ): ChangeBadgeIndex => {
-  const index = new Map<string, ChangeBadge>();
+  const types = new Map<string, ChangeBadge>();
+  const members = new Map<string, Map<string, ChangeBadge>>();
+  const index: ChangeBadgeIndex = { types, members };
   const latest = entries.findIndex((entry) => {
     return entry.changes.length > 0;
   });
@@ -146,34 +159,32 @@ export const buildChangeBadgeIndex = (
 
   const touched: TouchedEntities = {
     newTypes: new Set(),
-    newMembers: new Set(),
+    newMembers: new Map(),
     updatedTypes: new Set(),
-    updatedMembers: new Set(),
+    updatedMembers: new Map(),
   };
   for (const change of entries[latest].changes) {
     recordChange(touched, change);
   }
 
-  const typeOf = (key: string): string => {
-    return key.slice(0, key.indexOf(MEMBER_SEPARATOR));
+  const setMembers = (source: MembersByType, badge: ChangeBadge): void => {
+    for (const [type, names] of source) {
+      const badges = members.get(type) ?? new Map<string, ChangeBadge>();
+      for (const name of names) {
+        badges.set(name, badge);
+      }
+      members.set(type, badges);
+    }
   };
-  for (const key of touched.updatedMembers) {
-    index.set(key, "updated");
-  }
-  for (const key of touched.newMembers) {
-    index.set(key, "new");
-  }
+  setMembers(touched.updatedMembers, "updated");
+  setMembers(touched.newMembers, "new");
   for (const type of touched.updatedTypes) {
-    index.set(type, "updated");
+    types.set(type, "updated");
   }
   for (const type of touched.newTypes) {
-    index.set(type, "new");
-  }
-  // A new type suppresses the badges of its members.
-  for (const key of index.keys()) {
-    if (key.includes(MEMBER_SEPARATOR) && touched.newTypes.has(typeOf(key))) {
-      index.delete(key);
-    }
+    types.set(type, "new");
+    // A new type suppresses the badges of its members.
+    members.delete(type);
   }
   return index;
 };
