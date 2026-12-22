@@ -8,6 +8,12 @@ import {
   type MdcElement,
   type MdcNode,
 } from "~/utils/mdc";
+import {
+  CHANGE_BADGES,
+  CHANGE_BADGE_CLASS_PREFIX,
+  CHANGE_BADGE_STYLES,
+  type ChangeBadge,
+} from "~/utils/leaf-badge";
 
 /**
  * Reading the generated GraphQL reference: the queries and transforms that turn
@@ -187,6 +193,32 @@ export const findDeprecationNotice = (
   return undefined;
 };
 
+/**
+ * The change badge (`new` / `updated`) of a type or operation page. Only nodes
+ * before the definition are scanned, so member badges (after it) are ignored.
+ * Keyed on the badge class, not its text, so the label case does not matter.
+ */
+export const findChangeBadge = (
+  body: { value?: MdcNode[] } | null | undefined,
+): ChangeBadge | undefined => {
+  const nodes: MdcNode[] = body?.value ?? [];
+  const definitionIndex = nodes.findIndex((node) => {
+    return isElement(node, "pre");
+  });
+  const metadataNodes =
+    definitionIndex >= 0 ? nodes.slice(0, definitionIndex) : [];
+  const classes = metadataNodes.flatMap(function collect(
+    node: MdcNode,
+  ): string[] {
+    return isElement(node)
+      ? [...nodeClasses(node), ...childrenOf(node).flatMap(collect)]
+      : [];
+  });
+  return CHANGE_BADGES.find((badge) => {
+    return classes.includes(`${CHANGE_BADGE_CLASS_PREFIX}${badge}`);
+  });
+};
+
 // --- Transforms ----------------------------------------------------------
 
 /**
@@ -279,10 +311,13 @@ const promoteDeprecationCallout = (node: MdcNode): MdcNode => {
   ];
 };
 
-const BADGE_STYLES: Record<string, { color: string; variant: string }> = {
-  "gqlmd-mdx-badge-deprecated": { color: "error", variant: "subtle" },
-  "gqlmd-mdx-badge-non-null": { color: "neutral", variant: "solid" },
-};
+export const BADGE_STYLES: Record<string, { color: string; variant: string }> =
+  {
+    "gqlmd-mdx-badge-deprecated": { color: "error", variant: "subtle" },
+    [`${CHANGE_BADGE_CLASS_PREFIX}new`]: CHANGE_BADGE_STYLES.new,
+    [`${CHANGE_BADGE_CLASS_PREFIX}updated`]: CHANGE_BADGE_STYLES.updated,
+    "gqlmd-mdx-badge-non-null": { color: "neutral", variant: "solid" },
+  };
 
 /**
  * Type metadata is marked with `<mark class="gqlmd-mdx-badge-*">`. Render it as

@@ -1,4 +1,13 @@
-import { findDeprecationNotice, titleCase } from "~/utils/api-document";
+import {
+  findChangeBadge,
+  findDeprecationNotice,
+  titleCase,
+} from "~/utils/api-document";
+import {
+  buildLeafBadge,
+  type ChangeBadge,
+  type LeafBadge,
+} from "~/utils/leaf-badge";
 import { isLandingDocPath } from "../../constants";
 
 export interface ApiNavigationLeaf {
@@ -7,8 +16,8 @@ export interface ApiNavigationLeaf {
   isDeprecated: boolean;
   active?: boolean;
   ui?: Record<string, unknown>;
-  badge?: { label: string; color: "error"; variant: "subtle" };
-  /** Set on deprecated leaves so the link's accessible name is not "Titledeprecated". */
+  badge?: LeafBadge;
+  /** Set on leaves with a badge so the link's accessible name is not "Titledeprecated". */
   "aria-label"?: string;
 }
 
@@ -23,6 +32,8 @@ interface RawPage {
   path: string;
   title: string;
   isDeprecated: boolean;
+  /** The `new` / `updated` change badge of the page, if any. */
+  changeBadge?: ChangeBadge;
   /** The GraphQL entity kind (`objects`, `scalars`, `queries`, …) stamped by `formatter.mjs`'s `formatMDXFrontmatter`. */
   kind?: string;
 }
@@ -71,16 +82,7 @@ const buildTree = (
       path: item.path,
       isDeprecated: item.isDeprecated,
       ui: { linkTitle: "font-mono text-[small]" },
-      badge: item.isDeprecated
-        ? {
-            label: "deprecated",
-            color: "error" as const,
-            variant: "subtle" as const,
-          }
-        : undefined,
-      "aria-label": item.isDeprecated
-        ? `${item.title} (deprecated)`
-        : undefined,
+      ...buildLeafBadge(item.title, item.isDeprecated, item.changeBadge),
     });
   }
 
@@ -154,6 +156,7 @@ export const useApiNavigation = async (): Promise<{
                 path: item.path,
                 title: item.title,
                 isDeprecated: Boolean(findDeprecationNotice(item.body)),
+                changeBadge: findChangeBadge(item.body),
                 // `kind` (see RawPage) is undeclared custom frontmatter, so
                 // Nuxt Content surfaces it under `meta`, not as a top-level field.
                 // Nuxt Content's generated query type claims `meta` is always

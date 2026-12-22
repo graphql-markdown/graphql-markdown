@@ -17,6 +17,10 @@
     transparent
   );
   --gqlmd-badge-deprecated-text: var(--ui-color-warning-700);
+  --gqlmd-badge-new-bg: var(--ui-color-success-600);
+  --gqlmd-badge-new-text: #ffffff;
+  --gqlmd-badge-updated-bg: var(--ui-color-info-600);
+  --gqlmd-badge-updated-text: #ffffff;
   --gqlmd-callout-deprecated-bg: color-mix(
     in oklch,
     var(--ui-color-error-500) 10%,
@@ -68,6 +72,10 @@
     --ui-text-muted: #a1a1aa;
     --ui-text-dimmed: #71717a;
     --ui-text-highlighted: #fafafa;
+    --gqlmd-badge-new-bg: var(--ui-color-success-400);
+    --gqlmd-badge-new-text: #0d0d0d;
+    --gqlmd-badge-updated-bg: var(--ui-color-info-400);
+    --gqlmd-badge-updated-text: #0d0d0d;
   }
 
   .gqlmd-mdx-badge {
@@ -78,6 +86,16 @@
   .gqlmd-mdx-badge-deprecated {
     background-color: var(--gqlmd-badge-deprecated-bg);
     color: var(--gqlmd-badge-deprecated-text);
+  }
+
+  .gqlmd-mdx-badge-new {
+    background-color: var(--gqlmd-badge-new-bg);
+    color: var(--gqlmd-badge-new-text);
+  }
+
+  .gqlmd-mdx-badge-updated {
+    background-color: var(--gqlmd-badge-updated-bg);
+    color: var(--gqlmd-badge-updated-text);
   }
 
   .api-deprecation-callout {

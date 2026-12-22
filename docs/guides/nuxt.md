@@ -221,6 +221,10 @@ The single page renders and syntax-highlights every definition and example at on
 
 Both are documented in full, with every config key and CSS property listed, in [`@graphql-markdown/nuxt-theme`'s own README](https://github.com/graphql-markdown/graphql-markdown/tree/main/packages/nuxt-theme).
 
+### Change badges
+
+With the [schema changelog](/docs/guides/schema-changelog) badges enabled, the sidebar shows a solid `new` (green) or `updated` (blue) badge next to each type or operation page that has one, in both the one-page-per-type navigation and the [single-page reference](#single-page-reference). A leaf shows one badge, so `deprecated` wins over a change badge. Group headers carry no badge. Badges on members (fields, arguments) appear in the page only. To recolor them, override `--gqlmd-badge-new-*` and `--gqlmd-badge-updated-*` (see the package README); the reference page and sidebar badges follow Nuxt UI's `success` and `info` colors.
+
 ## What's fixed, not configurable, in this version
 
 - The content collection is always named `content`, and generated pages always live under `api-reference/`, because the navigation and search UI assume this path.

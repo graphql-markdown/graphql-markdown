@@ -79,14 +79,16 @@ Your own `app.config.ts` deep-merges over these — Nuxt's built-in behavior acr
 
 Defined in the layer's `main.css`, overridable from your own project's stylesheet (imported after the layer's, or targeting `:root` directly):
 
-| Property                                                              | Default        | Controls                                                                                                       |
-| --------------------------------------------------------------------- | -------------- | -------------------------------------------------------------------------------------------------------------- |
-| `--gqlmd-sidebar-width`                                               | `20rem`        | Reference page sidebar width.                                                                                  |
-| `--gqlmd-footer-height`                                               | `3.5rem`       | Sticky reference footer height; the sidebar and pinned code columns stop above it.                             |
-| `--gqlmd-badge-bg` / `--gqlmd-badge-text`                             | neutral-tinted | Default schema badge (`scalar`, `object`, `non-null`, …) colors.                                               |
-| `--gqlmd-badge-deprecated-bg` / `--gqlmd-badge-deprecated-text`       | warning-tinted | The `deprecated` badge specifically.                                                                           |
-| `--gqlmd-callout-deprecated-bg` / `--gqlmd-callout-deprecated-border` | error-tinted   | The deprecation notice callout.                                                                                |
-| `--gqlmd-code-text`                                                   | `#e4e4e7`      | The code column's text color (its background comes from Nuxt UI's own `bg-accented`, not a `--gqlmd-*` token). |
+| Property                                                              | Default        | Controls                                                                                                        |
+| --------------------------------------------------------------------- | -------------- | --------------------------------------------------------------------------------------------------------------- |
+| `--gqlmd-sidebar-width`                                               | `20rem`        | Reference page sidebar width.                                                                                   |
+| `--gqlmd-footer-height`                                               | `3.5rem`       | Sticky reference footer height; the sidebar and pinned code columns stop above it.                              |
+| `--gqlmd-badge-bg` / `--gqlmd-badge-text`                             | neutral-tinted | Default schema badge (`scalar`, `object`, `non-null`, …) colors.                                                |
+| `--gqlmd-badge-deprecated-bg` / `--gqlmd-badge-deprecated-text`       | warning-tinted | The `deprecated` badge specifically.                                                                            |
+| `--gqlmd-badge-new-bg` / `--gqlmd-badge-new-text`                     | success-tinted | The `new` change badge (markdown copies; the reference page and sidebar use Nuxt UI's `success` color, solid).  |
+| `--gqlmd-badge-updated-bg` / `--gqlmd-badge-updated-text`             | info-tinted    | The `updated` change badge (markdown copies; the reference page and sidebar use Nuxt UI's `info` color, solid). |
+| `--gqlmd-callout-deprecated-bg` / `--gqlmd-callout-deprecated-border` | error-tinted   | The deprecation notice callout.                                                                                 |
+| `--gqlmd-code-text`                                                   | `#e4e4e7`      | The code column's text color (its background comes from Nuxt UI's own `bg-accented`, not a `--gqlmd-*` token).  |
 
 These style the classes the default formatter emits (`gqlmd-mdx-badge-*`, `api-deprecation-callout`) directly in the generated markdown — they don't reach every page, though: `app/utils/api-document.ts` promotes badges and the deprecation callout into `UBadge`/`UAlert` Nuxt UI components before render on the reference page itself, so those two properties style the _generated markdown_ as parsed content, while the reference page's own badges/callouts follow Nuxt UI's own `color`/`variant` styling instead. Both code paths exist because the raw classes still matter for anything that renders the markdown directly (search results, raw content queries).
 

@@ -7,6 +7,13 @@ import type {
 // Mock the utils module before importing the composable
 vi.mock("~/utils/api-document", () => {
   return {
+    findChangeBadge: (body: string) => {
+      return body.includes("changed-new")
+        ? "new"
+        : body.includes("changed-updated")
+          ? "updated"
+          : undefined;
+    },
     findDeprecationNotice: (body: string) => {
       return body.toLowerCase().includes("deprecated");
     },
@@ -443,6 +450,59 @@ describe("useApiNavigation", () => {
     expect(newType?.badge).toBeUndefined();
     expect(oldType?.["aria-label"]).toBe("OldType (deprecated)");
     expect(newType?.["aria-label"]).toBeUndefined();
+  });
+
+  it("badges new and updated pages, deprecated winning over a change badge", async () => {
+    const mockPages = [
+      { path: "/api-reference/types/a", title: "A", body: "changed-new" },
+      { path: "/api-reference/types/b", title: "B", body: "changed-updated" },
+      {
+        path: "/api-reference/types/c",
+        title: "C",
+        body: "deprecated changed-updated",
+      },
+      { path: "/api-reference/types/d", title: "D", body: "plain" },
+    ];
+    mockQueryCollection.mockReturnValue({
+      order: vi.fn().mockReturnThis(),
+      select: vi.fn().mockReturnThis(),
+      all: vi.fn().mockResolvedValue(mockPages),
+    });
+    mockUseAsyncData.mockImplementation((key, callback) => {
+      return callback().then((data) => {
+        return { data: createRef(data) };
+      });
+    });
+    mockUseAppConfig.mockReturnValue({ gqlmd: { baseURL: "api-reference" } });
+
+    const result = await useApiNavigation();
+    const leaves = (function flat(
+      nodes: ApiNavigationNode[],
+    ): ApiNavigationLeaf[] {
+      return nodes.flatMap((node) => {
+        return "children" in node ? flat(node.children) : [node];
+      });
+    })(result.sections.value);
+    const byTitle = (title: string) => {
+      return leaves.find((l) => {
+        return l.title === title;
+      });
+    };
+
+    expect(byTitle("A")?.badge).toEqual({
+      label: "new",
+      color: "success",
+      variant: "solid",
+    });
+    expect(byTitle("A")?.["aria-label"]).toBe("A (new)");
+    expect(byTitle("B")?.badge).toEqual({
+      label: "updated",
+      color: "info",
+      variant: "solid",
+    });
+    expect(byTitle("B")?.["aria-label"]).toBe("B (updated)");
+    expect(byTitle("C")?.badge?.label).toBe("deprecated");
+    expect(byTitle("D")?.badge).toBeUndefined();
   });
 
   it("falls back to grouping by kind (from meta) when a page has no path segments to group by", async () => {

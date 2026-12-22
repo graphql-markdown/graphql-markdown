@@ -2,6 +2,7 @@ import { isChangelogDoc, isLandingDocPath } from "../../constants";
 import {
   codeColumnNodeIndexes,
   type DeprecationNotice,
+  findChangeBadge,
   findDeprecationNotice,
   isOperationCategory,
   schemaKindLabel,
@@ -9,6 +10,7 @@ import {
   toRenderableNode,
   withoutDeprecationNotice,
 } from "~/utils/api-document";
+import { buildLeafBadge, type ChangeBadge } from "~/utils/leaf-badge";
 import type { MdcNode } from "~/utils/mdc";
 import { buildCodeCards, type CodeCard } from "./useApiCodeCards";
 import type {
@@ -33,6 +35,8 @@ export interface ApiSinglePageEntry {
   title: string;
   kindLabel: string;
   isDeprecated: boolean;
+  /** The `new` / `updated` change badge of the page, if any. */
+  changeBadge?: ChangeBadge;
   deprecationReason?: DeprecationNotice;
   lead?: Record<string, any>;
   sections: { id: string; title: string; document: Record<string, any> }[];
@@ -120,6 +124,7 @@ const buildEntry = async (
     title: page.title,
     kindLabel,
     isDeprecated: Boolean(deprecationReason),
+    changeBadge: findChangeBadge(page.body),
     deprecationReason,
     lead: lead.length ? asDocument(lead) : undefined,
     sections: sections.map(({ nodes, ...section }) => {
@@ -277,16 +282,7 @@ export const useApiSinglePageNavigation = (
           isDeprecated: entry.isDeprecated,
           active: entry.anchorId === activeAnchor,
           ui: { linkTitle: "font-mono text-[small]" },
-          badge: entry.isDeprecated
-            ? {
-                label: "deprecated",
-                color: "error" as const,
-                variant: "subtle" as const,
-              }
-            : undefined,
-          "aria-label": entry.isDeprecated
-            ? `${entry.title} (deprecated)`
-            : undefined,
+          ...buildLeafBadge(entry.title, entry.isDeprecated, entry.changeBadge),
         };
       }),
     };

@@ -131,6 +131,64 @@ describe("useApiDocument", () => {
   });
 });
 
+describe("findChangeBadge", () => {
+  const mark = (suffix: string, text: string) => {
+    return [
+      "mark",
+      { className: ["gqlmd-mdx-badge", `gqlmd-mdx-badge-${suffix}`] },
+      text,
+    ];
+  };
+  const find = (...value: unknown[]) => {
+    return apiDocument.findChangeBadge({ value: value as never });
+  };
+
+  it("finds the type badge in the tags line", () => {
+    expect(find(["p", {}, mark("new", "new")], ["pre", {}])).toBe("new");
+    expect(find(["p", {}, mark("updated", "updated")], ["pre", {}])).toBe(
+      "updated",
+    );
+  });
+
+  it("ignores member badges after the definition", () => {
+    expect(
+      find(["p", {}, "text"], ["pre", {}], ["ul", {}, mark("new", "new")]),
+    ).toBeUndefined();
+  });
+
+  it("finds the change badge next to a deprecated badge", () => {
+    expect(
+      find(
+        ["p", {}, mark("deprecated", "deprecated"), mark("updated", "updated")],
+        ["pre", {}],
+      ),
+    ).toBe("updated");
+  });
+
+  it("returns undefined without a change badge or body", () => {
+    expect(find(["p", {}, "x"], ["pre", {}])).toBeUndefined();
+    expect(apiDocument.findChangeBadge(undefined)).toBeUndefined();
+  });
+
+  it("is keyed on the class, not the label text", () => {
+    expect(find(["p", {}, mark("new", "NEW")], ["pre", {}])).toBe("new");
+    expect(find(["p", {}, mark("other", "new")], ["pre", {}])).toBeUndefined();
+  });
+});
+
+describe("BADGE_STYLES", () => {
+  it("colours change badges success and info", () => {
+    expect(apiDocument.BADGE_STYLES["gqlmd-mdx-badge-new"]).toEqual({
+      color: "success",
+      variant: "solid",
+    });
+    expect(apiDocument.BADGE_STYLES["gqlmd-mdx-badge-updated"]).toEqual({
+      color: "info",
+      variant: "solid",
+    });
+  });
+});
+
 describe("extractAnchor", () => {
   it("splits a trailing {#id} marker", () => {
     expect(apiDocument.extractAnchor("Title  {#my-id} ")).toEqual({
