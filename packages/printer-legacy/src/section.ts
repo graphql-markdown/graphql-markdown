@@ -22,7 +22,7 @@ import {
 } from "@graphql-markdown/graphql";
 
 import { printDescription } from "./common.ts";
-import { printBadges } from "./badge.ts";
+import { printBadges, printMemberChangeBadge } from "./badge.ts";
 import { printSlotDecorators } from "./decorator.ts";
 import {
   hasPrintableDirective,
@@ -99,6 +99,7 @@ export const printSectionItem = <T>(
 
   const badges = [
     printBadges(type, options),
+    printMemberChangeBadge(type, options),
     ...printSlotDecorators("badges", type, options),
   ]
     .filter(Boolean)

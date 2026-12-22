@@ -7,6 +7,7 @@
 
 import type {
   Badge,
+  ChangeBadge,
   GraphQLType,
   MDXString,
   Maybe,
@@ -21,12 +22,14 @@ import {
   getNamedType,
   isDeprecated,
   isListType,
+  isNamedType,
   isNonNullType,
 } from "@graphql-markdown/graphql";
 
 import { getCategoryLocale } from "./link.ts";
 import { getGroup } from "./group.ts";
 import { createDefaultFormatter } from "./formatter.ts";
+import { ARGUMENT_SECTION_LEVEL } from "./const/options.ts";
 import { DEPRECATED, NON_NULL } from "./const/strings.ts";
 
 export const CSS_BADGE_CLASSNAME = {
@@ -150,4 +153,47 @@ export const printBadges = (
   }
 
   return formatBadges(getTypeBadges(type, options.groups), options);
+};
+
+/** Badge texts and CSS class names by change badge kind. */
+export const CHANGE_BADGES: Readonly<Record<ChangeBadge, Badge>> = {
+  new: { text: "New", classname: "CHANGE_NEW" },
+  updated: { text: "Updated", classname: "CHANGE_UPDATED" },
+};
+
+/**
+ * Renders the change badge of a schema entity.
+ * The badges come from the `changeBadges` lookup set by core from the
+ * changelog; nothing is printed when the lookup is absent or has no entry.
+ * @param entity - The GraphQL schema object (type, field, input field or enum value)
+ * @param options - Print options, carrying the `changeBadges` lookup and the formatter
+ * @returns The formatted badge, or an empty string when the entity has none
+ */
+export const printChangeBadge = (
+  entity: unknown,
+  options: PrintTypeOptions,
+): MDXString | string => {
+  if (!options.changeBadges || typeof entity !== "object" || entity === null) {
+    return "";
+  }
+  const change = options.changeBadges.get(entity);
+  return change ? printBadge(CHANGE_BADGES[change], options) : "";
+};
+
+/**
+ * Renders the change badge of a member entry (field, input field or enum value).
+ * Arguments and named types listed as links (union members, interfaces,
+ * implementations) never get one: only their own type page does, through
+ * {@link printChangeBadge}.
+ * @param entity - The GraphQL schema object listed in a section
+ * @param options - Print options, carrying the `changeBadges` lookup and the formatter
+ * @returns The formatted badge, or an empty string when the entity has none
+ */
+export const printMemberChangeBadge = (
+  entity: unknown,
+  options: PrintTypeOptions,
+): MDXString | string => {
+  return options.level === ARGUMENT_SECTION_LEVEL || isNamedType(entity)
+    ? ""
+    : printChangeBadge(entity, options);
 };

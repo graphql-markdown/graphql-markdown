@@ -54,6 +54,15 @@ export interface ChangeBadgeIndex {
 }
 
 /**
+ * Lookup of the {@link ChangeBadge} of a schema entity, keyed by the identity
+ * of the GraphQL schema object (type, field, input field or enum value).
+ * Compatible with `ReadonlyMap` and `WeakMap`.
+ */
+export interface ChangeBadgeLookup {
+  get: (entity: object) => ChangeBadge | undefined;
+}
+
+/**
  * Structural representation of a schema change, independent of any diff implementation.
  * Diff modules translate their native change format (e.g. GraphQL Inspector Change) into this shape.
  */

@@ -217,6 +217,7 @@ describe("Printer", () => {
       expect(Printer.options).toMatchInlineSnapshot(`
         {
           "basePath": "/schema",
+          "changeBadges": undefined,
           "collapsible": undefined,
           "decorators": undefined,
           "deprecated": "default",
@@ -299,6 +300,7 @@ describe("Printer", () => {
         `
         {
           "basePath": "/test",
+          "changeBadges": undefined,
           "collapsible": undefined,
           "decorators": undefined,
           "deprecated": "default",

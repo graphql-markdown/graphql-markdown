@@ -72,7 +72,7 @@ import {
 import { normalizeMarkdownWhitespace, pathUrl } from "@graphql-markdown/utils";
 
 import { printRelations } from "./relation.ts";
-import { printBadge } from "./badge.ts";
+import { printBadge, printChangeBadge } from "./badge.ts";
 import { printDescription } from "./common.ts";
 import {
   getDecoratorsOrder,
@@ -319,6 +319,7 @@ export class Printer implements IPrinter {
     baseURL: Maybe<string> = "schema",
     linkRoot: Maybe<string> = "/",
     {
+      changeBadges,
       decorators,
       deprecated,
       groups,
@@ -339,6 +340,7 @@ export class Printer implements IPrinter {
     Printer.options = {
       ...DEFAULT_OPTIONS,
       basePath: pathUrl.join(linkRoot ?? "", baseURL ?? ""),
+      changeBadges,
       decorators,
       groups,
       schema,
@@ -676,7 +678,10 @@ export class Printer implements IPrinter {
     // See: https://github.com/graphql-markdown/graphql-markdown/issues/2954
     const code = await Printer.printCodeAsync(type, name, printTypeOptions);
 
-    const tags = printSlotDecorators("tags", type, printTypeOptions)
+    const tags = [
+      printChangeBadge(type, printTypeOptions),
+      ...printSlotDecorators("tags", type, printTypeOptions),
+    ]
       .filter(Boolean)
       .join(" ");
     const metadata = Printer.printTypeMetadata(type, printTypeOptions);
