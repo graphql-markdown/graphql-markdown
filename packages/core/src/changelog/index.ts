@@ -6,8 +6,5 @@
  * @packageDocumentation
  */
 export { getChangelogOption } from "./config.ts";
-export {
-  CHANGELOG_PAGE_NAME,
-  loadChangelogEntries,
-  writeChangelogPage,
-} from "./page.ts";
+export { loadChangelogEntries } from "./entries.ts";
+export { CHANGELOG_PAGE_NAME, writeChangelogPage } from "./page.ts";

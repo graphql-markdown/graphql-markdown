@@ -46,7 +46,6 @@ vi.mock("@graphql-markdown/graphql", () => {
 import { DiffMethod, TypeHierarchy } from "../../src/config";
 import * as CoreDiff from "../../src/diff";
 import type { SchemaChangeCheck } from "../../src/diff";
-import { DiffModuleLoadError } from "../../src/diff/errors";
 
 vi.mock("../../src/diff");
 import * as CoreRenderer from "../../src/render/renderer";
@@ -145,7 +144,6 @@ const mockSchemaLoad = (schema: Maybe<GraphQLSchema>): void => {
 
 // Import helper functions for direct testing
 import * as GeneratorModule from "../../src/generator";
-import * as ChangelogPageModule from "../../src/changelog/page";
 const {
   loadMDXModule,
   loadGraphqlSchema,
@@ -154,8 +152,6 @@ const {
   getFormatterFromMDXModule,
   getMDXModuleProperty,
 } = GeneratorModule;
-
-const { loadChangelogDiffModule } = ChangelogPageModule;
 
 const PAGE = { category: "Objects", filePath: "objects/x.md", name: "X" };
 
@@ -2546,64 +2542,6 @@ describe("generator", () => {
       await loadGraphqlSchema(schemaLocation, undefined);
 
       expect(loadSchemaSpy).toHaveBeenCalledWith(schemaLocation, loaders);
-    });
-  });
-
-  describe("loadChangelogDiffModule()", () => {
-    test("accepts a module exporting only compareSchemas", async () => {
-      expect.assertions(1);
-
-      // The `@graphql-markdown/diff` mock of this file exports only
-      // `compareSchemas`: no `checkSchemaChanges`. That is valid for the
-      // changelog, which never calls `checkSchemaChanges` — the full
-      // `loadDiffModule` loader would reject this module.
-      const mod = await loadChangelogDiffModule(diffMethodConfig);
-
-      expect(typeof mod.compareSchemas).toBe("function");
-    });
-
-    test("rejects a module without a compareSchemas export", async () => {
-      expect.assertions(1);
-
-      await expect(
-        loadChangelogDiffModule({
-          module: MODULE_WITHOUT_COMPARE_SCHEMAS,
-          method: "SCHEMA-DIFF",
-        }),
-      ).rejects.toThrow(
-        `Module '${MODULE_WITHOUT_COMPARE_SCHEMAS}' does not export a 'compareSchemas' function: it is not a valid changelog diff module.`,
-      );
-    });
-
-    test("rejects an unloadable module", async () => {
-      expect.assertions(2);
-
-      // The error class lives in `diff-errors`, which is not mocked here.
-      const error: unknown = await loadChangelogDiffModule({
-        module: "@graphql-markdown/does-not-exist",
-        method: "SCHEMA-DIFF",
-      }).then(
-        () => {
-          return undefined;
-        },
-        (caught: unknown) => {
-          return caught;
-        },
-      );
-
-      expect(error).toBeInstanceOf(DiffModuleLoadError);
-      expect(error).toBeDefined();
-    });
-
-    test("rejects a URL scheme specifier", async () => {
-      expect.assertions(1);
-
-      await expect(
-        loadChangelogDiffModule({
-          module: "https://example.com/diff.js",
-          method: "SCHEMA-DIFF",
-        }),
-      ).rejects.toThrow();
     });
   });
 
