@@ -215,7 +215,7 @@ export interface PrinterConfigPrintTypeOptions {
 export type PrintTypeOptions = Partial<Formatter> & {
   basePath: string;
   /**
-   * Change badges ("New" / "Updated") of the schema entities.
+   * Change badges ("new" / "updated") of the schema entities.
    * Internal: set by core from the changelog, not a user-facing option.
    */
   changeBadges?: Maybe<ChangeBadgeLookup>;

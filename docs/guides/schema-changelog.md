@@ -193,7 +193,7 @@ See [custom diff module](/docs/customize/custom-diff-module) to write your own.
 
 ## Show New and Updated badges
 
-Set `changelog.badges` to `true` to mark the types and members changed in the **latest schema version** with a **New** or **Updated** badge on their documentation page:
+Set `changelog.badges` to `true` to mark the types and members changed in the **latest schema version** with a **new** or **updated** badge, lowercase like the `deprecated` badge on their documentation page:
 
 ```js
 changelog: {
@@ -203,8 +203,8 @@ changelog: {
 },
 ```
 
-- **New**: the type, or the field, input field or enum value, was added.
-- **Updated**: it was changed, or one of its members or arguments was added, changed or removed, or a directive was applied to or removed from it (except `@deprecated`). A new type shows no member badges.
+- **new**: the type, or the field, input field or enum value, was added.
+- **updated**: it was changed, or one of its members or arguments was added, changed or removed, or a directive was applied to or removed from it (except `@deprecated`). A new type shows no member badges.
 - Description-only and deprecation-only changes show no badge, and a removed entity has no page to mark.
 - The latest version is the newest changelog entry that has changes, including an "Unreleased" entry. When that entry was compared against an empty schema (the first schema revision ever), nothing is badged: everything would be new. A single entry after `changelog.since` is compared against the `since` ref, so it is badged.
 

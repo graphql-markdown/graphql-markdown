@@ -1,5 +1,5 @@
 /**
- * Change badges ("New" / "Updated"): resolves the name-keyed badge index built
+ * Change badges ("new" / "updated"): resolves the name-keyed badge index built
  * by the optional `@graphql-markdown/changelog` package into a lookup keyed by
  * the schema objects the printer renders, so namespaced operations, custom
  * root types and grouped types are matched by identity, not by name.
