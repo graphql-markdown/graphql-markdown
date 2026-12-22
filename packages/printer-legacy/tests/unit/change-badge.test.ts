@@ -83,7 +83,6 @@ describe("change badges in printed output", () => {
     await init(lookup([[user, "new"]]));
     const page = String(await Printer.printType("User", user));
     expect(page).toContain(">new<");
-    expect(page).toContain("new");
   });
 
   test("operation page carries the badge", async () => {
