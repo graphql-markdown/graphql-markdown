@@ -28,6 +28,8 @@ import type {
 
 import { log, LogLevel } from "@graphql-markdown/logger";
 
+import { classifyChange } from "./change-path.ts";
+
 import {
   ensureSafeDir as ensureSafeDirInUtils,
   fileExists,
@@ -156,6 +158,7 @@ export const mapChangeToSchemaChange = (change: Change): SchemaChange => {
     type: change.type as string,
     message: change.message,
     path: change.path,
+    ...classifyChange(change.type as string, change.meta),
     criticality,
   };
 };
