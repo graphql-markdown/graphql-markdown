@@ -26,13 +26,83 @@ export interface ReleaseInfo {
 }
 
 /**
+ * Orders the walked commits topologically, descendants before ancestors
+ * (Kahn's algorithm on the parent graph; parents outside the walked set are
+ * ignored). Ties are broken by the position in the log, so the order is
+ * deterministic and does not rely on committer timestamps.
+ *
+ * @param walked - The walked commits, in log order
+ * @returns The commit shas, children before parents
+ */
+const orderChildrenFirst = (
+  walked: { oid: string; commit: { parent: string[] } }[],
+): string[] => {
+  const position = new Map<string, number>();
+  for (const [index, entry] of walked.entries()) {
+    if (!position.has(entry.oid)) {
+      position.set(entry.oid, index);
+    }
+  }
+  const parentsOf = new Map<string, string[]>();
+  const pendingChildren = new Map<string, number>();
+  for (const sha of position.keys()) {
+    pendingChildren.set(sha, 0);
+  }
+  for (const entry of walked) {
+    if (parentsOf.has(entry.oid)) {
+      continue;
+    }
+    const parents = [...new Set(entry.commit.parent)].filter((parent) => {
+      return position.has(parent);
+    });
+    parentsOf.set(entry.oid, parents);
+    for (const parent of parents) {
+      pendingChildren.set(parent, (pendingChildren.get(parent) ?? 0) + 1);
+    }
+  }
+  const byPosition = (a: string, b: string): number => {
+    return (position.get(b) ?? 0) - (position.get(a) ?? 0);
+  };
+  // Ready commits sorted so the smallest log position is popped last.
+  const ready = [...pendingChildren]
+    .filter(([, count]) => {
+      return count === 0;
+    })
+    .map(([sha]) => {
+      return sha;
+    })
+    .sort(byPosition);
+  const order: string[] = [];
+  for (let sha = ready.pop(); sha !== undefined; sha = ready.pop()) {
+    order.push(sha);
+    for (const parent of parentsOf.get(sha) ?? []) {
+      const left = (pendingChildren.get(parent) ?? 1) - 1;
+      pendingChildren.set(parent, left);
+      if (left === 0) {
+        ready.push(parent);
+        ready.sort(byPosition);
+      }
+    }
+  }
+  return order;
+};
+
+/**
  * Computes the release membership of every commit reachable from HEAD.
  *
- * Tags are ordered by their position in git's own log order from HEAD
- * (never by name or date). A commit belongs to the earliest (oldest) tagged
- * commit that has it in its history; commits after the newest tag have no
- * release. Tags not reachable from HEAD are ignored. With several tags on
- * one commit, the preferred one wins (the same pick as the entry label).
+ * Tagged commits are ranked by a topological order of the walked history
+ * (ancestors first), never by name, date or committer timestamp. A commit
+ * belongs to the earliest tag by ancestry: the lowest-ranked tagged commit
+ * that has it in its history (itself included). Tagged tips unrelated by
+ * ancestry (divergent branches) are decided by the deterministic order
+ * (log position). Commits after the newest tag have no release, and tags
+ * not reachable from HEAD are ignored. With several tags on one commit, the
+ * preferred one wins (the same pick as the entry label). `latestRelease` is
+ * the tag of the highest-ranked tagged commit.
+ *
+ * Only `walkBound` commits are walked from HEAD: commits whose history is
+ * cut by the bound get no release for tags beyond the bound, and tags
+ * outside the walked set are not seen.
  *
  * @param repoRoot - The repository root
  * @param walkBound - The maximum number of commits walked from HEAD
@@ -46,42 +116,59 @@ export const computeReleaseInfo = async (
     git.log({ fs, dir: repoRoot, ref: "HEAD", depth: walkBound, force: true }),
     listTagsByCommit(repoRoot),
   ]);
-  // For each commit: the position of the oldest tagged commit whose history
-  // contains it (itself included). Descendants come before ancestors in the
-  // log order, so one pass pushes the value down to the parents.
-  const oldestTagged = new Map<string, number>();
-  let latestTaggedPosition: number | undefined;
-  for (const [index, entry] of walked.entries()) {
-    let best = oldestTagged.get(entry.oid);
-    if (tagsByCommit.has(entry.oid)) {
-      best = Math.max(best ?? index, index);
-      latestTaggedPosition ??= index;
+  const childrenFirst = orderChildrenFirst(walked);
+  const walkedShas = new Set(childrenFirst);
+  const parentsOf = new Map<string, string[]>();
+  for (const entry of walked) {
+    parentsOf.set(
+      entry.oid,
+      entry.commit.parent.filter((parent) => {
+        return walkedShas.has(parent);
+      }),
+    );
+  }
+  // Rank of a tagged commit: 0 is the earliest (ancestors first).
+  const lastIndex = childrenFirst.length - 1;
+  const earliestRank = new Map<string, number>();
+  let latestTaggedSha: string | undefined;
+  const releaseByCommit = new Map<string, string>();
+  const rankToSha = new Map<number, string>();
+  for (const [index, sha] of childrenFirst.entries()) {
+    const own = tagsByCommit.has(sha) ? lastIndex - index : undefined;
+    if (own !== undefined) {
+      latestTaggedSha ??= sha;
+      rankToSha.set(own, sha);
     }
-    if (best === undefined) {
+    const inherited = earliestRank.get(sha);
+    const rank =
+      own === undefined || (inherited !== undefined && inherited < own)
+        ? inherited
+        : own;
+    if (rank === undefined) {
       continue;
     }
-    oldestTagged.set(entry.oid, best);
-    for (const parent of entry.commit.parent) {
-      oldestTagged.set(parent, Math.max(oldestTagged.get(parent) ?? 0, best));
+    earliestRank.set(sha, rank);
+    for (const parent of parentsOf.get(sha) ?? []) {
+      const known = earliestRank.get(parent);
+      if (known === undefined || rank < known) {
+        earliestRank.set(parent, rank);
+      }
     }
   }
-  const releaseByCommit = new Map<string, string>();
-  for (const [sha, taggedPosition] of oldestTagged) {
-    const taggedSha = walked.at(taggedPosition)?.oid;
+  for (const [sha, rank] of earliestRank) {
+    const taggedSha = rankToSha.get(rank);
     const name =
       taggedSha === undefined ? undefined : tagsByCommit.get(taggedSha)?.[0];
     if (name !== undefined) {
       releaseByCommit.set(sha, name);
     }
   }
-  const latestSha =
-    latestTaggedPosition === undefined
-      ? undefined
-      : walked.at(latestTaggedPosition)?.oid;
   return {
     releaseByCommit,
     latestRelease:
-      latestSha === undefined ? undefined : tagsByCommit.get(latestSha)?.[0],
-    hasTags: latestTaggedPosition !== undefined,
+      latestTaggedSha === undefined
+        ? undefined
+        : tagsByCommit.get(latestTaggedSha)?.[0],
+    hasTags: latestTaggedSha !== undefined,
   };
 };

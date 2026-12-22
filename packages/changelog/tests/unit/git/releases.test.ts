@@ -211,4 +211,114 @@ describe("release membership", () => {
     expect(releases(cache.entries)).toEqual({ [a]: "v1" });
     expect(releases(await getGitSourceEntries(options))).toEqual({ [a]: "v1" });
   });
+
+  /** Commits with a fixed committer/author date. */
+  const datedDocsCommit = (date: string): string => {
+    counter++;
+    execFileSync("sh", ["-c", `echo ${counter} > README.md`], { cwd: dir });
+    git(dir, "add", ".");
+    execFileSync("git", ["commit", "-qm", `docs ${counter}`], {
+      cwd: dir,
+      env: {
+        ...process.env,
+        GIT_AUTHOR_DATE: date,
+        GIT_COMMITTER_DATE: date,
+      },
+    });
+    return git(dir, "rev-parse", "HEAD");
+  };
+
+  test("handles clock skew: a child committed before its parent", async () => {
+    const parent = datedDocsCommit("2024-06-01T00:00:00Z");
+    const child = datedDocsCommit("2024-01-01T00:00:00Z");
+    git(dir, "tag", "v1");
+    const tip = datedDocsCommit("2024-07-01T00:00:00Z");
+    git(dir, "tag", "v2");
+    const info = await computeReleaseInfo(dir);
+    expect(info.releaseByCommit.get(parent)).toBe("v1");
+    expect(info.releaseByCommit.get(child)).toBe("v1");
+    expect(info.releaseByCommit.get(tip)).toBe("v2");
+    expect(info.latestRelease).toBe("v2");
+  });
+
+  test("truncates at the walk bound: older tags are not seen", async () => {
+    const a = await docsCommit();
+    git(dir, "tag", "v1");
+    const b = await docsCommit();
+    const c = await docsCommit();
+    git(dir, "tag", "v2");
+    const d = await docsCommit();
+    const info = await computeReleaseInfo(dir, 2);
+    expect(info.releaseByCommit.get(c)).toBe("v2");
+    expect(info.releaseByCommit.get(d)).toBeUndefined();
+    expect(info.releaseByCommit.get(b)).toBeUndefined();
+    expect(info.releaseByCommit.has(a)).toBe(false);
+    expect(info.latestRelease).toBe("v2");
+  });
+
+  test("two tags on divergent branches: each side keeps its own tag", async () => {
+    const base = await docsCommit();
+    git(dir, "checkout", "-q", "-b", "side");
+    counter++;
+    await writeFile(join(dir, "side.md"), "side\n");
+    git(dir, "add", ".");
+    git(dir, "commit", "-qm", "side");
+    const side = git(dir, "rev-parse", "HEAD");
+    git(dir, "tag", "v-side");
+    git(dir, "checkout", "-q", "main");
+    const main = await docsCommit();
+    git(dir, "tag", "v-main");
+    git(dir, "merge", "-q", "--no-ff", "-m", "merge", "side");
+    const info = await computeReleaseInfo(dir);
+    expect(info.releaseByCommit.get(side)).toBe("v-side");
+    expect(info.releaseByCommit.get(main)).toBe("v-main");
+    expect(["v-side", "v-main"]).toContain(info.releaseByCommit.get(base));
+    expect(info.releaseByCommit.get(base)).toBe(
+      (await computeReleaseInfo(dir)).releaseByCommit.get(base),
+    );
+    expect(info.hasTags).toBe(true);
+  });
+
+  test("peels an annotated tag to its commit", async () => {
+    const a = await docsCommit();
+    git(dir, "tag", "-a", "v1", "-m", "release one");
+    const b = await docsCommit();
+    const info = await computeReleaseInfo(dir);
+    expect(info.releaseByCommit.get(a)).toBe("v1");
+    expect(info.releaseByCommit.has(b)).toBe(false);
+    expect(info.latestRelease).toBe("v1");
+  });
+
+  test("ignores a version 3 cache file and rebuilds it, then serves release info from the cache", async () => {
+    const a = await schemaCommit();
+    git(dir, "tag", "v1");
+    await source();
+    const cacheDir = join(tmpDir, "changelog");
+    const [file] = (await readdir(cacheDir)).filter((n) => {
+      return n.startsWith("history-");
+    });
+    const path = join(cacheDir, file as string);
+    const cache = JSON.parse(await readFile(path, "utf8")) as Record<
+      string,
+      unknown
+    >;
+    await writeFile(
+      path,
+      JSON.stringify({
+        ...cache,
+        version: 3,
+        latestRelease: undefined,
+        hasTags: undefined,
+      }),
+    );
+    const rebuilt = await source();
+    expect(releases(rebuilt.entries)).toEqual({ [a]: "v1" });
+    expect(
+      (JSON.parse(await readFile(path, "utf8")) as { version: number }).version,
+    ).toBe(4);
+    const hit = await source();
+    expect(releases(hit.entries)).toEqual({ [a]: "v1" });
+    expect(hit.latestRelease).toBe("v1");
+    expect(hit.hasTags).toBe(true);
+  });
 });

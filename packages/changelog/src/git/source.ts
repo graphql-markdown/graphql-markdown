@@ -41,7 +41,7 @@ import {
 } from "./adapter.ts";
 import { assertSchemaFilesAtHead, loadSchemaAtRef } from "./extract.ts";
 import { listSchemaCommits } from "./log.ts";
-import { computeReleaseInfo, type ReleaseInfo } from "./releases.ts";
+import { computeReleaseInfo } from "./releases.ts";
 import { computeLabel, hashTagRefs, listTagsByCommit } from "./tags.ts";
 import { emptySchema } from "../schema/loader.ts";
 import { isUpwardRelative } from "../paths.ts";
@@ -290,12 +290,13 @@ export interface GitSourceOptions {
  * The git source result: the entries plus the release information needed to
  * tell "no tags" from "tags, but none on a changelog entry".
  */
-export interface GitSourceResult extends Pick<
-  ReleaseInfo,
-  "hasTags" | "latestRelease"
-> {
+export interface GitSourceResult {
   /** The changelog entries, newest first. */
   entries: ChangelogEntry[];
+  /** The newest tag reachable from HEAD, when any. */
+  latestRelease: string | undefined;
+  /** Whether at least one tag is reachable from HEAD. */
+  hasTags: boolean;
 }
 
 /**
