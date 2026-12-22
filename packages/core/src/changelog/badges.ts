@@ -120,6 +120,21 @@ const reportTruncatedWindow = (
 };
 
 /**
+ * Why no release is reachable.
+ *
+ * @param releaseInfo - The release information of the entries, when known
+ * @returns The reason, to include in the warning
+ */
+const noReleaseReason = (
+  releaseInfo: ChangelogReleaseInfo | undefined,
+): string => {
+  if (releaseInfo === undefined) {
+    return NO_RELEASE_INFO_REASON;
+  }
+  return releaseInfo.source === "snapshot" ? SNAPSHOT_REASON : NO_TAGS_REASON;
+};
+
+/**
  * Builds the badge index of the window and logs which window is in use.
  *
  * @param changelogModule - The changelog package
@@ -154,14 +169,8 @@ const buildIndex = (
     ...(latestRelease === undefined ? {} : { latestRelease }),
   });
   if (window.reason === "no-release") {
-    let reason = NO_TAGS_REASON;
-    if (releaseInfo === undefined) {
-      reason = NO_RELEASE_INFO_REASON;
-    } else if (releaseInfo.source === "snapshot") {
-      reason = SNAPSHOT_REASON;
-    }
     log(
-      `${BADGES_LOG_PREFIX} changelog.badges.latest is "release" but ${reason}; badges follow the newest entry.`,
+      `${BADGES_LOG_PREFIX} changelog.badges.latest is "release" but ${noReleaseReason(releaseInfo)}; badges follow the newest entry.`,
       LogLevel.warn,
     );
   } else if (window.reason === "empty-release") {
