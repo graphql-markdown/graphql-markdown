@@ -796,7 +796,7 @@ const runGeneration = async (
     // printer (static options only, nothing is written) so the links match
     // what a full generation produces.
     let resolveLink: EntityLinkResolver | undefined;
-    if (changelog !== undefined && changelog !== null) {
+    if (changelogEntries !== undefined) {
       try {
         await initPrinter(getGroups(getSchemaMap(schema), groupByDirective));
         resolveLink = createEntityLinkResolver(schema, Printer.options);
