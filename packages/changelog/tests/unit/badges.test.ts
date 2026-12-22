@@ -156,18 +156,31 @@ describe("buildChangeBadgeIndex()", () => {
     expect(flat(buildChangeBadgeIndex([]))).toHaveLength(0);
   });
 
-  test("returns an empty index when the only entry is the first one", () => {
+  test("returns an empty index when the only entry is initial", () => {
     expect(
-      flat(buildChangeBadgeIndex([entry(change("added", type("User")))])),
+      flat(
+        buildChangeBadgeIndex([
+          { ...entry(change("added", type("User"))), initial: true },
+        ]),
+      ),
     ).toHaveLength(0);
   });
 
-  test("returns an empty index when the first entry is the newest with changes", () => {
+  test("returns an empty index when the initial entry is the newest with changes", () => {
     expect(
       flat(
-        buildChangeBadgeIndex([entry(), entry(change("added", type("User")))]),
+        buildChangeBadgeIndex([
+          entry(),
+          { ...entry(change("added", type("User"))), initial: true },
+        ]),
       ),
     ).toHaveLength(0);
+  });
+
+  test("badges a single entry that was not compared against an empty schema", () => {
+    expect(
+      flat(buildChangeBadgeIndex([entry(change("added", type("User")))])),
+    ).toStrictEqual([["User", "new"]]);
   });
 
   test("uses the newest entry that has changes", () => {

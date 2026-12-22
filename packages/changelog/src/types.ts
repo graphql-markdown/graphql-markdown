@@ -21,6 +21,12 @@ export interface ChangelogEntry {
   label?: string;
   /** Changes introduced by this revision, in the structural format. */
   changes: SchemaChange[];
+  /**
+   * Set when the entry was compared against an empty schema (the first
+   * schema revision ever): everything in it is an addition, so it is not a
+   * meaningful source of badges.
+   */
+  initial?: boolean;
 }
 
 /**
@@ -78,6 +84,8 @@ export interface SnapshotEntryFile {
   date: string;
   /** Changes introduced by this schema version. */
   changes: SchemaChange[];
+  /** Whether the entry was compared against an empty schema. */
+  initial?: boolean;
   /** Full SDL of this schema version (the baseline for the next update). */
   sdl: string;
 }

@@ -131,8 +131,8 @@ const recordChange = (touched: TouchedEntities, change: SchemaChange): void => {
  * entries (newest first).
  *
  * The latest version is the newest entry with at least one change. When it
- * is also the oldest entry, it was diffed against an empty schema: everything
- * is new, so no badge is built. Changes without a `changePath` and a
+ * is marked `initial`, it was diffed against an empty schema: everything is
+ * new, so no badge is built. Changes without a `changePath` and a
  * `category` (diff modules that do not provide them) are skipped.
  *
  * - A new type is "new" and suppresses the badges of its members.
@@ -153,7 +153,7 @@ export const buildChangeBadgeIndex = (
   const latest = entries.findIndex((entry) => {
     return entry.changes.length > 0;
   });
-  if (latest === -1 || latest === entries.length - 1) {
+  if (latest === -1 || entries[latest].initial === true) {
     return index;
   }
 
