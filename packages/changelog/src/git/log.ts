@@ -98,7 +98,7 @@ const logPath = async (
 };
 
 /** Walk bound for the ancestry-order log and the `since` walk. */
-const WALK_BOUND: number = 10_000;
+export const WALK_BOUND: number = 10_000;
 
 /**
  * Converts an isomorphic-git log entry to a {@link GitCommit}. The committer

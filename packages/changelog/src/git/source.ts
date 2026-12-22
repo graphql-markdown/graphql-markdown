@@ -41,6 +41,7 @@ import {
 } from "./adapter.ts";
 import { assertSchemaFilesAtHead, loadSchemaAtRef } from "./extract.ts";
 import { listSchemaCommits } from "./log.ts";
+import { computeReleaseInfo, type ReleaseInfo } from "./releases.ts";
 import { computeLabel, hashTagRefs, listTagsByCommit } from "./tags.ts";
 import { emptySchema } from "../schema/loader.ts";
 import { isUpwardRelative } from "../paths.ts";
@@ -200,11 +201,13 @@ const listSchemaCommitsCached = async (
  * @param ctx - The git context
  * @param commits - The commits to build entries from (newest first, at most
  *   `maxEntries + 1`)
+ * @param releaseByCommit - The release (tag name) of each commit, when tagged
  * @returns A promise resolving to the entries, newest first
  */
 const computeCommittedEntries = async (
   ctx: GitContext,
   commits: GitCommit[],
+  releaseByCommit: Map<string, string>,
 ): Promise<ChangelogEntry[]> => {
   const entryCommits = commits.slice(0, ctx.maxEntries);
   if (entryCommits.length === 0) {
@@ -242,10 +245,12 @@ const computeCommittedEntries = async (
       currentSchema,
       ctx.compareOptions,
     );
+    const release = releaseByCommit.get(commit.sha);
     entries.push({
       ref: commit.sha,
       date: commit.date,
       label: computeLabel(ctx, commit, tagsByCommit),
+      ...(release === undefined ? {} : { release }),
       changes,
       ...(initial ? { initial } : {}),
     });
@@ -282,6 +287,18 @@ export interface GitSourceOptions {
 }
 
 /**
+ * The git source result: the entries plus the release information needed to
+ * tell "no tags" from "tags, but none on a changelog entry".
+ */
+export interface GitSourceResult extends Pick<
+  ReleaseInfo,
+  "hasTags" | "latestRelease"
+> {
+  /** The changelog entries, newest first. */
+  entries: ChangelogEntry[];
+}
+
+/**
  * Reference files to delete when the cache directory had to be tightened. The
  * history cache files are named by key (`history-<hash>.json`), so none is
  * listed: a tightened directory is a cache miss and the atomic write replaces
@@ -314,11 +331,12 @@ const UNSAFE_CACHE_DIR_WARNING: string =
  * entry.
  *
  * @param options - The git source options (see {@link GitSourceOptions})
- * @returns A promise resolving to the entries, newest first
+ * @returns A promise resolving to the entries, newest first, with the latest
+ *   reachable release and whether any tag is reachable
  */
-export const getGitSourceEntries = async (
+export const getGitSource = async (
   options: GitSourceOptions,
-): Promise<ChangelogEntry[]> => {
+): Promise<GitSourceResult> => {
   const {
     config,
     schema,
@@ -389,11 +407,16 @@ export const getGitSourceEntries = async (
       compareOptions,
     };
 
-    let entries =
+    const cached =
       dirSafety === "safe"
         ? await readCache(cacheFile, headSha, configHash)
         : undefined;
-    if (entries === undefined) {
+    let entries: ChangelogEntry[] = cached?.entries ?? [];
+    let latestRelease = cached?.latestRelease;
+    let hasTags = cached?.hasTags ?? false;
+    if (cached === undefined) {
+      const releaseInfo = await computeReleaseInfo(repoRoot);
+      ({ latestRelease, hasTags } = releaseInfo);
       const { commits, truncated } = await listSchemaCommitsCached(ctx);
       if (truncated) {
         log(
@@ -401,9 +424,17 @@ export const getGitSourceEntries = async (
           LogLevel.info,
         );
       }
-      entries = await computeCommittedEntries(ctx, commits);
+      entries = await computeCommittedEntries(
+        ctx,
+        commits,
+        releaseInfo.releaseByCommit,
+      );
       if (dirSafety !== "unsafe") {
-        await writeCache(cacheFile, headSha, configHash, entries);
+        await writeCache(cacheFile, headSha, configHash, {
+          entries,
+          latestRelease,
+          hasTags,
+        });
       }
     }
 
@@ -425,7 +456,7 @@ export const getGitSourceEntries = async (
         ...entries,
       ];
     }
-    return entries;
+    return { entries, latestRelease, hasTags };
   } finally {
     await rm(workDir, { recursive: true, force: true });
     // Bound the cache growth and clean up scratch dirs of crashed runs.
@@ -433,4 +464,17 @@ export const getGitSourceEntries = async (
       await pruneCache(cacheDir);
     }
   }
+};
+
+/**
+ * Builds the changelog entries from the git history of the schema files.
+ * See {@link getGitSource}, which also returns the release information.
+ *
+ * @param options - The git source options (see {@link GitSourceOptions})
+ * @returns A promise resolving to the entries, newest first
+ */
+export const getGitSourceEntries = async (
+  options: GitSourceOptions,
+): Promise<ChangelogEntry[]> => {
+  return (await getGitSource(options)).entries;
 };

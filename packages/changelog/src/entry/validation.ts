@@ -136,6 +136,8 @@ export const isChangelogEntry = (value: unknown): value is ChangelogEntry => {
     typeof candidate.ref === "string" &&
     typeof candidate.date === "string" &&
     (candidate.label === undefined || typeof candidate.label === "string") &&
+    (candidate.release === undefined ||
+      typeof candidate.release === "string") &&
     (candidate.initial === undefined ||
       typeof candidate.initial === "boolean") &&
     Array.isArray(candidate.changes) &&

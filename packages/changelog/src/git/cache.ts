@@ -27,7 +27,7 @@ import type { ChangelogEntry } from "../types.ts";
  * Version 3: entries carry the `initial` marker of the entry compared
  * against an empty schema.
  */
-const CACHE_VERSION: number = 3;
+const CACHE_VERSION: number = 4;
 
 /** Sub-directory of `tmpDir` holding the changelog cache and scratch data. */
 export const CACHE_DIR_NAME: string = "changelog";
@@ -54,6 +54,20 @@ interface ChangelogCacheFile {
   headSha: string;
   configHash: string;
   entries: ChangelogEntry[];
+  /** The newest tag reachable from HEAD, when any. */
+  latestRelease?: string;
+  /** Whether at least one tag is reachable from HEAD. */
+  hasTags?: boolean;
+}
+
+/** The cached committed history and its release summary. */
+export interface CachedHistory {
+  /** The committed history entries, newest first. */
+  entries: ChangelogEntry[];
+  /** The newest tag reachable from HEAD, when any. */
+  latestRelease: string | undefined;
+  /** Whether at least one tag is reachable from HEAD. */
+  hasTags: boolean;
 }
 
 /** Value used in the cache key when a version or file cannot be read. */
@@ -184,7 +198,7 @@ export const readCache = async (
   cacheFile: string,
   headSha: string,
   configHash: string,
-): Promise<ChangelogEntry[] | undefined> => {
+): Promise<CachedHistory | undefined> => {
   if (!(await fileExists(cacheFile))) {
     return undefined;
   }
@@ -206,7 +220,14 @@ export const readCache = async (
         LogLevel.warn,
       );
     }
-    return entries;
+    return {
+      entries,
+      latestRelease:
+        typeof parsed.latestRelease === "string"
+          ? parsed.latestRelease
+          : undefined,
+      hasTags: parsed.hasTags === true,
+    };
   } catch {
     return undefined;
   }
@@ -246,20 +267,24 @@ export const getCacheFilePath = (
  * @param cacheFile - The cache file path
  * @param headSha - The HEAD sha the entries were computed at
  * @param configHash - The config hash the entries were computed with
- * @param entries - The committed history entries
+ * @param history - The committed history entries and release summary
  * @returns A promise resolving once the cache is written
  */
 export const writeCache = async (
   cacheFile: string,
   headSha: string,
   configHash: string,
-  entries: ChangelogEntry[],
+  history: CachedHistory,
 ): Promise<void> => {
   const cache: ChangelogCacheFile = {
     version: CACHE_VERSION,
     headSha,
     configHash,
-    entries,
+    entries: history.entries,
+    ...(history.latestRelease === undefined
+      ? {}
+      : { latestRelease: history.latestRelease }),
+    hasTags: history.hasTags,
   };
   await writeFileAtomically(cacheFile, JSON.stringify(cache, null, 2));
 };
