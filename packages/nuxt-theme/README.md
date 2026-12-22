@@ -85,6 +85,8 @@ Defined in the layer's `main.css`, overridable from your own project's styleshee
 | `--gqlmd-footer-height`                                               | `3.5rem`       | Sticky reference footer height; the sidebar and pinned code columns stop above it.                             |
 | `--gqlmd-badge-bg` / `--gqlmd-badge-text`                             | neutral-tinted | Default schema badge (`scalar`, `object`, `non-null`, …) colors.                                               |
 | `--gqlmd-badge-deprecated-bg` / `--gqlmd-badge-deprecated-text`       | warning-tinted | The `deprecated` badge specifically.                                                                           |
+| `--gqlmd-badge-new-bg` / `--gqlmd-badge-new-text`                     | success-tinted | The `new` change badge (markdown copies; the reference page and sidebar use Nuxt UI's `success` color).        |
+| `--gqlmd-badge-updated-bg` / `--gqlmd-badge-updated-text`             | info-tinted    | The `updated` change badge (markdown copies; the reference page and sidebar use Nuxt UI's `info` color).       |
 | `--gqlmd-callout-deprecated-bg` / `--gqlmd-callout-deprecated-border` | error-tinted   | The deprecation notice callout.                                                                                |
 | `--gqlmd-code-text`                                                   | `#e4e4e7`      | The code column's text color (its background comes from Nuxt UI's own `bg-accented`, not a `--gqlmd-*` token). |
 
