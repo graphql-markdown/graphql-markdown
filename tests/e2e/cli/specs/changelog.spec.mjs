@@ -220,7 +220,7 @@ describe("changelog", () => {
     expectChangelogPage(await findChangelogPage(dir));
   }, 60000);
 
-  test("should show the New and Updated badges of the latest snapshot entry", async () => {
+  test("should show the new and updated badges of the latest snapshot entry", async () => {
     const dir = await createProject("badges", {
       source: "snapshot",
       badges: true,
@@ -248,16 +248,16 @@ describe("changelog", () => {
     expect(output).toMatchObject({ code: 0, error: null });
 
     const comment = await findTypePage(dir, ADDED_TYPE);
-    expect(comment).toMatch(/\bNew\b/);
-    expect(comment).not.toMatch(/\bUpdated\b/);
+    expect(comment).toMatch(/>new</);
+    expect(comment).not.toMatch(/>updated</);
     // Post: updated type, with a new and an updated field.
     const post = await findTypePage(dir, "Post");
-    expect(post).toMatch(/\bUpdated\b/);
-    expect(post).toMatch(/\bNew\b/);
+    expect(post).toMatch(/>updated</);
+    expect(post).toMatch(/>new</);
     // Deprecation-only and description-only changes show no badge.
     for (const type of ["Author", "Tag"]) {
       const page = await findTypePage(dir, type);
-      expect(page).not.toMatch(/\b(New|Updated)\b/);
+      expect(page).not.toMatch(/>(new|updated)</);
     }
   }, 60000);
 });

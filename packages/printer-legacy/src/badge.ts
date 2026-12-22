@@ -157,8 +157,8 @@ export const printBadges = (
 
 /** Badge texts and CSS class names by change badge kind. */
 export const CHANGE_BADGES: Readonly<Record<ChangeBadge, Badge>> = {
-  new: { text: "New", classname: "CHANGE_NEW" },
-  updated: { text: "Updated", classname: "CHANGE_UPDATED" },
+  new: { text: "new", classname: "CHANGE_NEW" },
+  updated: { text: "updated", classname: "CHANGE_UPDATED" },
 };
 
 /**

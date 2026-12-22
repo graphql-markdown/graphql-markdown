@@ -34,7 +34,7 @@ export interface ChangelogConfig {
   /** Snapshot directory (for `source: "snapshot"`) */
   file?: string;
   /**
-   * Show "New" and "Updated" badges on the types and members changed in the
+   * Show "new" and "updated" badges on the types and members changed in the
    * latest schema version. Defaults to `false`.
    */
   badges?: boolean;

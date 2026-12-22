@@ -82,14 +82,13 @@ describe("change badges in printed output", () => {
   test("type page tags carry the badge, independent of typeBadges", async () => {
     await init(lookup([[user, "new"]]));
     const page = String(await Printer.printType("User", user));
-    expect(page).toContain(">New<");
-    expect(page).toContain("New");
+    expect(page).toContain(">new<");
   });
 
   test("operation page carries the badge", async () => {
     await init(lookup([[usersField, "updated"]]));
     const page = String(await Printer.printType("users", usersField));
-    expect(page).toContain(">Updated<");
+    expect(page).toContain(">updated<");
   });
 
   test("fields, input fields and enum values carry the badge", async () => {
@@ -103,9 +102,9 @@ describe("change badges in printed output", () => {
         [enumValue, "new"],
       ]),
     );
-    expect(member(userField)).toContain(">New<");
-    expect(member(inputField)).toContain(">Updated<");
-    expect(member(enumValue)).toContain(">New<");
+    expect(member(userField)).toContain(">new<");
+    expect(member(inputField)).toContain(">updated<");
+    expect(member(enumValue)).toContain(">new<");
   });
 
   test("arguments, union members and interfaces carry no badge", async () => {
@@ -118,13 +117,13 @@ describe("change badges in printed output", () => {
         }),
       ),
     );
-    expect(member(arg, 5)).not.toMatch(/>(New|Updated)</);
+    expect(member(arg, 5)).not.toMatch(/>(new|updated)</);
     const page = String(
       await Printer.printType("Result", schema.getType("Result")),
     );
     // The union page itself is a type page: only its own entry may badge it.
-    expect(page.match(/>New</g)?.length ?? 0).toBeLessThanOrEqual(1);
-    expect(member(user.getFields().id)).not.toMatch(/>(New|Updated)</);
+    expect(page.match(/>new</g)?.length ?? 0).toBeLessThanOrEqual(1);
+    expect(member(user.getFields().id)).not.toMatch(/>(new|updated)</);
   });
 
   test("named types listed as entries carry no badge, even when changed", async () => {
@@ -138,16 +137,16 @@ describe("change badges in printed output", () => {
       ),
     );
     for (const type of types) {
-      expect(member(type as object)).not.toMatch(/>(New|Updated)</);
+      expect(member(type as object)).not.toMatch(/>(new|updated)</);
     }
     const page = String(await Printer.printType("Result", result));
-    expect(page).not.toMatch(/>(New|Updated)</);
+    expect(page).not.toMatch(/>(new|updated)</);
   });
 
   test("a field returning a changed type carries no badge", async () => {
     await init(lookup([[user, "new"]]));
     const page = String(await Printer.printType("Query", query));
-    expect(page).not.toMatch(/>(New|Updated)</);
+    expect(page).not.toMatch(/>(new|updated)</);
   });
 
   test("output is unchanged when the option is absent", async () => {
@@ -155,6 +154,6 @@ describe("change badges in printed output", () => {
     const without = String(await Printer.printType("User", user));
     await init(lookup([]));
     expect(String(await Printer.printType("User", user))).toBe(without);
-    expect(without).not.toMatch(/>(New|Updated)</);
+    expect(without).not.toMatch(/>(new|updated)</);
   });
 });
