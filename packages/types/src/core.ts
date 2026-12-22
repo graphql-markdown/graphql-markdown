@@ -774,7 +774,7 @@ export type {
 } from "./event.ts";
 
 // Re-export changelog types from changelog.ts
-export type { ChangelogConfig } from "./changelog.ts";
+export type { ChangelogBadgesSettings, ChangelogConfig } from "./changelog.ts";
 
 // Re-export diff module types from diff.ts
 export type {
