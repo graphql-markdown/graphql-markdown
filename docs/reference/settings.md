@@ -885,14 +885,14 @@ Opt-in setting, off by default: the changelog page is generated only when this o
 
 The value is an object. Unknown keys throw an error that names each unsupported key and suggests the closest supported one for a likely typo.
 
-| Key      | Type                  | Default                        | Purpose                                                                                                      |
-| -------- | --------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| `source` | `"git" \| "snapshot"` | `"git"`                        | History source: commits touching the schema files, or snapshot files                                         |
-| `since`  | `string`              | _none_                         | Oldest git ref (tag or commit sha) to include; refs only, a date throws                                      |
-| `labels` | `"tags" \| "dates"`   | `"tags"`                       | Entry label: the tag pointing at the commit (else the commit date), or the date                              |
-| `diff`   | `object`              | plain `@graphql-markdown/diff` | Diff module comparing schema revisions, see [`changelog.diff`](#changelogdiff)                               |
-| `file`   | `string`              | `.graphql-markdown/changelog/` | Snapshot directory, for `source: "snapshot"`; non-default instance `id`: `.graphql-markdown/changelog-<id>/` |
-| `badges` | `boolean`             | `false`                        | Show new / updated badges for the latest schema version, see [`changelog.badges`](#changelogbadges)          |
+| Key      | Type                  | Default                        | Purpose                                                                                                                                                     |
+| -------- | --------------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `source` | `"git" \| "snapshot"` | `"git"`                        | History source: commits touching the schema files, or snapshot files                                                                                        |
+| `since`  | `string`              | _none_                         | Oldest git ref (tag or commit sha) to include; refs only, a date throws; also cuts the [badge window](/docs/guides/schema-changelog#fallbacks-and-messages) |
+| `labels` | `"tags" \| "dates"`   | `"tags"`                       | Entry label: the tag pointing at the commit (else the commit date), or the date                                                                             |
+| `diff`   | `object`              | plain `@graphql-markdown/diff` | Diff module comparing schema revisions, see [`changelog.diff`](#changelogdiff)                                                                              |
+| `file`   | `string`              | `.graphql-markdown/changelog/` | Snapshot directory, for `source: "snapshot"`; non-default instance `id`: `.graphql-markdown/changelog-<id>/`                                                |
+| `badges` | `boolean \| object`   | `false`                        | Show new / updated badges for the latest changes, see [`changelog.badges`](#changelogbadges)                                                                |
 
 ```js title="docusaurus.config.js"
 plugins: [
@@ -942,7 +942,12 @@ changelog: {
 
 #### `changelog.badges`
 
-Show **new** and **updated** badges (lowercase, like the `deprecated` badge) on the types, operations, fields, input fields and enum values changed in the latest schema version. It needs a diff module that reports `changePath` and `category`, as the default diff and `@graphql-markdown/diff-inspector` do; a custom diff module that does not gets no badge and a warning is logged. See [Show New and Updated badges](/docs/guides/schema-changelog#show-new-and-updated-badges).
+Show **new** and **updated** badges (lowercase, like the `deprecated` badge) on the types, operations, fields, input fields and enum values changed in the latest changes. The value is `true` (same as `{ latest: "entry" }`) or an object:
+
+- `latest` (required): `"entry"` badges the newest entry with changes. `"release"` badges the entries released in the latest git tag (after the previous tag, up to the latest tag); with no tags, or a snapshot source, a [warning is logged and the newest entry is used](/docs/guides/schema-changelog#fallbacks-and-messages).
+- `includeUnreleased` (boolean, needs `latest: "release"`): also badge the commits after the latest tag and the "Unreleased" entry.
+
+`changelog.since` and the fixed 100-entry cap can cut the window, see [Fallbacks](/docs/guides/schema-changelog#fallbacks-and-messages). Errors are thrown for: a missing `latest`; a `latest` that is not `"entry"` or `"release"` (to start the history at a ref, use `changelog.since`); a non-boolean `includeUnreleased`; `includeUnreleased` without `latest: "release"`; unknown keys. It needs a diff module that reports `changePath` and `category`, as the default diff and `@graphql-markdown/diff-inspector` do; a custom diff module that does not gets no badge and a warning is logged. See [Show New and Updated badges](/docs/guides/schema-changelog#show-new-and-updated-badges).
 
 ### `gqlmd changelog update`
 
