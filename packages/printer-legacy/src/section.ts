@@ -23,6 +23,7 @@ import {
 
 import { printDescription } from "./common.ts";
 import { printBadges } from "./badge.ts";
+import { printChangeBadge } from "./change-badge.ts";
 import { printSlotDecorators } from "./decorator.ts";
 import {
   hasPrintableDirective,
@@ -99,6 +100,10 @@ export const printSectionItem = <T>(
 
   const badges = [
     printBadges(type, options),
+    // Arguments are not tracked by the changelog: only fields, input fields and enum values.
+    options.level === ARGUMENT_SECTION_LEVEL
+      ? ""
+      : printChangeBadge(type, options),
     ...printSlotDecorators("badges", type, options),
   ]
     .filter(Boolean)

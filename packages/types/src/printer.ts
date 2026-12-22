@@ -117,6 +117,7 @@ export interface ComposePageTypeEventData {
   readonly sections: PageSections;
 }
 
+import type { ChangeBadgeLookup } from "./diff.ts";
 import type { Formatter } from "./formatter.ts";
 import type {
   GraphQLDirective,
@@ -213,6 +214,11 @@ export interface PrinterConfigPrintTypeOptions {
  */
 export type PrintTypeOptions = Partial<Formatter> & {
   basePath: string;
+  /**
+   * Change badges ("New" / "Updated") of the schema entities.
+   * Internal: set by core from the changelog, not a user-facing option.
+   */
+  changeBadges?: Maybe<ChangeBadgeLookup>;
   collapsible?: Maybe<CollapsibleOption>;
   /**
    * Decorators: selects nodes with a predicate and renders a titled section, a
@@ -301,6 +307,8 @@ export type PrintDirectiveOptions = Partial<PrintTypeOptions> &
  * Options accepted by printer initialization.
  */
 export interface PrinterInitOptions {
+  /** Internal: set by core from the changelog, see {@link PrintTypeOptions.changeBadges}. */
+  changeBadges?: Maybe<ChangeBadgeLookup>;
   decorators?: Maybe<Decorators>;
   deprecated?: Maybe<TypeDeprecatedOption>;
   groups?: Maybe<SchemaEntitiesGroupMap>;

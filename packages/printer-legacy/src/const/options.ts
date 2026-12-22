@@ -63,6 +63,7 @@ export const PRINT_TYPE_DEFAULT_OPTIONS: Required<
 export const DEFAULT_OPTIONS: Required<
   Omit<
     PrintTypeOptions,
+    | "changeBadges"
     | "collapsible"
     | "decorators"
     | "entity"
@@ -78,6 +79,7 @@ export const DEFAULT_OPTIONS: Required<
     | "skipDocDirectives"
   >
 > & {
+  changeBadges: PrintTypeOptions["changeBadges"];
   collapsible: Maybe<CollapsibleOption>;
   decorators: PrintTypeOptions["decorators"];
   entity: PrintTypeOptions["entity"];
@@ -92,6 +94,7 @@ export const DEFAULT_OPTIONS: Required<
 } = {
   deprecated: PRINT_TYPE_DEFAULT_OPTIONS.deprecated,
   basePath: "/" as const,
+  changeBadges: undefined,
   collapsible: undefined,
   decorators: undefined,
   entity: undefined,
