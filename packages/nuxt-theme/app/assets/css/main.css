@@ -17,18 +17,10 @@
     transparent
   );
   --gqlmd-badge-deprecated-text: var(--ui-color-warning-700);
-  --gqlmd-badge-new-bg: color-mix(
-    in oklch,
-    var(--ui-color-success-500) 20%,
-    transparent
-  );
-  --gqlmd-badge-new-text: var(--ui-color-success-700);
-  --gqlmd-badge-updated-bg: color-mix(
-    in oklch,
-    var(--ui-color-info-500) 20%,
-    transparent
-  );
-  --gqlmd-badge-updated-text: var(--ui-color-info-700);
+  --gqlmd-badge-new-bg: var(--ui-color-success-600);
+  --gqlmd-badge-new-text: #ffffff;
+  --gqlmd-badge-updated-bg: var(--ui-color-info-600);
+  --gqlmd-badge-updated-text: #ffffff;
   --gqlmd-callout-deprecated-bg: color-mix(
     in oklch,
     var(--ui-color-error-500) 10%,
@@ -80,8 +72,10 @@
     --ui-text-muted: #a1a1aa;
     --ui-text-dimmed: #71717a;
     --ui-text-highlighted: #fafafa;
-    --gqlmd-badge-new-text: var(--ui-color-success-300);
-    --gqlmd-badge-updated-text: var(--ui-color-info-300);
+    --gqlmd-badge-new-bg: var(--ui-color-success-400);
+    --gqlmd-badge-new-text: #0d0d0d;
+    --gqlmd-badge-updated-bg: var(--ui-color-info-400);
+    --gqlmd-badge-updated-text: #0d0d0d;
   }
 
   .gqlmd-mdx-badge {

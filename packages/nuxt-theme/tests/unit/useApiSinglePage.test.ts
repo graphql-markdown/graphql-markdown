@@ -353,7 +353,7 @@ describe("useApiSinglePageNavigation", () => {
     expect(leaves[0]!.badge).toEqual({
       label: "new",
       color: "success",
-      variant: "subtle",
+      variant: "solid",
     });
     expect(leaves[0]!["aria-label"]).toBe("a (new)");
     expect(leaves[1]!.badge?.label).toBe("updated");

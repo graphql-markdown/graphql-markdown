@@ -492,13 +492,13 @@ describe("useApiNavigation", () => {
     expect(byTitle("A")?.badge).toEqual({
       label: "new",
       color: "success",
-      variant: "subtle",
+      variant: "solid",
     });
     expect(byTitle("A")?.["aria-label"]).toBe("A (new)");
     expect(byTitle("B")?.badge).toEqual({
       label: "updated",
       color: "info",
-      variant: "subtle",
+      variant: "solid",
     });
     expect(byTitle("B")?.["aria-label"]).toBe("B (updated)");
     expect(byTitle("C")?.badge?.label).toBe("deprecated");

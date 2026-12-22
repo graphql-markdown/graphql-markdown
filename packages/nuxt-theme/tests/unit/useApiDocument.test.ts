@@ -180,11 +180,11 @@ describe("BADGE_STYLES", () => {
   it("colours change badges success and info", () => {
     expect(apiDocument.BADGE_STYLES["gqlmd-mdx-badge-new"]).toEqual({
       color: "success",
-      variant: "subtle",
+      variant: "solid",
     });
     expect(apiDocument.BADGE_STYLES["gqlmd-mdx-badge-updated"]).toEqual({
       color: "info",
-      variant: "subtle",
+      variant: "solid",
     });
   });
 });

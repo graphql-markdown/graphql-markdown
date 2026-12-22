@@ -22,7 +22,7 @@ export const DEPRECATED_BADGE_LABEL = "deprecated";
 export interface LeafBadge {
   label: string;
   color: "error" | "info" | "success";
-  variant: "subtle";
+  variant: "solid" | "subtle";
 }
 
 /** Sidebar badge colour per label; one source for the leaf and body styles. */
@@ -32,11 +32,14 @@ const LEAF_BADGE_COLORS: Record<string, LeafBadge["color"]> = {
   [CHANGE_BADGE_LABELS.updated]: "info",
 };
 
+/** Change badges are solid for visibility; `deprecated` stays subtle. */
+const LEAF_BADGE_VARIANT = "solid";
+
 const toLeafBadge = (label: string): LeafBadge => {
   return {
     label,
     color: LEAF_BADGE_COLORS[label]!,
-    variant: "subtle",
+    variant: label === DEPRECATED_BADGE_LABEL ? "subtle" : LEAF_BADGE_VARIANT,
   };
 };
 

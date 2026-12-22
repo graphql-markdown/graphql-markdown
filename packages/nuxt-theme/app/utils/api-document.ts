@@ -315,11 +315,11 @@ export const BADGE_STYLES: Record<string, { color: string; variant: string }> =
     "gqlmd-mdx-badge-deprecated": { color: "error", variant: "subtle" },
     [`${CHANGE_BADGE_CLASS_PREFIX}new`]: {
       color: "success",
-      variant: "subtle",
+      variant: "solid",
     },
     [`${CHANGE_BADGE_CLASS_PREFIX}updated`]: {
       color: "info",
-      variant: "subtle",
+      variant: "solid",
     },
     "gqlmd-mdx-badge-non-null": { color: "neutral", variant: "solid" },
   };
