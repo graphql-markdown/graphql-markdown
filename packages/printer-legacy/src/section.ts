@@ -19,6 +19,7 @@ import {
   isGraphQLFieldType,
   isDeprecated,
   getTypeName,
+  isNamedType,
 } from "@graphql-markdown/graphql";
 
 import { printDescription } from "./common.ts";
@@ -100,8 +101,9 @@ export const printSectionItem = <T>(
 
   const badges = [
     printBadges(type, options),
-    // Arguments are not tracked by the changelog: only fields, input fields and enum values.
-    options.level === ARGUMENT_SECTION_LEVEL
+    // Only fields, input fields and enum values: not arguments, nor named types
+    // listed as links (union members, interfaces, implementations).
+    options.level === ARGUMENT_SECTION_LEVEL || isNamedType(type)
       ? ""
       : printChangeBadge(type, options),
     ...printSlotDecorators("badges", type, options),
