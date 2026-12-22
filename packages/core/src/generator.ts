@@ -11,6 +11,7 @@ import type {
   DiffMethodConfig,
   DiffModule,
   DirectiveName,
+  EntityLinkResolver,
   Formatter,
   GeneratorOptions,
   GraphQLDirective,
@@ -51,10 +52,13 @@ import {
   validateModuleSpecifierScheme,
 } from "./config.ts";
 import { hasChanges, updateSchemaReference } from "./diff.ts";
+import { Printer } from "@graphql-markdown/printer-legacy";
+
 import {
   CHANGELOG_PAGE_NAME,
   generateChangelogPage,
 } from "./changelog/index.ts";
+import { createEntityLinkResolver } from "./changelog/links.ts";
 import { getPrinter } from "./printer.ts";
 import { getRenderer, logHandlerErrors, writePageOutput } from "./renderer.ts";
 import { getEvents } from "./event-emitter.ts";
@@ -624,7 +628,9 @@ const runGeneration = async (
   // path so the page goes through the same write pipeline either way:
   // front matter, prettify, the transformRenderedPage hook, then the adapter
   // write (see writePageOutput, also used by Renderer.writeOutput).
-  const writeChangelogPage = async (): Promise<boolean> => {
+  const writeChangelogPage = async (
+    resolveLink?: EntityLinkResolver,
+  ): Promise<boolean> => {
     if (changelog === undefined || changelog === null) {
       return false;
     }
@@ -658,6 +664,7 @@ const runGeneration = async (
       instanceId: id ?? undefined,
       formatter: mdxFormatter,
       frontMatter: docOptions?.frontMatter,
+      resolveLink,
       writePage: async (content: string): Promise<void> => {
         await writePageOutput(
           resolvedOutputAdapter,
@@ -668,6 +675,53 @@ const runGeneration = async (
         );
       },
     });
+  };
+
+  const [onlyDocDirectives, skipDocDirectives] = resolveSkipAndOnlyDirectives(
+    onlyDocDirective,
+    skipDocDirective,
+    schema,
+  );
+
+  // Extract mdxDeclaration from the MDX module (if available)
+  const mdxDeclaration = getMDXModuleProperty<string>(
+    mdxModule,
+    "mdxDeclaration",
+  );
+
+  // Initializes the printer for the given root types. Shared by the generation
+  // path and by the changelog page on the skip path, which needs the printer's
+  // link options but renders no type page.
+  const initPrinter = async (
+    groups: ReturnType<typeof getGroups>,
+  ): Promise<Awaited<ReturnType<typeof getPrinter>>> => {
+    return getPrinter(
+      // config mandatory
+      {
+        baseURL,
+        linkRoot,
+        schema,
+      },
+
+      // options
+      {
+        decorators,
+        groups,
+        meta: {
+          generatorFrameworkName: docOptions?.generatorFrameworkName,
+          generatorFrameworkVersion: docOptions?.generatorFrameworkVersion,
+        },
+        metatags,
+        onlyDocDirectives,
+        printTypeOptions,
+        skipDocDirectives,
+        sectionHeaderId: docOptions?.sectionHeaderId,
+      },
+      mdxFormatter,
+      mdxDeclaration,
+      // Pass event emitter to enable print events
+      events,
+    );
   };
 
   let skipTypePages = false;
@@ -715,15 +769,27 @@ const runGeneration = async (
       );
       return;
     }
-    await writeChangelogPage();
+    // The changelog links the types it names to their pages: initialize the
+    // printer (static options only, nothing is written) so the links match
+    // what a full generation produces.
+    let resolveLink: EntityLinkResolver | undefined;
+    if (changelog !== undefined && changelog !== null) {
+      try {
+        await initPrinter(getGroups(getSchemaMap(schema), groupByDirective));
+        resolveLink = createEntityLinkResolver(schema, Printer.options);
+      } catch (error: unknown) {
+        // Links are an optional enhancement of the changelog page: a printer
+        // that cannot initialize must not fail a run that only skips pages.
+        const detail = error instanceof Error ? error.message : String(error);
+        log(
+          `The changelog entities are not linked: the printer could not be initialized (${detail}).`,
+          LogLevel.warn,
+        );
+      }
+    }
+    await writeChangelogPage(resolveLink);
     return;
   }
-
-  const [onlyDocDirectives, skipDocDirectives] = resolveSkipAndOnlyDirectives(
-    onlyDocDirective,
-    skipDocDirective,
-    schema,
-  );
 
   events.emit(SchemaEvents.BEFORE_MAP, new SchemaEvent({ schema }));
   const rootTypes = getSchemaMap(schema);
@@ -731,39 +797,7 @@ const runGeneration = async (
 
   const groups = getGroups(rootTypes, groupByDirective);
 
-  // Extract mdxDeclaration from the MDX module (if available)
-  const mdxDeclaration = getMDXModuleProperty<string>(
-    mdxModule,
-    "mdxDeclaration",
-  );
-
-  const printer = await getPrinter(
-    // config mandatory
-    {
-      baseURL,
-      linkRoot,
-      schema,
-    },
-
-    // options
-    {
-      decorators,
-      groups,
-      meta: {
-        generatorFrameworkName: docOptions?.generatorFrameworkName,
-        generatorFrameworkVersion: docOptions?.generatorFrameworkVersion,
-      },
-      metatags,
-      onlyDocDirectives,
-      printTypeOptions,
-      skipDocDirectives,
-      sectionHeaderId: docOptions?.sectionHeaderId,
-    },
-    mdxFormatter,
-    mdxDeclaration,
-    // Pass event emitter to enable print events
-    events,
-  );
+  const printer = await initPrinter(groups);
 
   const renderer = await getRenderer({
     printer,
@@ -834,7 +868,20 @@ const runGeneration = async (
   // Changelog page, written at the output root after the homepage. Errors are
   // logged as warnings and never fail the generation. Written after the
   // renderer exists: its ensureDir (force-empty) must not wipe the page.
-  const changelogWritten = await writeChangelogPage();
+  // The printer is initialized by now, so its options give the exact page URL
+  // of every type and directive.
+  let resolveLink: EntityLinkResolver | undefined;
+  if (changelog !== undefined && changelog !== null) {
+    try {
+      resolveLink = createEntityLinkResolver(schema, Printer.options);
+    } catch (error: unknown) {
+      // Links are an optional enhancement of the changelog page: a resolver
+      // that cannot be created must not fail the whole generation.
+      const detail = error instanceof Error ? error.message : String(error);
+      log(`The changelog entities are not linked: ${detail}`, LogLevel.warn);
+    }
+  }
+  const changelogWritten = await writeChangelogPage(resolveLink);
 
   const { errors: renderFilesErrors } = await events.emitAsync(
     RenderFilesEvents.AFTER_RENDER,

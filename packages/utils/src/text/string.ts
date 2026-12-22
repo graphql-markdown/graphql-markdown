@@ -694,3 +694,31 @@ export const slugify: typeof kebabCase = kebabCase;
  * @returns a string
  */
 export const toString: StringConstructor = String;
+
+/** Characters that would end or break a Markdown/MDX link destination. */
+const MARKDOWN_URL_UNSAFE_CHARS = /[\p{Cc}\s"'()<>\\`[\]{}|^]/gu;
+
+/** Highest 7-bit ASCII code point; anything above is encoded as UTF-8. */
+const MAX_ASCII_CODE = 0x7f;
+
+/**
+ * Percent-encodes the characters that could end a Markdown link destination
+ * or start markup when the value is written as plain text. Control characters
+ * and whitespace are encoded too, which keeps the value a single link
+ * destination. ASCII characters are encoded as `%XX` with uppercase hex;
+ * non-ASCII characters are encoded as UTF-8 percent sequences. `%` is left
+ * as is, so a value that already holds percent escapes (`%20`) keeps them
+ * instead of being encoded twice; a literal `%` must be passed as `%25`.
+ *
+ * @param value - Raw value to escape
+ * @returns Value with Markdown-significant characters percent-encoded
+ */
+export const escapeMarkdownURL = (value: string): string => {
+  return value.replaceAll(MARKDOWN_URL_UNSAFE_CHARS, (char: string): string => {
+    const code = char.codePointAt(0) ?? 0;
+    if (code > MAX_ASCII_CODE) {
+      return encodeURIComponent(char);
+    }
+    return `%${code.toString(HEX_RADIX).toUpperCase().padStart(2, "0")}`;
+  });
+};
