@@ -128,7 +128,10 @@ export const loadChangeBadges = async ({
     return undefined;
   }
   try {
-    if (entries.length > 0 && !hasStructuredChanges(entries)) {
+    if (
+      entries.some((entry) => entry.changes.length > 0) &&
+      !hasStructuredChanges(entries)
+    ) {
       log(
         "The change badges are not shown: the changelog entries have no changePath and category. They were recorded before change paths existed, or the diff module does not report them. Run `gqlmd changelog update` after the next schema change to record an entry that does.",
         LogLevel.warn,
