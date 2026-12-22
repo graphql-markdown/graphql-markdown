@@ -892,6 +892,7 @@ The value is an object. Unknown keys throw an error that names each unsupported 
 | `labels` | `"tags" \| "dates"`   | `"tags"`                       | Entry label: the tag pointing at the commit (else the commit date), or the date                              |
 | `diff`   | `object`              | plain `@graphql-markdown/diff` | Diff module comparing schema revisions, see [`changelog.diff`](#changelogdiff)                               |
 | `file`   | `string`              | `.graphql-markdown/changelog/` | Snapshot directory, for `source: "snapshot"`; non-default instance `id`: `.graphql-markdown/changelog-<id>/` |
+| `badges` | `boolean`             | `false`                        | Show New / Updated badges for the latest schema version, see [`changelog.badges`](#changelogbadges)          |
 
 ```js title="docusaurus.config.js"
 plugins: [
@@ -938,6 +939,10 @@ changelog: {
   // highlight-end
 },
 ```
+
+#### `changelog.badges`
+
+Show **New** and **Updated** badges on the types, operations, fields, input fields and enum values changed in the latest schema version. It needs a diff module that reports `changePath` and `category` (such as `@graphql-markdown/diff-inspector`); with the default diff no badge appears and a warning is logged. See [Show New and Updated badges](/docs/guides/schema-changelog#show-new-and-updated-badges).
 
 ### `gqlmd changelog update`
 

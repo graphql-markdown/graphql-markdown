@@ -191,6 +191,29 @@ changelog: {
 
 See [custom diff module](/docs/customize/custom-diff-module) to write your own.
 
+## Show New and Updated badges
+
+Set `changelog.badges` to `true` to mark the types and members changed in the **latest schema version** with a **New** or **Updated** badge on their documentation page:
+
+```js
+changelog: {
+  source: "git",
+  badges: true,
+  diff: { module: "@graphql-markdown/diff-inspector", method: "SCHEMA-DIFF" },
+},
+```
+
+- **New**: the type, or the field, input field or enum value, was added.
+- **Updated**: it was changed, or one of its members or arguments was added, changed or removed. A new type shows no member badges.
+- Description-only and deprecation-only changes show no badge, and a removed entity has no page to mark.
+- The latest version is the newest changelog entry that has changes, including an "Unreleased" entry. With a single entry, or when the newest entry is the oldest one, nothing is badged: everything would be new.
+
+:::warning Needs a diff module that reports change paths
+Badges are built from the `changePath` and `category` of each change. The default `@graphql-markdown/diff` does not report them, so **no badge appears** and a warning is logged. Use [`@graphql-markdown/diff-inspector`](#choose-what-counts-as-a-change) or a [custom diff module](/docs/customize/custom-diff-module#change-path-and-category) that reports them.
+:::
+
+Badges are stale by design: they describe the latest schema version, not the last time you generated. Pages skipped by [`diffMethod`](/docs/reference/settings#diffmethod) keep their old badges, so run with `--force` to refresh them after a new entry. Snapshot entries recorded before `changePath` existed carry no badge until the next `gqlmd changelog update`.
+
 ## What you get
 
 - A **Schema changes** page at the root of the generated documentation, written after the homepage, through your configured [`outputAdapter`](/docs/reference/settings#outputadapter).
