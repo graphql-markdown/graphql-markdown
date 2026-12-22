@@ -1,6 +1,9 @@
 import { MAX_MESSAGE_LENGTH, renderChangelog } from "../../src/render";
 import type { ChangelogEntry } from "../../src/types";
 
+/** The marker line the page adds to the entries covered by the badges. */
+const BADGED_ENTRY_MARKER = "*Latest changes*";
+
 const change = (
   message: string,
   level: "BREAKING" | "DANGEROUS" | "SAFE" | "UNKNOWN" | "WEIRD",
@@ -379,5 +382,38 @@ describe("renderChangelog entity links", () => {
       resolve,
     );
     expect(enumValue).not.toContain("](");
+  });
+});
+
+describe("renderChangelog badged entries", () => {
+  const entries: ChangelogEntry[] = [
+    {
+      ref: "a",
+      label: "v2",
+      date: "2026-02-01",
+      changes: [change("added A", "SAFE")],
+    },
+    {
+      ref: "b",
+      label: "v1",
+      date: "2026-01-01",
+      changes: [change("added B", "SAFE")],
+    },
+  ];
+
+  test("marks only the given entries, with plain markdown", () => {
+    const page = renderChangelog(entries, undefined, undefined, {
+      badgedEntries: [entries[0]],
+    });
+
+    expect(page).toContain(`## v2\n\n${BADGED_ENTRY_MARKER}\n\n### Safe`);
+    expect(page.split(BADGED_ENTRY_MARKER)).toHaveLength(2);
+    expect(BADGED_ENTRY_MARKER).toMatch(/^\*[A-Za-z ]+\*$/);
+  });
+
+  test("is byte-identical without badged entries", () => {
+    expect(renderChangelog(entries, undefined, undefined, {})).toBe(
+      renderChangelog(entries),
+    );
   });
 });

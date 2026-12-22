@@ -6,13 +6,15 @@
  * @packageDocumentation
  */
 import type {
+  ChangelogConfig,
   EntityLinkResolver,
   Formatter,
   FrontMatterOptions,
   Maybe,
 } from "@graphql-markdown/types";
 
-import { warnChangelogFailure } from "./entries.ts";
+import { badgeWindowOptions, normalizeBadgesSettings } from "./badges.ts";
+import { warnChangelogFailure, type ChangelogReleaseInfo } from "./entries.ts";
 import { loadChangelogModule, type ChangelogEntryLike } from "./loader.ts";
 
 /** Output file name of the generated changelog page (without extension). */
@@ -40,6 +42,15 @@ interface WriteChangelogPageOptions {
    * available.
    */
   resolveLink?: EntityLinkResolver;
+  /**
+   * Whether the change badges are actually shown on the type pages (the
+   * badge lookup is defined): the page marks entries only then.
+   */
+  badgesShown?: boolean;
+  /** The changelog configuration: its `badges` setting marks the badged entries */
+  config?: ChangelogConfig;
+  /** The release information of the entries, for `latest: "release"` */
+  releaseInfo?: ChangelogReleaseInfo;
 }
 
 /**
@@ -63,6 +74,9 @@ export const writeChangelogPage = async ({
   frontMatter,
   writePage,
   resolveLink,
+  config,
+  releaseInfo,
+  badgesShown = false,
 }: WriteChangelogPageOptions): Promise<boolean> => {
   const changelogModule = await loadChangelogModule();
   if (!changelogModule) {
@@ -70,10 +84,16 @@ export const writeChangelogPage = async ({
   }
 
   try {
+    const settings = badgesShown
+      ? normalizeBadgesSettings(config?.badges)
+      : undefined;
     const content = changelogModule.renderChangelogPage(entries, {
       formatter,
       frontMatter,
       resolveLink,
+      ...(settings === undefined
+        ? {}
+        : { badges: badgeWindowOptions(settings, releaseInfo) }),
     });
 
     await writePage(content);

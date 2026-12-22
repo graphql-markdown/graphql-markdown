@@ -29,6 +29,7 @@ import type { ChangelogReleaseInfo } from "./entries.ts";
 import {
   loadChangelogModule,
   type ChangelogEntryLike,
+  type BadgeWindowOptionsLike,
   type ChangelogModule,
 } from "./loader.ts";
 
@@ -61,6 +62,25 @@ export const normalizeBadgesSettings = (
     return undefined;
   }
   return badges;
+};
+
+/**
+ * The window options of the badges: the one place that combines the settings
+ * with the latest release, shared by the badge index and the changelog page.
+ *
+ * @param settings - The normalized badge settings
+ * @param releaseInfo - The release information of the entries, when known
+ * @returns The options of the changelog package's `selectBadgeWindow`
+ */
+export const badgeWindowOptions = (
+  settings: ChangelogBadgesSettings,
+  releaseInfo: ChangelogReleaseInfo | undefined,
+): BadgeWindowOptionsLike => {
+  const latestRelease = releaseInfo?.latestRelease;
+  return {
+    ...settings,
+    ...(latestRelease === undefined ? {} : { latestRelease }),
+  };
 };
 
 /**
@@ -149,10 +169,10 @@ const buildIndex = (
     return changelogModule.buildChangeBadgeIndex(entries);
   }
   const { latestRelease } = releaseInfo ?? {};
-  const window = changelogModule.selectBadgeWindow(entries, {
-    ...settings,
-    ...(latestRelease === undefined ? {} : { latestRelease }),
-  });
+  const window = changelogModule.selectBadgeWindow(
+    entries,
+    badgeWindowOptions(settings, releaseInfo),
+  );
   if (window.reason === "no-release") {
     let reason = NO_TAGS_REASON;
     if (releaseInfo === undefined) {

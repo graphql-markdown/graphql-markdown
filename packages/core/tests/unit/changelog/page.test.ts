@@ -47,6 +47,66 @@ describe("writeChangelogPage()", () => {
     expect(writePage).toHaveBeenCalledWith("# Schema changes");
   });
 
+  describe("badge settings", () => {
+    const render = async (extra: Record<string, unknown>) => {
+      renderChangelogPage.mockReturnValue("# Schema changes");
+      vi.mocked(loadChangelogModule).mockResolvedValue({
+        renderChangelogPage,
+      });
+      await writeChangelogPage({ ...options, ...extra });
+      return renderChangelogPage.mock.calls[0][1];
+    };
+
+    test("passes the settings and latest release when the badges are shown", async () => {
+      expect.hasAssertions();
+
+      const passed = await render({
+        config: { badges: { latest: "release", includeUnreleased: true } },
+        releaseInfo: { latestRelease: "v2", source: "git" },
+        badgesShown: true,
+      });
+
+      expect(passed.badges).toStrictEqual({
+        latest: "release",
+        includeUnreleased: true,
+        latestRelease: "v2",
+      });
+    });
+
+    test("normalizes badges: true", async () => {
+      expect.hasAssertions();
+
+      const passed = await render({
+        config: { badges: true },
+        badgesShown: true,
+      });
+
+      expect(passed.badges).toStrictEqual({ latest: "entry" });
+    });
+
+    test("passes none when the badge lookup is undefined", async () => {
+      expect.hasAssertions();
+
+      const passed = await render({
+        config: { badges: true },
+        badgesShown: false,
+      });
+
+      expect(passed).not.toHaveProperty("badges");
+    });
+
+    test("passes none when the badges are off", async () => {
+      expect.hasAssertions();
+
+      const passed = await render({
+        config: { badges: false },
+        badgesShown: true,
+      });
+
+      expect(passed).not.toHaveProperty("badges");
+    });
+  });
+
   test("passes a disabled front matter to the renderer", async () => {
     expect.hasAssertions();
 

@@ -76,6 +76,7 @@ export interface ChangelogModule {
       formatter?: Partial<Formatter>;
       frontMatter?: FrontMatterOptions | null;
       resolveLink?: EntityLinkResolver;
+      badges?: BadgeWindowOptionsLike;
     },
   ) => string;
 }

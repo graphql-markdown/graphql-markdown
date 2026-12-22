@@ -12,6 +12,7 @@ import type {
 
 import { formatFrontMatterObject, MARKDOWN_EOP } from "@graphql-markdown/utils";
 
+import { selectBadgedEntries, type BadgeWindowOptions } from "./badges.ts";
 import { renderChangelog } from "./render.ts";
 import type { ChangelogEntry } from "./types.ts";
 
@@ -49,6 +50,12 @@ export interface ChangelogPageOptions {
   frontMatter?: FrontMatterOptions | null;
   /** Links the types and directives named in change messages to their page */
   resolveLink?: EntityLinkResolver;
+  /**
+   * The change badge settings and latest release, when the badges are on: the
+   * entries the badges cover are then marked on the page (same selection as
+   * the badge index, see {@link selectBadgedEntries}).
+   */
+  badges?: BadgeWindowOptions;
 }
 
 /**
@@ -105,7 +112,7 @@ const withFrontMatter = (
  *
  * @param entries - The changelog entries, newest first
  * @param options - The formatter, the front matter setting and the entity
- *   link resolver
+ *   link resolver and the change badge settings
  * @returns The page content, front matter included
  */
 export const renderChangelogPage = (
@@ -116,6 +123,12 @@ export const renderChangelogPage = (
     entries,
     options.formatter as Formatter | undefined,
     options.resolveLink,
+    {
+      badgedEntries:
+        options.badges === undefined
+          ? undefined
+          : selectBadgedEntries(entries, options.badges),
+    },
   );
   return withFrontMatter(body, options);
 };

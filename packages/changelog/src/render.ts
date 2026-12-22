@@ -35,6 +35,24 @@ const HIGH_SURROGATE: RegExp = /^[\uD800-\uDBFF]$/;
 /** Matches a UTF-16 low (trailing) surrogate. */
 const LOW_SURROGATE: RegExp = /^[\uDC00-\uDFFF]$/;
 
+/**
+ * Plain markdown line opening each entry section covered by the change
+ * badges: the same neutral wording on every marked entry (correct whatever
+ * the `latest` mode), no HTML and no CSS class, so every formatter preset
+ * renders it.
+ */
+const BADGED_ENTRY_MARKER: string = "*Latest changes*";
+
+/** Options of {@link renderChangelog}. */
+export interface RenderChangelogOptions {
+  /**
+   * The entries covered by the change badges, each marked with
+   * {@link BADGED_ENTRY_MARKER}. Entries are matched by reference, so these
+   * must be the objects of `entries`; none is marked when omitted.
+   */
+  badgedEntries?: readonly ChangelogEntry[];
+}
+
 /** Title of the rendered changelog page. */
 const PAGE_TITLE: string = "Schema changes";
 
@@ -94,6 +112,39 @@ const formatMessage = (
 };
 
 /**
+ * Renders the changes of an entry grouped by criticality, as `###` sections
+ * of one-line bullets.
+ *
+ * @param entry - The changelog entry
+ * @param resolveLink - Optional resolver linking top-level entities
+ * @returns The lines of the groups
+ */
+const renderGroups = (
+  entry: ChangelogEntry,
+  resolveLink?: EntityLinkResolver,
+): string[] => {
+  const lines: string[] = [];
+  for (const group of CRITICALITY_GROUPS) {
+    const changes = entry.changes.filter((change) => {
+      // Unrecognized levels are treated as UNKNOWN, never dropped.
+      const level = KNOWN_LEVELS.has(change.criticality.level)
+        ? change.criticality.level
+        : UNKNOWN_LEVEL;
+      return level === group.level;
+    });
+    if (changes.length === 0) {
+      continue;
+    }
+    lines.push(`### ${group.title}`, "");
+    for (const change of changes) {
+      lines.push(`- ${formatMessage(change.message, resolveLink)}`);
+    }
+    lines.push("");
+  }
+  return lines;
+};
+
+/**
  * Renders the changelog entries as an MDX page: a title, then one section
  * per entry (newest first) with its changes grouped into Breaking /
  * Dangerous / Safe / Other.
@@ -108,12 +159,14 @@ const formatMessage = (
  * @param formatter - The active formatter, when any
  * @param resolveLink - Optional resolver turning the quoted top-level entities
  *   of a message (types, directives) into links to their documentation page
+ * @param options - The rendering options, see {@link RenderChangelogOptions}
  * @returns The MDX page content
  */
 export const renderChangelog = (
   entries: ChangelogEntry[],
   formatter?: Formatter,
   resolveLink?: EntityLinkResolver,
+  options: RenderChangelogOptions = {},
 ): string => {
   const lines: string[] = [];
   const title = formatter?.formatMDXTitle?.(PAGE_TITLE) ?? `# ${PAGE_TITLE}`;
@@ -148,27 +201,14 @@ export const renderChangelog = (
       `## ${escapeMDX(sanitizeLabel(entry.label ?? dateOnly(entry.date)))}`,
       "",
     );
+    if (options.badgedEntries?.includes(entry) === true) {
+      lines.push(BADGED_ENTRY_MARKER, "");
+    }
     if (entry.changes.length === 0) {
       lines.push("_No changes._", "");
       continue;
     }
-    for (const group of CRITICALITY_GROUPS) {
-      const changes = entry.changes.filter((change) => {
-        // Unrecognized levels are treated as UNKNOWN, never dropped.
-        const level = KNOWN_LEVELS.has(change.criticality.level)
-          ? change.criticality.level
-          : UNKNOWN_LEVEL;
-        return level === group.level;
-      });
-      if (changes.length === 0) {
-        continue;
-      }
-      lines.push(`### ${group.title}`, "");
-      for (const change of changes) {
-        lines.push(`- ${formatMessage(change.message, resolveLink)}`);
-      }
-      lines.push("");
-    }
+    lines.push(...renderGroups(entry, resolveLink));
   }
   return lines.join("\n");
 };

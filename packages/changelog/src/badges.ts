@@ -10,6 +10,7 @@ import type {
   ChangeBadgeIndex,
   ChangelogBadgesSettings,
   SchemaChangeCategory,
+  SchemaChangePath,
 } from "@graphql-markdown/types";
 
 import type { ChangelogEntry } from "./types.ts";
@@ -126,6 +127,24 @@ export const selectBadgeWindow = (
 };
 
 /**
+ * The entries the badges actually come from: the window entries that have
+ * changes and are not the `initial` entry (diffed against an empty schema, it
+ * yields no badge). The changelog page marks exactly these entries.
+ *
+ * @param entries - The changelog entries, newest first
+ * @param options - The badge settings and the latest release
+ * @returns The covered entries (same objects as `entries`), newest first
+ */
+export const selectBadgedEntries = (
+  entries: readonly ChangelogEntry[],
+  options: BadgeWindowOptions = DEFAULT_BADGE_SETTINGS,
+): ChangelogEntry[] => {
+  return selectBadgeWindow(entries, options).entries.filter((entry) => {
+    return entry.changes.length > 0 && entry.initial !== true;
+  });
+};
+
+/**
  * Net operation of an entity within one entry, whatever the order of the
  * changes: an addition wins over a removal, which wins over a change.
  *
@@ -196,17 +215,64 @@ interface WindowHistories {
   touched: Set<string>;
 }
 
+/** The operations of one entry, by entity. */
+interface EntryOperations {
+  /** Operations by type name. */
+  typeOps: Map<string, Set<BadgeOperation>>;
+  /** Operations by type name, then member name. */
+  memberOps: Map<string, Map<string, Set<BadgeOperation>>>;
+  /** Types with any change to themselves, a member or an argument. */
+  touched: Set<string>;
+}
+
 /**
- * Folds the changes of one entry into the histories. Directive definitions,
- * the schema definition and uncategorized changes have no badge.
+ * Adds one change to the operations of its entry. Paths other than a type, a
+ * member or an argument (directives, the schema definition) have no badge.
  *
- * @param histories - The accumulator
- * @param changes - The changes of the entry
+ * @param operations - The accumulator
+ * @param path - The change path
+ * @param operation - The operation of the change
+ * @param initial - Whether the entry is the `initial` one
  */
-const foldEntry = (histories: WindowHistories, entry: ChangelogEntry): void => {
+const addOperation = (
+  operations: EntryOperations,
+  path: SchemaChangePath,
+  operation: BadgeOperation,
+  initial: boolean,
+): void => {
+  if (path.kind === "type") {
+    collectOperation(operations.typeOps, path.type, operation);
+  } else if (path.kind === "member" || path.kind === "argument") {
+    const byMember =
+      operations.memberOps.get(path.type) ??
+      new Map<string, Set<BadgeOperation>>();
+    collectOperation(
+      byMember,
+      path.member,
+      path.kind === "argument" && !initial ? "changed" : operation,
+    );
+    operations.memberOps.set(path.type, byMember);
+  } else {
+    return;
+  }
+  if (!initial) {
+    operations.touched.add(path.type);
+  }
+};
+
+/**
+ * Collects the operations of one entry. Uncategorized changes have no badge.
+ *
+ * @param entry - The changelog entry
+ * @returns The operations of the entry, by entity
+ */
+const collectEntryOperations = (entry: ChangelogEntry): EntryOperations => {
   const initial = entry.initial === true;
-  const typeOps = new Map<string, Set<BadgeOperation>>();
-  const memberOps = new Map<string, Map<string, Set<BadgeOperation>>>();
+  const operations: EntryOperations = {
+    typeOps: new Map(),
+    memberOps: new Map(),
+    touched: new Set(),
+  };
   for (const { changePath: path, category } of entry.changes) {
     if (
       path === undefined ||
@@ -217,23 +283,22 @@ const foldEntry = (histories: WindowHistories, entry: ChangelogEntry): void => {
     }
     // The initial entry is diffed against an empty schema: all is an addition.
     const operation = initial ? "added" : (category as BadgeOperation);
-    if (path.kind === "type") {
-      collectOperation(typeOps, path.type, operation);
-    } else if (path.kind === "member" || path.kind === "argument") {
-      const byMember =
-        memberOps.get(path.type) ?? new Map<string, Set<BadgeOperation>>();
-      collectOperation(
-        byMember,
-        path.member,
-        path.kind === "argument" && !initial ? "changed" : operation,
-      );
-      memberOps.set(path.type, byMember);
-    } else {
-      continue;
-    }
-    if (!initial) {
-      histories.touched.add(path.type);
-    }
+    addOperation(operations, path, operation, initial);
+  }
+  return operations;
+};
+
+/**
+ * Folds the changes of one entry into the histories.
+ *
+ * @param histories - The accumulator
+ * @param entry - The changelog entry
+ */
+const foldEntry = (histories: WindowHistories, entry: ChangelogEntry): void => {
+  const initial = entry.initial === true;
+  const { typeOps, memberOps, touched } = collectEntryOperations(entry);
+  for (const type of touched) {
+    histories.touched.add(type);
   }
   for (const [name, operations] of typeOps) {
     recordOperation(histories.types, name, netOperation(operations), initial);
@@ -271,6 +336,69 @@ const changedInWindow = (history: EntityHistory): boolean => {
 };
 
 /**
+ * The type badges of the histories.
+ *
+ * @param histories - The histories of the window
+ * @returns The badges by type name, and the names of the new types
+ */
+const buildTypeBadges = (
+  histories: WindowHistories,
+): { types: Map<string, ChangeBadge>; newTypes: Set<string> } => {
+  const types = new Map<string, ChangeBadge>();
+  const newTypes = new Set<string>();
+  const typeNames = new Set([...histories.types.keys(), ...histories.touched]);
+  for (const type of typeNames) {
+    const history = histories.types.get(type);
+    if (history?.last === "removed") {
+      continue;
+    }
+    if (history === undefined || existedBefore(history)) {
+      if (
+        histories.touched.has(type) ||
+        (history !== undefined && changedInWindow(history))
+      ) {
+        types.set(type, "updated");
+      }
+    } else {
+      newTypes.add(type);
+      types.set(type, "new");
+    }
+  }
+  return { types, newTypes };
+};
+
+/**
+ * The member badges of the histories, for the types that are badged and not
+ * new.
+ *
+ * @param histories - The histories of the window
+ * @param types - The type badges
+ * @param newTypes - The names of the new types
+ * @returns The badges by type name, then member name
+ */
+const buildMemberBadges = (
+  histories: WindowHistories,
+  types: ReadonlyMap<string, ChangeBadge>,
+  newTypes: ReadonlySet<string>,
+): Map<string, Map<string, ChangeBadge>> => {
+  const members = new Map<string, Map<string, ChangeBadge>>();
+  for (const [type, byMember] of histories.members) {
+    if (newTypes.has(type) || !types.has(type)) {
+      continue;
+    }
+    for (const [member, history] of byMember) {
+      if (history.last === "removed" || !changedInWindow(history)) {
+        continue;
+      }
+      const badges = members.get(type) ?? new Map<string, ChangeBadge>();
+      badges.set(member, existedBefore(history) ? "updated" : "new");
+      members.set(type, badges);
+    }
+  }
+  return members;
+};
+
+/**
  * Folds the entries of a badge window, oldest to newest, into a badge index.
  *
  * An entity existed before the window when its first operation is not
@@ -292,8 +420,6 @@ const changedInWindow = (history: EntityHistory): boolean => {
 export const buildBadgeIndexFromWindow = (
   window: BadgeWindow,
 ): ChangeBadgeIndex => {
-  const types = new Map<string, ChangeBadge>();
-  const members = new Map<string, Map<string, ChangeBadge>>();
   const histories: WindowHistories = {
     types: new Map(),
     members: new Map(),
@@ -302,40 +428,8 @@ export const buildBadgeIndexFromWindow = (
   for (const entry of window.entries.toReversed()) {
     foldEntry(histories, entry);
   }
-
-  const newTypes = new Set<string>();
-  const typeNames = new Set([...histories.types.keys(), ...histories.touched]);
-  for (const type of typeNames) {
-    const history = histories.types.get(type);
-    if (history?.last === "removed") {
-      continue;
-    }
-    if (history === undefined || existedBefore(history)) {
-      if (
-        histories.touched.has(type) ||
-        (history !== undefined && changedInWindow(history))
-      ) {
-        types.set(type, "updated");
-      }
-    } else {
-      newTypes.add(type);
-      types.set(type, "new");
-    }
-  }
-  for (const [type, byMember] of histories.members) {
-    if (newTypes.has(type) || !types.has(type)) {
-      continue;
-    }
-    for (const [member, history] of byMember) {
-      if (history.last === "removed" || !changedInWindow(history)) {
-        continue;
-      }
-      const badges = members.get(type) ?? new Map<string, ChangeBadge>();
-      badges.set(member, existedBefore(history) ? "updated" : "new");
-      members.set(type, badges);
-    }
-  }
-  return { types, members };
+  const { types, newTypes } = buildTypeBadges(histories);
+  return { types, members: buildMemberBadges(histories, types, newTypes) };
 };
 
 /**
