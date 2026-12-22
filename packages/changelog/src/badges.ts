@@ -17,7 +17,7 @@ import type { ChangelogEntry } from "./types.ts";
 /**
  * Categories counted as a change of the entity; descriptions and deprecations
  * are ignored. "removed" is counted because a removed member marks its parent
- * type as updated (see {@link recordMemberChange}).
+ * type as updated (see {@link foldEntry}).
  */
 const BADGE_CATEGORIES: ReadonlySet<SchemaChangeCategory> = new Set([
   "added",
