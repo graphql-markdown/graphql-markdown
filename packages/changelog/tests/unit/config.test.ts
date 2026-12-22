@@ -74,10 +74,24 @@ describe("parseChangelogConfig()", () => {
     [{ labels: null }, "changelog.labels"],
     [{ since: "" }, "changelog.since"],
     [{ file: 3 }, "changelog.file"],
+    [{ badges: "yes" }, "changelog.badges"],
+    [{ badges: null }, "changelog.badges"],
   ])("throws for the invalid value %j", (value, name) => {
     expect(() => {
       return parseChangelogConfig(value, parseDiffStub);
     }).toThrow(name);
+  });
+
+  test("keeps an explicit badges boolean and leaves it unset otherwise", () => {
+    expect(parseChangelogConfig({ badges: true }, parseDiffStub)).toStrictEqual(
+      { source: "git", labels: "tags", badges: true },
+    );
+    expect(
+      parseChangelogConfig({ badges: false }, parseDiffStub),
+    ).toStrictEqual({ source: "git", labels: "tags", badges: false });
+    expect(parseChangelogConfig({}, parseDiffStub)).not.toHaveProperty(
+      "badges",
+    );
   });
 
   test("passes record.diff to parseDiff and returns its result", () => {

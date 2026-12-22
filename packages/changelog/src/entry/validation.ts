@@ -4,9 +4,70 @@
  * @module
  */
 
-import type { SchemaChange } from "@graphql-markdown/types";
+import type {
+  SchemaChange,
+  SchemaChangeCategory,
+  SchemaChangePath,
+} from "@graphql-markdown/types";
 
 import type { ChangelogEntry } from "../types.ts";
+
+/** Every {@link SchemaChangeCategory} value. */
+const CHANGE_CATEGORIES: ReadonlySet<unknown> = new Set<SchemaChangeCategory>([
+  "added",
+  "changed",
+  "deprecation",
+  "description",
+  "removed",
+]);
+
+/**
+ * Tells whether every listed key of a record is a non-empty string.
+ *
+ * @param record - The record to check
+ * @param keys - The required keys
+ * @returns `true` when all the keys hold a non-empty string
+ */
+const hasNames = (
+  record: Record<string, unknown>,
+  keys: readonly string[],
+): boolean => {
+  return keys.every((key) => {
+    return typeof record[key] === "string" && record[key] !== "";
+  });
+};
+
+/**
+ * Type guard for a structural {@link SchemaChangePath}, as read back from
+ * untrusted storage. Own properties are read by name only, so keys such as
+ * `__proto__` never reach the result.
+ *
+ * @param value - The parsed JSON value
+ * @returns `true` when the value has the {@link SchemaChangePath} shape
+ */
+const isSchemaChangePath = (value: unknown): value is SchemaChangePath => {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  const candidate = value as Record<string, unknown>;
+  switch (candidate.kind) {
+    case "type":
+      return hasNames(candidate, ["type"]);
+    case "member":
+      return hasNames(candidate, ["type", "member"]);
+    case "argument":
+      return hasNames(candidate, ["type", "member", "argument"]);
+    case "directive":
+      return (
+        hasNames(candidate, ["directive"]) &&
+        (candidate.argument === undefined || hasNames(candidate, ["argument"]))
+      );
+    case "schema":
+      return true;
+    default:
+      return false;
+  }
+};
 
 /**
  * Type guard for a structural {@link SchemaChange}. Stored data (snapshot
@@ -23,6 +84,18 @@ export const isSchemaChange = (value: unknown): value is SchemaChange => {
   }
   const candidate = value as Record<string, unknown>;
   if (typeof candidate.message !== "string") {
+    return false;
+  }
+  if (
+    candidate.changePath !== undefined &&
+    !isSchemaChangePath(candidate.changePath)
+  ) {
+    return false;
+  }
+  if (
+    candidate.category !== undefined &&
+    !CHANGE_CATEGORIES.has(candidate.category)
+  ) {
     return false;
   }
   const criticality = candidate.criticality as Record<string, unknown> | null;

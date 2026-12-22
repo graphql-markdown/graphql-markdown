@@ -20,6 +20,7 @@ const CHANGELOG_OPTION_KEYS = [
   "labels",
   "diff",
   "file",
+  "badges",
 ] as const;
 
 /**
@@ -100,6 +101,27 @@ const parseChangelogString = (
 };
 
 /**
+ * Reads the optional boolean `badges` field of the `changelog` option.
+ *
+ * @param record - The `changelog` option as a plain record.
+ * @returns The boolean, or `undefined` when unset.
+ * @throws TypeError if the value is set but not a boolean.
+ * @internal
+ */
+const parseChangelogBadges = (
+  record: Record<string, unknown>,
+): boolean | undefined => {
+  const value: unknown = record.badges;
+  if (value === undefined) {
+    return undefined;
+  }
+  if (typeof value !== "boolean") {
+    throw new TypeError("Option 'changelog.badges' must be a boolean.");
+  }
+  return value;
+};
+
+/**
  * Parses and validates the `changelog` option.
  *
  * - The option must be an object; unknown keys throw, with a suggestion for
@@ -107,6 +129,7 @@ const parseChangelogString = (
  * - `source` must be `"git"` or `"snapshot"` (default `"git"`).
  * - `labels` must be `"tags"` or `"dates"` (default `"tags"`).
  * - `since` and `file` must be non-empty strings when set.
+ * - `badges` must be a boolean when set (default: unset, meaning `false`).
  * - `diff` is validated by the injected `parseDiff` callback, so the caller
  *   applies its own diff method rules (module specifier checks, trust level).
  *
@@ -142,6 +165,7 @@ export const parseChangelogConfig = (
   const labels = parseChangelogChoice(record, "labels", ["tags", "dates"]);
   const since = parseChangelogString(record, "since");
   const file = parseChangelogString(record, "file");
+  const badges = parseChangelogBadges(record);
   const diff = parseDiff(record.diff);
 
   // `labels` only applies to the git source: leave it unset for a snapshot
@@ -156,5 +180,6 @@ export const parseChangelogConfig = (
     ...(since === undefined ? {} : { since }),
     ...(diff === undefined ? {} : { diff }),
     ...(file === undefined ? {} : { file }),
+    ...(badges === undefined ? {} : { badges }),
   };
 };

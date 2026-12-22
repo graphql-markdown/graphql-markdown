@@ -20,8 +20,12 @@ import { fileExists, writeFileAtomically } from "@graphql-markdown/utils";
 import { isChangelogEntry } from "../entry/validation.ts";
 import type { ChangelogEntry } from "../types.ts";
 
-/** Version of the cache file format; bumped to invalidate old caches. */
-const CACHE_VERSION: number = 1;
+/**
+ * Version of the cache file format; bumped to invalidate old caches.
+ * Version 2: entries carry the structured `changePath` and `category` of
+ * their changes.
+ */
+const CACHE_VERSION: number = 2;
 
 /** Sub-directory of `tmpDir` holding the changelog cache and scratch data. */
 export const CACHE_DIR_NAME: string = "changelog";
