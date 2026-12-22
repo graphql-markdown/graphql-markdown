@@ -669,6 +669,7 @@ const runGeneration = async (
   const writeChangelog = async (
     entries: ChangelogEntryLike[] | undefined,
     resolveLink?: EntityLinkResolver,
+    badgesShown = false,
   ): Promise<boolean> => {
     if (entries === undefined) {
       return false;
@@ -690,6 +691,9 @@ const runGeneration = async (
       formatter: mdxFormatter,
       frontMatter: docOptions?.frontMatter,
       resolveLink,
+      config: changelog ?? undefined,
+      releaseInfo,
+      badgesShown,
       writePage: async (content: string): Promise<void> => {
         await writePageOutput(
           resolvedOutputAdapter,
@@ -815,7 +819,17 @@ const runGeneration = async (
         );
       }
     }
-    await writeChangelog(changelogEntries, resolveLink);
+    const skipBadges = await loadChangeBadges({
+      config: changelog,
+      entries: changelogEntries,
+      schema,
+      releaseInfo,
+    });
+    await writeChangelog(
+      changelogEntries,
+      resolveLink,
+      skipBadges !== undefined,
+    );
     return;
   }
 
@@ -918,7 +932,11 @@ const runGeneration = async (
       log(`The changelog entities are not linked: ${detail}`, LogLevel.warn);
     }
   }
-  const changelogWritten = await writeChangelog(changelogEntries, resolveLink);
+  const changelogWritten = await writeChangelog(
+    changelogEntries,
+    resolveLink,
+    changeBadges !== undefined,
+  );
 
   const { errors: renderFilesErrors } = await events.emitAsync(
     RenderFilesEvents.AFTER_RENDER,

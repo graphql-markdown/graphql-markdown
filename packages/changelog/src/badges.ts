@@ -127,6 +127,24 @@ export const selectBadgeWindow = (
 };
 
 /**
+ * The entries the badges actually come from: the window entries that have
+ * changes and are not the `initial` entry (diffed against an empty schema, it
+ * yields no badge). The changelog page marks exactly these entries.
+ *
+ * @param entries - The changelog entries, newest first
+ * @param options - The badge settings and the latest release
+ * @returns The covered entries (same objects as `entries`), newest first
+ */
+export const selectBadgedEntries = (
+  entries: readonly ChangelogEntry[],
+  options: BadgeWindowOptions = DEFAULT_BADGE_SETTINGS,
+): ChangelogEntry[] => {
+  return selectBadgeWindow(entries, options).entries.filter((entry) => {
+    return entry.changes.length > 0 && entry.initial !== true;
+  });
+};
+
+/**
  * Net operation of an entity within one entry, whatever the order of the
  * changes: an addition wins over a removal, which wins over a change.
  *
