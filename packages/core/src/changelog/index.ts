@@ -11,3 +11,4 @@ export {
   loadChangelogEntries,
   writeChangelogPage,
 } from "./page.ts";
+export { loadChangeBadges, resolveChangeBadges } from "./badges.ts";
