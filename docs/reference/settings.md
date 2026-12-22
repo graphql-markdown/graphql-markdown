@@ -942,7 +942,7 @@ changelog: {
 
 #### `changelog.badges`
 
-Show **New** and **Updated** badges on the types, operations, fields, input fields and enum values changed in the latest schema version. It needs a diff module that reports `changePath` and `category` (such as `@graphql-markdown/diff-inspector`); with the default diff no badge appears and a warning is logged. See [Show New and Updated badges](/docs/guides/schema-changelog#show-new-and-updated-badges).
+Show **New** and **Updated** badges on the types, operations, fields, input fields and enum values changed in the latest schema version. It needs a diff module that reports `changePath` and `category`, as the default diff and `@graphql-markdown/diff-inspector` do; a custom diff module that does not gets no badge and a warning is logged. See [Show New and Updated badges](/docs/guides/schema-changelog#show-new-and-updated-badges).
 
 ### `gqlmd changelog update`
 

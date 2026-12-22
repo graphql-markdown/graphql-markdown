@@ -209,7 +209,7 @@ changelog: {
 - The latest version is the newest changelog entry that has changes, including an "Unreleased" entry. With a single entry, or when the newest entry is the oldest one, nothing is badged: everything would be new.
 
 :::warning Needs a diff module that reports change paths
-Badges are built from the `changePath` and `category` of each change. The default `@graphql-markdown/diff` does not report them, so **no badge appears** and a warning is logged. Use [`@graphql-markdown/diff-inspector`](#choose-what-counts-as-a-change) or a [custom diff module](/docs/customize/custom-diff-module#change-path-and-category) that reports them.
+Badges are built from the `changePath` and `category` of each change. Both the default `@graphql-markdown/diff` and `@graphql-markdown/diff-inspector` report them. A [custom diff module](/docs/customize/custom-diff-module#change-path-and-category) that does not gets **no badge**, and a warning is logged.
 :::
 
 Badges are stale by design: they describe the latest schema version, not the last time you generated. Pages skipped by [`diffMethod`](/docs/reference/settings#diffmethod) keep their old badges, so run with `--force` to refresh them after a new entry. Snapshot entries recorded before `changePath` existed carry no badge until the next `gqlmd changelog update`.
