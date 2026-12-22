@@ -18,6 +18,17 @@ import type { ChangelogEntry } from "./types.ts";
 /** Front matter title and sidebar label of the changelog page. */
 const CHANGELOG_PAGE_TITLE = "Changelog";
 
+/**
+ * Front matter key marking the changelog page, so a consumer (the Nuxt theme)
+ * tells it from a schema entity named `Changelog` whatever its path or title.
+ * Keep in sync with `CHANGELOG_PAGE_MARKER_KEY` in `@graphql-markdown/nuxt-theme`
+ * (`constants.ts`), which cannot import this package.
+ */
+const CHANGELOG_PAGE_MARKER_KEY = "gqlmd_page";
+
+/** Value of {@link CHANGELOG_PAGE_MARKER_KEY} on the changelog page. */
+const CHANGELOG_PAGE_MARKER_VALUE = "changelog";
+
 /** Indentation level of the front matter object (none: a flat block). */
 const FRONT_MATTER_INDENT = -1;
 
@@ -71,7 +82,10 @@ const withFrontMatter = (
   ) {
     return body;
   }
-  const props = { sidebar_label: CHANGELOG_PAGE_TITLE };
+  const props = {
+    sidebar_label: CHANGELOG_PAGE_TITLE,
+    [CHANGELOG_PAGE_MARKER_KEY]: CHANGELOG_PAGE_MARKER_VALUE,
+  };
   const formatted = formatFrontMatterObject(
     { ...props, title: CHANGELOG_PAGE_TITLE },
     FRONT_MATTER_INDENT,

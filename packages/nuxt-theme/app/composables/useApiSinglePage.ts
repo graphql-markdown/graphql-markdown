@@ -1,4 +1,4 @@
-import { isChangelogDocPath, isLandingDocPath } from "../../constants";
+import { isChangelogDoc, isLandingDocPath } from "../../constants";
 import {
   codeColumnNodeIndexes,
   type DeprecationNotice,
@@ -183,10 +183,7 @@ export const useApiSinglePage = async (
 
       const rawPages = items
         .filter((item) => {
-          return (
-            !isLandingDocPath(item.path) &&
-            !isChangelogDocPath(item.path, item.title)
-          );
+          return !isLandingDocPath(item.path) && !isChangelogDoc(item);
         })
         .map<RawPage>((item) => {
           return {
@@ -339,11 +336,11 @@ export const useChangelogPath = async (
     "api-reference-changelogs",
     async (): Promise<string[]> => {
       const items = await queryCollection("content")
-        .select("path", "title")
+        .select("path", "title", "meta")
         .all();
       return items
         .filter((item) => {
-          return isChangelogDocPath(item.path, item.title);
+          return isChangelogDoc(item);
         })
         .map((item) => {
           return item.path;

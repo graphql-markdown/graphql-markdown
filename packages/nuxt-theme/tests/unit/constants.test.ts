@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { isChangelogDocPath, isLandingDocPath } from "../../constants";
+import { isChangelogDoc, isLandingDocPath } from "../../constants";
 
 describe("isLandingDocPath", () => {
   it("is true when the last segment is the landing doc name", () => {
@@ -15,45 +15,56 @@ describe("isLandingDocPath", () => {
   });
 });
 
-describe("isChangelogDocPath", () => {
-  it("matches the changelog page, with or without a trailing slash", () => {
-    expect(isChangelogDocPath("/api-reference/changelog")).toBe(true);
-    expect(isChangelogDocPath("/api-reference/changelog/")).toBe(true);
-  });
+describe("isChangelogDoc", () => {
+  // Same literal as the front matter written by @graphql-markdown/changelog.
+  const marker = { gqlmd_page: "changelog" };
 
-  it("never matches a schema entity named changelog under a kind folder", () => {
-    expect(isChangelogDocPath("/api-reference/types/objects/changelog")).toBe(
-      false,
-    );
-    expect(isChangelogDocPath("/api-reference/queries/changelog")).toBe(false);
-    expect(isChangelogDocPath("/api-reference/directives/changelog")).toBe(
-      false,
-    );
-  });
-
-  it("never matches lookalikes or kind-prefixed type pages", () => {
-    expect(isChangelogDocPath("/api-reference/objects-changelog")).toBe(false);
-    expect(isChangelogDocPath("/api-reference/changelog-entries")).toBe(false);
-    expect(isChangelogDocPath("/api-reference/changelog/types")).toBe(false);
-  });
-
-  it("rejects an entity named Changelog in a custom group folder", () => {
+  it("trusts the marker, whatever the path or title", () => {
     expect(
-      isChangelogDocPath("/api-reference/billing/changelog", "Changelog"),
-    ).toBe(false);
-  });
-
-  it("matches the generated page whatever its title", () => {
-    expect(
-      isChangelogDocPath("/api-reference/changelog", "Schema changes"),
+      isChangelogDoc({ path: "/api-reference/changelog", meta: marker }),
     ).toBe(true);
     expect(
-      isChangelogDocPath("/api-reference/changelog", "Changements du schéma"),
+      isChangelogDoc({ path: "/api-reference/history", meta: marker }),
     ).toBe(true);
-    expect(isChangelogDocPath("/api-reference/changelog", "Changelog")).toBe(
+    expect(
+      isChangelogDoc({
+        path: "/api-reference/types/objects/changelog",
+        meta: marker,
+      }),
+    ).toBe(true);
+  });
+
+  it("never takes an entity titled Changelog for the page without the marker", () => {
+    const meta = { kind: "objects", title: "Changelog" };
+    for (const path of [
+      "/api-reference/types/objects/changelog",
+      "/api-reference/02-objects/changelog",
+      "/api-reference/queries/billing/changelog",
+      "/api-reference/billing/types/enums/changelog",
+      "/api-reference/objects-changelog",
+      "/api-reference/queries-changelog",
+    ]) {
+      expect(isChangelogDoc({ path, meta })).toBe(false);
+      expect(isChangelogDoc({ path })).toBe(false);
+    }
+  });
+
+  it("falls back to the path for the root changelog page", () => {
+    expect(isChangelogDoc({ path: "/api-reference/changelog" })).toBe(true);
+    expect(isChangelogDoc({ path: "/api-reference/changelog/" })).toBe(true);
+    expect(isChangelogDoc({ path: "/api-reference/changelog", meta: {} })).toBe(
+      true,
+    );
+    expect(isChangelogDoc({ path: "/api-reference/billing/changelog" })).toBe(
+      true,
+    );
+  });
+
+  it("never matches lookalikes", () => {
+    expect(isChangelogDoc({ path: "/api-reference/changelog-entries" })).toBe(
       false,
     );
-    expect(isChangelogDocPath("/api-reference/changelog", " CHANGELOG ")).toBe(
+    expect(isChangelogDoc({ path: "/api-reference/changelog/types" })).toBe(
       false,
     );
   });

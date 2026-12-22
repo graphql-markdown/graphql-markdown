@@ -29,10 +29,11 @@ describe("renderChangelogPage()", () => {
 
     expect(page).toMatch(/^---\ntitle: Changelog\n---\n\n# Schema changes/);
     expect(formatter.formatMDXFrontmatter).toHaveBeenCalledWith(
-      { sidebar_label: "Changelog" },
+      { sidebar_label: "Changelog", gqlmd_page: "changelog" },
       expect.arrayContaining([
         expect.stringContaining("title"),
         expect.stringContaining("sidebar_label"),
+        expect.stringContaining("gqlmd_page: changelog"),
       ]),
     );
   });
