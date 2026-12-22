@@ -5,7 +5,7 @@ import {
   getDefaultDiffDir,
   getOutputDirId,
   resolveCacheDir,
-} from "../../src/cache-dir";
+} from "../../../src/fs/cache-dir";
 
 describe("resolveCacheDir", () => {
   test("win32 uses LOCALAPPDATA", () => {

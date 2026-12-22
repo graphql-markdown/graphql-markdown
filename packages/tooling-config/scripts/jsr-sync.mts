@@ -39,7 +39,7 @@ const VERSION_CONSTANT =
 // Source files holding the Deno version ranges of optional dependencies.
 export const OPTIONAL_DEPENDENCY_FILES: Record<string, string> = {
   core: "src/optional-dependencies.ts",
-  utils: "src/optional-dependencies.ts",
+  utils: "src/module/optional-dependencies.ts",
 };
 
 // JSR import maps cannot express `||` ranges; use supported target ranges.

@@ -2,7 +2,7 @@ import {
   MODULE_SPECIFIER_HINT,
   moduleSchemeOf,
   validateModuleSpecifierScheme,
-} from "../../src/module-specifier";
+} from "../../../src/module/module-specifier";
 
 describe("module-specifier", () => {
   describe("moduleSchemeOf", () => {

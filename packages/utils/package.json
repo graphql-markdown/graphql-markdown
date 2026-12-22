@@ -32,6 +32,174 @@
         "default": "./dist/index.js"
       }
     },
+    "./fs": {
+      "require": {
+        "types": "./dist/fs/fs.d.ts",
+        "default": "./dist/fs/fs.js"
+      },
+      "import": {
+        "types": "./dist/fs/fs.d.ts",
+        "default": "./dist/fs/fs.js"
+      },
+      "default": {
+        "types": "./dist/fs/fs.d.ts",
+        "default": "./dist/fs/fs.js"
+      }
+    },
+    "./cache-dir": {
+      "require": {
+        "types": "./dist/fs/cache-dir.d.ts",
+        "default": "./dist/fs/cache-dir.js"
+      },
+      "import": {
+        "types": "./dist/fs/cache-dir.d.ts",
+        "default": "./dist/fs/cache-dir.js"
+      },
+      "default": {
+        "types": "./dist/fs/cache-dir.d.ts",
+        "default": "./dist/fs/cache-dir.js"
+      }
+    },
+    "./staging-adapter": {
+      "require": {
+        "types": "./dist/fs/staging-adapter.d.ts",
+        "default": "./dist/fs/staging-adapter.js"
+      },
+      "import": {
+        "types": "./dist/fs/staging-adapter.d.ts",
+        "default": "./dist/fs/staging-adapter.js"
+      },
+      "default": {
+        "types": "./dist/fs/staging-adapter.d.ts",
+        "default": "./dist/fs/staging-adapter.js"
+      }
+    },
+    "./safe-storage": {
+      "require": {
+        "types": "./dist/fs/safe-storage.d.ts",
+        "default": "./dist/fs/safe-storage.js"
+      },
+      "import": {
+        "types": "./dist/fs/safe-storage.d.ts",
+        "default": "./dist/fs/safe-storage.js"
+      },
+      "default": {
+        "types": "./dist/fs/safe-storage.d.ts",
+        "default": "./dist/fs/safe-storage.js"
+      }
+    },
+    "./module": {
+      "require": {
+        "types": "./dist/module/module.d.ts",
+        "default": "./dist/module/module.js"
+      },
+      "import": {
+        "types": "./dist/module/module.d.ts",
+        "default": "./dist/module/module.js"
+      },
+      "default": {
+        "types": "./dist/module/module.d.ts",
+        "default": "./dist/module/module.js"
+      }
+    },
+    "./module-specifier": {
+      "require": {
+        "types": "./dist/module/module-specifier.d.ts",
+        "default": "./dist/module/module-specifier.js"
+      },
+      "import": {
+        "types": "./dist/module/module-specifier.d.ts",
+        "default": "./dist/module/module-specifier.js"
+      },
+      "default": {
+        "types": "./dist/module/module-specifier.d.ts",
+        "default": "./dist/module/module-specifier.js"
+      }
+    },
+    "./optional-dependencies": {
+      "require": {
+        "types": "./dist/module/optional-dependencies.d.ts",
+        "default": "./dist/module/optional-dependencies.js"
+      },
+      "import": {
+        "types": "./dist/module/optional-dependencies.d.ts",
+        "default": "./dist/module/optional-dependencies.js"
+      },
+      "default": {
+        "types": "./dist/module/optional-dependencies.d.ts",
+        "default": "./dist/module/optional-dependencies.js"
+      }
+    },
+    "./string": {
+      "require": {
+        "types": "./dist/text/string.d.ts",
+        "default": "./dist/text/string.js"
+      },
+      "import": {
+        "types": "./dist/text/string.d.ts",
+        "default": "./dist/text/string.js"
+      },
+      "default": {
+        "types": "./dist/text/string.d.ts",
+        "default": "./dist/text/string.js"
+      }
+    },
+    "./markdown": {
+      "require": {
+        "types": "./dist/text/markdown.d.ts",
+        "default": "./dist/text/markdown.js"
+      },
+      "import": {
+        "types": "./dist/text/markdown.d.ts",
+        "default": "./dist/text/markdown.js"
+      },
+      "default": {
+        "types": "./dist/text/markdown.d.ts",
+        "default": "./dist/text/markdown.js"
+      }
+    },
+    "./frontmatter": {
+      "require": {
+        "types": "./dist/text/frontmatter.d.ts",
+        "default": "./dist/text/frontmatter.js"
+      },
+      "import": {
+        "types": "./dist/text/frontmatter.d.ts",
+        "default": "./dist/text/frontmatter.js"
+      },
+      "default": {
+        "types": "./dist/text/frontmatter.d.ts",
+        "default": "./dist/text/frontmatter.js"
+      }
+    },
+    "./url": {
+      "require": {
+        "types": "./dist/text/url.d.ts",
+        "default": "./dist/text/url.js"
+      },
+      "import": {
+        "types": "./dist/text/url.d.ts",
+        "default": "./dist/text/url.js"
+      },
+      "default": {
+        "types": "./dist/text/url.d.ts",
+        "default": "./dist/text/url.js"
+      }
+    },
+    "./prettier": {
+      "require": {
+        "types": "./dist/text/prettier.d.ts",
+        "default": "./dist/text/prettier.js"
+      },
+      "import": {
+        "types": "./dist/text/prettier.d.ts",
+        "default": "./dist/text/prettier.js"
+      },
+      "default": {
+        "types": "./dist/text/prettier.d.ts",
+        "default": "./dist/text/prettier.js"
+      }
+    },
     "./*": {
       "require": {
         "types": "./dist/*.d.ts",

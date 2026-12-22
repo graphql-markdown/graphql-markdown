@@ -12,7 +12,7 @@ describe("prettier", () => {
 
   describe("prettify()", () => {
     beforeEach(async () => {
-      const { resetPrettierCache } = await import("../../src/prettier");
+      const { resetPrettierCache } = await import("../../../src/text/prettier");
       resetPrettierCache();
     });
 
@@ -33,7 +33,7 @@ describe("prettier", () => {
         return { resolveConfigFile, resolveConfig, format };
       });
 
-      const { prettify } = await import("../../src/prettier");
+      const { prettify } = await import("../../../src/text/prettier");
 
       await prettify("first", "mdx");
       await prettify("second", "mdx");
@@ -67,7 +67,7 @@ describe("prettier", () => {
         .spyOn(globalThis.console, "log")
         .mockImplementation(() => {});
 
-      const { prettify } = await import("../../src/prettier");
+      const { prettify } = await import("../../../src/text/prettier");
 
       const result = await prettify("<<<", "mdx");
 
@@ -84,10 +84,10 @@ describe("prettier", () => {
       // with `vi.resetModules()` the module under test is imported fresh below
       // and its dynamic `import("prettier")` resolves to the manual mock.
       vi.doMock("prettier", async () => {
-        return import("../__mocks__/prettier");
+        return import("../../__mocks__/prettier");
       });
 
-      const { prettify } = await import("../../src/prettier");
+      const { prettify } = await import("../../../src/text/prettier");
 
       const result = await prettify("test content", "mdx");
       expect(result).toBe("prettified:test content");
@@ -106,7 +106,7 @@ describe("prettier", () => {
         .spyOn(globalThis.console, "log")
         .mockImplementation(() => {});
 
-      const { prettify } = await import("../../src/prettier");
+      const { prettify } = await import("../../../src/text/prettier");
 
       const result = await prettify("test content", "mdx");
 
@@ -128,11 +128,11 @@ describe("prettier", () => {
       expect.assertions(2);
 
       vi.doMock("prettier", async () => {
-        return import("../__mocks__/prettier");
+        return import("../../__mocks__/prettier");
       });
 
-      const { format } = await import("../__mocks__/prettier");
-      const { prettifyMarkdown } = await import("../../src/prettier");
+      const { format } = await import("../../__mocks__/prettier");
+      const { prettifyMarkdown } = await import("../../../src/text/prettier");
 
       const result = await prettifyMarkdown("# Markdown content");
 

@@ -6,8 +6,8 @@
 
 import type { LoggerType } from "@graphql-markdown/types";
 
-import { runtimeModuleSpecifier } from "./module.ts";
-import { OPTIONAL_DEPENDENCY_RANGES } from "./optional-dependencies.ts";
+import { runtimeModuleSpecifier } from "../module/module.ts";
+import { OPTIONAL_DEPENDENCY_RANGES } from "../module/optional-dependencies.ts";
 
 // Kept out of static analysis so JSR does not turn the optional peer into a hard dependency.
 const PRETTIER_MODULE: string = "prettier";

@@ -1,16 +1,16 @@
 import { vol } from "memfs";
 
 // `vi.mock` is hoisted above the imports below: `node:fs/promises` is replaced
-// by the memfs-backed manual mock before `../../src/safe-storage` is evaluated.
+// by the memfs-backed manual mock before `../../../src/fs/safe-storage` is evaluated.
 vi.mock("node:fs/promises", async () => {
-  const mockedFsPromises = await import("../__mocks__/node:fs/promises");
+  const mockedFsPromises = await import("../../__mocks__/node:fs/promises");
   return mockedFsPromises.default;
 });
 
 import * as fsp from "node:fs/promises";
 
-import { ensureSafeDir as ensureSafeDirResult } from "../../src/safe-storage";
-import type { EnsureSafeDirOptions } from "../../src/safe-storage";
+import { ensureSafeDir as ensureSafeDirResult } from "../../../src/fs/safe-storage";
+import type { EnsureSafeDirOptions } from "../../../src/fs/safe-storage";
 
 const ensureSafeDir = async (
   dir: string,

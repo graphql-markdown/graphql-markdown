@@ -1,4 +1,4 @@
-import { formatFrontMatterProp } from "../../src/frontmatter";
+import { formatFrontMatterProp } from "../../../src/text/frontmatter";
 
 describe("frontMatter", () => {
   describe("formatFrontMatterProp", () => {

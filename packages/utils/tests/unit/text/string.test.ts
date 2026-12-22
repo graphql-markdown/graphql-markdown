@@ -9,7 +9,7 @@ import {
   startCase,
   kebabCase,
   firstUppercase,
-} from "../../src/string";
+} from "../../../src/text/string";
 
 describe("string", () => {
   describe("stringCaseBuilder()", () => {

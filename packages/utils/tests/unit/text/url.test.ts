@@ -1,6 +1,10 @@
 // packages/utils/tests/unit/url.test.ts
 import { posix } from "node:path";
-import { join, resolve, toRelativeGeneratedDocLink } from "../../src/url";
+import {
+  join,
+  resolve,
+  toRelativeGeneratedDocLink,
+} from "../../../src/text/url";
 
 describe("url", () => {
   test("re-exports join and resolve from node:path/posix", () => {

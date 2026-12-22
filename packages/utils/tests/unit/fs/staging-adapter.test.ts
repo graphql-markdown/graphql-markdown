@@ -1,6 +1,6 @@
 import type { OutputAdapter } from "@graphql-markdown/types";
 
-import { createStagingAdapter } from "../../src/staging-adapter";
+import { createStagingAdapter } from "../../../src/fs/staging-adapter";
 
 const makeTarget = (
   initial: Record<string, string> = {},
