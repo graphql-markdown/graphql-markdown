@@ -56,9 +56,11 @@ import { Printer } from "@graphql-markdown/printer-legacy";
 
 import {
   CHANGELOG_PAGE_NAME,
-  generateChangelogPage,
+  loadChangelogEntries,
+  writeChangelogPage,
 } from "./changelog/index.ts";
 import { createEntityLinkResolver } from "./changelog/links.ts";
+import type { ChangelogEntryLike } from "./changelog/loader.ts";
 import { getPrinter } from "./render/printer.ts";
 import {
   getRenderer,
@@ -628,29 +630,13 @@ const runGeneration = async (
   // except under `NONE`/`FORCE`.
   const hookVetoed = hookCanDecide && hookOutput === false;
 
-  // The changelog page writer, shared by the skip path and the generation
-  // path so the page goes through the same write pipeline either way:
-  // front matter, prettify, the transformRenderedPage hook, then the adapter
-  // write (see writePageOutput, also used by Renderer.writeOutput).
-  const writeChangelogPage = async (
-    resolveLink?: EntityLinkResolver,
-  ): Promise<boolean> => {
+  // Loads the changelog entries once per run, before the printer is
+  // initialized, so the page writer (and any later consumer) reuses them.
+  const loadEntries = async (): Promise<ChangelogEntryLike[] | undefined> => {
     if (changelog === undefined || changelog === null) {
-      return false;
+      return undefined;
     }
-    const filePath = join(outputDir, `${CHANGELOG_PAGE_NAME}${mdxExtension}`);
-    const transform =
-      transformRenderedPage === undefined
-        ? undefined
-        : (text: string): string => {
-            return transformRenderedPage(text, {
-              filePath,
-              outputDir,
-              baseURL,
-              linkRoot,
-            });
-          };
-    return generateChangelogPage({
+    return loadChangelogEntries({
       config: changelog,
       schema,
       schemaLocation: location,
@@ -666,6 +652,34 @@ const runGeneration = async (
       trusted: changelogTrusted ?? false,
       // The project instance id: the default snapshot directory is per instance.
       instanceId: id ?? undefined,
+    });
+  };
+
+  // The changelog page writer, shared by the skip path and the generation
+  // path so the page goes through the same write pipeline either way:
+  // front matter, prettify, the transformRenderedPage hook, then the adapter
+  // write (see writePageOutput, also used by Renderer.writeOutput).
+  const writeChangelog = async (
+    entries: ChangelogEntryLike[] | undefined,
+    resolveLink?: EntityLinkResolver,
+  ): Promise<boolean> => {
+    if (entries === undefined) {
+      return false;
+    }
+    const filePath = join(outputDir, `${CHANGELOG_PAGE_NAME}${mdxExtension}`);
+    const transform =
+      transformRenderedPage === undefined
+        ? undefined
+        : (text: string): string => {
+            return transformRenderedPage(text, {
+              filePath,
+              outputDir,
+              baseURL,
+              linkRoot,
+            });
+          };
+    return writeChangelogPage({
+      entries,
       formatter: mdxFormatter,
       frontMatter: docOptions?.frontMatter,
       resolveLink,
@@ -773,6 +787,7 @@ const runGeneration = async (
       );
       return;
     }
+    const changelogEntries = await loadEntries();
     // The changelog links the types it names to their pages: initialize the
     // printer (static options only, nothing is written) so the links match
     // what a full generation produces.
@@ -791,7 +806,7 @@ const runGeneration = async (
         );
       }
     }
-    await writeChangelogPage(resolveLink);
+    await writeChangelog(changelogEntries, resolveLink);
     return;
   }
 
@@ -800,6 +815,8 @@ const runGeneration = async (
   events.emit(SchemaEvents.AFTER_MAP, new SchemaEvent({ schema, rootTypes }));
 
   const groups = getGroups(rootTypes, groupByDirective);
+
+  const changelogEntries = await loadEntries();
 
   const printer = await initPrinter(groups);
 
@@ -885,7 +902,7 @@ const runGeneration = async (
       log(`The changelog entities are not linked: ${detail}`, LogLevel.warn);
     }
   }
-  const changelogWritten = await writeChangelogPage(resolveLink);
+  const changelogWritten = await writeChangelog(changelogEntries, resolveLink);
 
   const { errors: renderFilesErrors } = await events.emitAsync(
     RenderFilesEvents.AFTER_RENDER,
