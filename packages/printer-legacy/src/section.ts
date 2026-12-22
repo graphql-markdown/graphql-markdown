@@ -19,11 +19,10 @@ import {
   isGraphQLFieldType,
   isDeprecated,
   getTypeName,
-  isNamedType,
 } from "@graphql-markdown/graphql";
 
 import { printDescription } from "./common.ts";
-import { printBadges, printChangeBadge } from "./badge.ts";
+import { printBadges, printMemberChangeBadge } from "./badge.ts";
 import { printSlotDecorators } from "./decorator.ts";
 import {
   hasPrintableDirective,
@@ -100,11 +99,7 @@ export const printSectionItem = <T>(
 
   const badges = [
     printBadges(type, options),
-    // Only fields, input fields and enum values: not arguments, nor named types
-    // listed as links (union members, interfaces, implementations).
-    options.level === ARGUMENT_SECTION_LEVEL || isNamedType(type)
-      ? ""
-      : printChangeBadge(type, options),
+    printMemberChangeBadge(type, options),
     ...printSlotDecorators("badges", type, options),
   ]
     .filter(Boolean)

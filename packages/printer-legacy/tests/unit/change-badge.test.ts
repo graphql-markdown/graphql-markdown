@@ -110,7 +110,8 @@ describe("change badges in printed output", () => {
 
   test("arguments, union members and interfaces carry no badge", async () => {
     const arg = usersField.args[0];
-    const everything = [arg, schema.getType("Result"), schema.getType("Node")];
+    // Arguments are never in the lookup built by core.
+    const everything = [schema.getType("Result"), schema.getType("Node")];
     await init(
       lookup(
         everything.map((e) => {

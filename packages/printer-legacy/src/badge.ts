@@ -22,6 +22,7 @@ import {
   getNamedType,
   isDeprecated,
   isListType,
+  isNamedType,
   isNonNullType,
 } from "@graphql-markdown/graphql";
 
@@ -176,4 +177,19 @@ export const printChangeBadge = (
   }
   const change = options.changeBadges.get(entity);
   return change ? printBadge(CHANGE_BADGES[change], options) : "";
+};
+
+/**
+ * Renders the change badge of a member entry (field, input field or enum value).
+ * Named types listed as links (union members, interfaces, implementations)
+ * never get one: only their own type page does, through {@link printChangeBadge}.
+ * @param entity - The GraphQL schema object listed in a section
+ * @param options - Print options, carrying the `changeBadges` lookup and the formatter
+ * @returns The formatted badge, or an empty string when the entity has none
+ */
+export const printMemberChangeBadge = (
+  entity: unknown,
+  options: PrintTypeOptions,
+): MDXString | string => {
+  return isNamedType(entity) ? "" : printChangeBadge(entity, options);
 };
