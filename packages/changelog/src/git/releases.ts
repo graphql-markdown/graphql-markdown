@@ -25,18 +25,26 @@ export interface ReleaseInfo {
   hasTags: boolean;
 }
 
+/** A walked commit, as returned by the log. */
+interface WalkedCommit {
+  oid: string;
+  commit: { parent: string[] };
+}
+
+/** The walked commit graph: log positions and in-set parents by commit. */
+interface WalkedGraph {
+  position: Map<string, number>;
+  parentsOf: Map<string, string[]>;
+}
+
 /**
- * Orders the walked commits topologically, descendants before ancestors
- * (Kahn's algorithm on the parent graph; parents outside the walked set are
- * ignored). Ties are broken by the position in the log, so the order is
- * deterministic and does not rely on committer timestamps.
+ * Builds the walked graph. A repeated oid keeps its first entry; parents are
+ * deduplicated and restricted to the walked set.
  *
  * @param walked - The walked commits, in log order
- * @returns The commit shas, children before parents
+ * @returns The {@link WalkedGraph}
  */
-const orderChildrenFirst = (
-  walked: { oid: string; commit: { parent: string[] } }[],
-): string[] => {
+const buildGraph = (walked: WalkedCommit[]): WalkedGraph => {
   const position = new Map<string, number>();
   for (const [index, entry] of walked.entries()) {
     if (!position.has(entry.oid)) {
@@ -44,47 +52,166 @@ const orderChildrenFirst = (
     }
   }
   const parentsOf = new Map<string, string[]>();
-  const pendingChildren = new Map<string, number>();
-  for (const sha of position.keys()) {
-    pendingChildren.set(sha, 0);
-  }
   for (const entry of walked) {
-    if (parentsOf.has(entry.oid)) {
-      continue;
-    }
-    const parents = [...new Set(entry.commit.parent)].filter((parent) => {
-      return position.has(parent);
-    });
-    parentsOf.set(entry.oid, parents);
-    for (const parent of parents) {
-      pendingChildren.set(parent, (pendingChildren.get(parent) ?? 0) + 1);
+    if (!parentsOf.has(entry.oid)) {
+      const parents = [...new Set(entry.commit.parent)];
+      parentsOf.set(
+        entry.oid,
+        parents.filter((parent) => {
+          return position.has(parent);
+        }),
+      );
     }
   }
-  const byPosition = (a: string, b: string): number => {
-    return (position.get(b) ?? 0) - (position.get(a) ?? 0);
-  };
-  // Ready commits sorted so the smallest log position is popped last.
-  const ready = [...pendingChildren]
-    .filter(([, count]) => {
-      return count === 0;
-    })
-    .map(([sha]) => {
-      return sha;
-    })
-    .sort(byPosition);
+  return { position, parentsOf };
+};
+
+/**
+ * Counts, for each walked commit, its children in the walked set.
+ *
+ * @param graph - The walked graph
+ * @returns The number of children by commit sha
+ */
+const countChildren = (graph: WalkedGraph): Map<string, number> => {
+  const counts = new Map<string, number>();
+  for (const sha of graph.position.keys()) {
+    counts.set(sha, 0);
+  }
+  for (const parents of graph.parentsOf.values()) {
+    for (const parent of parents) {
+      counts.set(parent, (counts.get(parent) ?? 0) + 1);
+    }
+  }
+  return counts;
+};
+
+/**
+ * Inserts a sha into a list kept sorted by descending log position, so that
+ * `pop()` takes the smallest position (binary search, no re-sort).
+ *
+ * @param ready - The sorted list, updated in place
+ * @param sha - The commit sha to insert
+ * @param position - The log position by commit sha
+ */
+const insertByPosition = (
+  ready: string[],
+  sha: string,
+  position: Map<string, number>,
+): void => {
+  const target = position.get(sha) ?? 0;
+  let low = 0;
+  let high = ready.length;
+  while (low < high) {
+    const mid = (low + high) >> 1;
+    if ((position.get(ready[mid]!) ?? 0) > target) {
+      low = mid + 1;
+    } else {
+      high = mid;
+    }
+  }
+  ready.splice(low, 0, sha);
+};
+
+/**
+ * Orders the walked commits topologically, descendants before ancestors
+ * (Kahn's algorithm on the parent graph). Ties are broken by the position in
+ * the log, so the order is deterministic and does not rely on committer
+ * timestamps.
+ *
+ * @param graph - The walked graph
+ * @returns The commit shas, children before parents
+ */
+const orderChildrenFirst = (graph: WalkedGraph): string[] => {
+  const { position, parentsOf } = graph;
+  const pending = countChildren(graph);
+  const ready: string[] = [];
+  for (const [sha, count] of pending) {
+    if (count === 0) {
+      insertByPosition(ready, sha, position);
+    }
+  }
   const order: string[] = [];
-  for (let sha = ready.pop(); sha !== undefined; sha = ready.pop()) {
+  while (ready.length > 0) {
+    const sha = ready.pop()!;
     order.push(sha);
     for (const parent of parentsOf.get(sha) ?? []) {
-      const left = (pendingChildren.get(parent) ?? 1) - 1;
-      pendingChildren.set(parent, left);
+      const left = (pending.get(parent) ?? 1) - 1;
+      pending.set(parent, left);
       if (left === 0) {
-        ready.push(parent);
-        ready.sort(byPosition);
+        insertByPosition(ready, parent, position);
       }
     }
   }
   return order;
+};
+
+/**
+ * Ranks the tagged commits: 0 is the earliest (ancestors first).
+ *
+ * @param order - The commit shas, children before parents
+ * @param tagged - The shas of the tagged commits
+ * @returns The rank by tagged commit sha
+ */
+const rankTagged = (
+  order: string[],
+  tagged: Map<string, string[]>,
+): Map<string, number> => {
+  const ranks = new Map<string, number>();
+  for (const [index, sha] of order.entries()) {
+    if (tagged.has(sha)) {
+      ranks.set(sha, order.length - 1 - index);
+    }
+  }
+  return ranks;
+};
+
+/**
+ * Lowers the rank known for a commit when the candidate is smaller.
+ *
+ * @param ranks - The earliest ranks by commit sha
+ * @param sha - The commit sha
+ * @param rank - The candidate rank
+ */
+const lowerRank = (
+  ranks: Map<string, number>,
+  sha: string,
+  rank: number,
+): void => {
+  const known = ranks.get(sha);
+  if (known === undefined || rank < known) {
+    ranks.set(sha, rank);
+  }
+};
+
+/**
+ * Propagates the earliest tagged rank from each commit to its parents,
+ * walking children first.
+ *
+ * @param order - The commit shas, children before parents
+ * @param graph - The walked graph
+ * @param taggedRanks - The rank by tagged commit sha
+ * @returns The earliest rank containing each commit
+ */
+const propagateRanks = (
+  order: string[],
+  graph: WalkedGraph,
+  taggedRanks: Map<string, number>,
+): Map<string, number> => {
+  const earliest = new Map<string, number>();
+  for (const sha of order) {
+    const own = taggedRanks.get(sha);
+    if (own !== undefined) {
+      lowerRank(earliest, sha, own);
+    }
+    const rank = earliest.get(sha);
+    if (rank === undefined) {
+      continue;
+    }
+    for (const parent of graph.parentsOf.get(sha) ?? []) {
+      lowerRank(earliest, parent, rank);
+    }
+  }
+  return earliest;
 };
 
 /**
@@ -116,59 +243,26 @@ export const computeReleaseInfo = async (
     git.log({ fs, dir: repoRoot, ref: "HEAD", depth: walkBound, force: true }),
     listTagsByCommit(repoRoot),
   ]);
-  const childrenFirst = orderChildrenFirst(walked);
-  const walkedShas = new Set(childrenFirst);
-  const parentsOf = new Map<string, string[]>();
-  for (const entry of walked) {
-    parentsOf.set(
-      entry.oid,
-      entry.commit.parent.filter((parent) => {
-        return walkedShas.has(parent);
-      }),
-    );
+  const graph = buildGraph(walked);
+  const order = orderChildrenFirst(graph);
+  const taggedRanks = rankTagged(order, tagsByCommit);
+  const shaByRank = new Map<number, string>();
+  for (const [sha, rank] of taggedRanks) {
+    shaByRank.set(rank, sha);
   }
-  // Rank of a tagged commit: 0 is the earliest (ancestors first).
-  const lastIndex = childrenFirst.length - 1;
-  const earliestRank = new Map<string, number>();
-  let latestTaggedSha: string | undefined;
   const releaseByCommit = new Map<string, string>();
-  const rankToSha = new Map<number, string>();
-  for (const [index, sha] of childrenFirst.entries()) {
-    const own = tagsByCommit.has(sha) ? lastIndex - index : undefined;
-    if (own !== undefined) {
-      latestTaggedSha ??= sha;
-      rankToSha.set(own, sha);
-    }
-    const inherited = earliestRank.get(sha);
-    const rank =
-      own === undefined || (inherited !== undefined && inherited < own)
-        ? inherited
-        : own;
-    if (rank === undefined) {
-      continue;
-    }
-    earliestRank.set(sha, rank);
-    for (const parent of parentsOf.get(sha) ?? []) {
-      const known = earliestRank.get(parent);
-      if (known === undefined || rank < known) {
-        earliestRank.set(parent, rank);
-      }
-    }
-  }
-  for (const [sha, rank] of earliestRank) {
-    const taggedSha = rankToSha.get(rank);
-    const name =
-      taggedSha === undefined ? undefined : tagsByCommit.get(taggedSha)?.[0];
+  for (const [sha, rank] of propagateRanks(order, graph, taggedRanks)) {
+    const name = tagsByCommit.get(shaByRank.get(rank) ?? "")?.[0];
     if (name !== undefined) {
       releaseByCommit.set(sha, name);
     }
   }
+  const latestTaggedSha = order.find((sha) => {
+    return taggedRanks.has(sha);
+  });
   return {
     releaseByCommit,
-    latestRelease:
-      latestTaggedSha === undefined
-        ? undefined
-        : tagsByCommit.get(latestTaggedSha)?.[0],
+    latestRelease: tagsByCommit.get(latestTaggedSha ?? "")?.[0],
     hasTags: latestTaggedSha !== undefined,
   };
 };

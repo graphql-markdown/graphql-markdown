@@ -17,8 +17,25 @@ import { computeReleaseInfo } from "../../../src/git/releases";
 import { getGitSource, getGitSourceEntries } from "../../../src/git/source";
 import { compareSchemas } from "@graphql-markdown/diff";
 
+/** First commit date of the fixtures, 2025-01-01T00:00:00Z in epoch seconds. */
+const FIXTURE_EPOCH_SECONDS = 1_735_689_600;
+
+/** Seconds counter: every commit gets a distinct, increasing date. */
+let fixtureClock = 0;
+
 const git = (cwd: string, ...args: string[]): string => {
-  return execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
+  // Distinct committer dates keep the log order, and so the tie-breaks
+  // these tests pin, independent of how fast the commits are created.
+  const date = `${FIXTURE_EPOCH_SECONDS + fixtureClock++} +0000`;
+  return execFileSync("git", args, {
+    cwd,
+    encoding: "utf8",
+    env: {
+      ...process.env,
+      GIT_AUTHOR_DATE: date,
+      GIT_COMMITTER_DATE: date,
+    },
+  }).trim();
 };
 
 describe("release membership", () => {
@@ -272,10 +289,9 @@ describe("release membership", () => {
     const info = await computeReleaseInfo(dir);
     expect(info.releaseByCommit.get(side)).toBe("v-side");
     expect(info.releaseByCommit.get(main)).toBe("v-main");
-    expect(["v-side", "v-main"]).toContain(info.releaseByCommit.get(base));
-    expect(info.releaseByCommit.get(base)).toBe(
-      (await computeReleaseInfo(dir)).releaseByCommit.get(base),
-    );
+    // Rule: the tag later in the children-first order (ties by log position)
+    // ranks earliest, so it claims the shared base.
+    expect(info.releaseByCommit.get(base)).toBe("v-side");
     expect(info.hasTags).toBe(true);
   });
 
