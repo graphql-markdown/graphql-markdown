@@ -425,3 +425,115 @@ describe("selectBadgeWindow() and the release window", () => {
     ).toStrictEqual({ entries: [], reason: "no-release" });
   });
 });
+
+describe("buildChangeBadgeIndex() over a release window", () => {
+  const options: BadgeWindowOptions = {
+    latest: "release",
+    latestRelease: "v2",
+  };
+  const rel = (
+    release: string,
+    changes: SchemaChange[],
+    initial = false,
+  ): ChangelogEntry => {
+    return { ...entry(...changes), release, ...(initial ? { initial } : {}) };
+  };
+  /** Folds entries given oldest first, as the window is newest first. */
+  const build = (...oldestFirst: ChangelogEntry[]): ChangeBadgeIndex => {
+    return buildChangeBadgeIndex([...oldestFirst].reverse(), options);
+  };
+
+  test("gives no badge to the entities of the initial entry alone", () => {
+    expect(
+      flat(
+        buildChangeBadgeIndex(
+          [
+            rel(
+              "v2",
+              [
+                change("added", type("User")),
+                change("added", member("User", "id")),
+                change("added", argument("Query", "user", "id")),
+              ],
+              true,
+            ),
+          ],
+          options,
+        ),
+      ),
+    ).toHaveLength(0);
+  });
+
+  test("updates an initial entity changed by a later entry", () => {
+    const index = build(
+      rel("v2", [change("added", type("User"))], true),
+      rel("v2", [change("changed", type("User"))]),
+    );
+    expect(flat(index)).toStrictEqual([["User", "updated"]]);
+  });
+
+  test("updates an initial member changed by a later entry", () => {
+    const index = build(
+      rel("v2", [change("added", type("User"))], true),
+      rel("v2", [change("added", member("User", "id"))]),
+      rel("v2", [change("changed", member("User", "id"))]),
+    );
+    expect(index.types.get("User")).toBe("updated");
+    expect(index.members.get("User")?.get("id")).toBe("new");
+  });
+
+  test("gives no badge to a type removed in the window", () => {
+    expect(
+      flat(
+        build(
+          rel("v2", [change("added", type("User"))]),
+          rel("v2", [change("removed", type("User"))]),
+        ),
+      ),
+    ).toHaveLength(0);
+  });
+
+  test("marks a type removed then re-added as updated", () => {
+    const index = build(
+      rel("v2", [change("removed", type("User"))]),
+      rel("v2", [change("added", type("User"))]),
+    );
+    expect(flat(index)).toStrictEqual([["User", "updated"]]);
+  });
+
+  test("marks a type added, removed then re-added as new", () => {
+    const index = build(
+      rel("v2", [change("added", type("User"))]),
+      rel("v2", [change("removed", type("User"))]),
+      rel("v2", [change("added", type("User"))]),
+    );
+    expect(flat(index)).toStrictEqual([["User", "new"]]);
+  });
+
+  test("gives no member badge to a member added then removed", () => {
+    const index = build(
+      rel("v2", [change("added", member("User", "id"))]),
+      rel("v2", [change("removed", member("User", "id"))]),
+    );
+    expect(index.types.get("User")).toBe("updated");
+    expect(index.members.has("User")).toBe(false);
+  });
+
+  test("ignores an unknown category", () => {
+    expect(
+      flat(
+        build(
+          rel("v2", [change("unknown" as SchemaChangeCategory, type("User"))]),
+        ),
+      ),
+    ).toHaveLength(0);
+  });
+
+  test("keeps an argument of the initial entry as an addition", () => {
+    const index = build(
+      rel("v2", [change("added", argument("Query", "user", "id"))], true),
+      rel("v2", [change("changed", member("Query", "user"))]),
+    );
+    expect(index.members.get("Query")?.get("user")).toBe("updated");
+  });
+});
