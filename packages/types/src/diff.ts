@@ -43,9 +43,15 @@ export type ChangeBadge = "new" | "updated";
 
 /**
  * Lookup of the {@link ChangeBadge} of the types and members of a schema
- * version. Keys are `"Type"` for a type and `"Type.member"` for a member.
+ * version.
+ *
+ * - `types`: type name to the badge of the type itself.
+ * - `members`: type name to a map of member name to the badge of that member.
  */
-export type ChangeBadgeIndex = ReadonlyMap<string, ChangeBadge>;
+export interface ChangeBadgeIndex {
+  readonly types: ReadonlyMap<string, ChangeBadge>;
+  readonly members: ReadonlyMap<string, ReadonlyMap<string, ChangeBadge>>;
+}
 
 /**
  * Structural representation of a schema change, independent of any diff implementation.
