@@ -21,7 +21,11 @@ import { runtimeModuleSpecifier } from "@graphql-markdown/utils";
 
 import { validateModuleSpecifierScheme } from "../config/validation.ts";
 import { DiffModuleLoadError } from "../diff/errors.ts";
-import { loadChangelogModule, type ChangelogDiffModule } from "./loader.ts";
+import {
+  loadChangelogModule,
+  type ChangelogDiffModule,
+  type ChangelogEntryLike,
+} from "./loader.ts";
 
 /** Schema location once the configuration is loaded: one source or a list. */
 type SchemaLocation = string[] | string;
@@ -78,9 +82,22 @@ export const loadChangelogDiffModule = async (
 };
 
 /**
- * Options for {@link generateChangelogPage}.
+ * Logs the warning for a failed changelog step.
+ *
+ * @param error - The caught error
  */
-interface GenerateChangelogPageOptions {
+const warnChangelogFailure = (error: unknown): void => {
+  const errorMessage = error instanceof Error ? error.message : String(error);
+  log(
+    `An error occurred while generating the changelog: ${errorMessage}. The documentation is generated without the changelog page.`,
+    LogLevel.warn,
+  );
+};
+
+/**
+ * Options for {@link loadChangelogEntries}.
+ */
+interface LoadChangelogEntriesOptions {
   /** The resolved changelog configuration */
   config: ChangelogConfig;
   /** The loaded GraphQL schema */
@@ -113,6 +130,14 @@ interface GenerateChangelogPageOptions {
    * so the default snapshot directory is per instance.
    */
   instanceId?: string;
+}
+
+/**
+ * Options for {@link writeChangelogPage}.
+ */
+interface WriteChangelogPageOptions {
+  /** The entries returned by {@link loadChangelogEntries} */
+  entries: ChangelogEntryLike[];
   /** The active formatter, when any */
   formatter: Partial<Formatter> | undefined;
   /** The configured front matter option (`false` disables front matter) */
@@ -132,25 +157,19 @@ interface GenerateChangelogPageOptions {
 }
 
 /**
- * Generates the changelog page and writes it to the output directory.
+ * Loads the changelog entries.
  *
  * The changelog package is an optional peer dependency: when it is not
- * installed, or when any step fails, a warning is logged and the generation
- * continues without the changelog page. A changelog failure must never fail
- * the documentation generation itself.
+ * installed, or when any step fails, a warning is logged and `undefined` is
+ * returned so the generation continues without the changelog page. A
+ * changelog failure must never fail the documentation generation itself.
  *
- * The page carries front matter (title, sidebar_label) formatted through the
- * active formatter — like type pages, skipped when front matter is disabled
- * or the formatter cannot format it — and is written through the
- * caller-supplied `writePage`, which routes it through the shared write
- * pipeline (prettify, `transformRenderedPage` hook, adapter write).
- *
- * @param options - The changelog page options
- * @returns `true` when the page was written, `false` when it was not
+ * @param options - The changelog entries options
+ * @returns The entries, or `undefined` when they could not be loaded
  *
  * @internal
  */
-export const generateChangelogPage = async ({
+export const loadChangelogEntries = async ({
   config,
   schema,
   schemaLocation,
@@ -159,14 +178,10 @@ export const generateChangelogPage = async ({
   cwd,
   trusted,
   instanceId,
-  formatter,
-  frontMatter,
-  writePage,
-  resolveLink,
-}: GenerateChangelogPageOptions): Promise<boolean> => {
+}: LoadChangelogEntriesOptions): Promise<ChangelogEntryLike[] | undefined> => {
   const changelogModule = await loadChangelogModule();
   if (!changelogModule) {
-    return false;
+    return undefined;
   }
 
   try {
@@ -179,7 +194,7 @@ export const generateChangelogPage = async ({
       diffModule = await loadChangelogDiffModule(config.diff);
     }
 
-    const entries = await changelogModule.generateChangelog(
+    return await changelogModule.generateChangelog(
       config,
       schema,
       // The package reduces the location to repository paths (git source).
@@ -193,6 +208,40 @@ export const generateChangelogPage = async ({
       // `.graphqlrc.yml` data file may not).
       { cwd, trusted, isDefaultTmpDir, instanceId },
     );
+  } catch (error: unknown) {
+    warnChangelogFailure(error);
+    return undefined;
+  }
+};
+
+/**
+ * Renders the changelog page from the given entries and writes it.
+ *
+ * The page carries front matter (title, sidebar_label) formatted through the
+ * active formatter — like type pages, skipped when front matter is disabled
+ * or the formatter cannot format it — and is written through the
+ * caller-supplied `writePage`, which routes it through the shared write
+ * pipeline (prettify, `transformRenderedPage` hook, adapter write). A failure
+ * is logged as a warning and never fails the generation.
+ *
+ * @param options - The changelog page options
+ * @returns `true` when the page was written, `false` when it was not
+ *
+ * @internal
+ */
+export const writeChangelogPage = async ({
+  entries,
+  formatter,
+  frontMatter,
+  writePage,
+  resolveLink,
+}: WriteChangelogPageOptions): Promise<boolean> => {
+  const changelogModule = await loadChangelogModule();
+  if (!changelogModule) {
+    return false;
+  }
+
+  try {
     const content = changelogModule.renderChangelogPage(entries, {
       formatter,
       frontMatter,
@@ -202,11 +251,7 @@ export const generateChangelogPage = async ({
     await writePage(content);
     return true;
   } catch (error: unknown) {
-    const errorMessage = error instanceof Error ? error.message : String(error);
-    log(
-      `An error occurred while generating the changelog: ${errorMessage}. The documentation is generated without the changelog page.`,
-      LogLevel.warn,
-    );
+    warnChangelogFailure(error);
     return false;
   }
 };
