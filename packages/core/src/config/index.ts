@@ -744,10 +744,14 @@ export const getDocOptions = (
   );
   return {
     categorySort: configOptions?.categorySort,
-    frontMatter: {
-      ...deprecated,
-      ...configOptions?.frontMatter,
-    },
+    // `false` disables the front matter, it must not be spread into an object
+    frontMatter:
+      configOptions?.frontMatter === false
+        ? false
+        : {
+            ...deprecated,
+            ...configOptions?.frontMatter,
+          },
     // the framework name and version are set by the framework plugin, and are
     // needed by the formatters to adjust their output to the target version
     generatorFrameworkName: configOptions?.generatorFrameworkName,

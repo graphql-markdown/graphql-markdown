@@ -1749,6 +1749,14 @@ describe("config", () => {
       expect(frontMatter).toStrictEqual({});
     });
 
+    test("keeps frontMatter disabled when set to false in config", () => {
+      expect.assertions(1);
+
+      const { frontMatter } = getDocOptions(undefined, { frontMatter: false });
+
+      expect(frontMatter).toBe(false);
+    });
+
     test("returns object with parsed frontMatter from config", () => {
       expect.assertions(2);
 

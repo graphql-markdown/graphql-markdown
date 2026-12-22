@@ -47,6 +47,20 @@ describe("writeChangelogPage()", () => {
     expect(writePage).toHaveBeenCalledWith("# Schema changes");
   });
 
+  test("passes a disabled front matter to the renderer", async () => {
+    expect.hasAssertions();
+
+    renderChangelogPage.mockReturnValue("# Schema changes");
+    vi.mocked(loadChangelogModule).mockResolvedValue({ renderChangelogPage });
+
+    await writeChangelogPage({ ...options, frontMatter: false });
+
+    expect(renderChangelogPage).toHaveBeenCalledWith(
+      entries,
+      expect.objectContaining({ frontMatter: false }),
+    );
+  });
+
   test("returns false when writing the page fails", async () => {
     expect.hasAssertions();
 
