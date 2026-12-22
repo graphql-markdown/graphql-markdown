@@ -17,7 +17,7 @@ import type {
 import { describeInvalidValue } from "@graphql-markdown/utils";
 
 import { loadChangelogModule } from "./loader.ts";
-import { resolveObjectDiffMethod } from "../config-validation.ts";
+import { resolveObjectDiffMethod } from "../config/validation.ts";
 
 /**
  * Validates `changelog.diff`: a `{ module, method, options? }` object, with the

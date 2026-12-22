@@ -9,7 +9,7 @@ using the graphql-config package.
 
 ### ThrowOptions
 
-Defined in: [packages/core/src/graphql-config.ts:93](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/graphql-config.ts#L93)
+Defined in: packages/core/src/config/graphql-config.ts:93
 
 Options for controlling throw behavior when loading configuration.
 
@@ -23,7 +23,7 @@ ThrowOptions
 throwOnEmpty?: boolean;
 ```
 
-Defined in: [packages/core/src/graphql-config.ts:95](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/graphql-config.ts#L95)
+Defined in: packages/core/src/config/graphql-config.ts:95
 
 Whether to throw when the config is empty.
 
@@ -33,7 +33,7 @@ Whether to throw when the config is empty.
 throwOnMissing?: boolean;
 ```
 
-Defined in: [packages/core/src/graphql-config.ts:94](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/graphql-config.ts#L94)
+Defined in: packages/core/src/config/graphql-config.ts:94
 
 Whether to throw when the config file is missing.
 
@@ -45,7 +45,7 @@ Whether to throw when the config file is missing.
 const graphQLConfigExtension: GraphQLExtensionDeclaration;
 ```
 
-Defined in: [packages/core/src/graphql-config.ts:64](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/graphql-config.ts#L64)
+Defined in: packages/core/src/config/graphql-config.ts:64
 
 GraphQL extension declaration for graphql-config.
 
@@ -70,7 +70,7 @@ const config = await loadConfig({
 function getConfigFilepath(config): string | undefined;
 ```
 
-Defined in: [packages/core/src/graphql-config.ts:80](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/graphql-config.ts#L80)
+Defined in: packages/core/src/config/graphql-config.ts:80
 
 Returns the GraphQL Config file path a configuration returned by [loadConfiguration](#loadconfiguration) was read from.
 
@@ -100,7 +100,7 @@ function loadConfiguration(
 ): Promise<Maybe<Readonly<ExtensionProjectConfig>>>;
 ```
 
-Defined in: [packages/core/src/graphql-config.ts:188](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/graphql-config.ts#L188)
+Defined in: packages/core/src/config/graphql-config.ts:188
 
 Loads the GraphQL Markdown configuration from graphql-config.
 
@@ -161,7 +161,7 @@ const config = await loadConfiguration(
 function setLoaderOptions(loaders, options): LoaderOption;
 ```
 
-Defined in: [packages/core/src/graphql-config.ts:131](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/graphql-config.ts#L131)
+Defined in: packages/core/src/config/graphql-config.ts:131
 
 Sets loader options for GraphQL Markdown loaders.
 

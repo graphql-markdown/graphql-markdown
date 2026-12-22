@@ -2,7 +2,56 @@
 
 Diff utilities for detecting schema changes between builds.
 
+Diffing is delegated to a pluggable diff module, configured through the
+`diffMethod` option (DiffMethodConfig). Core loads the configured
+module lazily on the first diff check and detects its optional exports
+(`updateSchemaReference`, `validateOptions`, `getSchemaChanges`) at runtime.
+There is no default module: a module that cannot be loaded is an error.
+
 ## Schema
+
+### SchemaChangeCheck
+
+Defined in: packages/core/src/diff/index.ts:103
+
+Result of a schema change check against the configured diff module.
+
+#### Properties
+
+##### changed
+
+```ts
+changed: boolean;
+```
+
+Defined in: packages/core/src/diff/index.ts:105
+
+`true` when the schema changed since the stored reference.
+
+##### changes?
+
+```ts
+changes?: SchemaChange[];
+```
+
+Defined in: packages/core/src/diff/index.ts:110
+
+The changes reported by the diff module's optional `getSchemaChanges`
+export, when available.
+
+##### module?
+
+```ts
+module?: DiffModule;
+```
+
+Defined in: packages/core/src/diff/index.ts:116
+
+The loaded diff module, so callers can detect optional capabilities
+(e.g. `typeof mod.updateSchemaReference === "function"`). Absent when no
+module was loaded.
+
+---
 
 ### hasChanges()
 
@@ -10,15 +59,25 @@ Diff utilities for detecting schema changes between builds.
 function hasChanges(
   schema,
   tmpDir,
-  diffMethod,
-  diffModule?,
+  config,
   options?,
-): Promise<boolean>;
+): Promise<SchemaChangeCheck>;
 ```
 
-Defined in: [packages/core/src/diff.ts:73](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/diff.ts#L73)
+Defined in: packages/core/src/diff/index.ts:281
 
-Determines if there are changes in the GraphQL schema by using a specified diff method and module.
+Determines if there are changes in the GraphQL schema by using the
+configured diff module.
+
+The module is loaded lazily on the first check. A module that cannot be
+loaded throws (there is no silent fallback).
+
+When the module exports `getSchemaChanges`, it is called first: a
+non-undefined result (a change list) lets the boolean be derived directly
+(non-empty means changed), avoiding a second diff run. An `undefined`
+result is ambiguous (no reference yet, unloadable reference, or a method
+that produces no change list such as `SCHEMA-HASH`), so the boolean falls
+back to `checkSchemaChanges` in that case.
 
 #### Parameters
 
@@ -34,17 +93,11 @@ The GraphQL schema to check for changes.
 
 The temporary directory to store intermediate files during the diff process.
 
-##### diffMethod
+##### config
 
-`Maybe`&lt;`DiffMethodName`&gt;
+`DiffMethodConfig`
 
-The name of the diff method to use. Must be a string or `null`.
-
-##### diffModule?
-
-`Maybe`&lt;`string`&gt; = `"@graphql-markdown/diff"`
-
-The module to import for performing the diff. Defaults to `@graphql-markdown/diff`.
+The diff method configuration (module, method, options).
 
 ##### options?
 
@@ -54,14 +107,15 @@ Diff options; `isDefaultTmpDir` tells the diff module `tmpDir` is the default fo
 
 #### Returns
 
-`Promise`&lt;`boolean`&gt;
+`Promise`&lt;[`SchemaChangeCheck`](#schemachangecheck)&gt;
 
-A promise that resolves to `true` if changes are detected or if the diff method/module is invalid, otherwise `false`.
+A promise that resolves to the check result: whether changes were
+detected, the reported changes when available, and the loaded module.
 
-#### Examples
+#### Example
 
 ```typescript
-import { hasChanges } from "./diff.ts";
+import { hasChanges } from "./index.ts";
 import { buildSchema } from "graphql";
 
 const schema = buildSchema(`
@@ -70,58 +124,76 @@ const schema = buildSchema(`
   }
 `);
 
-const changesDetected = await hasChanges(schema, "/tmp", "methodName");
-console.log(changesDetected); // true or false
-```
-
-**Using with a custom diff module**
-
-```typescript
-import { hasChanges } from "./diff.ts";
-
-const schema = getMySchema();
-const result = await hasChanges(
-  schema,
-  "/tmp/schema-diff",
-  "breaking",
-  "./my-custom-diff-module",
-);
+const result = await hasChanges(schema, "/tmp", {
+  module: "@graphql-markdown/diff",
+  method: "SCHEMA-DIFF",
+});
+console.log(result.changed); // true or false
 ```
 
 #### Throws
 
-Will log a warning if the specified diff module cannot be found.
+Error when the configured module cannot be loaded or is invalid.
 
 #### See
 
-- DiffMethodName for available diff methods
-- FunctionCheckSchemaChanges for the signature of the function imported from the diff module
+- DiffMethodConfig for the configuration shape
+- DiffModule for the contract implemented by diff modules
 
-#### Since
+---
 
-1.0.0
+### loadDiffModule()
+
+```ts
+function loadDiffModule(config, options?): Promise<DiffModule>;
+```
+
+Defined in: packages/core/src/diff/index.ts:158
+
+Loads the configured diff module, lazily and once per module specifier.
+
+The module must export a `checkSchemaChanges` function. When it exports
+`validateOptions`, that function is called before the first comparison of
+each (module, method, options) combination.
+
+#### Parameters
+
+##### config
+
+`DiffMethodConfig`
+
+The diff method configuration naming the module to load.
+
+##### options?
+
+`DiffOptions`
+
+#### Returns
+
+`Promise`&lt;`DiffModule`&gt;
+
+The loaded module, typed against the DiffModule contract.
+
+#### Throws
+
+Error when the module cannot be loaded or does not honor the contract.
 
 ---
 
 ### updateSchemaReference()
 
 ```ts
-function updateSchemaReference(
-  schema,
-  tmpDir,
-  diffMethod,
-  diffModule?,
-  options?,
-): Promise<void>;
+function updateSchemaReference(schema, tmpDir, config, options?): Promise<void>;
 ```
 
-Defined in: [packages/core/src/diff.ts:126](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/diff.ts#L126)
+Defined in: packages/core/src/diff/index.ts:344
 
 Refreshes the stored schema reference after a successful generation, so that
 later runs compare against the latest schema instead of the first one.
 
-Does nothing when the diff method or module is invalid, or when the diff
-module does not export `updateSchemaReference` (older versions).
+Does nothing when the diff module does not export `updateSchemaReference`.
+Errors are logged as warnings: a reference that fails to refresh only means
+the next run regenerates again, it must not fail a successful generation.
 
 #### Parameters
 
@@ -137,17 +209,11 @@ The GraphQL schema that was just documented.
 
 The temporary directory where the schema reference is stored.
 
-##### diffMethod
+##### config
 
-`Maybe`&lt;`DiffMethodName`&gt;
+`DiffMethodConfig`
 
-The name of the diff method to use. Must be a string.
-
-##### diffModule?
-
-`Maybe`&lt;`string`&gt; = `"@graphql-markdown/diff"`
-
-The module to import. Defaults to `@graphql-markdown/diff`.
+The diff method configuration (module, method, options).
 
 ##### options?
 
@@ -163,4 +229,4 @@ A promise that resolves once the reference is refreshed or skipped.
 
 #### See
 
-FunctionUpdateSchemaReference for the signature of the function imported from the diff module
+DiffModule for the contract implemented by diff modules

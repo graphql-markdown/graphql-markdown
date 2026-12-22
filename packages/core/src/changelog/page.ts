@@ -19,8 +19,8 @@ import { log, LogLevel } from "@graphql-markdown/logger";
 
 import { runtimeModuleSpecifier } from "@graphql-markdown/utils";
 
-import { validateModuleSpecifierScheme } from "../config-validation.ts";
-import { DiffModuleLoadError } from "../diff-errors.ts";
+import { validateModuleSpecifierScheme } from "../config/validation.ts";
+import { DiffModuleLoadError } from "../diff/errors.ts";
 import { loadChangelogModule, type ChangelogDiffModule } from "./loader.ts";
 
 /** Schema location once the configuration is loaded: one source or a list. */

@@ -50,8 +50,8 @@ import {
   getDiffMethod,
   validateLoadersSpecifiers,
   validateModuleSpecifierScheme,
-} from "./config.ts";
-import { hasChanges, updateSchemaReference } from "./diff.ts";
+} from "./config/index.ts";
+import { hasChanges, updateSchemaReference } from "./diff/index.ts";
 import { Printer } from "@graphql-markdown/printer-legacy";
 
 import {
@@ -59,9 +59,13 @@ import {
   generateChangelogPage,
 } from "./changelog/index.ts";
 import { createEntityLinkResolver } from "./changelog/links.ts";
-import { getPrinter } from "./printer.ts";
-import { getRenderer, logHandlerErrors, writePageOutput } from "./renderer.ts";
-import { getEvents } from "./event-emitter.ts";
+import { getPrinter } from "./render/printer.ts";
+import {
+  getRenderer,
+  logHandlerErrors,
+  writePageOutput,
+} from "./render/renderer.ts";
+import { getEvents } from "./events/emitter.ts";
 import {
   ConfigBuildEvent,
   ConfigBuildEvents,
@@ -76,7 +80,7 @@ import {
   RenderFilesEvent,
   RenderFilesEvents,
 } from "./events/index.ts";
-import { registerMDXEventHandlers } from "./event-handlers.ts";
+import { registerMDXEventHandlers } from "./events/handlers.ts";
 import { reportGeneration } from "./telemetry.ts";
 
 /**
