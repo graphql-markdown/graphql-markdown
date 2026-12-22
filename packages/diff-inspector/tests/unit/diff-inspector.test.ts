@@ -257,6 +257,8 @@ describe("diff-inspector", () => {
           type: "FIELD_ADDED",
           message: expect.any(String), // wording varies across @graphql-inspector/core versions
           path: "Query.b",
+          changePath: { kind: "member", type: "Query", member: "b" },
+          category: "added",
           criticality: { level: "SAFE" },
         },
       ]);
@@ -297,6 +299,8 @@ describe("diff-inspector", () => {
           type: "FIELD_ADDED",
           message: expect.any(String), // wording varies across @graphql-inspector/core versions
           path: "Query.b",
+          changePath: { kind: "member", type: "Query", member: "b" },
+          category: "added",
           criticality: { level: "SAFE" },
         },
       ]);
@@ -330,6 +334,8 @@ describe("diff-inspector", () => {
           type: "FIELD_ADDED",
           message: expect.any(String), // wording varies across @graphql-inspector/core versions
           path: "Query.b",
+          changePath: { kind: "member", type: "Query", member: "b" },
+          category: "added",
           criticality: { level: "SAFE" },
         },
       ]);
@@ -505,6 +511,8 @@ describe("diff-inspector", () => {
           type: "FIELD_ADDED",
           message: expect.any(String), // wording varies across @graphql-inspector/core versions
           path: "Query.b",
+          changePath: { kind: "member", type: "Query", member: "b" },
+          category: "added",
           criticality: { level: "SAFE" },
         },
       ]);
@@ -641,5 +649,29 @@ describe("diff-inspector", () => {
         expect(warnSpy).toHaveBeenCalledTimes(1);
       });
     });
+  });
+});
+
+describe("structured change classification", () => {
+  test("compareSchemas reports changePath and category for each change", async () => {
+    const changes = await compareSchemas(
+      buildSchema("type Query { a: Int }"),
+      buildSchema("type Query { a: Int, b: String } type Extra { x: Int }"),
+    );
+
+    expect(changes).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          type: "FIELD_ADDED",
+          changePath: { kind: "member", type: "Query", member: "b" },
+          category: "added",
+        }),
+        expect.objectContaining({
+          type: "TYPE_ADDED",
+          changePath: { kind: "type", type: "Extra" },
+          category: "added",
+        }),
+      ]),
+    );
   });
 });

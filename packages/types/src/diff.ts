@@ -10,6 +10,50 @@
 import type { GraphQLSchema } from "./graphql.ts";
 
 /**
+ * Structured location of the entity a {@link SchemaChange} affects, so
+ * consumers do not have to parse the free-form `path` string.
+ *
+ * - `type`: a named type (object, interface, union, enum, scalar, input).
+ * - `member`: a field, input field or enum value of a type.
+ * - `argument`: an argument of a field (`member`) of a type.
+ * - `directive`: a directive definition, optionally one of its arguments.
+ * - `schema`: the schema definition itself (e.g. root operation types).
+ */
+export type SchemaChangePath =
+  | { kind: "argument"; type: string; member: string; argument: string }
+  | { kind: "directive"; directive: string; argument?: string }
+  | { kind: "member"; type: string; member: string }
+  | { kind: "schema" }
+  | { kind: "type"; type: string };
+
+/**
+ * Normalized nature of a {@link SchemaChange}, independent of the diff
+ * module's own change type names.
+ *
+ * - `added` / `removed`: the targeted entity was added or removed.
+ * - `changed`: the targeted entity was modified (type, default value, applied directive...).
+ * - `description`: only a description changed.
+ * - `deprecation`: only the deprecation status or reason changed.
+ */
+export type SchemaChangeCategory =
+  "added" | "changed" | "deprecation" | "description" | "removed";
+
+/** Badge shown on a type or member that is new or updated in a schema version. */
+export type ChangeBadge = "new" | "updated";
+
+/**
+ * Lookup of the {@link ChangeBadge} of the types and members of a schema
+ * version.
+ *
+ * - `types`: type name to the badge of the type itself.
+ * - `members`: type name to a map of member name to the badge of that member.
+ */
+export interface ChangeBadgeIndex {
+  readonly types: ReadonlyMap<string, ChangeBadge>;
+  readonly members: ReadonlyMap<string, ReadonlyMap<string, ChangeBadge>>;
+}
+
+/**
  * Structural representation of a schema change, independent of any diff implementation.
  * Diff modules translate their native change format (e.g. GraphQL Inspector Change) into this shape.
  */
@@ -20,6 +64,16 @@ export interface SchemaChange {
   message: string;
   /** Path to the affected entity (e.g. 'Query.field' or 'User') */
   path?: string;
+  /**
+   * Structured location of the affected entity. Left unset by diff modules
+   * that cannot provide it, or for change types they do not know.
+   */
+  changePath?: SchemaChangePath;
+  /**
+   * Normalized nature of the change. Left unset by diff modules that cannot
+   * provide it, or for change types they do not know.
+   */
+  category?: SchemaChangeCategory;
   /** Criticality assessment */
   criticality: {
     /**
