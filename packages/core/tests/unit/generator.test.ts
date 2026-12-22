@@ -1313,6 +1313,19 @@ describe("generator", () => {
 
         let warnSpy: MockInstance | undefined;
 
+        /** Warnings logged, minus the entity-link one of the stubbed schema. */
+        const badgeIrrelevantWarnings = (spy: MockInstance): string[] => {
+          return spy.mock.calls
+            .map(([message]) => {
+              return String(message);
+            })
+            .filter((message) => {
+              return !message.startsWith(
+                "The changelog entities are not linked",
+              );
+            });
+        };
+
         afterEach(() => {
           warnSpy?.mockRestore();
           warnSpy = undefined;
@@ -1345,7 +1358,7 @@ describe("generator", () => {
         });
 
         test("stays silent about the badges when the changelog entries could not be loaded", async () => {
-          expect.assertions(2);
+          expect.assertions(3);
 
           changelogStub.generateChangelog.mockRejectedValue(new Error("boom"));
           warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -1356,9 +1369,33 @@ describe("generator", () => {
           });
 
           expect(getPrinterSpy.mock.calls[0][1].changeBadges).toBeUndefined();
-          expect(warnSpy).not.toHaveBeenCalledWith(
-            expect.stringContaining("change badges"),
-          );
+          // The only warning is the changelog failure itself, none is about badges.
+          expect(badgeIrrelevantWarnings(warnSpy)).toStrictEqual([
+            expect.stringContaining(
+              "An error occurred while generating the changelog",
+            ),
+          ]);
+          expect(changelogStub.buildChangeBadgeIndex).not.toHaveBeenCalled();
+        });
+
+        test("warns once and shows no badge when the badge index cannot be built", async () => {
+          expect.assertions(2);
+
+          changelogStub.generateChangelog.mockResolvedValue(structuredEntries);
+          changelogStub.buildChangeBadgeIndex.mockImplementation(() => {
+            throw new Error("index failure");
+          });
+          warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+          const getPrinterSpy = await runWithBadges({
+            source: "snapshot",
+            badges: true,
+          });
+
+          expect(getPrinterSpy.mock.calls[0][1].changeBadges).toBeUndefined();
+          expect(badgeIrrelevantWarnings(warnSpy)).toStrictEqual([
+            "The change badges are not shown: index failure.",
+          ]);
         });
 
         test("warns when the diff module reports no change path or category", async () => {
