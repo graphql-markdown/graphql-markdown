@@ -124,6 +124,19 @@ interface LoadChangelogEntriesOptions {
    * so the default snapshot directory is per instance.
    */
   instanceId?: string;
+  /**
+   * Called with the release information of the entries when the changelog
+   * package provides it (`generateChangelogResult`).
+   */
+  onReleaseInfo?: (info: ChangelogReleaseInfo) => void;
+}
+
+/** The release information of the loaded entries. */
+export interface ChangelogReleaseInfo {
+  /** The newest tag reachable from HEAD (git source), when any. */
+  latestRelease?: string;
+  /** The source the entries come from. */
+  source: "git" | "snapshot";
 }
 
 /**
@@ -148,6 +161,7 @@ export const loadChangelogEntries = async ({
   cwd,
   trusted,
   instanceId,
+  onReleaseInfo,
 }: LoadChangelogEntriesOptions): Promise<ChangelogEntryLike[] | undefined> => {
   const changelogModule = await loadChangelogModule();
   if (!changelogModule) {
@@ -164,7 +178,7 @@ export const loadChangelogEntries = async ({
       diffModule = await loadChangelogDiffModule(config.diff);
     }
 
-    return await changelogModule.generateChangelog(
+    const result = await changelogModule.generateChangelogResult(
       config,
       schema,
       // The package reduces the location to repository paths (git source).
@@ -178,6 +192,13 @@ export const loadChangelogEntries = async ({
       // `.graphqlrc.yml` data file may not).
       { cwd, trusted, isDefaultTmpDir, instanceId },
     );
+    onReleaseInfo?.({
+      ...(result.latestRelease === undefined
+        ? {}
+        : { latestRelease: result.latestRelease }),
+      source: result.source,
+    });
+    return result.entries;
   } catch (error: unknown) {
     warnChangelogFailure(error);
     return undefined;

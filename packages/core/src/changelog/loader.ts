@@ -7,6 +7,7 @@
  */
 import type {
   ChangeBadgeIndex,
+  ChangelogBadgesSettings,
   ChangelogConfig,
   DiffMethodConfig,
   DiffModule,
@@ -55,7 +56,20 @@ export interface ChangelogModule {
       instanceId?: string;
     },
   ) => Promise<ChangelogEntryLike[]>;
+  /** Same as `generateChangelog`, with the release information. */
+  generateChangelogResult: (
+    ...args: Parameters<ChangelogModule["generateChangelog"]>
+  ) => Promise<ChangelogResult>;
   buildChangeBadgeIndex: (entries: ChangelogEntryLike[]) => ChangeBadgeIndex;
+  /** Builds the badge index of the window of the latest release. */
+  buildBadgeIndexFromWindow: (window: BadgeWindowLike) => ChangeBadgeIndex;
+  /** The cap of the git history entries. */
+  MAX_CHANGELOG_ENTRIES: number;
+  /** The entries the badges are built from. */
+  selectBadgeWindow: (
+    entries: ChangelogEntryLike[],
+    options: BadgeWindowOptionsLike,
+  ) => BadgeWindowLike;
   renderChangelogPage: (
     entries: ChangelogEntryLike[],
     options?: {
@@ -66,12 +80,37 @@ export interface ChangelogModule {
   ) => string;
 }
 
+/**
+ * Structural views of types of `@graphql-markdown/changelog`
+ * (`BadgeWindowOptions`, `BadgeWindow`, `ChangelogResult`): they must match
+ * the package's.
+ */
+
+/** Structural view of the badge window options of the changelog package. */
+export interface BadgeWindowOptionsLike extends ChangelogBadgesSettings {
+  latestRelease?: string;
+}
+
+/** Structural view of the badge window of the changelog package. */
+export interface BadgeWindowLike {
+  entries: ChangelogEntryLike[];
+  reason?: "empty-release" | "no-changes" | "no-release";
+}
+
+/** Structural view of the result of `generateChangelogResult`. */
+export interface ChangelogResult {
+  entries: ChangelogEntryLike[];
+  latestRelease?: string;
+  source: "git" | "snapshot";
+}
+
 /** Structural view of a changelog entry, as returned by `generateChangelog`. */
 export interface ChangelogEntryLike {
   ref: string;
   date: string;
   label?: string;
   release?: string;
+  initial?: boolean;
   changes: SchemaChange[];
 }
 

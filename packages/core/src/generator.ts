@@ -59,6 +59,7 @@ import {
   CHANGELOG_PAGE_NAME,
   loadChangeBadges,
   loadChangelogEntries,
+  type ChangelogReleaseInfo,
   writeChangelogPage,
 } from "./changelog/index.ts";
 import { createEntityLinkResolver } from "./changelog/links.ts";
@@ -634,6 +635,7 @@ const runGeneration = async (
 
   // Loads the changelog entries once per run, before the printer is
   // initialized, so the page writer (and any later consumer) reuses them.
+  let releaseInfo: ChangelogReleaseInfo | undefined;
   const loadEntries = async (): Promise<ChangelogEntryLike[] | undefined> => {
     if (changelog === undefined || changelog === null) {
       return undefined;
@@ -654,6 +656,9 @@ const runGeneration = async (
       trusted: changelogTrusted ?? false,
       // The project instance id: the default snapshot directory is per instance.
       instanceId: id ?? undefined,
+      onReleaseInfo: (info) => {
+        releaseInfo = info;
+      },
     });
   };
 
@@ -826,6 +831,7 @@ const runGeneration = async (
     config: changelog,
     entries: changelogEntries,
     schema,
+    releaseInfo,
   });
 
   const printer = await initPrinter(groups, changeBadges);

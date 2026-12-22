@@ -42,10 +42,12 @@ const loadOptions = {
 const entries = [{ ref: "v1", date: "2026-01-01", changes: [] }];
 
 describe("loadChangelogEntries()", () => {
-  const generateChangelog = vi.fn();
+  const generateChangelogResult = vi.fn();
+  const onReleaseInfo = vi.fn();
 
   beforeEach(() => {
-    generateChangelog.mockReset();
+    generateChangelogResult.mockReset();
+    onReleaseInfo.mockReset();
     vi.mocked(loadChangelogModule).mockReset();
   });
 
@@ -60,11 +62,23 @@ describe("loadChangelogEntries()", () => {
   test("returns the entries with the runtime options", async () => {
     expect.hasAssertions();
 
-    generateChangelog.mockResolvedValue(entries);
-    vi.mocked(loadChangelogModule).mockResolvedValue({ generateChangelog });
+    generateChangelogResult.mockResolvedValue({
+      entries,
+      latestRelease: "v1",
+      source: "git",
+    });
+    vi.mocked(loadChangelogModule).mockResolvedValue({
+      generateChangelogResult,
+    });
 
-    await expect(loadChangelogEntries(loadOptions)).resolves.toBe(entries);
-    expect(generateChangelog).toHaveBeenCalledWith(
+    await expect(
+      loadChangelogEntries({ ...loadOptions, onReleaseInfo }),
+    ).resolves.toBe(entries);
+    expect(onReleaseInfo).toHaveBeenCalledWith({
+      latestRelease: "v1",
+      source: "git",
+    });
+    expect(generateChangelogResult).toHaveBeenCalledWith(
       loadOptions.config,
       loadOptions.schema,
       "schema.graphql",
@@ -82,8 +96,10 @@ describe("loadChangelogEntries()", () => {
   test("returns undefined when loading the entries fails", async () => {
     expect.hasAssertions();
 
-    generateChangelog.mockRejectedValue(new Error("git failed"));
-    vi.mocked(loadChangelogModule).mockResolvedValue({ generateChangelog });
+    generateChangelogResult.mockRejectedValue(new Error("git failed"));
+    vi.mocked(loadChangelogModule).mockResolvedValue({
+      generateChangelogResult,
+    });
 
     await expect(loadChangelogEntries(loadOptions)).resolves.toBeUndefined();
   });

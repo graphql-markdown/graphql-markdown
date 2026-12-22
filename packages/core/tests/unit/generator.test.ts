@@ -107,12 +107,25 @@ vi.mock("custom-mdx-parser", () => {
 const { changelogStub } = vi.hoisted(() => {
   return {
     changelogStub: {
+      MAX_CHANGELOG_ENTRIES: 100,
+      buildBadgeIndexFromWindow: vi.fn(),
       buildChangeBadgeIndex: vi.fn(),
       generateChangelog: vi.fn(),
+      generateChangelogResult: vi.fn(),
       renderChangelogPage: vi.fn(),
+      selectBadgeWindow: vi.fn(),
     },
   };
 });
+// `generateChangelogResult` wraps `generateChangelog` so the tests stub one call.
+changelogStub.generateChangelogResult.mockImplementation(
+  async (...args: unknown[]) => {
+    return {
+      entries: await changelogStub.generateChangelog(...args),
+      source: "git",
+    };
+  },
+);
 vi.mock("@graphql-markdown/changelog", () => {
   return changelogStub;
 });
