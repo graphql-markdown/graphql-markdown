@@ -1,6 +1,6 @@
 # telemetry-command
 
-`telemetry <enable|disable|status>` command.
+`telemetry` command, with its `enable`, `disable` and `status` subcommands.
 All output goes to stderr so piped stdout stays clean.
 
 ## Functions
@@ -11,7 +11,7 @@ All output goes to stderr so piped stdout stays clean.
 function getTelemetryCommand(env?): Command;
 ```
 
-Defined in: [telemetry-command.ts:54](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/cli/src/telemetry-command.ts#L54)
+Defined in: cli/src/commands/telemetry.ts:69
 
 Builds the `telemetry` command.
 

@@ -1,7 +1,7 @@
 import { Command } from "commander";
 import * as telemetry from "@graphql-markdown/telemetry";
 
-import { getTelemetryCommand } from "../../src/telemetry-command";
+import { getTelemetryCommand } from "../../../src/commands/telemetry";
 
 vi.mock("@graphql-markdown/telemetry", () => {
   return {

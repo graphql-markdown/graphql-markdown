@@ -20,7 +20,7 @@ import {
 } from "@graphql-markdown/core";
 import Logger, { log, LogLevel } from "@graphql-markdown/logger";
 
-import { addOverrideOptions } from "./override-options";
+import { addOverrideOptions } from "./config/override-options";
 import {
   FORMAT_FLAG_DESCRIPTION,
   FORMAT_WITHOUT_PRINT_MESSAGE,
@@ -28,16 +28,16 @@ import {
   parseConfigFormat,
   printGraphQLMarkdownConfig,
   usesConfigFlag,
-} from "./print-config";
-import { runWatchCommand } from "./watch";
-import type { RunContext } from "./watch";
-import { assertWatchFlags, parseWatchInterval } from "./watch-flags";
+} from "./config/print";
+import { runWatchCommand } from "./watch/watch";
+import type { RunContext } from "./watch/watch";
+import { assertWatchFlags, parseWatchInterval } from "./watch/flags";
 
-export { watchGraphQLMarkdown } from "./watch";
-export type { WatchHandle, WatchHooks } from "./watch";
+export { watchGraphQLMarkdown } from "./watch/watch";
+export type { WatchHandle, WatchHooks } from "./watch/watch";
 export type { WatchRunInfo } from "@graphql-markdown/core";
-export { getChangelogCommand, runChangelogUpdate } from "./changelog-command";
-export type { ChangelogCommandDeps } from "./changelog-command";
+export { getChangelogCommand, runChangelogUpdate } from "./commands/changelog";
+export type { ChangelogCommandDeps } from "./commands/changelog";
 
 const COMMAND = "graphql-to-doc" as const;
 const DESCRIPTION = "Generate GraphQL Schema Documentation" as const;

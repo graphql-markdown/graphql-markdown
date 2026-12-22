@@ -7,10 +7,10 @@ The `gqlmd config` command.
 ### getConfigCommand()
 
 ```ts
-function getConfigCommand(projects): Command;
+function getConfigCommand(projects, loaded?): Command;
 ```
 
-Defined in: [config-command.ts:41](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/cli/src/config-command.ts#L41)
+Defined in: cli/src/commands/config.ts:52
 
 Builds the `config` command, with its `show` subcommand.
 
@@ -21,6 +21,13 @@ Builds the `config` command, with its `show` subcommand.
 `string`[]
 
 Project ids declared in the GraphQL Config file.
+
+##### loaded?
+
+`boolean` = `true`
+
+`false` when the GraphQL Config file could not be loaded: the project check
+is then skipped so that the real load error is reported.
 
 #### Returns
 

@@ -13,9 +13,9 @@ import { ConfigNotFoundError, loadConfig } from "graphql-config";
 import type { GraphQLExtensionDeclaration } from "@graphql-markdown/types";
 
 import { getGraphQLMarkdownCli } from ".";
-import { getChangelogCommand } from "./changelog-command";
-import { getConfigCommand } from "./config-command";
-import { getTelemetryCommand } from "./telemetry-command";
+import { getChangelogCommand } from "./commands/changelog";
+import { getConfigCommand } from "./commands/config";
+import { getTelemetryCommand } from "./commands/telemetry";
 
 /**
  * Name of the GraphQL Markdown extension for graphql-config

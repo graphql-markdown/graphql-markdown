@@ -1,4 +1,4 @@
-import { assertWatchFlags, parseWatchInterval } from "../../src/watch-flags";
+import { assertWatchFlags, parseWatchInterval } from "../../../src/watch/flags";
 
 vi.mock("@graphql-markdown/core", () => {
   return { MIN_POLL_INTERVAL_SEC: 20 };

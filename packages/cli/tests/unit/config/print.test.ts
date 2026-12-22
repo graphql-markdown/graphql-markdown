@@ -5,7 +5,7 @@ import {
   parseConfigFormat,
   printGraphQLMarkdownConfig,
   usesConfigFlag,
-} from "../../src/print-config";
+} from "../../../src/config/print";
 
 vi.mock("@graphql-markdown/core", async (importOriginal) => {
   const actual = await importOriginal<typeof core>();

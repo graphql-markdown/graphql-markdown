@@ -4,7 +4,7 @@
  *
  * @module print-config
  */
-import { InvalidArgumentError } from "./commander";
+import { InvalidArgumentError } from "../commander";
 
 import type {
   CliOptions,
@@ -19,8 +19,8 @@ import {
   DEFAULT_CONFIG_FORMAT,
   formatConfig,
   maskSecrets,
-} from "./config-format";
-import type { RunContext } from "./watch";
+} from "./format";
+import type { RunContext } from "../watch/watch";
 
 /**
  * Description of the `--format` flag.

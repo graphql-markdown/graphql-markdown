@@ -26,7 +26,7 @@ import type {
   SchemaChange,
 } from "@graphql-markdown/types";
 
-import { Command } from "./commander";
+import { Command } from "../commander";
 
 import { buildConfig, type BuildConfigContext } from "@graphql-markdown/core";
 import { validateModuleSpecifierScheme } from "@graphql-markdown/utils";

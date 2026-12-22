@@ -3,12 +3,12 @@
  *
  * @module watch-flags
  */
-import { InvalidArgumentError } from "./commander";
+import { InvalidArgumentError } from "../commander";
 
 import type { CliOptions } from "@graphql-markdown/types";
 import { MIN_POLL_INTERVAL_SEC } from "@graphql-markdown/core";
 
-import { usesConfigFlag } from "./print-config";
+import { usesConfigFlag } from "../config/print";
 
 /**
  * Parses the value of `--watch-interval`.
