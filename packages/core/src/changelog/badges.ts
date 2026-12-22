@@ -129,7 +129,9 @@ export const loadChangeBadges = async ({
   }
   try {
     if (
-      entries.some((entry) => entry.changes.length > 0) &&
+      entries.some((entry) => {
+        return entry.changes.length > 0;
+      }) &&
       !hasStructuredChanges(entries)
     ) {
       log(
