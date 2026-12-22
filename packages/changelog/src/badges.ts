@@ -38,6 +38,58 @@ interface TouchedEntities {
 }
 
 /**
+ * Builds the `Type.member` index key.
+ *
+ * @param path - A path with a type and a member
+ * @returns The key
+ */
+const memberKey = (path: { type: string; member: string }): string => {
+  return `${path.type}${MEMBER_SEPARATOR}${path.member}`;
+};
+
+/**
+ * Records a change of a type. A removed type has no page, hence no badge.
+ *
+ * @param touched - The accumulator
+ * @param type - The type name
+ * @param category - The change category
+ */
+const recordTypeChange = (
+  touched: TouchedEntities,
+  type: string,
+  category: SchemaChangeCategory,
+): void => {
+  if (category === "added") {
+    touched.newTypes.add(type);
+  } else if (category === "changed") {
+    touched.updatedTypes.add(type);
+  }
+};
+
+/**
+ * Records a change of a member. A removed member has no page: only its type
+ * is updated.
+ *
+ * @param touched - The accumulator
+ * @param key - The `Type.member` key
+ * @param type - The type name
+ * @param category - The change category
+ */
+const recordMemberChange = (
+  touched: TouchedEntities,
+  key: string,
+  type: string,
+  category: SchemaChangeCategory,
+): void => {
+  touched.updatedTypes.add(type);
+  if (category === "added") {
+    touched.newMembers.add(key);
+  } else if (category === "changed") {
+    touched.updatedMembers.add(key);
+  }
+};
+
+/**
  * Records the effect of one change on the touched entities.
  *
  * @param touched - The accumulator
@@ -52,35 +104,14 @@ const recordChange = (touched: TouchedEntities, change: SchemaChange): void => {
   ) {
     return;
   }
-  switch (path.kind) {
-    case "type":
-      // A removed type has no page, hence no badge.
-      if (category === "added") {
-        touched.newTypes.add(path.type);
-      } else if (category === "changed") {
-        touched.updatedTypes.add(path.type);
-      }
-      return;
-    case "member": {
-      touched.updatedTypes.add(path.type);
-      const key = `${path.type}${MEMBER_SEPARATOR}${path.member}`;
-      if (category === "added") {
-        touched.newMembers.add(key);
-      } else if (category === "changed") {
-        touched.updatedMembers.add(key);
-      }
-      // A removed member has no page: only its type is updated.
-      return;
-    }
-    case "argument":
-      touched.updatedTypes.add(path.type);
-      touched.updatedMembers.add(
-        `${path.type}${MEMBER_SEPARATOR}${path.member}`,
-      );
-      return;
-    default:
-      // Directive definitions and the schema definition have no badge.
-      return;
+  // Directive definitions and the schema definition have no badge.
+  if (path.kind === "type") {
+    recordTypeChange(touched, path.type, category);
+  } else if (path.kind === "member") {
+    recordMemberChange(touched, memberKey(path), path.type, category);
+  } else if (path.kind === "argument") {
+    touched.updatedTypes.add(path.type);
+    touched.updatedMembers.add(memberKey(path));
   }
 };
 
@@ -139,7 +170,7 @@ export const buildChangeBadgeIndex = (
     index.set(type, "new");
   }
   // A new type suppresses the badges of its members.
-  for (const key of [...index.keys()]) {
+  for (const key of index.keys()) {
     if (key.includes(MEMBER_SEPARATOR) && touched.newTypes.has(typeOf(key))) {
       index.delete(key);
     }

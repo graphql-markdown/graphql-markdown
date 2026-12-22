@@ -37,6 +37,15 @@ const hasNames = (
   });
 };
 
+/** Required non-empty string keys of each {@link SchemaChangePath} kind. */
+const PATH_KEYS: ReadonlyMap<unknown, readonly string[]> = new Map([
+  ["type", ["type"]],
+  ["member", ["type", "member"]],
+  ["argument", ["type", "member", "argument"]],
+  ["directive", ["directive"]],
+  ["schema", []],
+]);
+
 /**
  * Type guard for a structural {@link SchemaChangePath}, as read back from
  * untrusted storage. Own properties are read by name only, so keys such as
@@ -50,23 +59,16 @@ const isSchemaChangePath = (value: unknown): value is SchemaChangePath => {
     return false;
   }
   const candidate = value as Record<string, unknown>;
-  switch (candidate.kind) {
-    case "type":
-      return hasNames(candidate, ["type"]);
-    case "member":
-      return hasNames(candidate, ["type", "member"]);
-    case "argument":
-      return hasNames(candidate, ["type", "member", "argument"]);
-    case "directive":
-      return (
-        hasNames(candidate, ["directive"]) &&
-        (candidate.argument === undefined || hasNames(candidate, ["argument"]))
-      );
-    case "schema":
-      return true;
-    default:
-      return false;
+  const keys = PATH_KEYS.get(candidate.kind);
+  if (keys === undefined || !hasNames(candidate, keys)) {
+    return false;
   }
+  // A directive path may also target one of its arguments.
+  return (
+    candidate.kind !== "directive" ||
+    candidate.argument === undefined ||
+    hasNames(candidate, ["argument"])
+  );
 };
 
 /**
