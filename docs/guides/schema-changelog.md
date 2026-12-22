@@ -193,32 +193,84 @@ See [custom diff module](/docs/customize/custom-diff-module) to write your own.
 
 ## Show New and Updated badges
 
-Set `changelog.badges` to `true` to mark the types and members changed in the **latest schema version** with a **new** or **updated** badge, lowercase like the `deprecated` badge on their documentation page:
+Set `changelog.badges` to mark the types and members changed in the **latest changes** with a **new** or **updated** badge, lowercase like the `deprecated` badge on their documentation page. The object form chooses what "latest" means. The entries the badges cover are called the **window** below.
 
 ```js
 changelog: {
   source: "git",
-  badges: true,
+  badges: { latest: "release" }, // or { latest: "entry" }, or true
   diff: { module: "@graphql-markdown/diff-inspector", method: "SCHEMA-DIFF" },
 },
 ```
 
-- **new**: the type, or the field, input field or enum value, was added.
-- **updated**: it was changed, or one of its members or arguments was added, changed or removed, or a directive was applied to or removed from it (except `@deprecated`). A new type shows no member badges.
-- Description-only and deprecation-only changes show no badge, and a removed entity has no page to mark.
-- The latest version is the newest changelog entry that has changes, including an "Unreleased" entry. When that entry was compared against an empty schema (the first schema revision ever), nothing is badged: everything would be new. A single entry after `changelog.since` is compared against the `since` ref, so it is badged.
+**Which should I use?**
+
+- `true` or `{ latest: "entry" }`: the newest schema change.
+- `{ latest: "release" }`: what shipped in the last git tag (git source only).
+- `{ latest: "release", includeUnreleased: true }`: also what is in progress, the commits after the last tag and the "Unreleased" entry.
+
+With `latest: "release"`, the window is the entries released in the latest tag: those after the previous tag, up to and including the latest tag. Entries after the latest tag are covered only with `includeUnreleased`. In tag mode the badges change only when you tag a release, not on every schema commit. Setting `labels: "dates"` does not change which tag defines the release.
+
+### Example
+
+Two histories share these commits, newest first (a commit that does not touch the schema files has no entry). In the first history the docs-only tag `v1.2.0` does not exist, so the latest tag is `v1.1.0`; in the second it exists.
+
+| Commit                                        | Entry label | Release  | Schema change                  |
+| --------------------------------------------- | ----------- | -------- | ------------------------------ |
+| D                                             | commit date | _none_   | adds `User.nickname`           |
+| docs-only (tag `v1.2.0`, second history only) | _no entry_  | `v1.2.0` | none                           |
+| C (tag `v1.1.0`)                              | `v1.1.0`    | `v1.1.0` | `User.email` becomes `String!` |
+| B                                             | commit date | `v1.1.0` | adds type `Team`               |
+| A                                             | commit date | `v1.1.0` | adds `User.email`              |
+| first (tag `v1.0.0`)                          | `v1.0.0`    | `v1.0.0` | initial schema                 |
+
+The release of an entry is the earliest tag that contains its commit.
+
+| Case                                          | Config                                           | Badges                                                                                     |
+| --------------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| Tagged, latest tag `v1.1.0`                   | `{ latest: "release" }`                          | Entries A, B and C: `Team` new, `User` updated, `User.email` new; `User.nickname` no badge |
+| Same, with `includeUnreleased`                | `{ latest: "release", includeUnreleased: true }` | Entries A to D: as above, plus `User.nickname` new                                         |
+| No tags reachable                             | `{ latest: "release" }`                          | A warning, then the newest entry (D) as with `latest: "entry"`                             |
+| Latest tag without a schema change (`v1.2.0`) | `{ latest: "release" }`                          | No badge and no marker, and an info line; with `includeUnreleased`, entry D is badged      |
+
+### How changes combine
+
+The badges cover the whole window, not one entry:
+
+- Added in the window: **new**, even if it was changed later in the window.
+- Changed in the window (or one of its members was): **updated**.
+- Removed at the end of the window: no badge, since it has no page to mark.
+- Added, removed, then added again: **new**.
+- The first-ever entry (compared against an empty schema) never badges: everything would be new. An entry right after `changelog.since` is compared against the `since` ref, so it is badged.
+- A new type shows no member badges. Description-only and deprecation-only changes show no badge.
+
+### The page marker
+
+When badges are shown, the Schema changes page opens every entry covered by them with the plain text `*Latest changes*`, after the entry title, so readers see what the badges describe. The "Unreleased" entry is unmarked unless it is in the window. The first-ever entry and an empty window are never marked: "no badge" means no marker either.
+
+### Fallbacks and messages
+
+Each run logs which window is badged, for example (the text is an example) `Change badges: v1.1.0 (3 entries)`.
+
+- No tags, or a snapshot source, with `latest: "release"`: a warning, and the badges follow the newest entry.
+- The latest tag has no schema change: an info line, and no badge.
+- `changelog.since` or the 100-entry cap can cut the start of the window. The cap is fixed, not a setting. When `since` is set, an info line says the window starts at `since`. The cap warning appears only when `since` is not set, the history reached 100 entries and the window includes the oldest loaded entry.
+
+### After upgrading
+
+The git history cache is rebuilt once, automatically.
 
 :::warning Needs a diff module that reports change paths
 Badges are built from the `changePath` and `category` of each change. Both the default `@graphql-markdown/diff` and `@graphql-markdown/diff-inspector` report them. A [custom diff module](/docs/customize/custom-diff-module#change-path-and-category) that does not gets **no badge**, and a warning is logged. Snapshot entries recorded before change paths existed are never rewritten: run `gqlmd changelog update` after the next schema change to record an entry that has them.
 :::
 
-Badges are stale by design: they describe the latest schema version, not the last time you generated. Pages skipped by [`diffMethod`](/docs/reference/settings#diffmethod) keep their old badges, so run with `--force` to refresh them after a new entry.
+Badges describe the latest changes, not the last time you generated. Pages skipped by [`diffMethod`](/docs/reference/settings#diffmethod) keep their old badges, so run with `--force` to refresh them after a new entry.
 
 ## What you get
 
 - A **Schema changes** page at the root of the generated documentation, written after the homepage, through your configured [`outputAdapter`](/docs/reference/settings#outputadapter).
 - With the [Nuxt theme](/docs/guides/nuxt), the page keeps its own route (`/api-reference/changelog`) and is linked as **Changelog** in the sidebar: it is not an entry of the single-page API reference.
-- Entries newest first, each entry's changes grouped into **Breaking**, **Dangerous**, **Safe** and **Other**.
+- Entries newest first (those covered by the [badges](#show-new-and-updated-badges) open with `*Latest changes*`), each entry's changes grouped into **Breaking**, **Dangerous**, **Safe** and **Other**.
 - The types and directives named in a change message link to their documentation page, built with the same link generation as the type pages themselves. Fields and arguments have no page of their own and stay plain text, and a type removed from the schema is not linked.
 - All change messages and labels go through the same MDX escaping as schema descriptions, and long messages are truncated, so a verbose change cannot flood the page.
 - The changelog is independent of [`diffMethod`](/docs/reference/settings#diffmethod): it is generated with `NONE`, `FORCE` and `--force` alike. A changelog failure is logged as a warning and never fails the documentation generation.
