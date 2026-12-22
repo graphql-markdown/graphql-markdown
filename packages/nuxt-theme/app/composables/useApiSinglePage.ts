@@ -183,10 +183,7 @@ export const useApiSinglePage = async (
 
       const rawPages = items
         .filter((item) => {
-          return (
-            !isLandingDocPath(item.path) &&
-            !isChangelogDocPath(item.path, item.title)
-          );
+          return !isLandingDocPath(item.path) && !isChangelogDocPath(item.path);
         })
         .map<RawPage>((item) => {
           return {
@@ -343,7 +340,7 @@ export const useChangelogPath = async (
         .all();
       return items
         .filter((item) => {
-          return isChangelogDocPath(item.path, item.title);
+          return isChangelogDocPath(item.path);
         })
         .map((item) => {
           return item.path;

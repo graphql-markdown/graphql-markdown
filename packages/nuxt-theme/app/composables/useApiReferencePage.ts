@@ -80,7 +80,7 @@ export const useApiReferencePage = async (): Promise<ApiReferencePage> => {
   // The schema changelog is a standalone page: it stays on its own route (no
   // redirect to a single-page anchor) and has no code column.
   const isChangelogPage = computed(() => {
-    return isChangelogDocPath(page.value?.path ?? "", page.value?.title);
+    return isChangelogDocPath(page.value?.path ?? "");
   });
 
   // The schema homepage: its body goes through the same generated-markup

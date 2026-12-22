@@ -37,23 +37,13 @@ describe("isChangelogDocPath", () => {
     expect(isChangelogDocPath("/api-reference/changelog/types")).toBe(false);
   });
 
-  it("rejects an entity named Changelog in a custom group folder", () => {
-    expect(
-      isChangelogDocPath("/api-reference/billing/changelog", "Changelog"),
-    ).toBe(false);
+  it("matches the default-titled changelog page", () => {
+    expect(isChangelogDocPath("/api-reference/changelog")).toBe(true);
   });
 
-  it("matches the generated page whatever its title", () => {
-    expect(
-      isChangelogDocPath("/api-reference/changelog", "Schema changes"),
-    ).toBe(true);
-    expect(
-      isChangelogDocPath("/api-reference/changelog", "Changements du schéma"),
-    ).toBe(true);
-    expect(isChangelogDocPath("/api-reference/changelog", "Changelog")).toBe(
-      false,
-    );
-    expect(isChangelogDocPath("/api-reference/changelog", " CHANGELOG ")).toBe(
+  it("does not match an entity named Changelog in flat or kind-folder paths", () => {
+    expect(isChangelogDocPath("/api-reference/objects-changelog")).toBe(false);
+    expect(isChangelogDocPath("/api-reference/types/objects/changelog")).toBe(
       false,
     );
   });

@@ -36,16 +36,17 @@ const KIND_FOLDERS: ReadonlySet<string> = new Set([
  * type or operation kind folder. The changelog is written at the root of the
  * output directory, whereas a schema type or operation named `changelog` lives
  * under a kind folder (`/api-reference/types/objects/changelog`) or, with the
- * flat hierarchy, carries a kind prefix (`objects-changelog`). When a title is
- * supplied, a page titled after its own name (`Changelog`) is an entity, not the
- * changelog; any other title (customized or localized) keeps matching.
+ * flat hierarchy, carries a kind prefix (`objects-changelog`). The page title is
+ * deliberately ignored: core writes the changelog with the default title
+ * `Changelog` (customized or localized titles also occur), so it cannot tell the
+ * page from an entity. Limitation: an entity named `Changelog` placed directly
+ * under a custom, non-kind group folder is indistinguishable by path.
  */
-export const isChangelogDocPath = (path: string, title?: string): boolean => {
+export const isChangelogDocPath = (path: string): boolean => {
   const segments = path.split("/").filter(Boolean);
   return (
     segments.at(-1) === CHANGELOG_DOC_NAME &&
-    !KIND_FOLDERS.has(segments.at(PARENT_SEGMENT_INDEX) ?? "") &&
-    title?.trim().toLowerCase() !== CHANGELOG_DOC_NAME
+    !KIND_FOLDERS.has(segments.at(PARENT_SEGMENT_INDEX) ?? "")
   );
 };
 
