@@ -17,8 +17,25 @@ import { computeReleaseInfo } from "../../../src/git/releases";
 import { getGitSource, getGitSourceEntries } from "../../../src/git/source";
 import { compareSchemas } from "@graphql-markdown/diff";
 
+/** First commit date of the fixtures, 2025-01-01T00:00:00Z in epoch seconds. */
+const FIXTURE_EPOCH_SECONDS = 1_735_689_600;
+
+/** Seconds counter: every commit gets a distinct, increasing date. */
+let fixtureClock = 0;
+
 const git = (cwd: string, ...args: string[]): string => {
-  return execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
+  // Distinct committer dates keep the log order, and so the tie-breaks
+  // these tests pin, independent of how fast the commits are created.
+  const date = `${FIXTURE_EPOCH_SECONDS + fixtureClock++} +0000`;
+  return execFileSync("git", args, {
+    cwd,
+    encoding: "utf8",
+    env: {
+      ...process.env,
+      GIT_AUTHOR_DATE: date,
+      GIT_COMMITTER_DATE: date,
+    },
+  }).trim();
 };
 
 describe("release membership", () => {
@@ -210,5 +227,114 @@ describe("release membership", () => {
     expect(cache.version).toBe(4);
     expect(releases(cache.entries)).toEqual({ [a]: "v1" });
     expect(releases(await getGitSourceEntries(options))).toEqual({ [a]: "v1" });
+  });
+
+  /** Commits with a fixed committer/author date. */
+  const datedDocsCommit = (date: string): string => {
+    counter++;
+    execFileSync("sh", ["-c", `echo ${counter} > README.md`], { cwd: dir });
+    git(dir, "add", ".");
+    execFileSync("git", ["commit", "-qm", `docs ${counter}`], {
+      cwd: dir,
+      env: {
+        ...process.env,
+        GIT_AUTHOR_DATE: date,
+        GIT_COMMITTER_DATE: date,
+      },
+    });
+    return git(dir, "rev-parse", "HEAD");
+  };
+
+  test("handles clock skew: a child committed before its parent", async () => {
+    const parent = datedDocsCommit("2024-06-01T00:00:00Z");
+    const child = datedDocsCommit("2024-01-01T00:00:00Z");
+    git(dir, "tag", "v1");
+    const tip = datedDocsCommit("2024-07-01T00:00:00Z");
+    git(dir, "tag", "v2");
+    const info = await computeReleaseInfo(dir);
+    expect(info.releaseByCommit.get(parent)).toBe("v1");
+    expect(info.releaseByCommit.get(child)).toBe("v1");
+    expect(info.releaseByCommit.get(tip)).toBe("v2");
+    expect(info.latestRelease).toBe("v2");
+  });
+
+  test("truncates at the walk bound: older tags are not seen", async () => {
+    const a = await docsCommit();
+    git(dir, "tag", "v1");
+    const b = await docsCommit();
+    const c = await docsCommit();
+    git(dir, "tag", "v2");
+    const d = await docsCommit();
+    const info = await computeReleaseInfo(dir, 2);
+    expect(info.releaseByCommit.get(c)).toBe("v2");
+    expect(info.releaseByCommit.get(d)).toBeUndefined();
+    expect(info.releaseByCommit.get(b)).toBeUndefined();
+    expect(info.releaseByCommit.has(a)).toBe(false);
+    expect(info.latestRelease).toBe("v2");
+  });
+
+  test("two tags on divergent branches: each side keeps its own tag", async () => {
+    const base = await docsCommit();
+    git(dir, "checkout", "-q", "-b", "side");
+    counter++;
+    await writeFile(join(dir, "side.md"), "side\n");
+    git(dir, "add", ".");
+    git(dir, "commit", "-qm", "side");
+    const side = git(dir, "rev-parse", "HEAD");
+    git(dir, "tag", "v-side");
+    git(dir, "checkout", "-q", "main");
+    const main = await docsCommit();
+    git(dir, "tag", "v-main");
+    git(dir, "merge", "-q", "--no-ff", "-m", "merge", "side");
+    const info = await computeReleaseInfo(dir);
+    expect(info.releaseByCommit.get(side)).toBe("v-side");
+    expect(info.releaseByCommit.get(main)).toBe("v-main");
+    // Rule: the tag later in the children-first order (ties by log position)
+    // ranks earliest, so it claims the shared base.
+    expect(info.releaseByCommit.get(base)).toBe("v-side");
+    expect(info.hasTags).toBe(true);
+  });
+
+  test("peels an annotated tag to its commit", async () => {
+    const a = await docsCommit();
+    git(dir, "tag", "-a", "v1", "-m", "release one");
+    const b = await docsCommit();
+    const info = await computeReleaseInfo(dir);
+    expect(info.releaseByCommit.get(a)).toBe("v1");
+    expect(info.releaseByCommit.has(b)).toBe(false);
+    expect(info.latestRelease).toBe("v1");
+  });
+
+  test("ignores a version 3 cache file and rebuilds it, then serves release info from the cache", async () => {
+    const a = await schemaCommit();
+    git(dir, "tag", "v1");
+    await source();
+    const cacheDir = join(tmpDir, "changelog");
+    const [file] = (await readdir(cacheDir)).filter((n) => {
+      return n.startsWith("history-");
+    });
+    const path = join(cacheDir, file as string);
+    const cache = JSON.parse(await readFile(path, "utf8")) as Record<
+      string,
+      unknown
+    >;
+    await writeFile(
+      path,
+      JSON.stringify({
+        ...cache,
+        version: 3,
+        latestRelease: undefined,
+        hasTags: undefined,
+      }),
+    );
+    const rebuilt = await source();
+    expect(releases(rebuilt.entries)).toEqual({ [a]: "v1" });
+    expect(
+      (JSON.parse(await readFile(path, "utf8")) as { version: number }).version,
+    ).toBe(4);
+    const hit = await source();
+    expect(releases(hit.entries)).toEqual({ [a]: "v1" });
+    expect(hit.latestRelease).toBe("v1");
+    expect(hit.hasTags).toBe(true);
   });
 });

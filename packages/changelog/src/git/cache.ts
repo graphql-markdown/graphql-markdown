@@ -208,7 +208,8 @@ export const readCache = async (
     ) as Partial<ChangelogCacheFile>;
     if (
       !isCacheCurrent(parsed, headSha, configHash) ||
-      !Array.isArray(parsed.entries)
+      !Array.isArray(parsed.entries) ||
+      typeof parsed.hasTags !== "boolean"
     ) {
       return undefined;
     }
@@ -226,7 +227,7 @@ export const readCache = async (
         typeof parsed.latestRelease === "string"
           ? parsed.latestRelease
           : undefined,
-      hasTags: parsed.hasTags === true,
+      hasTags: parsed.hasTags,
     };
   } catch {
     return undefined;
