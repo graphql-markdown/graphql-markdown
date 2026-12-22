@@ -191,6 +191,29 @@ changelog: {
 
 See [custom diff module](/docs/customize/custom-diff-module) to write your own.
 
+## Show New and Updated badges
+
+Set `changelog.badges` to `true` to mark the types and members changed in the **latest schema version** with a **New** or **Updated** badge on their documentation page:
+
+```js
+changelog: {
+  source: "git",
+  badges: true,
+  diff: { module: "@graphql-markdown/diff-inspector", method: "SCHEMA-DIFF" },
+},
+```
+
+- **New**: the type, or the field, input field or enum value, was added.
+- **Updated**: it was changed, or one of its members or arguments was added, changed or removed, or a directive was applied to or removed from it (except `@deprecated`). A new type shows no member badges.
+- Description-only and deprecation-only changes show no badge, and a removed entity has no page to mark.
+- The latest version is the newest changelog entry that has changes, including an "Unreleased" entry. When that entry was compared against an empty schema (the first schema revision ever), nothing is badged: everything would be new. A single entry after `changelog.since` is compared against the `since` ref, so it is badged.
+
+:::warning Needs a diff module that reports change paths
+Badges are built from the `changePath` and `category` of each change. Both the default `@graphql-markdown/diff` and `@graphql-markdown/diff-inspector` report them. A [custom diff module](/docs/customize/custom-diff-module#change-path-and-category) that does not gets **no badge**, and a warning is logged. Snapshot entries recorded before change paths existed are never rewritten: run `gqlmd changelog update` after the next schema change to record an entry that has them.
+:::
+
+Badges are stale by design: they describe the latest schema version, not the last time you generated. Pages skipped by [`diffMethod`](/docs/reference/settings#diffmethod) keep their old badges, so run with `--force` to refresh them after a new entry.
+
 ## What you get
 
 - A **Schema changes** page at the root of the generated documentation, written after the homepage, through your configured [`outputAdapter`](/docs/reference/settings#outputadapter).

@@ -8,6 +8,7 @@
  * @packageDocumentation
  */
 import type {
+  ChangeBadgeLookup,
   DiffMethodConfig,
   DiffModule,
   DirectiveName,
@@ -56,6 +57,7 @@ import { Printer } from "@graphql-markdown/printer-legacy";
 
 import {
   CHANGELOG_PAGE_NAME,
+  loadChangeBadges,
   loadChangelogEntries,
   writeChangelogPage,
 } from "./changelog/index.ts";
@@ -712,6 +714,7 @@ const runGeneration = async (
   // link options but renders no type page.
   const initPrinter = async (
     groups: ReturnType<typeof getGroups>,
+    changeBadges?: ChangeBadgeLookup,
   ): Promise<Awaited<ReturnType<typeof getPrinter>>> => {
     return getPrinter(
       // config mandatory
@@ -723,6 +726,7 @@ const runGeneration = async (
 
       // options
       {
+        changeBadges,
         decorators,
         groups,
         meta: {
@@ -818,7 +822,13 @@ const runGeneration = async (
 
   const changelogEntries = await loadEntries();
 
-  const printer = await initPrinter(groups);
+  const changeBadges = await loadChangeBadges({
+    config: changelog,
+    entries: changelogEntries,
+    schema,
+  });
+
+  const printer = await initPrinter(groups, changeBadges);
 
   const renderer = await getRenderer({
     printer,

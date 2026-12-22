@@ -1,4 +1,4 @@
-import type { Mock } from "vitest";
+import type { Mock, MockInstance } from "vitest";
 
 vi.useFakeTimers();
 
@@ -107,6 +107,7 @@ vi.mock("custom-mdx-parser", () => {
 const { changelogStub } = vi.hoisted(() => {
   return {
     changelogStub: {
+      buildChangeBadgeIndex: vi.fn(),
       generateChangelog: vi.fn(),
       renderChangelogPage: vi.fn(),
     },
@@ -1258,6 +1259,167 @@ describe("generator", () => {
           expect.stringContaining("The changelog entities are not linked"),
         );
         warnSpy.mockRestore();
+      });
+
+      describe("change badges", () => {
+        const fooType = { name: "Foo" };
+        const structuredEntries = [
+          {
+            ref: "v2",
+            date: "2026-01-02",
+            changes: [
+              {
+                type: "TYPE_ADDED",
+                message: "Foo added",
+                changePath: { kind: "type", type: "Foo" },
+                category: "added",
+              },
+            ],
+          },
+        ];
+
+        const runWithBadges = async (
+          changelog: Record<string, unknown>,
+        ): Promise<Mock> => {
+          mockSchemaLoad({
+            getDirective,
+            getType: (name: string) => {
+              return name === "Foo" ? fooType : undefined;
+            },
+          } as unknown as GraphQLSchema);
+          vi.spyOn(GraphQL, "getSchemaMap").mockReturnValueOnce(
+            {} as SchemaMap,
+          );
+          const getPrinterSpy = vi
+            .spyOn(CorePrinter, "getPrinter")
+            .mockResolvedValueOnce({} as unknown as typeof IPrinter);
+          vi.spyOn(CoreRenderer, "getRenderer").mockResolvedValueOnce(
+            mockRenderer,
+          );
+          await generateDocFromSchema({
+            ...options,
+            changelog: changelog as never,
+          });
+          return getPrinterSpy as unknown as Mock;
+        };
+
+        beforeEach(() => {
+          changelogStub.buildChangeBadgeIndex.mockReset();
+          changelogStub.buildChangeBadgeIndex.mockReturnValue({
+            types: new Map([["Foo", "new"]]),
+            members: new Map(),
+          });
+        });
+
+        let warnSpy: MockInstance | undefined;
+
+        /** Warnings logged, minus the entity-link one of the stubbed schema. */
+        const badgeIrrelevantWarnings = (spy: MockInstance): string[] => {
+          return spy.mock.calls
+            .map(([message]) => {
+              return String(message);
+            })
+            .filter((message) => {
+              return !message.startsWith(
+                "The changelog entities are not linked",
+              );
+            });
+        };
+
+        afterEach(() => {
+          warnSpy?.mockRestore();
+          warnSpy = undefined;
+        });
+
+        test("does not set the printer badges when the option is off", async () => {
+          expect.assertions(2);
+
+          changelogStub.generateChangelog.mockResolvedValue(structuredEntries);
+
+          const getPrinterSpy = await runWithBadges({ source: "snapshot" });
+
+          expect(getPrinterSpy.mock.calls[0][1].changeBadges).toBeUndefined();
+          expect(changelogStub.buildChangeBadgeIndex).not.toHaveBeenCalled();
+        });
+
+        test("passes the badges resolved on the schema objects to the printer", async () => {
+          expect.assertions(1);
+
+          changelogStub.generateChangelog.mockResolvedValue(structuredEntries);
+
+          const getPrinterSpy = await runWithBadges({
+            source: "snapshot",
+            badges: true,
+          });
+
+          expect(getPrinterSpy.mock.calls[0][1].changeBadges.get(fooType)).toBe(
+            "new",
+          );
+        });
+
+        test("stays silent about the badges when the changelog entries could not be loaded", async () => {
+          expect.assertions(3);
+
+          changelogStub.generateChangelog.mockRejectedValue(new Error("boom"));
+          warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+          const getPrinterSpy = await runWithBadges({
+            source: "snapshot",
+            badges: true,
+          });
+
+          expect(getPrinterSpy.mock.calls[0][1].changeBadges).toBeUndefined();
+          // The only warning is the changelog failure itself, none is about badges.
+          expect(badgeIrrelevantWarnings(warnSpy)).toStrictEqual([
+            expect.stringContaining(
+              "An error occurred while generating the changelog",
+            ),
+          ]);
+          expect(changelogStub.buildChangeBadgeIndex).not.toHaveBeenCalled();
+        });
+
+        test("warns once and shows no badge when the badge index cannot be built", async () => {
+          expect.assertions(2);
+
+          changelogStub.generateChangelog.mockResolvedValue(structuredEntries);
+          changelogStub.buildChangeBadgeIndex.mockImplementation(() => {
+            throw new Error("index failure");
+          });
+          warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+          const getPrinterSpy = await runWithBadges({
+            source: "snapshot",
+            badges: true,
+          });
+
+          expect(getPrinterSpy.mock.calls[0][1].changeBadges).toBeUndefined();
+          expect(badgeIrrelevantWarnings(warnSpy)).toStrictEqual([
+            "The change badges are not shown: index failure.",
+          ]);
+        });
+
+        test("warns when the diff module reports no change path or category", async () => {
+          expect.assertions(2);
+
+          changelogStub.generateChangelog.mockResolvedValue([
+            {
+              ref: "v2",
+              date: "2026-01-02",
+              changes: [{ type: "TYPE_ADDED", message: "Foo added" }],
+            },
+          ]);
+          warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+          const getPrinterSpy = await runWithBadges({
+            source: "snapshot",
+            badges: true,
+          });
+
+          expect(getPrinterSpy.mock.calls[0][1].changeBadges).toBeUndefined();
+          expect(warnSpy).toHaveBeenCalledWith(
+            expect.stringContaining("changePath and category"),
+          );
+        });
       });
 
       test.each([

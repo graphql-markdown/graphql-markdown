@@ -6,6 +6,7 @@
  * @packageDocumentation
  */
 import type {
+  ChangeBadgeIndex,
   ChangelogConfig,
   DiffMethodConfig,
   DiffModule,
@@ -54,6 +55,7 @@ export interface ChangelogModule {
       instanceId?: string;
     },
   ) => Promise<ChangelogEntryLike[]>;
+  buildChangeBadgeIndex: (entries: ChangelogEntryLike[]) => ChangeBadgeIndex;
   renderChangelogPage: (
     entries: ChangelogEntryLike[],
     options?: {

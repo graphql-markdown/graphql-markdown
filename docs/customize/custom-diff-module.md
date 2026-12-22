@@ -46,9 +46,22 @@ interface SchemaChange {
   type: string; // change classification, e.g. "FIELD_ADDED"
   message: string; // human-readable description
   path?: string; // affected entity, e.g. "Query.field"
+  changePath?: SchemaChangePath; // structured location, optional
+  category?: SchemaChangeCategory; // nature of the change, optional
   criticality: { level: "BREAKING" | "DANGEROUS" | "SAFE" };
 }
 ```
+
+### Change path and category
+
+Set `changePath` and `category` to let the [changelog badges](/docs/guides/schema-changelog#show-new-and-updated-badges) find the entities a change affects. Both are optional: leave them unset for a change you cannot place, and no badge is shown for it.
+
+| Field        | Values                                                                                                                                                                                                             |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `changePath` | `{ kind: "type", type }`, `{ kind: "member", type, member }` (field, input field, enum value), `{ kind: "argument", type, member, argument }`, `{ kind: "directive", directive, argument? }`, `{ kind: "schema" }` |
+| `category`   | `added`, `removed`, `changed`, `description` (description-only), `deprecation` (deprecation status or reason only)                                                                                                 |
+
+`@graphql-markdown/diff` and `@graphql-markdown/diff-inspector` map every GraphQL Inspector change type this way: an added or removed member is reported as `added` or `removed` on the member itself, an applied `@deprecated` directive is `deprecation`, and any other applied directive, added or removed, is `changed` on its target (the target is marked Updated). The full table is in [`packages/diff/src/change-path.ts`](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/diff/src/change-path.ts). Unknown change types stay unset.
 
 ## Minimal implementation
 

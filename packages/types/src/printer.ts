@@ -433,6 +433,8 @@ export interface PrinterConfig {
  * Extended printer options for customizing documentation generation
  */
 export interface PrinterOptions {
+  /** Internal: set by core from the changelog, see {@link PrintTypeOptions.changeBadges}. */
+  changeBadges?: Maybe<ChangeBadgeLookup>;
   /** Predicate-driven decorators, resolved by the configuration layer */
   decorators?: Maybe<Decorators>;
   /** Configuration for handling deprecated types and fields */
