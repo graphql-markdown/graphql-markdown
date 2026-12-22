@@ -3,6 +3,7 @@ import type {
   GraphQLEnumType,
   GraphQLInputObjectType,
   GraphQLObjectType,
+  GraphQLUnionType,
 } from "graphql/type";
 
 import type { ChangeBadge, PrintTypeOptions } from "@graphql-markdown/types";
@@ -124,6 +125,29 @@ describe("change badges in printed output", () => {
     // The union page itself is a type page: only its own entry may badge it.
     expect(page.match(/>New</g)?.length ?? 0).toBeLessThanOrEqual(1);
     expect(member(user.getFields().id)).not.toMatch(/>(New|Updated)</);
+  });
+
+  test("named types listed as entries carry no badge, even when changed", async () => {
+    const result = schema.getType("Result") as GraphQLUnionType;
+    const types = [...result.getTypes(), schema.getType("Node")];
+    await init(
+      lookup(
+        types.map((t) => {
+          return [t as object, "updated" as const];
+        }),
+      ),
+    );
+    for (const type of types) {
+      expect(member(type as object)).not.toMatch(/>(New|Updated)</);
+    }
+    const page = String(await Printer.printType("Result", result));
+    expect(page).not.toMatch(/>(New|Updated)</);
+  });
+
+  test("a field returning a changed type carries no badge", async () => {
+    await init(lookup([[user, "new"]]));
+    const page = String(await Printer.printType("Query", query));
+    expect(page).not.toMatch(/>(New|Updated)</);
   });
 
   test("output is unchanged when the option is absent", async () => {
