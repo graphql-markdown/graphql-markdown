@@ -61,7 +61,7 @@ Set `changePath` and `category` to let the [changelog badges](/docs/guides/schem
 | `changePath` | `{ kind: "type", type }`, `{ kind: "member", type, member }` (field, input field, enum value), `{ kind: "argument", type, member, argument }`, `{ kind: "directive", directive, argument? }`, `{ kind: "schema" }` |
 | `category`   | `added`, `removed`, `changed`, `description` (description-only), `deprecation` (deprecation status or reason only)                                                                                                 |
 
-`@graphql-markdown/diff` and `@graphql-markdown/diff-inspector` map every GraphQL Inspector change type this way: an added or removed member is reported as `added` or `removed` on the member itself, an applied `@deprecated` directive is `deprecation`, and other applied directives are `changed` on their target. The full table is in [`packages/diff/src/change-path.ts`](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/diff/src/change-path.ts). Unknown change types stay unset.
+`@graphql-markdown/diff` and `@graphql-markdown/diff-inspector` map every GraphQL Inspector change type this way: an added or removed member is reported as `added` or `removed` on the member itself, an applied `@deprecated` directive is `deprecation`, and any other applied directive, added or removed, is `changed` on its target (the target is marked Updated). The full table is in [`packages/diff/src/change-path.ts`](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/diff/src/change-path.ts). Unknown change types stay unset.
 
 ## Minimal implementation
 
