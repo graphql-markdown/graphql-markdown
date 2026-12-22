@@ -29,6 +29,7 @@ import {
 import { getCategoryLocale } from "./link.ts";
 import { getGroup } from "./group.ts";
 import { createDefaultFormatter } from "./formatter.ts";
+import { ARGUMENT_SECTION_LEVEL } from "./const/options.ts";
 import { DEPRECATED, NON_NULL } from "./const/strings.ts";
 
 export const CSS_BADGE_CLASSNAME = {
@@ -181,8 +182,9 @@ export const printChangeBadge = (
 
 /**
  * Renders the change badge of a member entry (field, input field or enum value).
- * Named types listed as links (union members, interfaces, implementations)
- * never get one: only their own type page does, through {@link printChangeBadge}.
+ * Arguments and named types listed as links (union members, interfaces,
+ * implementations) never get one: only their own type page does, through
+ * {@link printChangeBadge}.
  * @param entity - The GraphQL schema object listed in a section
  * @param options - Print options, carrying the `changeBadges` lookup and the formatter
  * @returns The formatted badge, or an empty string when the entity has none
@@ -191,5 +193,7 @@ export const printMemberChangeBadge = (
   entity: unknown,
   options: PrintTypeOptions,
 ): MDXString | string => {
-  return isNamedType(entity) ? "" : printChangeBadge(entity, options);
+  return options.level === ARGUMENT_SECTION_LEVEL || isNamedType(entity)
+    ? ""
+    : printChangeBadge(entity, options);
 };
