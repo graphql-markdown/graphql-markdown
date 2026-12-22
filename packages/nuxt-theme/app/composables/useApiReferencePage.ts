@@ -3,7 +3,7 @@ import { anchorIdFor } from "~/composables/useApiSinglePage";
 import { referencePageTitle } from "~/utils/page-title";
 import {
   LANDING_DOC_NAME,
-  isChangelogDocPath,
+  isChangelogDoc,
   isLandingDocPath,
 } from "../../constants";
 
@@ -80,7 +80,10 @@ export const useApiReferencePage = async (): Promise<ApiReferencePage> => {
   // The schema changelog is a standalone page: it stays on its own route (no
   // redirect to a single-page anchor) and has no code column.
   const isChangelogPage = computed(() => {
-    return isChangelogDocPath(page.value?.path ?? "");
+    return isChangelogDoc({
+      path: page.value?.path ?? "",
+      meta: page.value?.meta,
+    });
   });
 
   // The schema homepage: its body goes through the same generated-markup
