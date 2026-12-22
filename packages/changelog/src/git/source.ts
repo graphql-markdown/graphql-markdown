@@ -227,10 +227,13 @@ const computeCommittedEntries = async (
   // The previous schema is discarded as soon as the next one is loaded, so
   // at most two schemas are held in memory regardless of the history length.
   const entries: ChangelogEntry[] = [];
+  // Without a baseline ref, the oldest entry is compared against an empty
+  // schema and is marked as the initial one.
   let previousSchema: GraphQLSchema =
     baselineRef !== undefined
       ? await loadSchemaAtRef(ctx, baselineRef)
       : emptySchema();
+  let initial = baselineRef === undefined;
   for (let index = entryCommits.length - 1; index >= 0; index--) {
     const commit = entryCommits[index] as GitCommit;
     const currentSchema = await loadSchemaAtRef(ctx, commit.sha);
@@ -244,7 +247,9 @@ const computeCommittedEntries = async (
       date: commit.date,
       label: computeLabel(ctx, commit, tagsByCommit),
       changes,
+      ...(initial ? { initial } : {}),
     });
+    initial = false;
     previousSchema = currentSchema;
   }
   // Entries were collected oldest first; the output is newest first.

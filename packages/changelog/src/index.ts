@@ -36,6 +36,7 @@ export {
   UNRELEASED_LABEL,
   getGitSourceEntries,
 } from "./git/source.ts";
+export { buildChangeBadgeIndex } from "./badges.ts";
 export { parseChangelogConfig } from "./config.ts";
 export { renderChangelogPage } from "./page.ts";
 export type { ChangelogPageOptions } from "./page.ts";

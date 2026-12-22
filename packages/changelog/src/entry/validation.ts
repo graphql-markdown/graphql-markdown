@@ -4,9 +4,83 @@
  * @module
  */
 
-import type { SchemaChange } from "@graphql-markdown/types";
+import type {
+  SchemaChange,
+  SchemaChangeCategory,
+  SchemaChangePath,
+} from "@graphql-markdown/types";
 
 import type { ChangelogEntry } from "../types.ts";
+
+/** Every {@link SchemaChangeCategory} value; a missing one fails type checking. */
+const CATEGORY_TABLE = {
+  added: true,
+  changed: true,
+  deprecation: true,
+  description: true,
+  removed: true,
+} satisfies Record<SchemaChangeCategory, true>;
+
+const CHANGE_CATEGORIES: ReadonlySet<unknown> = new Set(
+  Object.keys(CATEGORY_TABLE),
+);
+
+/**
+ * Tells whether every listed key of a record is a non-empty string.
+ *
+ * @param record - The record to check
+ * @param keys - The required keys
+ * @returns `true` when all the keys hold a non-empty string
+ */
+const hasNames = (
+  record: Record<string, unknown>,
+  keys: readonly string[],
+): boolean => {
+  return keys.every((key) => {
+    return typeof record[key] === "string" && record[key] !== "";
+  });
+};
+
+/**
+ * Required non-empty string keys of each {@link SchemaChangePath} kind; a
+ * missing kind fails type checking.
+ */
+const PATH_KEY_TABLE = {
+  type: ["type"],
+  member: ["type", "member"],
+  argument: ["type", "member", "argument"],
+  directive: ["directive"],
+  schema: [],
+} satisfies Record<SchemaChangePath["kind"], readonly string[]>;
+
+const PATH_KEYS: ReadonlyMap<unknown, readonly string[]> = new Map(
+  Object.entries(PATH_KEY_TABLE),
+);
+
+/**
+ * Type guard for a structural {@link SchemaChangePath}, as read back from
+ * untrusted storage. Own properties are read by name only, so keys such as
+ * `__proto__` never reach the result.
+ *
+ * @param value - The parsed JSON value
+ * @returns `true` when the value has the {@link SchemaChangePath} shape
+ */
+const isSchemaChangePath = (value: unknown): value is SchemaChangePath => {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  const candidate = value as Record<string, unknown>;
+  const keys = PATH_KEYS.get(candidate.kind);
+  if (keys === undefined || !hasNames(candidate, keys)) {
+    return false;
+  }
+  // A directive path may also target one of its arguments.
+  return (
+    candidate.kind !== "directive" ||
+    candidate.argument === undefined ||
+    hasNames(candidate, ["argument"])
+  );
+};
 
 /**
  * Type guard for a structural {@link SchemaChange}. Stored data (snapshot
@@ -23,6 +97,18 @@ export const isSchemaChange = (value: unknown): value is SchemaChange => {
   }
   const candidate = value as Record<string, unknown>;
   if (typeof candidate.message !== "string") {
+    return false;
+  }
+  if (
+    candidate.changePath !== undefined &&
+    !isSchemaChangePath(candidate.changePath)
+  ) {
+    return false;
+  }
+  if (
+    candidate.category !== undefined &&
+    !CHANGE_CATEGORIES.has(candidate.category)
+  ) {
     return false;
   }
   const criticality = candidate.criticality as Record<string, unknown> | null;
@@ -50,6 +136,8 @@ export const isChangelogEntry = (value: unknown): value is ChangelogEntry => {
     typeof candidate.ref === "string" &&
     typeof candidate.date === "string" &&
     (candidate.label === undefined || typeof candidate.label === "string") &&
+    (candidate.initial === undefined ||
+      typeof candidate.initial === "boolean") &&
     Array.isArray(candidate.changes) &&
     candidate.changes.every(isSchemaChange)
   );

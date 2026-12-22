@@ -62,6 +62,19 @@ describe("isSchemaChange", () => {
   });
 
   test.each([
+    { kind: "type", type: "T" },
+    { kind: "member", type: "T", member: "m" },
+    { kind: "argument", type: "T", member: "m", argument: "a" },
+    { kind: "directive", directive: "d" },
+    { kind: "directive", directive: "d", argument: "a" },
+    { kind: "schema" },
+  ])("accepts the change path %j", (changePath) => {
+    expect(
+      isSchemaChange({ ...validChange, changePath, category: "added" }),
+    ).toBe(true);
+  });
+
+  test.each([
     ["null", null],
     ["a string", "x"],
     ["no message", { criticality: { level: "SAFE" } }],
@@ -70,6 +83,32 @@ describe("isSchemaChange", () => {
     ["null criticality", { message: "m", criticality: null }],
     ["string criticality", { message: "m", criticality: "SAFE" }],
     ["no level", { message: "m", criticality: {} }],
+    ["unknown category", { ...validChange, category: "renamed" }],
+    ["null category", { ...validChange, category: null }],
+    ["string changePath", { ...validChange, changePath: "Query.a" }],
+    ["unknown path kind", { ...validChange, changePath: { kind: "x" } }],
+    [
+      "type path without name",
+      { ...validChange, changePath: { kind: "type" } },
+    ],
+    [
+      "member path without member",
+      { ...validChange, changePath: { kind: "member", type: "T" } },
+    ],
+    [
+      "argument path with numeric argument",
+      {
+        ...validChange,
+        changePath: { kind: "argument", type: "T", member: "m", argument: 1 },
+      },
+    ],
+    [
+      "directive path with empty argument",
+      {
+        ...validChange,
+        changePath: { kind: "directive", directive: "d", argument: "" },
+      },
+    ],
     ["numeric level", { message: "m", criticality: { level: 1 } }],
   ])("rejects %s", (_name, value) => {
     expect(isSchemaChange(value)).toBe(false);
