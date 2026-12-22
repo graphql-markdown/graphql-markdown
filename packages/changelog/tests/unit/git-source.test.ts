@@ -412,6 +412,38 @@ describe("git source edge cases", () => {
       expect(committed.length).toBe(2);
     });
 
+    test("marks only the entry compared against an empty schema as initial", async () => {
+      const dir = await track(initRepo());
+      const sha1 = await commitSchema(
+        dir,
+        "schema.graphql",
+        "type Query { a: Int }\n",
+      );
+      await commitSchema(
+        dir,
+        "schema.graphql",
+        "type Query { a: Int, b: Int }\n",
+      );
+      const all = await run(dir, await newTmpDir());
+      const committed = all.filter((e) => {
+        return e.ref !== "HEAD";
+      });
+      expect(
+        committed.map((e) => {
+          return e.initial;
+        }),
+      ).toEqual([undefined, true]);
+
+      // The single entry after `since` is compared against the since ref.
+      const since = (
+        await run(dir, await newTmpDir(), { config: { since: sha1 } })
+      ).filter((e) => {
+        return e.ref !== "HEAD";
+      });
+      expect(since).toHaveLength(1);
+      expect(since[0]?.initial).toBeUndefined();
+    });
+
     test.each([["./schema.graphql"], ["."], ["./"]])(
       "matches the schema through the dot-relative path %s",
       async (schemaPath) => {

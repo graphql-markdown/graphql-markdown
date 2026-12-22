@@ -105,6 +105,8 @@ const isSnapshotEntryFile = (value: unknown): value is SnapshotEntryFile => {
     typeof candidate.date === "string" &&
     isValidEntryDate(candidate.date) &&
     typeof candidate.sdl === "string" &&
+    (candidate.initial === undefined ||
+      typeof candidate.initial === "boolean") &&
     Array.isArray(candidate.changes) &&
     candidate.changes.every(isSchemaChange)
   );
@@ -174,6 +176,7 @@ const readSnapshotFile = async (
   const file: SnapshotFile = {
     date: parsed.date,
     changes: parsed.changes,
+    ...(parsed.initial === true ? { initial: true } : {}),
     fileName,
   };
   if (includeSdl) {
@@ -309,6 +312,7 @@ export const readSnapshotEntries = async (
       date: file.date,
       label: dateOnly(file.date),
       changes: file.changes,
+      ...(file.initial === true ? { initial: true } : {}),
     };
   });
 };
@@ -386,6 +390,9 @@ const updateSnapshotLocked = async (
   const newest = files.at(0);
 
   let oldSchema: GraphQLSchema;
+  // Only a genuine first entry is marked: an unloadable baseline below is
+  // not "the first schema revision ever".
+  const initial = newest === undefined;
   if (newest === undefined) {
     oldSchema = emptySchema();
   } else {
@@ -428,7 +435,12 @@ const updateSnapshotLocked = async (
     .digest("hex")
     .slice(0, SNAPSHOT_HASH_LENGTH);
   const fileName = `${sanitizeFileDate(date)}-${hash}.json`;
-  const entryFile: SnapshotEntryFile = { date, changes, sdl };
+  const entryFile: SnapshotEntryFile = {
+    date,
+    changes,
+    ...(initial ? { initial } : {}),
+    sdl,
+  };
   await writeFileAtomically(
     join(dir, fileName),
     JSON.stringify(entryFile, null, 2),
@@ -438,6 +450,7 @@ const updateSnapshotLocked = async (
     date,
     label: dateOnly(date),
     changes,
+    ...(initial ? { initial } : {}),
   };
 };
 
