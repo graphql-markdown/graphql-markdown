@@ -5,6 +5,7 @@
  */
 
 import type {
+  ChangelogBadgesSettings,
   ChangelogConfig,
   DiffMethodConfig,
 } from "@graphql-markdown/types";
@@ -100,25 +101,96 @@ const parseChangelogString = (
   return value;
 };
 
+/** Keys of the object form of `changelog.badges`. */
+const BADGES_OBJECT_KEYS = ["latest", "includeUnreleased"] as const;
+
+/** Values of `changelog.badges.latest`. */
+const BADGES_LATEST_VALUES = ["entry", "release"] as const;
+
 /**
- * Reads the optional boolean `badges` field of the `changelog` option.
+ * Formats allowed values for an error message: `"a", "b"`.
+ *
+ * @param values - The allowed values
+ * @returns The quoted, comma-separated values
+ * @internal
+ */
+const formatAllowed = (values: readonly string[]): string => {
+  return values
+    .map((value) => {
+      return JSON.stringify(value);
+    })
+    .join(", ");
+};
+
+/**
+ * Reads the object form of `changelog.badges`.
+ *
+ * @param value - The raw object
+ * @returns The validated badges settings
+ * @throws Error naming the key, the allowed values and the fix.
+ * @internal
+ */
+const parseChangelogBadgesObject = (
+  value: Record<string, unknown>,
+): ChangelogBadgesSettings => {
+  const unknownKeys = Object.keys(value).filter((key) => {
+    return !(BADGES_OBJECT_KEYS as readonly string[]).includes(key);
+  });
+  if (unknownKeys.length > 0) {
+    throw new Error(
+      `Unsupported setting ${formatAllowed(unknownKeys)} in "changelog.badges". Supported settings: ${formatAllowed(BADGES_OBJECT_KEYS)}.`,
+    );
+  }
+  const latest = value.latest;
+  if (latest === undefined) {
+    throw new Error(
+      `"changelog.badges.latest" is required (allowed: ${formatAllowed(BADGES_LATEST_VALUES)}).`,
+    );
+  }
+  if (latest !== "entry" && latest !== "release") {
+    throw new Error(
+      `Invalid "changelog.badges.latest" ${JSON.stringify(latest)}: expected ${formatAllowed(BADGES_LATEST_VALUES)}. To start the history at a given tag or commit, use "changelog.since".`,
+    );
+  }
+  const includeUnreleased = value.includeUnreleased;
+  if (includeUnreleased === undefined) {
+    return { latest };
+  }
+  if (typeof includeUnreleased !== "boolean") {
+    throw new Error(
+      `Invalid "changelog.badges.includeUnreleased" ${JSON.stringify(includeUnreleased)}: expected a boolean.`,
+    );
+  }
+  if (latest !== "release" && includeUnreleased) {
+    throw new Error(
+      'Invalid "changelog.badges": includeUnreleased needs latest: "release".',
+    );
+  }
+  return { latest, includeUnreleased };
+};
+
+/**
+ * Reads the optional `badges` field of the `changelog` option: a boolean
+ * (kept as is) or the object form `{ latest, includeUnreleased? }`.
  *
  * @param record - The `changelog` option as a plain record.
- * @returns The boolean, or `undefined` when unset.
- * @throws TypeError if the value is set but not a boolean.
+ * @returns The value, or `undefined` when unset.
+ * @throws Error if the value is malformed.
  * @internal
  */
 const parseChangelogBadges = (
   record: Record<string, unknown>,
-): boolean | undefined => {
+): ChangelogConfig["badges"] => {
   const value: unknown = record.badges;
-  if (value === undefined) {
-    return undefined;
+  if (value === undefined || typeof value === "boolean") {
+    return value;
   }
-  if (typeof value !== "boolean") {
-    throw new TypeError("Option 'changelog.badges' must be a boolean.");
+  if (value === null || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error(
+      'Option \'changelog.badges\' must be a boolean or an object { latest: "entry" | "release", includeUnreleased?: boolean }.',
+    );
   }
-  return value;
+  return parseChangelogBadgesObject(value as Record<string, unknown>);
 };
 
 /**
@@ -129,7 +201,8 @@ const parseChangelogBadges = (
  * - `source` must be `"git"` or `"snapshot"` (default `"git"`).
  * - `labels` must be `"tags"` or `"dates"` (default `"tags"`).
  * - `since` and `file` must be non-empty strings when set.
- * - `badges` must be a boolean when set (default: unset, meaning `false`).
+ * - `badges` must be a boolean or `{ latest, includeUnreleased? }` when set
+ *   (default: unset, meaning `false`).
  * - `diff` is validated by the injected `parseDiff` callback, so the caller
  *   applies its own diff method rules (module specifier checks, trust level).
  *

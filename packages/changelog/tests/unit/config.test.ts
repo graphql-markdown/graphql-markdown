@@ -94,6 +94,54 @@ describe("parseChangelogConfig()", () => {
     );
   });
 
+  test("keeps a valid badges object", () => {
+    expect(
+      parseChangelogConfig(
+        { badges: { latest: "release", includeUnreleased: true } },
+        parseDiffStub,
+      ),
+    ).toStrictEqual({
+      source: "git",
+      labels: "tags",
+      badges: { latest: "release", includeUnreleased: true },
+    });
+    expect(
+      parseChangelogConfig({ badges: { latest: "entry" } }, parseDiffStub),
+    ).toStrictEqual({
+      source: "git",
+      labels: "tags",
+      badges: { latest: "entry" },
+    });
+  });
+
+  test("allows includeUnreleased false with latest entry", () => {
+    expect(
+      parseChangelogConfig(
+        { badges: { latest: "entry", includeUnreleased: false } },
+        parseDiffStub,
+      ),
+    ).toHaveProperty("badges", { latest: "entry", includeUnreleased: false });
+  });
+
+  test.each([
+    [{ latest: "release", extra: 1 }, /Unsupported setting "extra"/],
+    [
+      {},
+      /"changelog.badges.latest" is required \(allowed: "entry", "release"\)/,
+    ],
+    [{ latest: "v1.2.0" }, /use "changelog.since"/],
+    [{ latest: "release", includeUnreleased: "yes" }, /expected a boolean/],
+    [
+      { latest: "entry", includeUnreleased: true },
+      /includeUnreleased needs latest: "release"/,
+    ],
+    [[], /must be a boolean or an object/],
+  ])("throws for the invalid badges object %j", (badges, message) => {
+    expect(() => {
+      return parseChangelogConfig({ badges }, parseDiffStub);
+    }).toThrow(message);
+  });
+
   test("passes record.diff to parseDiff and returns its result", () => {
     const diff = { module: "@acme/diff", method: "diff" };
     const result = parseChangelogConfig({ diff }, parseDiffStub);

@@ -18,7 +18,7 @@ import type {
   GraphQLSchema,
 } from "@graphql-markdown/types";
 
-import { MAX_CHANGELOG_ENTRIES, getGitSourceEntries } from "./git/source.ts";
+import { MAX_CHANGELOG_ENTRIES, getGitSource } from "./git/source.ts";
 import {
   MAX_SNAPSHOT_ENTRIES,
   readSnapshotEntries,
@@ -38,7 +38,16 @@ export {
   getGitSourceEntries,
 } from "./git/source.ts";
 export type { GitSourceResult } from "./git/source.ts";
-export { buildChangeBadgeIndex } from "./badges.ts";
+export {
+  buildBadgeIndexFromWindow,
+  buildChangeBadgeIndex,
+  selectBadgeWindow,
+} from "./badges.ts";
+export type {
+  BadgeWindow,
+  BadgeWindowOptions,
+  BadgeWindowReason,
+} from "./badges.ts";
 export { parseChangelogConfig } from "./config.ts";
 export { renderChangelogPage } from "./page.ts";
 export type { ChangelogPageOptions } from "./page.ts";
@@ -104,8 +113,20 @@ const warnGitOnlyOptions = (config: ChangelogConfig): void => {
   );
 };
 
+/** The changelog entries with the release information of the git source. */
+export interface ChangelogResult {
+  /** The entries, newest first. */
+  entries: ChangelogEntry[];
+  /** The newest tag reachable from HEAD (git source), when any. */
+  latestRelease?: string;
+  /** Whether a tag is reachable from HEAD (always `false` for a snapshot). */
+  hasTags: boolean;
+  /** The source the entries come from. */
+  source: "git" | "snapshot";
+}
+
 /**
- * Generates the changelog entries for a schema.
+ * Generates the changelog entries for a schema, with the release information.
  *
  * - `source: "git"` (default): entries are built from the commits touching
  *   `schemaPaths` (see `getGitSourceEntries`), plus an "Unreleased" entry
@@ -132,14 +153,14 @@ const warnGitOnlyOptions = (config: ChangelogConfig): void => {
  *   `trusted`, `instanceId`)
  * @returns A promise resolving to the entries, newest first
  */
-export const generateChangelog = async (
+export const generateChangelogResult = async (
   config: ChangelogConfig,
   schema: GraphQLSchema,
   schemaLocation: unknown,
   tmpDir: string,
   diffModule?: DiffModule | null,
   runtime: ChangelogRuntimeOptions = {},
-): Promise<ChangelogEntry[]> => {
+): Promise<ChangelogResult> => {
   const cwd = runtime.cwd ?? process.cwd();
   const compare = resolveCompare(diffModule);
   const compareOptions = config.diff?.options;
@@ -152,10 +173,17 @@ export const generateChangelog = async (
       runtime.trusted === true,
       runtime.instanceId,
     );
-    return readSnapshotEntries(dir, runtime.maxEntries ?? MAX_SNAPSHOT_ENTRIES);
+    return {
+      entries: await readSnapshotEntries(
+        dir,
+        runtime.maxEntries ?? MAX_SNAPSHOT_ENTRIES,
+      ),
+      hasTags: false,
+      source: "snapshot",
+    };
   }
 
-  return getGitSourceEntries({
+  const git = await getGitSource({
     config,
     schema,
     schemaPaths: schemaLocationToPaths(schemaLocation),
@@ -166,4 +194,44 @@ export const generateChangelog = async (
     maxEntries: runtime.maxEntries ?? MAX_CHANGELOG_ENTRIES,
     isDefaultTmpDir: runtime.isDefaultTmpDir ?? false,
   });
+  return {
+    entries: git.entries,
+    ...(git.latestRelease === undefined
+      ? {}
+      : { latestRelease: git.latestRelease }),
+    hasTags: git.hasTags,
+    source: "git",
+  };
+};
+
+/**
+ * Generates the changelog entries for a schema (see
+ * {@link generateChangelogResult}).
+ *
+ * @param config - The normalized changelog configuration
+ * @param schema - The current schema
+ * @param schemaLocation - The configured schema location
+ * @param tmpDir - The tool cache directory
+ * @param diffModule - The configured diff module, when any
+ * @param runtime - Runtime options
+ * @returns A promise resolving to the entries, newest first
+ */
+export const generateChangelog = async (
+  config: ChangelogConfig,
+  schema: GraphQLSchema,
+  schemaLocation: unknown,
+  tmpDir: string,
+  diffModule?: DiffModule | null,
+  runtime: ChangelogRuntimeOptions = {},
+): Promise<ChangelogEntry[]> => {
+  return (
+    await generateChangelogResult(
+      config,
+      schema,
+      schemaLocation,
+      tmpDir,
+      diffModule,
+      runtime,
+    )
+  ).entries;
 };

@@ -5,7 +5,11 @@ import type {
   SchemaChangePath,
 } from "@graphql-markdown/types";
 
-import { buildChangeBadgeIndex } from "../../src/badges";
+import {
+  buildChangeBadgeIndex,
+  selectBadgeWindow,
+  type BadgeWindowOptions,
+} from "../../src/badges";
 import type { ChangelogEntry } from "../../src/types";
 
 const change = (
@@ -199,5 +203,337 @@ describe("buildChangeBadgeIndex()", () => {
       entry(change("added", type("Base"))),
     ]);
     expect(flat(index)).toStrictEqual([["User", "updated"]]);
+  });
+});
+
+/** Asserts the badges of an index, whatever their order. */
+const expectBadges = (
+  index: ChangeBadgeIndex,
+  expected: readonly (readonly [string, string])[],
+): void => {
+  expect(flat(index).sort()).toStrictEqual(
+    expected
+      .map((pair) => {
+        return [...pair];
+      })
+      .sort(),
+  );
+};
+
+describe("selectBadgeWindow() and the release window", () => {
+  const rel = (
+    ref: string,
+    release: string | undefined,
+    ...changes: SchemaChange[]
+  ): ChangelogEntry => {
+    return {
+      ref,
+      date: "2026-01-01",
+      changes,
+      ...(release === undefined ? {} : { release }),
+    };
+  };
+  const options = (
+    over: Partial<BadgeWindowOptions> = {},
+  ): BadgeWindowOptions => {
+    return { latest: "release", latestRelease: "v2", ...over };
+  };
+
+  test("entry window is the newest entry with changes", () => {
+    const entries = [
+      rel("a", undefined),
+      rel("b", "v2", change("added", type("B"))),
+      rel("c", "v1", change("added", type("C"))),
+    ];
+
+    expect(
+      selectBadgeWindow(entries, { latest: "entry" }).entries.map((e) => {
+        return e.ref;
+      }),
+    ).toStrictEqual(["b"]);
+  });
+
+  test("release window holds the entries of the latest release only", () => {
+    const entries = [
+      rel("u", undefined, change("added", type("U"))),
+      rel("b", "v2", change("added", type("B"))),
+      rel("a", "v2", change("added", type("A"))),
+      rel("c", "v1", change("added", type("C"))),
+    ];
+
+    expect(
+      selectBadgeWindow(entries, options()).entries.map((e) => {
+        return e.ref;
+      }),
+    ).toStrictEqual(["b", "a"]);
+    expect(
+      selectBadgeWindow(
+        entries,
+        options({ includeUnreleased: true }),
+      ).entries.map((e) => {
+        return e.ref;
+      }),
+    ).toStrictEqual(["u", "b", "a"]);
+  });
+
+  test("an empty window is reported when the latest tag has no entry", () => {
+    const entries = [rel("c", "v1", change("added", type("C")))];
+
+    expect(selectBadgeWindow(entries, options())).toStrictEqual({
+      entries: [],
+      reason: "empty-release",
+    });
+    expectBadges(buildChangeBadgeIndex(entries, options()), []);
+  });
+
+  test("falls back to the newest entry without a reachable tag", () => {
+    const entries = [rel("a", undefined, change("added", type("A")))];
+    const window = selectBadgeWindow(entries, {
+      latest: "release",
+    });
+
+    expect(window.reason).toBe("no-release");
+    expect(window.entries).toStrictEqual(entries);
+  });
+
+  test.each([
+    ["added then changed", ["added", "changed"], [["T", "new"]]],
+    ["changed twice", ["changed", "changed"], [["T", "updated"]]],
+    ["added then removed", ["added", "removed"], []],
+    ["added, removed, added", ["added", "removed", "added"], [["T", "new"]]],
+    ["removed then added", ["removed", "added"], [["T", "updated"]]],
+    ["changed then removed", ["changed", "removed"], []],
+  ] as const)("folds a type %s", (_label, ops, expected) => {
+    // ops are applied oldest first, one entry each; entries are newest first
+    const entries = ops
+      .map((op, i) => {
+        return rel(`e${i}`, "v2", change(op, type("T")));
+      })
+      .reverse();
+
+    expectBadges(buildChangeBadgeIndex(entries, options()), expected);
+  });
+
+  test("folds members: new, updated, and the parent type", () => {
+    const entries = [
+      rel("n", "v2", change("changed", member("User", "name"))),
+      rel(
+        "o",
+        "v2",
+        change("added", member("User", "email")),
+        change("added", member("Post", "title")),
+      ),
+      rel("p", "v2", change("removed", member("Post", "title"))),
+    ].reverse();
+
+    expectBadges(buildChangeBadgeIndex(entries, options()), [
+      ["User", "updated"],
+      ["Post", "updated"],
+      ["User.name", "updated"],
+      ["User.email", "new"],
+    ]);
+  });
+
+  test("a type new in the window suppresses its member badges", () => {
+    const entries = [
+      rel("b", "v2", change("added", member("T", "x"))),
+      rel("a", "v2", change("added", type("T"))),
+    ];
+
+    expectBadges(buildChangeBadgeIndex(entries, options()), [["T", "new"]]);
+  });
+
+  test("never badges the changes of an older release", () => {
+    const entries = [
+      rel("b", "v2", change("changed", type("New"))),
+      rel("a", "v1", change("added", type("Old"))),
+    ];
+
+    expectBadges(buildChangeBadgeIndex(entries, options()), [
+      ["New", "updated"],
+    ]);
+  });
+
+  test("includeUnreleased badges the changes after the tag", () => {
+    const entries = [
+      {
+        ...rel("h", undefined, change("changed", type("Wip"))),
+        label: "Unreleased",
+      },
+      rel("a", "v2", change("added", type("Rel"))),
+    ];
+
+    expectBadges(
+      buildChangeBadgeIndex(entries, options({ includeUnreleased: true })),
+      [
+        ["Wip", "updated"],
+        ["Rel", "new"],
+      ],
+    );
+    expectBadges(buildChangeBadgeIndex(entries, options()), [["Rel", "new"]]);
+  });
+
+  test("skips the initial entry of the window", () => {
+    const entries = [
+      { ...rel("a", "v2", change("added", type("T"))), initial: true },
+    ];
+
+    expectBadges(buildChangeBadgeIndex(entries, options()), []);
+  });
+
+  test("an initial entry alone gives no badge", () => {
+    const entries = [
+      {
+        ...rel(
+          "a",
+          "v2",
+          change("added", type("T")),
+          change("added", member("T", "x")),
+        ),
+        initial: true,
+      },
+    ];
+
+    expectBadges(buildChangeBadgeIndex(entries, options()), []);
+  });
+
+  test("an entity of the initial entry changed later is updated, not new", () => {
+    const entries = [
+      rel("b", "v2", change("changed", member("T", "x"))),
+      {
+        ...rel(
+          "a",
+          "v2",
+          change("added", type("T")),
+          change("added", member("T", "x")),
+          change("added", member("T", "y")),
+          change("added", type("Untouched")),
+        ),
+        initial: true,
+      },
+    ];
+
+    expectBadges(buildChangeBadgeIndex(entries, options()), [
+      ["T", "updated"],
+      ["T.x", "updated"],
+    ]);
+  });
+
+  test("keeps the no-release reason when no entry has a change", () => {
+    expect(
+      selectBadgeWindow([rel("a", undefined)], { latest: "release" }),
+    ).toStrictEqual({ entries: [], reason: "no-release" });
+  });
+});
+
+describe("buildChangeBadgeIndex() over a release window", () => {
+  const options: BadgeWindowOptions = {
+    latest: "release",
+    latestRelease: "v2",
+  };
+  const rel = (
+    release: string,
+    changes: SchemaChange[],
+    initial = false,
+  ): ChangelogEntry => {
+    return { ...entry(...changes), release, ...(initial ? { initial } : {}) };
+  };
+  /** Folds entries given oldest first, as the window is newest first. */
+  const build = (...oldestFirst: ChangelogEntry[]): ChangeBadgeIndex => {
+    return buildChangeBadgeIndex([...oldestFirst].reverse(), options);
+  };
+
+  test("gives no badge to the entities of the initial entry alone", () => {
+    expect(
+      flat(
+        buildChangeBadgeIndex(
+          [
+            rel(
+              "v2",
+              [
+                change("added", type("User")),
+                change("added", member("User", "id")),
+                change("added", argument("Query", "user", "id")),
+              ],
+              true,
+            ),
+          ],
+          options,
+        ),
+      ),
+    ).toHaveLength(0);
+  });
+
+  test("updates an initial entity changed by a later entry", () => {
+    const index = build(
+      rel("v2", [change("added", type("User"))], true),
+      rel("v2", [change("changed", type("User"))]),
+    );
+    expect(flat(index)).toStrictEqual([["User", "updated"]]);
+  });
+
+  test("updates an initial member changed by a later entry", () => {
+    const index = build(
+      rel("v2", [change("added", type("User"))], true),
+      rel("v2", [change("added", member("User", "id"))]),
+      rel("v2", [change("changed", member("User", "id"))]),
+    );
+    expect(index.types.get("User")).toBe("updated");
+    expect(index.members.get("User")?.get("id")).toBe("new");
+  });
+
+  test("gives no badge to a type removed in the window", () => {
+    expect(
+      flat(
+        build(
+          rel("v2", [change("added", type("User"))]),
+          rel("v2", [change("removed", type("User"))]),
+        ),
+      ),
+    ).toHaveLength(0);
+  });
+
+  test("marks a type removed then re-added as updated", () => {
+    const index = build(
+      rel("v2", [change("removed", type("User"))]),
+      rel("v2", [change("added", type("User"))]),
+    );
+    expect(flat(index)).toStrictEqual([["User", "updated"]]);
+  });
+
+  test("marks a type added, removed then re-added as new", () => {
+    const index = build(
+      rel("v2", [change("added", type("User"))]),
+      rel("v2", [change("removed", type("User"))]),
+      rel("v2", [change("added", type("User"))]),
+    );
+    expect(flat(index)).toStrictEqual([["User", "new"]]);
+  });
+
+  test("gives no member badge to a member added then removed", () => {
+    const index = build(
+      rel("v2", [change("added", member("User", "id"))]),
+      rel("v2", [change("removed", member("User", "id"))]),
+    );
+    expect(index.types.get("User")).toBe("updated");
+    expect(index.members.has("User")).toBe(false);
+  });
+
+  test("ignores an unknown category", () => {
+    expect(
+      flat(
+        build(
+          rel("v2", [change("unknown" as SchemaChangeCategory, type("User"))]),
+        ),
+      ),
+    ).toHaveLength(0);
+  });
+
+  test("keeps an argument of the initial entry as an addition", () => {
+    const index = build(
+      rel("v2", [change("added", argument("Query", "user", "id"))], true),
+      rel("v2", [change("changed", member("Query", "user"))]),
+    );
+    expect(index.members.get("Query")?.get("user")).toBe("updated");
   });
 });

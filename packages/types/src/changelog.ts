@@ -10,6 +10,22 @@
 import type { DiffMethodConfig } from "./diff.ts";
 
 /**
+ * Object form of `changelog.badges`.
+ */
+export interface ChangelogBadgesSettings {
+  /**
+   * The window of the badges: the newest changelog `"entry"` with changes, or
+   * the latest `"release"` (newest git tag reachable from HEAD).
+   */
+  latest: "entry" | "release";
+  /**
+   * With `latest: "release"`, also badge the changes committed after the
+   * latest release (including the working tree). Defaults to `false`.
+   */
+  includeUnreleased?: boolean;
+}
+
+/**
  * Configuration for the schema changelog feature.
  *
  * @remarks
@@ -35,9 +51,10 @@ export interface ChangelogConfig {
   file?: string;
   /**
    * Show "new" and "updated" badges on the types and members changed in the
-   * latest schema version. Defaults to `false`.
+   * latest schema version. Defaults to `false`; `true` is
+   * `{ latest: "entry" }`.
    */
-  badges?: boolean;
+  badges?: ChangelogBadgesSettings | boolean;
 }
 
 /**
