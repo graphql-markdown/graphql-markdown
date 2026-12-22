@@ -8,7 +8,7 @@ import type {
 
 import type { ChangeBadge, PrintTypeOptions } from "@graphql-markdown/types";
 
-import { CHANGE_BADGES, printChangeBadge } from "../../src/change-badge";
+import { CHANGE_BADGES, printChangeBadge } from "../../src/badge";
 import { Printer } from "../../src/printer";
 import { printSectionItem } from "../../src/section";
 

@@ -23,8 +23,7 @@ import {
 } from "@graphql-markdown/graphql";
 
 import { printDescription } from "./common.ts";
-import { printBadges } from "./badge.ts";
-import { printChangeBadge } from "./change-badge.ts";
+import { printBadges, printChangeBadge } from "./badge.ts";
 import { printSlotDecorators } from "./decorator.ts";
 import {
   hasPrintableDirective,
