@@ -330,6 +330,21 @@ describe("snapshot", () => {
       expect(await readdir(dir)).toEqual(["a.json-b.json"]);
     });
 
+    test("marks only the first entry as initial, not an unloadable-baseline one", async () => {
+      const first = await updateSnapshot(schema, dir);
+      expect(first.initial).toBe(true);
+      expect((await readSnapshotEntries(dir))[0]?.initial).toBe(true);
+      await writeFile(
+        join(dir, "zzz-old.json"),
+        entryFile({ sdl: "type Query {", date: "2999-01-01T00:00:00.000Z" }),
+      );
+      const second = await updateSnapshot(
+        buildSchema("type Query { z: Int }"),
+        dir,
+      );
+      expect(second.initial).toBeUndefined();
+    });
+
     test("falls back to an empty baseline with a warning for an unloadable SDL", async () => {
       await writeFile(
         join(dir, "old.json"),

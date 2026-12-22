@@ -302,10 +302,10 @@ const CHANGE_RULES: ReadonlyMap<string, ChangeRule> = new Map([
   }),
 
   // Applied directives (DIRECTIVE_USAGE_*), targeting the annotated entity
-  ...rules(toSchema, { DIRECTIVE_USAGE_SCHEMA_ADDED: "added" }, USAGE_ADDED),
+  ...rules(toSchema, { DIRECTIVE_USAGE_SCHEMA_ADDED: "changed" }, USAGE_ADDED),
   ...rules(
     toSchema,
-    { DIRECTIVE_USAGE_SCHEMA_REMOVED: "removed" },
+    { DIRECTIVE_USAGE_SCHEMA_REMOVED: "changed" },
     USAGE_REMOVED,
   ),
   ...[
@@ -319,12 +319,12 @@ const CHANGE_RULES: ReadonlyMap<string, ChangeRule> = new Map([
     return [
       ...rules(
         toType(typeKey),
-        { [`DIRECTIVE_USAGE_${kind}_ADDED`]: "added" },
+        { [`DIRECTIVE_USAGE_${kind}_ADDED`]: "changed" },
         USAGE_ADDED,
       ),
       ...rules(
         toType(typeKey),
-        { [`DIRECTIVE_USAGE_${kind}_REMOVED`]: "removed" },
+        { [`DIRECTIVE_USAGE_${kind}_REMOVED`]: "changed" },
         USAGE_REMOVED,
       ),
     ];
@@ -333,44 +333,44 @@ const CHANGE_RULES: ReadonlyMap<string, ChangeRule> = new Map([
     return [
       ...rules(
         toMember("typeName", "fieldName"),
-        { [`DIRECTIVE_USAGE_${kind}_ADDED`]: "added" },
+        { [`DIRECTIVE_USAGE_${kind}_ADDED`]: "changed" },
         USAGE_ADDED,
       ),
       ...rules(
         toMember("typeName", "fieldName"),
-        { [`DIRECTIVE_USAGE_${kind}_REMOVED`]: "removed" },
+        { [`DIRECTIVE_USAGE_${kind}_REMOVED`]: "changed" },
         USAGE_REMOVED,
       ),
     ];
   }),
   ...rules(
     toMember("inputObjectName", "inputFieldName"),
-    { DIRECTIVE_USAGE_INPUT_FIELD_DEFINITION_ADDED: "added" },
+    { DIRECTIVE_USAGE_INPUT_FIELD_DEFINITION_ADDED: "changed" },
     USAGE_ADDED,
   ),
   ...rules(
     toMember("inputObjectName", "inputFieldName"),
-    { DIRECTIVE_USAGE_INPUT_FIELD_DEFINITION_REMOVED: "removed" },
+    { DIRECTIVE_USAGE_INPUT_FIELD_DEFINITION_REMOVED: "changed" },
     USAGE_REMOVED,
   ),
   ...rules(
     toMember("enumName", "enumValueName"),
-    { DIRECTIVE_USAGE_ENUM_VALUE_ADDED: "added" },
+    { DIRECTIVE_USAGE_ENUM_VALUE_ADDED: "changed" },
     USAGE_ADDED,
   ),
   ...rules(
     toMember("enumName", "enumValueName"),
-    { DIRECTIVE_USAGE_ENUM_VALUE_REMOVED: "removed" },
+    { DIRECTIVE_USAGE_ENUM_VALUE_REMOVED: "changed" },
     USAGE_REMOVED,
   ),
   ...rules(
     toArgument("typeName", "fieldName", "argumentName"),
-    { DIRECTIVE_USAGE_ARGUMENT_DEFINITION_ADDED: "added" },
+    { DIRECTIVE_USAGE_ARGUMENT_DEFINITION_ADDED: "changed" },
     USAGE_ADDED,
   ),
   ...rules(
     toArgument("typeName", "fieldName", "argumentName"),
-    { DIRECTIVE_USAGE_ARGUMENT_DEFINITION_REMOVED: "removed" },
+    { DIRECTIVE_USAGE_ARGUMENT_DEFINITION_REMOVED: "changed" },
     USAGE_REMOVED,
   ),
   ...rules(

@@ -179,12 +179,16 @@ describe("classifyChange", () => {
       { kind: "directive", directive: "keep" },
       "changed",
     ],
-    ["DIRECTIVE_USAGE_OBJECT_ADDED", { kind: "type", type: "Fresh" }, "added"],
-    ["DIRECTIVE_USAGE_SCALAR_ADDED", { kind: "type", type: "Date" }, "added"],
+    [
+      "DIRECTIVE_USAGE_OBJECT_ADDED",
+      { kind: "type", type: "Fresh" },
+      "changed",
+    ],
+    ["DIRECTIVE_USAGE_SCALAR_ADDED", { kind: "type", type: "Date" }, "changed"],
     [
       "DIRECTIVE_USAGE_ENUM_VALUE_ADDED",
       { kind: "member", type: "Role", member: "NEWBIE" },
-      "added",
+      "changed",
     ],
   ] as const)("maps %s to %j (%s)", (type, changePath, category) => {
     const matches = classified(type);
@@ -219,7 +223,7 @@ describe("classifyChange", () => {
 
     expect(described).toMatchObject({
       changePath: { kind: "member", type: "Query", member: "described" },
-      category: "added",
+      category: "changed",
     });
     expect(described?.path).toBeTypeOf("string");
     expect(retagged?.category).toBe("changed");
