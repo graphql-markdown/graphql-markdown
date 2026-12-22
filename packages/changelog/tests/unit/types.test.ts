@@ -124,6 +124,10 @@ describe("isChangelogEntry", () => {
     expect(isChangelogEntry({ ...entry, changes: [] })).toBe(true);
   });
 
+  test("accepts an optional string release", () => {
+    expect(isChangelogEntry({ ...entry, release: "v1" })).toBe(true);
+  });
+
   test.each([
     ["null", null],
     ["a string", "x"],
@@ -133,6 +137,8 @@ describe("isChangelogEntry", () => {
     ["numeric date", { ...entry, date: 1 }],
     ["numeric label", { ...entry, label: 1 }],
     ["null label", { ...entry, label: null }],
+    ["numeric release", { ...entry, release: 1 }],
+    ["null release", { ...entry, release: null }],
     ["missing changes", { ...entry, changes: undefined }],
     ["non-array changes", { ...entry, changes: {} }],
     ["one malformed change", { ...entry, changes: [validChange, {}] }],

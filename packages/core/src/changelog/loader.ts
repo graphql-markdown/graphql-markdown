@@ -71,6 +71,7 @@ export interface ChangelogEntryLike {
   ref: string;
   date: string;
   label?: string;
+  release?: string;
   changes: SchemaChange[];
 }
 

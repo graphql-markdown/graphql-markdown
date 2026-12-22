@@ -19,6 +19,13 @@ export interface ChangelogEntry {
   date: string;
   /** Display label: the git tag pointing at the commit, or the commit date. */
   label?: string;
+  /**
+   * The release (tag name) the entry belongs to: the earliest tag, reachable
+   * from HEAD, whose history contains the entry commit. Unset when the entry
+   * is untagged (committed after the newest tag, the working-tree
+   * "Unreleased" entry, or any snapshot entry). Independent of the `changelog.labels` setting.
+   */
+  release?: string;
   /** Changes introduced by this revision, in the structural format. */
   changes: SchemaChange[];
   /**

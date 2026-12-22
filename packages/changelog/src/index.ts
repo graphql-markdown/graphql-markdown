@@ -34,8 +34,10 @@ import type {
 export {
   MAX_CHANGELOG_ENTRIES,
   UNRELEASED_LABEL,
+  getGitSource,
   getGitSourceEntries,
 } from "./git/source.ts";
+export type { GitSourceResult } from "./git/source.ts";
 export { buildChangeBadgeIndex } from "./badges.ts";
 export { parseChangelogConfig } from "./config.ts";
 export { renderChangelogPage } from "./page.ts";
