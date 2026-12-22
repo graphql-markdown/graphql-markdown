@@ -11,6 +11,7 @@ import {
 import {
   CHANGE_BADGES,
   CHANGE_BADGE_CLASS_PREFIX,
+  CHANGE_BADGE_STYLES,
   type ChangeBadge,
 } from "~/utils/leaf-badge";
 
@@ -313,14 +314,8 @@ const promoteDeprecationCallout = (node: MdcNode): MdcNode => {
 export const BADGE_STYLES: Record<string, { color: string; variant: string }> =
   {
     "gqlmd-mdx-badge-deprecated": { color: "error", variant: "subtle" },
-    [`${CHANGE_BADGE_CLASS_PREFIX}new`]: {
-      color: "success",
-      variant: "solid",
-    },
-    [`${CHANGE_BADGE_CLASS_PREFIX}updated`]: {
-      color: "info",
-      variant: "solid",
-    },
+    [`${CHANGE_BADGE_CLASS_PREFIX}new`]: CHANGE_BADGE_STYLES.new,
+    [`${CHANGE_BADGE_CLASS_PREFIX}updated`]: CHANGE_BADGE_STYLES.updated,
     "gqlmd-mdx-badge-non-null": { color: "neutral", variant: "solid" },
   };
 

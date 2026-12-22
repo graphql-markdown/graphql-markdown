@@ -25,22 +25,22 @@ export interface LeafBadge {
   variant: "solid" | "subtle";
 }
 
-/** Sidebar badge colour per label; one source for the leaf and body styles. */
-const LEAF_BADGE_COLORS: Record<string, LeafBadge["color"]> = {
-  [DEPRECATED_BADGE_LABEL]: "error",
-  [CHANGE_BADGE_LABELS.new]: "success",
-  [CHANGE_BADGE_LABELS.updated]: "info",
+/**
+ * Colour and variant of each change badge: the one source for the sidebar leaf
+ * and the page body (`BADGE_STYLES`). Solid for visibility.
+ */
+export const CHANGE_BADGE_STYLES: Record<
+  ChangeBadge,
+  { color: LeafBadge["color"]; variant: LeafBadge["variant"] }
+> = {
+  new: { color: "success", variant: "solid" },
+  updated: { color: "info", variant: "solid" },
 };
 
-/** Change badges are solid for visibility; `deprecated` stays subtle. */
-const LEAF_BADGE_VARIANT = "solid";
-
-const toLeafBadge = (label: string): LeafBadge => {
-  return {
-    label,
-    color: LEAF_BADGE_COLORS[label]!,
-    variant: label === DEPRECATED_BADGE_LABEL ? "subtle" : LEAF_BADGE_VARIANT,
-  };
+/** `deprecated` keeps its subtle error style. */
+const DEPRECATED_BADGE_STYLE: Pick<LeafBadge, "color" | "variant"> = {
+  color: "error",
+  variant: "subtle",
 };
 
 /**
@@ -52,11 +52,14 @@ export const buildLeafBadge = (
   isDeprecated: boolean,
   changeBadge?: ChangeBadge,
 ): { badge?: LeafBadge; "aria-label"?: string } => {
-  const label = isDeprecated
-    ? DEPRECATED_BADGE_LABEL
+  const badge: LeafBadge | undefined = isDeprecated
+    ? { label: DEPRECATED_BADGE_LABEL, ...DEPRECATED_BADGE_STYLE }
     : changeBadge
-      ? CHANGE_BADGE_LABELS[changeBadge]
+      ? {
+          label: CHANGE_BADGE_LABELS[changeBadge],
+          ...CHANGE_BADGE_STYLES[changeBadge],
+        }
       : undefined;
-  if (label === undefined) return {};
-  return { badge: toLeafBadge(label), "aria-label": `${title} (${label})` };
+  if (badge === undefined) return {};
+  return { badge, "aria-label": `${title} (${badge.label})` };
 };
