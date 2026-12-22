@@ -144,7 +144,7 @@ const toSchema: PathResolver = () => {
 const toDirectiveUsageArgumentTarget: PathResolver = (meta) => {
   const type = str(meta, "parentTypeName");
   if (type === undefined) {
-    return toSchema(meta);
+    return meta["parentTypeName"] === null ? toSchema(meta) : undefined;
   }
   const member =
     str(meta, "parentFieldName") ?? str(meta, "parentEnumValueName");
