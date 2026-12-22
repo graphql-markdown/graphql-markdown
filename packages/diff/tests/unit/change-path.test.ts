@@ -329,6 +329,11 @@ describe("classifyChange", () => {
         parentTypeName: null,
       }).changePath,
     ).toEqual({ kind: "schema" });
+    expect(
+      classifyChange("DIRECTIVE_USAGE_ARGUMENT_ADDED", {
+        directiveName: "tag",
+      }).changePath,
+    ).toBeUndefined();
   });
 
   test("leaves unknown change types and incomplete meta unclassified", () => {
