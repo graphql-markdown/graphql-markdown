@@ -30,6 +30,12 @@
     "featured": false
   },
   {
+    "name": "Aserto",
+    "href": "https://docs.aserto.com/docs/directory-api-reference/graphql",
+    "image": "dd8064e0-5f9a-4dd0-b1bc-891ef9901cd7",
+    "featured": false
+  },
+  {
     "name": "Bettermode",
     "href": "https://developers.bettermode.com/docs/graphql/schema/",
     "image": "405750412-7af17f24-01f0-4969-a47a-6d3589e0e0ef",
@@ -63,6 +69,12 @@
     "name": "CivicEngine",
     "href": "https://developers.civicengine.com/docs/api/graphql",
     "image": "405750330-187d5db8-ec89-469b-96f5-2bb36547cb61",
+    "featured": false
+  },
+  {
+    "name": "coanda",
+    "href": "https://morhafalshibly.github.io/coanda/",
+    "image": "31512ff8-2826-497c-a29b-ab595702be91",
     "featured": false
   },
   {
@@ -315,6 +327,12 @@
     "name": "Thought Industries",
     "href": "https://developer.thoughtindustries.com/graphql/",
     "image": "a3e8a2f8-608d-4589-ab1a-3cfde882cb4f",
+    "featured": false
+  },
+  {
+    "name": "ThriveStack",
+    "href": "https://docs.thrivestack.ai/api-reference.html",
+    "image": "4a959ea4-b03f-4a3f-ae5a-397b83b912e7",
     "featured": false
   },
   {
