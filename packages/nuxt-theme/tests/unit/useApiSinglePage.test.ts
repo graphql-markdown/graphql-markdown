@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import type { ApiNavigationLeaf } from "../../app/composables/useApiNavigation";
 import type { ApiSinglePageBucket } from "../../app/composables/useApiSinglePage";
 
 vi.mock("shiki", () => {
@@ -319,6 +320,44 @@ describe("useApiSinglePageNavigation", () => {
     };
     expect(branch.title).toBe("Queries");
     expect(branch.children[0]!.path).toBe("#queries-get-user");
+  });
+
+  it("badges new and updated entries, deprecated winning", () => {
+    const entry = (
+      anchorId: string,
+      isDeprecated: boolean,
+      changeBadge?: "new" | "updated",
+    ) => {
+      return {
+        anchorId,
+        title: anchorId,
+        kindLabel: "OBJECT",
+        isDeprecated,
+        changeBadge,
+        sections: [],
+      };
+    };
+    const nav = useApiSinglePageNavigation([
+      {
+        id: "types",
+        title: "Types",
+        entries: [
+          entry("a", false, "new"),
+          entry("b", false, "updated"),
+          entry("c", true, "updated"),
+        ],
+      },
+    ]);
+    const leaves = (nav[0] as { children: ApiNavigationLeaf[] }).children;
+
+    expect(leaves[0]!.badge).toEqual({
+      label: "new",
+      color: "success",
+      variant: "subtle",
+    });
+    expect(leaves[0]!["aria-label"]).toBe("a (new)");
+    expect(leaves[1]!.badge?.label).toBe("updated");
+    expect(leaves[2]!.badge?.label).toBe("deprecated");
   });
 
   it("labels only deprecated leaves for screen readers", () => {
