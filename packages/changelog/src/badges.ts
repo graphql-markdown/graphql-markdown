@@ -1,5 +1,6 @@
 /**
- * Index of the "new" and "updated" badges of the latest schema version.
+ * Index of the "new" and "updated" badges of the latest schema version
+ * (the newest entry, or the latest release).
  *
  * @module
  */
@@ -7,7 +8,7 @@
 import type {
   ChangeBadge,
   ChangeBadgeIndex,
-  SchemaChange,
+  ChangelogBadgesSettings,
   SchemaChangeCategory,
 } from "@graphql-markdown/types";
 
@@ -24,167 +25,331 @@ const BADGE_CATEGORIES: ReadonlySet<SchemaChangeCategory> = new Set([
   "removed",
 ]);
 
-/** Member names by type name. */
-type MembersByType = Map<string, Set<string>>;
+/** Operation applied to an entity by a change. */
+type BadgeOperation = "added" | "changed" | "removed";
+
+/** The operations applied to one entity over the badge window. */
+interface EntityHistory {
+  /** The first operation of the window. */
+  first: BadgeOperation;
+  /** The last operation of the window. */
+  last: BadgeOperation;
+  /** The number of entries of the window that apply an operation. */
+  count: number;
+  /** Whether the first operation is the addition of the `initial` entry. */
+  fromStart: boolean;
+}
+
+/** Why the badge window is empty or fell back to the newest entry. */
+export type BadgeWindowReason =
+  /** The latest release has no changelog entry, hence no schema change. */
+  | "empty-release"
+  /** No entry has any change, or the newest one is the `initial` entry. */
+  | "no-changes"
+  /** `latest: "release"` but no git tag is reachable (or no release info). */
+  | "no-release";
+
+/** Options of {@link selectBadgeWindow}. */
+export interface BadgeWindowOptions extends ChangelogBadgesSettings {
+  /** The newest tag reachable from HEAD (git source), when any. */
+  latestRelease?: string;
+}
+
+/** The entries the badges are built from. */
+export interface BadgeWindow {
+  /** The window entries, newest first. */
+  entries: ChangelogEntry[];
+  /** Set when the window is empty, or when it fell back to the newest entry. */
+  reason?: BadgeWindowReason;
+}
+
+/** Default badge settings: the newest entry with changes. */
+const DEFAULT_BADGE_SETTINGS: BadgeWindowOptions = { latest: "entry" };
 
 /**
- * Types and members touched by the changes of one entry.
+ * The newest entry with at least one change, as a window.
+ *
+ * @param entries - The changelog entries, newest first
+ * @param reason - The reason to report when the fallback is in use
+ * @returns The window of that single entry, empty when there is none
  */
-interface TouchedEntities {
-  /** Types added by the entry. */
-  newTypes: Set<string>;
-  /** Members added by the entry, by type. */
-  newMembers: MembersByType;
-  /** Types with any change to themselves or to a member. */
-  updatedTypes: Set<string>;
-  /** Members changed, or whose argument changed, by type. */
-  updatedMembers: MembersByType;
+const newestEntryWindow = (
+  entries: readonly ChangelogEntry[],
+  reason?: BadgeWindowReason,
+): BadgeWindow => {
+  const newest = entries.find((entry) => {
+    return entry.changes.length > 0;
+  });
+  if (newest === undefined) {
+    return { entries: [], reason: reason ?? "no-changes" };
+  }
+  return { entries: [newest], ...(reason === undefined ? {} : { reason }) };
+};
+
+/**
+ * Selects the entries the badges are built from: the single source of truth
+ * for the badge window.
+ *
+ * - `latest: "entry"`: the newest entry with changes.
+ * - `latest: "release"`: the entries of the newest tag reachable from HEAD
+ *   (`latestRelease`, even when no entry carries it: the window is then
+ *   empty), plus, with `includeUnreleased`, the entries after that tag
+ *   (those without a release, including the "Unreleased" entry). Entries of
+ *   older releases are never included. Without a reachable tag, the window
+ *   falls back to the newest entry and reports `no-release`.
+ *
+ * @param entries - The changelog entries, newest first
+ * @param options - The badge settings and the latest release
+ * @returns The window entries (newest first) and the reason when empty or
+ *   fallen back
+ */
+export const selectBadgeWindow = (
+  entries: readonly ChangelogEntry[],
+  options: BadgeWindowOptions = DEFAULT_BADGE_SETTINGS,
+): BadgeWindow => {
+  if (options.latest !== "release") {
+    return newestEntryWindow(entries);
+  }
+  const { latestRelease, includeUnreleased = false } = options;
+  if (latestRelease === undefined) {
+    return newestEntryWindow(entries, "no-release");
+  }
+  const window = entries.filter((entry) => {
+    return (
+      entry.release === latestRelease ||
+      (includeUnreleased && entry.release === undefined)
+    );
+  });
+  return window.length > 0
+    ? { entries: window }
+    : { entries: window, reason: "empty-release" };
+};
+
+/**
+ * Net operation of an entity within one entry, whatever the order of the
+ * changes: an addition wins over a removal, which wins over a change.
+ *
+ * @param operations - The operations the entry applies to the entity
+ * @returns The net operation
+ */
+const netOperation = (
+  operations: ReadonlySet<BadgeOperation>,
+): BadgeOperation => {
+  if (operations.has("added")) {
+    return "added";
+  }
+  return operations.has("removed") ? "removed" : "changed";
+};
+
+/**
+ * Appends the net operation of an entry to an entity history.
+ *
+ * @param histories - The histories by entity name
+ * @param name - The entity name
+ * @param operation - The net operation of the entry
+ * @param initial - Whether the entry is the `initial` one
+ */
+const recordOperation = (
+  histories: Map<string, EntityHistory>,
+  name: string,
+  operation: BadgeOperation,
+  initial: boolean,
+): void => {
+  const history = histories.get(name);
+  if (history === undefined) {
+    histories.set(name, {
+      first: operation,
+      last: operation,
+      count: 1,
+      fromStart: initial,
+    });
+  } else {
+    history.last = operation;
+    history.count += 1;
+  }
+};
+
+/**
+ * Collects an operation of the entry being folded.
+ *
+ * @param operations - The operations of the entry, by entity name
+ * @param name - The entity name
+ * @param operation - The operation
+ */
+const collectOperation = (
+  operations: Map<string, Set<BadgeOperation>>,
+  name: string,
+  operation: BadgeOperation,
+): void => {
+  const set = operations.get(name) ?? new Set<BadgeOperation>();
+  set.add(operation);
+  operations.set(name, set);
+};
+
+/** The histories of the entities over the window. */
+interface WindowHistories {
+  /** Type histories by type name. */
+  types: Map<string, EntityHistory>;
+  /** Member histories by type name, then member name. */
+  members: Map<string, Map<string, EntityHistory>>;
+  /** Types with any change to themselves, a member or an argument. */
+  touched: Set<string>;
 }
 
 /**
- * Adds a member to a per-type member collection.
+ * Folds the changes of one entry into the histories. Directive definitions,
+ * the schema definition and uncategorized changes have no badge.
  *
- * @param members - The collection
- * @param type - The type name
- * @param member - The member name
+ * @param histories - The accumulator
+ * @param changes - The changes of the entry
  */
-const addMember = (
-  members: MembersByType,
-  type: string,
-  member: string,
-): void => {
-  const names = members.get(type) ?? new Set<string>();
-  names.add(member);
-  members.set(type, names);
-};
-
-/**
- * Records a change of a type. A removed type has no page, hence no badge.
- *
- * @param touched - The accumulator
- * @param type - The type name
- * @param category - The change category
- */
-const recordTypeChange = (
-  touched: TouchedEntities,
-  type: string,
-  category: SchemaChangeCategory,
-): void => {
-  if (category === "added") {
-    touched.newTypes.add(type);
-  } else if (category === "changed") {
-    touched.updatedTypes.add(type);
+const foldEntry = (histories: WindowHistories, entry: ChangelogEntry): void => {
+  const initial = entry.initial === true;
+  const typeOps = new Map<string, Set<BadgeOperation>>();
+  const memberOps = new Map<string, Map<string, Set<BadgeOperation>>>();
+  for (const { changePath: path, category } of entry.changes) {
+    if (
+      path === undefined ||
+      category === undefined ||
+      !BADGE_CATEGORIES.has(category)
+    ) {
+      continue;
+    }
+    // The initial entry is diffed against an empty schema: all is an addition.
+    const operation = initial ? "added" : (category as BadgeOperation);
+    if (path.kind === "type") {
+      collectOperation(typeOps, path.type, operation);
+    } else if (path.kind === "member" || path.kind === "argument") {
+      const byMember =
+        memberOps.get(path.type) ?? new Map<string, Set<BadgeOperation>>();
+      collectOperation(
+        byMember,
+        path.member,
+        path.kind === "argument" && !initial ? "changed" : operation,
+      );
+      memberOps.set(path.type, byMember);
+    } else {
+      continue;
+    }
+    if (!initial) {
+      histories.touched.add(path.type);
+    }
+  }
+  for (const [name, operations] of typeOps) {
+    recordOperation(histories.types, name, netOperation(operations), initial);
+  }
+  for (const [type, byMember] of memberOps) {
+    const target =
+      histories.members.get(type) ?? new Map<string, EntityHistory>();
+    for (const [name, operations] of byMember) {
+      recordOperation(target, name, netOperation(operations), initial);
+    }
+    histories.members.set(type, target);
   }
 };
 
 /**
- * Records a change of a member. A removed member has no page: only its type
- * is updated.
+ * Whether the entity existed before the window: its first operation is not
+ * an addition, or that addition is the one of the `initial` entry.
  *
- * @param touched - The accumulator
- * @param type - The type name
- * @param member - The member name
- * @param category - The change category
+ * @param history - The entity history
+ * @returns `true` when the entity is not new in the window
  */
-const recordMemberChange = (
-  touched: TouchedEntities,
-  type: string,
-  member: string,
-  category: SchemaChangeCategory,
-): void => {
-  touched.updatedTypes.add(type);
-  if (category === "added") {
-    addMember(touched.newMembers, type, member);
-  } else if (category === "changed") {
-    addMember(touched.updatedMembers, type, member);
-  }
+const existedBefore = (history: EntityHistory): boolean => {
+  return history.first !== "added" || history.fromStart;
 };
 
 /**
- * Records the effect of one change on the touched entities.
+ * Whether the window changed the entity: an entity that only has the
+ * addition of the `initial` entry is unchanged.
  *
- * @param touched - The accumulator
- * @param change - The change to record
+ * @param history - The entity history
+ * @returns `true` when a later entry touched the entity
  */
-const recordChange = (touched: TouchedEntities, change: SchemaChange): void => {
-  const { changePath: path, category } = change;
-  if (
-    path === undefined ||
-    category === undefined ||
-    !BADGE_CATEGORIES.has(category)
-  ) {
-    return;
-  }
-  // Directive definitions and the schema definition have no badge.
-  if (path.kind === "type") {
-    recordTypeChange(touched, path.type, category);
-  } else if (path.kind === "member") {
-    recordMemberChange(touched, path.type, path.member, category);
-  } else if (path.kind === "argument") {
-    touched.updatedTypes.add(path.type);
-    addMember(touched.updatedMembers, path.type, path.member);
-  }
+const changedInWindow = (history: EntityHistory): boolean => {
+  return !history.fromStart || history.count > 1;
 };
 
 /**
- * Builds the badge index of the latest schema version from the changelog
- * entries (newest first).
+ * Folds the entries of a badge window, oldest to newest, into a badge index.
  *
- * The latest version is the newest entry with at least one change. When it
- * is marked `initial`, it was diffed against an empty schema: everything is
- * new, so no badge is built. Changes without a `changePath` and a
- * `category` (diff modules that do not provide them) are skipped.
+ * An entity existed before the window when its first operation is not
+ * `added`, and exists after it when its last operation is not `removed`.
  *
- * - A new type is "new" and suppresses the badges of its members.
- * - A new member is "new"; any change of a member (including its arguments
- *   and its removal) marks its type "updated"; a changed member or argument
- *   marks the member "updated".
- * - "new" wins over "updated".
+ * - Not before and after: "new" (add, remove, add included).
+ * - Before and after, with any change: "updated".
+ * - Removed at the end: no badge (no page).
+ * - A change of a member (including its arguments and its removal) marks its
+ *   type "updated"; a new type suppresses the badges of its members.
+ * - The `initial` entry (diffed against an empty schema) counts as the
+ *   state the window starts from: its entities get a badge only when a later
+ *   entry of the window changes them.
+ * - Changes without a `changePath` and a `category` are ignored.
  *
- * @param entries - The changelog entries, newest first
+ * @param window - The window, as returned by {@link selectBadgeWindow}
  * @returns The badges by type and by member, empty when there is none
  */
-export const buildChangeBadgeIndex = (
-  entries: readonly ChangelogEntry[],
+export const buildBadgeIndexFromWindow = (
+  window: BadgeWindow,
 ): ChangeBadgeIndex => {
   const types = new Map<string, ChangeBadge>();
   const members = new Map<string, Map<string, ChangeBadge>>();
-  const index: ChangeBadgeIndex = { types, members };
-  const latest = entries.findIndex((entry) => {
-    return entry.changes.length > 0;
-  });
-  if (latest === -1 || entries[latest].initial === true) {
-    return index;
-  }
-
-  const touched: TouchedEntities = {
-    newTypes: new Set(),
-    newMembers: new Map(),
-    updatedTypes: new Set(),
-    updatedMembers: new Map(),
+  const histories: WindowHistories = {
+    types: new Map(),
+    members: new Map(),
+    touched: new Set(),
   };
-  for (const change of entries[latest].changes) {
-    recordChange(touched, change);
+  for (const entry of window.entries.toReversed()) {
+    foldEntry(histories, entry);
   }
 
-  const setMembers = (source: MembersByType, badge: ChangeBadge): void => {
-    for (const [type, names] of source) {
-      const badges = members.get(type) ?? new Map<string, ChangeBadge>();
-      for (const name of names) {
-        badges.set(name, badge);
+  const newTypes = new Set<string>();
+  const typeNames = new Set([...histories.types.keys(), ...histories.touched]);
+  for (const type of typeNames) {
+    const history = histories.types.get(type);
+    if (history?.last === "removed") {
+      continue;
+    }
+    if (history === undefined || existedBefore(history)) {
+      if (
+        histories.touched.has(type) ||
+        (history !== undefined && changedInWindow(history))
+      ) {
+        types.set(type, "updated");
       }
+    } else {
+      newTypes.add(type);
+      types.set(type, "new");
+    }
+  }
+  for (const [type, byMember] of histories.members) {
+    if (newTypes.has(type) || !types.has(type)) {
+      continue;
+    }
+    for (const [member, history] of byMember) {
+      if (history.last === "removed" || !changedInWindow(history)) {
+        continue;
+      }
+      const badges = members.get(type) ?? new Map<string, ChangeBadge>();
+      badges.set(member, existedBefore(history) ? "updated" : "new");
       members.set(type, badges);
     }
-  };
-  setMembers(touched.updatedMembers, "updated");
-  setMembers(touched.newMembers, "new");
-  for (const type of touched.updatedTypes) {
-    types.set(type, "updated");
   }
-  for (const type of touched.newTypes) {
-    types.set(type, "new");
-    // A new type suppresses the badges of its members.
-    members.delete(type);
-  }
-  return index;
+  return { types, members };
+};
+
+/**
+ * Builds the badge index of the window selected by the options.
+ *
+ * @param entries - The changelog entries, newest first
+ * @param options - The badge settings and the latest release; defaults to
+ *   `{ latest: "entry" }`, the newest entry with changes
+ * @returns The badges by type and by member, empty when there is none
+ * @see {@link selectBadgeWindow} for the window, {@link buildBadgeIndexFromWindow} for the fold
+ */
+export const buildChangeBadgeIndex = (
+  entries: readonly ChangelogEntry[],
+  options: BadgeWindowOptions = DEFAULT_BADGE_SETTINGS,
+): ChangeBadgeIndex => {
+  return buildBadgeIndexFromWindow(selectBadgeWindow(entries, options));
 };
