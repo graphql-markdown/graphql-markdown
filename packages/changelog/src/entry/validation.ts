@@ -12,14 +12,18 @@ import type {
 
 import type { ChangelogEntry } from "../types.ts";
 
-/** Every {@link SchemaChangeCategory} value. */
-const CHANGE_CATEGORIES: ReadonlySet<unknown> = new Set<SchemaChangeCategory>([
-  "added",
-  "changed",
-  "deprecation",
-  "description",
-  "removed",
-]);
+/** Every {@link SchemaChangeCategory} value; a missing one fails type checking. */
+const CATEGORY_TABLE = {
+  added: true,
+  changed: true,
+  deprecation: true,
+  description: true,
+  removed: true,
+} satisfies Record<SchemaChangeCategory, true>;
+
+const CHANGE_CATEGORIES: ReadonlySet<unknown> = new Set(
+  Object.keys(CATEGORY_TABLE),
+);
 
 /**
  * Tells whether every listed key of a record is a non-empty string.
@@ -37,14 +41,21 @@ const hasNames = (
   });
 };
 
-/** Required non-empty string keys of each {@link SchemaChangePath} kind. */
-const PATH_KEYS: ReadonlyMap<unknown, readonly string[]> = new Map([
-  ["type", ["type"]],
-  ["member", ["type", "member"]],
-  ["argument", ["type", "member", "argument"]],
-  ["directive", ["directive"]],
-  ["schema", []],
-]);
+/**
+ * Required non-empty string keys of each {@link SchemaChangePath} kind; a
+ * missing kind fails type checking.
+ */
+const PATH_KEY_TABLE = {
+  type: ["type"],
+  member: ["type", "member"],
+  argument: ["type", "member", "argument"],
+  directive: ["directive"],
+  schema: [],
+} satisfies Record<SchemaChangePath["kind"], readonly string[]>;
+
+const PATH_KEYS: ReadonlyMap<unknown, readonly string[]> = new Map(
+  Object.entries(PATH_KEY_TABLE),
+);
 
 /**
  * Type guard for a structural {@link SchemaChangePath}, as read back from

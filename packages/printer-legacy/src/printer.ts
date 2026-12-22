@@ -72,8 +72,7 @@ import {
 import { normalizeMarkdownWhitespace, pathUrl } from "@graphql-markdown/utils";
 
 import { printRelations } from "./relation.ts";
-import { printBadge } from "./badge.ts";
-import { printChangeBadge } from "./change-badge.ts";
+import { printBadge, printChangeBadge } from "./badge.ts";
 import { printDescription } from "./common.ts";
 import {
   getDecoratorsOrder,
