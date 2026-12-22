@@ -13,7 +13,7 @@ and simplify maintenance when patterns need to be updated.
 const CONFIG_CONSTANTS: object;
 ```
 
-Defined in: [packages/core/src/const/patterns.ts:51](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/const/patterns.ts#L51)
+Defined in: packages/core/src/const/patterns.ts:51
 
 String constants used for configuration parsing and defaults.
 
@@ -36,7 +36,7 @@ Items without the grouping directive are assigned to this group.
 const PATTERNS: object;
 ```
 
-Defined in: [packages/core/src/const/patterns.ts:20](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/const/patterns.ts#L20)
+Defined in: packages/core/src/const/patterns.ts:20
 
 Central repository of regex patterns used for configuration parsing and string transformation.
 

@@ -10,10 +10,10 @@ Masking of credentials in schema pointers, for logs.
 function maskPointer(pointer): string;
 ```
 
-Defined in: [packages/core/src/watch/mask.ts:17](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/mask.ts#L17)
+Defined in: packages/core/src/watch/mask.ts:22
 
-Masks the credentials of a schema pointer: URL user info and every query
-value (tokens often travel there). Other pointers are returned untouched.
+Masks the credentials of a schema pointer: URL user info, every query
+value and the fragment (tokens often travel there). Other pointers are returned untouched.
 
 #### Parameters
 
@@ -28,3 +28,29 @@ Schema pointer as written in the configuration.
 `string`
 
 The pointer that is safe to print.
+
+---
+
+### maskUrlsInText()
+
+```ts
+function maskUrlsInText(text): string;
+```
+
+Defined in: packages/core/src/watch/mask.ts:67
+
+Masks every URL found in a text, such as a loader error message.
+
+#### Parameters
+
+##### text
+
+`string`
+
+Text that may contain URLs with credentials.
+
+#### Returns
+
+`string`
+
+The text with each URL masked, the rest left unchanged.

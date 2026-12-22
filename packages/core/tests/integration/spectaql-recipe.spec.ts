@@ -13,7 +13,7 @@ import type {
 } from "@graphql-markdown/types";
 
 import { DEFAULT_OPTIONS, DiffMethod, TypeHierarchy } from "../../src/config";
-import { resetEvents } from "../../src/event-emitter";
+import { resetEvents } from "../../src/events/emitter";
 import { generateDocFromSchema } from "../../src/generator";
 
 const DATA = join(__dirname, "../__data__/spectaql");

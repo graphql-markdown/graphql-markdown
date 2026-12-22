@@ -16,9 +16,12 @@ import type {
 } from "@graphql-markdown/types";
 import { createStagingAdapter, fsOutputAdapter } from "@graphql-markdown/utils";
 
-import { buildConfig } from "../config.ts";
+import { buildConfig } from "../config/index.ts";
 import { generateDocFromSchema, loadGraphqlSchema } from "../generator.ts";
-import { getConfigFilepath, loadConfiguration } from "../graphql-config.ts";
+import {
+  getConfigFilepath,
+  loadConfiguration,
+} from "../config/graphql-config.ts";
 import type { BuildConfigContext } from "../telemetry.ts";
 import { createFileWatcher, type FileWatcher } from "./file-watcher.ts";
 import { fingerprintConfig } from "./fingerprint.ts";

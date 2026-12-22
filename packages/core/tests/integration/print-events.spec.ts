@@ -3,8 +3,8 @@
  *
  * Tests the full flow from MDX module registration through event emission.
  */
-import { getEvents, resetEvents } from "../../src/event-emitter";
-import { registerMDXEventHandlers } from "../../src/event-handlers";
+import { getEvents, resetEvents } from "../../src/events/emitter";
+import { registerMDXEventHandlers } from "../../src/events/handlers";
 import { PrintTypeEvents } from "../../src/events/print-type-events";
 
 describe("Print Events Integration", () => {

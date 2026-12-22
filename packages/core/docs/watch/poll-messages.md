@@ -10,7 +10,7 @@ Messages shown when polling a remote schema fails.
 function pollerDownMessage(error, info?): string;
 ```
 
-Defined in: [packages/core/src/watch/poll-messages.ts:26](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/watch/poll-messages.ts#L26)
+Defined in: packages/core/src/watch/poll-messages.ts:27
 
 Builds the message logged when a polled schema becomes unreachable.
 

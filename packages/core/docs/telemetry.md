@@ -8,7 +8,7 @@ Fire and forget: nothing here can throw, reject or delay the caller.
 
 ### BuildConfigContext
 
-Defined in: [packages/core/src/telemetry.ts:18](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/telemetry.ts#L18)
+Defined in: packages/core/src/telemetry.ts:18
 
 Internal context passed by our own entry points.
 
@@ -20,7 +20,7 @@ Internal context passed by our own entry points.
 defaults?: Partial<ConfigOptions>;
 ```
 
-Defined in: [packages/core/src/telemetry.ts:25](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/telemetry.ts#L25)
+Defined in: packages/core/src/telemetry.ts:25
 
 Entry-point defaults (e.g. a framework package's formatter), applied below
 GraphQL Config and configuration-file options but above GraphQL-Markdown's
@@ -32,7 +32,7 @@ built-in defaults.
 skipTelemetry?: boolean;
 ```
 
-Defined in: [packages/core/src/telemetry.ts:27](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/telemetry.ts#L27)
+Defined in: packages/core/src/telemetry.ts:27
 
 Skips the telemetry report, for runs that only print the configuration.
 
@@ -42,13 +42,13 @@ Skips the telemetry report, for runs that only print the configuration.
 trigger?: TelemetryTrigger;
 ```
 
-Defined in: [packages/core/src/telemetry.ts:19](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/telemetry.ts#L19)
+Defined in: packages/core/src/telemetry.ts:19
 
 ---
 
 ### GenerationReport
 
-Defined in: [packages/core/src/telemetry.ts:45](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/telemetry.ts#L45)
+Defined in: packages/core/src/telemetry.ts:47
 
 Outcome of a documentation generation run.
 
@@ -60,7 +60,7 @@ Outcome of a documentation generation run.
 durationMs: number;
 ```
 
-Defined in: [packages/core/src/telemetry.ts:48](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/telemetry.ts#L48)
+Defined in: packages/core/src/telemetry.ts:50
 
 ##### error?
 
@@ -68,7 +68,7 @@ Defined in: [packages/core/src/telemetry.ts:48](https://github.com/graphql-markd
 error?: unknown;
 ```
 
-Defined in: [packages/core/src/telemetry.ts:50](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/telemetry.ts#L50)
+Defined in: packages/core/src/telemetry.ts:52
 
 Error thrown by the run, if any.
 
@@ -78,7 +78,7 @@ Error thrown by the run, if any.
 errorType?: string;
 ```
 
-Defined in: [packages/core/src/telemetry.ts:52](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/telemetry.ts#L52)
+Defined in: packages/core/src/telemetry.ts:54
 
 Explicit error type, takes precedence over `error`.
 
@@ -88,7 +88,7 @@ Explicit error type, takes precedence over `error`.
 noSchema?: boolean;
 ```
 
-Defined in: [packages/core/src/telemetry.ts:54](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/telemetry.ts#L54)
+Defined in: packages/core/src/telemetry.ts:56
 
 The run failed without throwing because the schema could not be loaded.
 
@@ -98,7 +98,7 @@ The run failed without throwing because the schema could not be loaded.
 pages: number;
 ```
 
-Defined in: [packages/core/src/telemetry.ts:47](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/telemetry.ts#L47)
+Defined in: packages/core/src/telemetry.ts:49
 
 ##### postError?
 
@@ -106,7 +106,7 @@ Defined in: [packages/core/src/telemetry.ts:47](https://github.com/graphql-markd
 postError?: unknown;
 ```
 
-Defined in: [packages/core/src/telemetry.ts:56](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/telemetry.ts#L56)
+Defined in: packages/core/src/telemetry.ts:58
 
 First post-processing error, when the run completed incompletely.
 
@@ -116,13 +116,13 @@ First post-processing error, when the run completed incompletely.
 telemetry?: TelemetryContext;
 ```
 
-Defined in: [packages/core/src/telemetry.ts:46](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/telemetry.ts#L46)
+Defined in: packages/core/src/telemetry.ts:48
 
 ---
 
 ### TelemetryContext
 
-Defined in: [packages/core/src/telemetry.ts:39](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/telemetry.ts#L39)
+Defined in: packages/core/src/telemetry.ts:41
 
 Telemetry decision made once by `buildConfig`, reused at generation time.
 
@@ -134,7 +134,7 @@ Telemetry decision made once by `buildConfig`, reused at generation time.
 option?: boolean;
 ```
 
-Defined in: [packages/core/src/telemetry.ts:41](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/telemetry.ts#L41)
+Defined in: packages/core/src/telemetry.ts:43
 
 ##### trigger?
 
@@ -142,13 +142,13 @@ Defined in: [packages/core/src/telemetry.ts:41](https://github.com/graphql-markd
 trigger?: TelemetryTrigger;
 ```
 
-Defined in: [packages/core/src/telemetry.ts:40](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/telemetry.ts#L40)
+Defined in: packages/core/src/telemetry.ts:42
 
 ---
 
 ### TelemetryReport
 
-Defined in: [packages/core/src/telemetry.ts:30](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/telemetry.ts#L30)
+Defined in: packages/core/src/telemetry.ts:30
 
 #### Properties
 
@@ -158,7 +158,7 @@ Defined in: [packages/core/src/telemetry.ts:30](https://github.com/graphql-markd
 cliOpts: Maybe<CliOptions>;
 ```
 
-Defined in: [packages/core/src/telemetry.ts:33](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/telemetry.ts#L33)
+Defined in: packages/core/src/telemetry.ts:33
 
 ##### configFileOpts
 
@@ -166,7 +166,7 @@ Defined in: [packages/core/src/telemetry.ts:33](https://github.com/graphql-markd
 configFileOpts: Maybe<ConfigOptions>;
 ```
 
-Defined in: [packages/core/src/telemetry.ts:31](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/telemetry.ts#L31)
+Defined in: packages/core/src/telemetry.ts:31
 
 ##### extension
 
@@ -174,7 +174,7 @@ Defined in: [packages/core/src/telemetry.ts:31](https://github.com/graphql-markd
 extension: Maybe<ConfigOptions>;
 ```
 
-Defined in: [packages/core/src/telemetry.ts:32](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/telemetry.ts#L32)
+Defined in: packages/core/src/telemetry.ts:32
 
 ##### id
 
@@ -182,7 +182,17 @@ Defined in: [packages/core/src/telemetry.ts:32](https://github.com/graphql-markd
 id: Maybe<string>;
 ```
 
-Defined in: [packages/core/src/telemetry.ts:34](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/telemetry.ts#L34)
+Defined in: packages/core/src/telemetry.ts:34
+
+##### skip?
+
+```ts
+skip?: boolean;
+```
+
+Defined in: packages/core/src/telemetry.ts:37
+
+Skips the report, for runs that only print the configuration.
 
 ##### trigger?
 
@@ -190,7 +200,7 @@ Defined in: [packages/core/src/telemetry.ts:34](https://github.com/graphql-markd
 trigger?: TelemetryTrigger;
 ```
 
-Defined in: [packages/core/src/telemetry.ts:35](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/telemetry.ts#L35)
+Defined in: packages/core/src/telemetry.ts:35
 
 ## Functions
 
@@ -200,7 +210,7 @@ Defined in: [packages/core/src/telemetry.ts:35](https://github.com/graphql-markd
 function reportGeneration(report): Promise<void>;
 ```
 
-Defined in: [packages/core/src/telemetry.ts:196](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/telemetry.ts#L196)
+Defined in: packages/core/src/telemetry.ts:201
 
 Reports the outcome of a generation run.
 Never throws and never rejects.
@@ -223,7 +233,7 @@ Never throws and never rejects.
 function reportTelemetry(report): Promise<void>;
 ```
 
-Defined in: [packages/core/src/telemetry.ts:152](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/telemetry.ts#L152)
+Defined in: packages/core/src/telemetry.ts:154
 
 Reports the resolved configuration once per distinct config and process.
 Never throws and never rejects.
@@ -246,7 +256,7 @@ Never throws and never rejects.
 function resolveTelemetryContext(report): TelemetryContext;
 ```
 
-Defined in: [packages/core/src/telemetry.ts:108](https://github.com/graphql-markdown/graphql-markdown/blob/main/packages/core/src/telemetry.ts#L108)
+Defined in: packages/core/src/telemetry.ts:110
 
 Resolves the telemetry opt-in and trigger from the configuration sources.
 

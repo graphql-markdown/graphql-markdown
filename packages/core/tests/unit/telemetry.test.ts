@@ -1,6 +1,6 @@
 import { buildConfig } from "../../src/config";
 import { reportGeneration } from "../../src/telemetry";
-import * as graphqlConfigModule from "../../src/graphql-config";
+import * as graphqlConfigModule from "../../src/config/graphql-config";
 
 vi.mock("@graphql-markdown/telemetry", async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>();
