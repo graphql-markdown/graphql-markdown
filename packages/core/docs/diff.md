@@ -12,7 +12,7 @@ There is no default module: a module that cannot be loaded is an error.
 
 ### SchemaChangeCheck
 
-Defined in: packages/core/src/diff/index.ts:105
+Defined in: packages/core/src/diff/index.ts:107
 
 Result of a schema change check against the configured diff module.
 
@@ -24,7 +24,7 @@ Result of a schema change check against the configured diff module.
 changed: boolean;
 ```
 
-Defined in: packages/core/src/diff/index.ts:107
+Defined in: packages/core/src/diff/index.ts:109
 
 `true` when the schema changed since the stored reference.
 
@@ -34,7 +34,7 @@ Defined in: packages/core/src/diff/index.ts:107
 changes?: SchemaChange[];
 ```
 
-Defined in: packages/core/src/diff/index.ts:112
+Defined in: packages/core/src/diff/index.ts:114
 
 The changes reported by the diff module's optional `getSchemaChanges`
 export, when available.
@@ -45,7 +45,7 @@ export, when available.
 module?: DiffModule;
 ```
 
-Defined in: packages/core/src/diff/index.ts:118
+Defined in: packages/core/src/diff/index.ts:120
 
 The loaded diff module, so callers can detect optional capabilities
 (e.g. `typeof mod.updateSchemaReference === "function"`). Absent when no
@@ -64,7 +64,7 @@ function checkSchemaChanges(
 ): Promise<SchemaChangeCheck>;
 ```
 
-Defined in: packages/core/src/diff/index.ts:283
+Defined in: packages/core/src/diff/index.ts:285
 
 Determines if there are changes in the GraphQL schema by using the
 configured diff module.
@@ -154,7 +154,7 @@ function hasChanges(
 ): Promise<boolean>;
 ```
 
-Defined in: packages/core/src/diff/index.ts:389
+Defined in: packages/core/src/diff/index.ts:402
 
 Determines if there are changes in the GraphQL schema.
 
@@ -209,7 +209,7 @@ Use [checkSchemaChanges](#checkschemachanges).
 function loadDiffModule(config, options?): Promise<DiffModule>;
 ```
 
-Defined in: packages/core/src/diff/index.ts:160
+Defined in: packages/core/src/diff/index.ts:162
 
 Loads the configured diff module, lazily and once per module specifier.
 
@@ -252,7 +252,7 @@ function refreshSchemaReference(
 ): Promise<void>;
 ```
 
-Defined in: packages/core/src/diff/index.ts:346
+Defined in: packages/core/src/diff/index.ts:357
 
 Refreshes the stored schema reference after a successful generation, so that
 later runs compare against the latest schema instead of the first one.
@@ -311,7 +311,7 @@ function updateSchemaReference(
 ): Promise<void>;
 ```
 
-Defined in: packages/core/src/diff/index.ts:429
+Defined in: packages/core/src/diff/index.ts:440
 
 Refreshes the stored schema reference. Does nothing when the diff method or
 module is not a string.
