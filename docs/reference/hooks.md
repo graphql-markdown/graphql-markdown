@@ -21,6 +21,8 @@ The hooks fall into three groups: generation hooks, a page transform, and printe
 
 ## Generation hooks
 
+The last column gives the type of the event, then the type of the hook. Annotate your function with the hook type; use the event type when you only need to type a parameter.
+
 | Hook                              | Description                                                                                                                                                                                              | Event and hook types                                          |
 | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
 | `afterConfigBuildHook`            | Called once after the final configuration is resolved, before schema loading — can inspect or override resolved options (except `formatter` and `loggerModule`, which are already applied by this point) | `ConfigBuildEvent`, `ConfigBuildHook`                         |
@@ -99,7 +101,7 @@ It runs on each type and operation page, after prettifying and before the single
 | `afterPrintTypeHook`        | Called after generating type documentation — can modify the generated output            | `IPrintTypeEvent`, `PrintTypeHook`                         |
 | `beforeComposePageTypeHook` | Called before composing type page sections — can reorder, remove, or inject sections    | `IBeforeComposePageTypeEvent`, `BeforeComposePageTypeHook` |
 
-All hooks receive an `event` object with a `data` property containing context-specific information. The diff check and printer hooks also have an `output` property. You can modify it, except in `beforeCheckDiffHook`, where it is ignored.
+All hooks receive an `event` object with a `data` property containing context-specific information. The diff check and printer hooks also have an `output` property. You can modify it, except in `beforeCheckDiffHook`, where it is ignored. In `beforePrintCodeHook` and `beforePrintTypeHook`, a modified `output` is used only if the hook also calls `event.preventDefault()`.
 
 In `beforeComposePageTypeHook`, `event.output` is the ordered list of section keys to render, and `event.data.sections` is the section content map.
 
@@ -134,9 +136,22 @@ export const beforeRenderTypeEntitiesHook: RenderTypeEntitiesHook = async (
 };
 ```
 
-In a JavaScript module, use a JSDoc comment: `/** @type {import("@graphql-markdown/types").RenderFilesHook} */`.
+A `before` hook and its `after` hook share the same type, with one exception: use `RenderTypeEntitiesHook` for `beforeRenderTypeEntitiesHook` and `AfterRenderTypeEntitiesHook` for `afterRenderTypeEntitiesHook`. `data.filePath` is always present in the second and optional in the first. `ConfigBuildHook` types `afterConfigBuildHook`.
 
-`data.filePath` is set only once the page is written: `AfterRenderTypeEntitiesHook` types it as always present, `RenderTypeEntitiesHook` as optional. `ConfigBuildHook` types `afterConfigBuildHook`.
+`TransformRenderedPageHook`, the type of the [page transform](#page-transform), comes from the same package. Use the same release of `@graphql-markdown/types` as of your other `@graphql-markdown` packages.
+
+A `.mts` formatter module needs no build step: Node.js 22.18 or later, the minimum GraphQL-Markdown requires, strips the types when it loads the file. Keep to syntax that can be erased (no `enum` or `namespace`), and keep the module outside `node_modules`. Node.js does not check the types: your editor or `tsc` does.
+
+In a JavaScript module, use a JSDoc comment:
+
+```js title="custom-mdx.mjs"
+/** @type {import("@graphql-markdown/types").RenderFilesHook} */
+export const afterRenderFilesHook = async (event) => {
+  console.log(event.data.outputDir);
+};
+```
+
+This is optional: it gives you completion in your editor.
 
 ## Call order
 

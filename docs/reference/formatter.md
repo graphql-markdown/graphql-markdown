@@ -77,7 +77,7 @@ module.exports = {
 };
 ```
 
-Formatter functions you export override the ones built by the preset's `createMDXFormatter`. This requires `@graphql-markdown/core` since this release.
+Formatter functions you export override the ones built by the preset's `createMDXFormatter`. This requires `@graphql-markdown/core` 1.28.0 or later.
 
 ## Lifecycle hooks
 

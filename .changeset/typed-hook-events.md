@@ -7,15 +7,20 @@
 
 Type the event received by each lifecycle hook (`GenerateIndexMetafileHook`, `RenderFilesHook`, ...) instead of `unknown`, and add `ConfigBuildHook` and `AfterRenderTypeEntitiesHook`.
 
-⚠️ Breaking change (types only). At run time the hooks behave as before, except that the DocFX `afterRenderTypeEntitiesHook`, and the deprecated `afterRenderTypeEntitiesHook` of the MDX, MkDocs, mdBook and YARD presets, now return early when called without `filePath`, which the generator always sets.
+⚠️ Breaking change (types only). JavaScript hooks are not affected, unless you type-check them (`checkJs` or `// @ts-check`). At run time the hooks behave as before, except that the DocFX `afterRenderTypeEntitiesHook`, and the deprecated `afterRenderTypeEntitiesHook` of the MDX, MkDocs, mdBook and YARD presets, now return early when called without `filePath`, which the generator always sets.
 
 Hooks written as `(event: unknown) => ...`, and casts to a record type such as `event as Record<string, unknown>`, still compile. The following no longer compile:
 
 - Calling a preset hook, or a value typed with a hook type, with an `unknown` or partial event.
 - Assigning a preset hook to a type taking `unknown`, such as `(event: unknown) => Promise<void>`, or reading `MDXSupportType["afterRenderTypeEntitiesHook"]` into a `RenderTypeEntitiesHook`.
-- Casting an event to a type that disagrees with it, for example one declaring a field the event does not have as required (`{ data: { options: { sidebarPosition: number } } }`).
+- Casting an event to a type with a required field that the event does not have (`{ data: { options: { sidebarPosition: number } } }`).
+- With `strict` only: using a value typed with one hook type for another hook (a `RenderFilesHook` as `afterRenderHomepageHook`), or calling core's `new RenderFilesEvent` or `new RenderRootTypesEvent` with `unknown` data.
 
-To fix them, remove the cast, or cast through `unknown`:
+To fix them:
+
+- Calling a preset hook: type your parameter with the event type, as below. For a partial event, for example in a test, use `event as unknown as RenderFilesEvent`.
+- Assigning a preset hook: use the matching hook type instead of `(event: unknown) => Promise<void>`. For `afterRenderTypeEntitiesHook`, use `AfterRenderTypeEntitiesHook`, not `RenderTypeEntitiesHook`.
+- Casting an event: remove the cast. If you need it, cast through `unknown`.
 
 ```ts
 // before
@@ -25,5 +30,4 @@ const wrapper = (event: unknown) => preset.afterRenderFilesHook(event);
 import type { RenderFilesEvent } from "@graphql-markdown/types";
 
 const wrapper = (event: RenderFilesEvent) => preset.afterRenderFilesHook(event);
-// or: preset.afterRenderFilesHook(event as unknown as RenderFilesEvent)
 ```
