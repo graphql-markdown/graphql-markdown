@@ -54,7 +54,11 @@ const findDeclaringType = (
 ): GraphQLObjectType | undefined => {
   let type: GraphQLObjectType = rootType;
   for (const name of path.slice(0, -1)) {
-    const next = getNamedType(type.getFields()[name].type);
+    const fields = type.getFields();
+    if (!Object.hasOwn(fields, name)) {
+      return undefined;
+    }
+    const next = getNamedType(fields[name].type);
     if (!isObjectType(next)) {
       return undefined;
     }
