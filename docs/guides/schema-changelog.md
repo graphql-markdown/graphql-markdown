@@ -167,7 +167,7 @@ bunx gqlmd changelog update
 
 **3. Commit the snapshot folder** together with the schema change. Each `gqlmd changelog update` writes one JSON file (`<date>-<hash>.json`) holding the changes **and** the full SDL of that schema version. The newest entry is the baseline of the next update, so there is no shared "latest" file and branches do not conflict.
 
-One entry file is at most 64 MiB, and a docs build reads at most 256 MiB of entry files. See the [command reference](/docs/reference/settings#gqlmd-changelog-update) for what happens beyond these limits.
+One entry file is at most 64 MiB, and a docs build keeps at most 256 MiB of entry files. See the [command reference](/docs/reference/settings#gqlmd-changelog-update) for what happens beyond these limits.
 
 :::note
 Run `gqlmd changelog update` on your machine or as a pull-request step, not in the docs build: a build only reads the committed snapshots. See the [command reference](/docs/reference/settings#gqlmd-changelog-update).

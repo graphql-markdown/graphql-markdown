@@ -49,6 +49,7 @@ import { log } from "@graphql-markdown/logger";
 
 import {
   MAX_SNAPSHOT_FILE_BYTES,
+  MAX_SNAPSHOT_SKIPPED_BYTES,
   MAX_SNAPSHOT_TOTAL_BYTES,
   readSnapshotEntries,
   updateSnapshot,
@@ -288,24 +289,72 @@ describe("snapshot", () => {
       expect(await readSnapshotEntries(dir)).toHaveLength(1);
     });
 
-    test("stops at the total read limit, keeping the newest entries", async () => {
-      await writeFile(join(dir, "a.json"), entryFile());
-      // Sparse files: they count toward the limit, then fail to parse.
-      for (const name of ["b", "c", "d", "e", "f"]) {
+    const sixtyMebibytes = 60 * 1_048_576;
+
+    /** Writes files that are read, then skipped because they do not parse. */
+    const writeUnparseable = async (names: string[]) => {
+      for (const name of names) {
         await writeFile(join(dir, `${name}.json`), "");
-        await truncate(join(dir, `${name}.json`), 60 * 1_048_576);
+        await truncate(join(dir, `${name}.json`), sixtyMebibytes);
       }
-      await writeFile(join(dir, "g.json"), entryFile());
-      const entries = await readSnapshotEntries(dir);
-      expect(
-        entries.map((entry) => {
-          return entry.ref;
-        }),
-      ).toEqual(["g"]);
+    };
+
+    const refs = async () => {
+      return (await readSnapshotEntries(dir)).map((entry) => {
+        return entry.ref;
+      });
+    };
+
+    test("stops at the total read limit, keeping the newest entries", async () => {
+      const large = entryFile().padEnd(sixtyMebibytes, " ");
+      for (const name of ["a", "b", "c", "d", "e"]) {
+        await writeFile(join(dir, `${name}.json`), large);
+      }
+      expect(await refs()).toEqual(["b", "c", "d", "e"]);
       expect(logMock).toHaveBeenCalledWith(
-        `The changelog history is truncated to the newest 1 entries: reading older ones would exceed the ${MAX_SNAPSHOT_TOTAL_BYTES} bytes read limit.`,
+        `The changelog history is truncated to the newest 4 entries: reading older ones would exceed the ${MAX_SNAPSHOT_TOTAL_BYTES} bytes read limit.`,
         "info",
       );
+    });
+
+    test("does not count skipped files toward the total read limit", async () => {
+      await writeFile(
+        join(dir, "a.json"),
+        entryFile().padEnd(sixtyMebibytes, " "),
+      );
+      await writeUnparseable(["b", "c", "d", "e"]);
+      expect(await refs()).toEqual(["a"]);
+    });
+
+    test("stops once too many bytes of files were skipped", async () => {
+      await writeFile(join(dir, "a.json"), entryFile());
+      await writeUnparseable(["b", "c", "d", "e", "f"]);
+      expect(await refs()).toEqual([]);
+      expect(logMock).toHaveBeenCalledWith(
+        `The changelog history is truncated to the newest 0 entries: more than ${MAX_SNAPSHOT_SKIPPED_BYTES} bytes of unreadable files were skipped.`,
+        "info",
+      );
+    });
+
+    test("reads a whole entry returned a few bytes at a time", async () => {
+      await writeFile(join(dir, "a.json"), entryFile());
+      const actual =
+        await vi.importActual<typeof FsPromises>("node:fs/promises");
+      vi.mocked(open).mockImplementationOnce(async (...args) => {
+        const handle = await actual.open(...args);
+        const read = handle.read.bind(handle);
+        vi.spyOn(handle, "read").mockImplementation((async (
+          buffer: Buffer,
+          offset: number,
+          length: number,
+          position: number,
+        ) => {
+          return read(buffer, offset, Math.min(length, 10), position);
+        }) as never);
+        return handle;
+      });
+      const [entry] = await readSnapshotEntries(dir);
+      expect(entry.changes).toEqual([change]);
     });
 
     test("skips an entry that is a symlink to a non-regular file", async () => {

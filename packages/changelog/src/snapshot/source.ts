@@ -66,11 +66,18 @@ export const MAX_SNAPSHOT_ENTRIES: number = 100;
 export const MAX_SNAPSHOT_FILE_BYTES: number = 67_108_864;
 
 /**
- * Maximum number of bytes (256 MiB) read across the entry files of a
- * directory when rendering, newest first: it bounds the memory of a docs
+ * Maximum total size (256 MiB) of the entries kept when rendering, newest
+ * first: it bounds the memory of a docs
  * build, which can read up to {@link MAX_SNAPSHOT_ENTRIES} files.
  */
 export const MAX_SNAPSHOT_TOTAL_BYTES: number = 268_435_456;
+
+/**
+ * Number of bytes (256 MiB) of unparseable or foreign files a docs build
+ * reads and skips before it stops, which bounds its time. It is separate from
+ * {@link MAX_SNAPSHOT_TOTAL_BYTES} so skipped files do not hide valid entries.
+ */
+export const MAX_SNAPSHOT_SKIPPED_BYTES: number = 268_435_456;
 
 /** Length of the SDL hash prefix used in snapshot file names. */
 const SNAPSHOT_HASH_LENGTH: number = 12;
@@ -92,7 +99,7 @@ class SnapshotBudgetExceededError extends Error {
 }
 
 /** Why older entries were left unread. */
-type Truncation = "bytes" | "entries";
+type Truncation = "bytes" | "entries" | "skipped";
 
 /**
  * A parsed snapshot entry file, with its file name. The SDL is optional: it
@@ -163,10 +170,12 @@ interface ReadSnapshotFilesOptions {
    */
   failOnUnreadableEntry?: boolean;
   /**
-   * Maximum number of bytes read across entries. Unbounded by default, so an
+   * Maximum total size of the kept entries. Unbounded by default, so an
    * update always reaches its baseline.
    */
   maxTotalBytes?: number;
+  /** Number of skipped bytes after which the read stops. Unbounded by default. */
+  maxSkippedBytes?: number;
 }
 
 /**
@@ -380,6 +389,65 @@ const handleReadError = (
   );
 };
 
+/** The bytes a directory read can still keep, and still skip. */
+interface ByteLimits {
+  total: number;
+  skipped: number;
+}
+
+/**
+ * Gets the initial byte limits of a directory read.
+ *
+ * @param options - The read options
+ * @returns The limits, unbounded when not set
+ */
+const byteLimits = (options: ReadSnapshotFilesOptions): ByteLimits => {
+  return {
+    total: options.maxTotalBytes ?? Number.POSITIVE_INFINITY,
+    skipped: options.maxSkippedBytes ?? Number.POSITIVE_INFINITY,
+  };
+};
+
+/**
+ * Reads one entry of a directory, counting its size against the limit of kept
+ * or of skipped files.
+ *
+ * @param dir - The snapshot directory
+ * @param fileName - The entry file name
+ * @param includeSdl - Whether to retain the stored SDL
+ * @param limits - The remaining byte limits, updated by the read
+ * @param options - The read options
+ * @returns A promise resolving to the entry, `undefined` when it is skipped,
+ *   or `"bytes"` when it does not fit in the total limit
+ * @throws See {@link handleReadError}
+ */
+const readEntry = async (
+  dir: string,
+  fileName: string,
+  includeSdl: boolean,
+  limits: ByteLimits,
+  options: ReadSnapshotFilesOptions,
+): Promise<SnapshotFile | "bytes" | undefined> => {
+  let bytes = 0;
+  try {
+    const { content, size } = await readBoundedFile(
+      join(dir, fileName),
+      limits.total,
+    );
+    bytes = size;
+    const file = parseSnapshotFile(content, fileName, includeSdl);
+    limits.total -= size;
+    return file;
+  } catch (error: unknown) {
+    if (error instanceof SnapshotBudgetExceededError) {
+      return "bytes";
+    }
+    limits.skipped -= bytes;
+    handleReadError(fileName, error, options);
+    return undefined;
+  }
+};
+
 /**
  * Reads and parses the newest snapshot entry files of a directory, newest
  * first. Unreadable or malformed files are skipped with a warning.
@@ -387,8 +455,8 @@ const handleReadError = (
  * Only the newest `maxEntries` valid entry files are kept: {@link updateSnapshot}
  * names files `<iso-date>-<hash>.json` with a fixed-width UTC date, so file
  * name order is chronological and files are read newest name first until the
- * cap is filled; unreadable or malformed files do not count toward the cap,
- * but their bytes count toward `maxTotalBytes`.
+ * cap is filled; unreadable or malformed files do not count toward the cap nor
+ * `maxTotalBytes`, their bytes count toward `maxSkippedBytes`.
  * The kept files are then ordered by their parsed date,
  * because entry dates can mix ISO formats (UTC offsets, `Z`, date-only),
  * which lexicographic order misorders across time zones. Ties keep the
@@ -407,7 +475,7 @@ const readSnapshotFiles = async (
 ): Promise<SnapshotReadResult> => {
   const maxEntries = options.maxEntries ?? MAX_SNAPSHOT_ENTRIES;
   const includeSdl = options.includeSdl ?? true;
-  let budget = options.maxTotalBytes ?? Number.POSITIVE_INFINITY;
+  const limits = byteLimits(options);
   const names = await listEntryNames(dir);
   const files: SnapshotFile[] = [];
   let truncated: Truncation | undefined;
@@ -421,19 +489,17 @@ const readSnapshotFiles = async (
       }
       break;
     }
-    try {
-      const { content, size } = await readBoundedFile(
-        join(dir, fileName),
-        budget,
-      );
-      budget -= size;
-      files.push(parseSnapshotFile(content, fileName, includeSdl));
-    } catch (error: unknown) {
-      if (error instanceof SnapshotBudgetExceededError) {
-        truncated = "bytes";
-        break;
-      }
-      handleReadError(fileName, error, options);
+    if (limits.skipped < 0) {
+      truncated = "skipped";
+      break;
+    }
+    const file = await readEntry(dir, fileName, includeSdl, limits, options);
+    if (file === "bytes") {
+      truncated = "bytes";
+      break;
+    }
+    if (file !== undefined) {
+      files.push(file);
     }
   }
   return { files: files.toSorted(compareSnapshotFiles), truncated };
@@ -458,16 +524,17 @@ export const readSnapshotEntries = async (
     maxEntries,
     includeSdl: false,
     maxTotalBytes: MAX_SNAPSHOT_TOTAL_BYTES,
+    maxSkippedBytes: MAX_SNAPSHOT_SKIPPED_BYTES,
   });
-  if (truncated === "entries") {
+  if (truncated !== undefined) {
+    const reason = {
+      entries: "",
+      bytes: `: reading older ones would exceed the ${MAX_SNAPSHOT_TOTAL_BYTES} bytes read limit`,
+      skipped: `: more than ${MAX_SNAPSHOT_SKIPPED_BYTES} bytes of unreadable files were skipped`,
+    }[truncated];
+    const count = truncated === "entries" ? maxEntries : files.length;
     log(
-      `The changelog history is truncated to the newest ${maxEntries} entries.`,
-      LogLevel.info,
-    );
-  }
-  if (truncated === "bytes") {
-    log(
-      `The changelog history is truncated to the newest ${files.length} entries: reading older ones would exceed the ${MAX_SNAPSHOT_TOTAL_BYTES} bytes read limit.`,
+      `The changelog history is truncated to the newest ${count} entries${reason}.`,
       LogLevel.info,
     );
   }
