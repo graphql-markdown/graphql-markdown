@@ -200,10 +200,40 @@ const PLACEHOLDER_CLOSE = "\uE001";
 const ESCAPED_PLACEHOLDER = /&#x007B;\uE000(\d+)\uE001&#x007D;/g;
 const CODE_SPAN_PLACEHOLDER = /\{\uE000(\d+)\uE001\}/g;
 
+/** The first segment of a member path: `.search` in `.search(query:)`. */
+const FIRST_MEMBER = /^\.\w+/;
+
+/**
+ * Finds the page of a schema coordinate: the one of the member itself when it
+ * has one (the root fields, documented as operations), otherwise the one of its
+ * top-level entity.
+ *
+ * @param entity - The top-level entity name
+ * @param members - The member path, empty when there is none
+ * @param resolveLink - The entity link resolver
+ * @returns The linked name, the member path left after it and the page URL
+ */
+const resolveCoordinate = (
+  entity: string,
+  members: string,
+  resolveLink: EntityLinkResolver,
+): { name: string; rest: string; url: string | undefined } => {
+  const member = FIRST_MEMBER.exec(members)?.[0];
+  if (member !== undefined) {
+    const name = `${entity}${member}`;
+    const url = resolveLink(name);
+    if (url !== undefined) {
+      return { name, rest: members.slice(member.length), url };
+    }
+  }
+  return { name: entity, rest: members, url: resolveLink(entity) };
+};
+
 /**
  * Escapes a message for MDX, linking the top-level entity of each quoted
- * schema coordinate or type reference when the resolver finds a page for it. Members (fields,
- * arguments) have no page of their own and stay plain text after the link.
+ * schema coordinate or type reference when the resolver finds a page for it. Root
+ * fields are linked to their operation page; other members (fields, arguments,
+ * enum values) have no page and stay plain text after the link.
  *
  * The message is escaped **once, as a whole**, with each link replaced by a
  * placeholder: `escapeMDX` keeps the content
@@ -258,12 +288,16 @@ export const escapeWithLinks = (
       ) {
         return token;
       }
-      const url = resolveLink(entity);
+      const { name, rest, url } = resolveCoordinate(
+        entity,
+        members,
+        resolveLink,
+      );
       if (url === undefined || !isSafeUrl(url)) {
         return token;
       }
       links.push(
-        `'${escapeMDX(open)}[${escapeMDX(entity)}](${escapeMarkdownURL(url)})${escapeMDX(members + close)}'`,
+        `'${escapeMDX(open)}[${escapeMDX(name)}](${escapeMarkdownURL(url)})${escapeMDX(rest + close)}'`,
       );
       tokens.push(token);
       return `{${PLACEHOLDER_OPEN}${links.length - 1}${PLACEHOLDER_CLOSE}}`;

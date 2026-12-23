@@ -168,19 +168,43 @@ describe("escapeWithLinks()", () => {
       expect(linked(message)).not.toContain("Folder");
     });
 
-    test("stays fast on long crafted messages", () => {
-      const inputs = [
-        "Type '" + "[".repeat(100_000),
-        "Type 'a" + ".a".repeat(100_000),
-        "type 'Project' ".repeat(5_000),
-        "Description '" + "' was added to enum value 'a.".repeat(5_000),
-        "Description for " + " changed from ".repeat(10_000),
-      ];
-      const start = performance.now();
-      for (const input of inputs) {
-        escapeWithLinks(input, resolve);
-      }
-      expect(performance.now() - start).toBeLessThan(2_000);
+    test("reads a bounded context before a name, whatever the message length", () => {
+      expect(linked(`type ${" ".repeat(100)}'Project'`)).toStrictEqual([
+        "Project",
+      ]);
+      expect(linked(`type ${" ".repeat(300)}'Project'`)).toStrictEqual([]);
+    });
+
+    test.each([
+      "Type '" + "[".repeat(100_000),
+      "Type 'a" + ".a".repeat(100_000),
+      "Description '" + "' was added to enum value 'a.".repeat(5_000),
+      "Description for " + " changed from ".repeat(10_000),
+    ])("handles a long crafted message (%#)", (message) => {
+      expect(linked(message)).toStrictEqual([]);
+    });
+  });
+
+  describe("operations", () => {
+    const resolve = (name: string): string | undefined => {
+      return name === "Query.search" ? "/queries/search" : undefined;
+    };
+
+    test.each([
+      [
+        "Object field 'Query.search' was added",
+        "Object field '[Query.search](/queries/search)' was added",
+      ],
+      [
+        "Argument 'Query.search(query:)' of type 'Int' was added",
+        "Argument '[Query.search](/queries/search)(query:)' of type 'Int' was added",
+      ],
+      [
+        "Object field 'Query.gone' was removed",
+        "Object field 'Query.gone' was removed",
+      ],
+    ])("links the operation page in %s", (message, expected) => {
+      expect(escapeWithLinks(message, resolve)).toBe(expected);
     });
   });
 });

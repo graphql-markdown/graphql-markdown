@@ -333,7 +333,8 @@ describe("renderChangelog entity links", () => {
 
   test("links a member path after field or argument but not a bare name", () => {
     const resolve = (name: string): string | undefined => {
-      return `/api/${name.toLowerCase()}`;
+      // Only a root field has a page of its own, and `Project` is not a root.
+      return name.includes(".") ? undefined : `/api/${name.toLowerCase()}`;
     };
     const linked = renderChangelog(
       entries("Argument 'Project.archived.flag' was removed"),

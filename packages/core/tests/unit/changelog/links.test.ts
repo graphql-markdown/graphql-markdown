@@ -64,4 +64,38 @@ describe("createEntityLinkResolver", () => {
     expect(resolve("Project")).toBeDefined();
     expect(resolve("@example")).toBeDefined();
   });
+
+  test("links a root field to the page of its operation", () => {
+    const resolve = createEntityLinkResolver(schema, Printer.options as never)!;
+    expect(resolve("Query.project")).toBe(
+      "/api-reference/operations/queries/project",
+    );
+  });
+
+  test("does not link members that have no page", () => {
+    const resolve = createEntityLinkResolver(schema, Printer.options as never)!;
+    expect(resolve("Query.gone")).toBeUndefined();
+    expect(resolve("Project.id")).toBeUndefined();
+    expect(resolve("Status.ACTIVE")).toBeUndefined();
+  });
+
+  test("links the operations of renamed root types", async () => {
+    const renamed = buildSchema(`
+      schema { query: Root mutation: Writes subscription: Events }
+      type Root { a: ID }
+      type Writes { b: ID }
+      type Events { c: ID }
+    `);
+    await Printer.init(renamed, "api-reference", "/");
+    const resolve = createEntityLinkResolver(
+      renamed,
+      Printer.options as never,
+    )!;
+
+    expect(resolve("Root.a")).toBe("/api-reference/operations/queries/a");
+    expect(resolve("Writes.b")).toBe("/api-reference/operations/mutations/b");
+    expect(resolve("Events.c")).toBe(
+      "/api-reference/operations/subscriptions/c",
+    );
+  });
 });
