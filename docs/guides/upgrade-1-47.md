@@ -92,9 +92,9 @@ It supports the `SCHEMA-DIFF` method and the rule names `ignoreDescriptionChange
 
 ## New import paths
 
-This section concerns you only if your code imports a module of `@graphql-markdown/core` by its path, such as `@graphql-markdown/core/renderer`. Settings and the `gqlmd` command are not affected. Check your scripts, custom formatters and hook modules, and any JavaScript configuration file that imports from `@graphql-markdown/core/...`.
+This section concerns you only if your code imports a module of `@graphql-markdown/core` by its path, such as `@graphql-markdown/core/renderer`. Settings and the `gqlmd` command are not affected. Check your scripts, custom formatters and hook modules, and any JavaScript configuration file that imports from `@graphql-markdown/core/...`. This applies to the npm package; on JSR, only the package root and `./const/patterns` are exported, so import from `@graphql-markdown/core`.
 
-The source files of the package are now grouped in folders. The old paths still work and log no warning, but they are deprecated. No removal date is set. Move to the new paths when you upgrade. If the package root exports the name you need, import it from `@graphql-markdown/core`: the root does not depend on folders.
+The source files of the package are now grouped in folders. The old paths still work and log no warning, but they are deprecated. No removal date is set. Move to the new paths when you upgrade. The new paths do not exist before 1.47: if your code must also support an earlier version, keep the old paths for now, or import from the package root. If the package root exports the name you need, import it from `@graphql-markdown/core`: the root does not depend on folders.
 
 | Deprecated path                          | New path                                       | Available from the package root |
 | ---------------------------------------- | ---------------------------------------------- | ------------------------------- |
