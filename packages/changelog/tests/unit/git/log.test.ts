@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { listSchemaCommits } from "../../../src/git/log";
+import { createSchemaMatcher } from "../../../src/schema/matcher";
 
 const git = (cwd: string, ...args: string[]): string => {
   return execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
@@ -35,7 +36,7 @@ describe("listSchemaCommits walk bound", () => {
   test("keeps every commit and is not truncated within the bound", async () => {
     const result = await listSchemaCommits(
       dir,
-      ["a.graphql", "b.graphql"],
+      createSchemaMatcher(["a.graphql", "b.graphql"]),
       10,
       undefined,
     );
@@ -47,7 +48,7 @@ describe("listSchemaCommits walk bound", () => {
     const head = git(dir, "rev-parse", "HEAD");
     const result = await listSchemaCommits(
       dir,
-      ["a.graphql", "b.graphql"],
+      createSchemaMatcher(["a.graphql", "b.graphql"]),
       10,
       undefined,
       1,

@@ -12,20 +12,23 @@ describe("schemaLocationToPaths()", () => {
   });
 
   test.each([
-    ["./schema/**/*.graphql", "./schema"],
-    ["schema/*.graphql", "schema"],
-    ["*.graphql", "."],
-    ["schema.graphql", "schema.graphql"],
-  ])("reduces the location %s to the git path %s", (location, expected) => {
-    expect(schemaLocationToPaths(location)).toStrictEqual([expected]);
+    ["./schema/**/*.graphql"],
+    ["schema/*.graphql"],
+    ["*.graphql"],
+    ["schema.graphql"],
+  ])("keeps the location %s as the git path", (location) => {
+    expect(schemaLocationToPaths(location)).toStrictEqual([location]);
   });
 
-  test("warns when it reduces a glob, naming the directory used", () => {
-    schemaLocationToPaths("schema/**/*.graphql");
+  test("keeps the exclusions of a location list", () => {
+    expect(
+      schemaLocationToPaths(["schema/*.graphql", "!schema/internal.graphql"]),
+    ).toStrictEqual(["schema/*.graphql", "!schema/internal.graphql"]);
+  });
 
-    expect(log).toHaveBeenCalledWith(
-      expect.stringContaining('uses the directory "schema"'),
-      "warn",
+  test("returns no path for exclusions alone", () => {
+    expect(schemaLocationToPaths(["!schema/internal.graphql"])).toStrictEqual(
+      [],
     );
   });
 

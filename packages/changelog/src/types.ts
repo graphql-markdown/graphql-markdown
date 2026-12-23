@@ -6,6 +6,8 @@
 
 import type { DiffModule, SchemaChange } from "@graphql-markdown/types";
 
+import type { SchemaMatcher } from "./schema/matcher.ts";
+
 /**
  * One changelog entry: the changes introduced by a single schema revision.
  *
@@ -115,6 +117,8 @@ export interface GitContext {
   repoRoot: string;
   /** Schema paths, relative to the repository root, posix separators. */
   schemaPaths: string[];
+  /** The schema paths, compiled once per run. */
+  matcher: SchemaMatcher;
   /** Resolved `since` commit sha, when configured. */
   sinceSha: string | undefined;
   /** Entry label mode. */

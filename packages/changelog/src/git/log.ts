@@ -13,6 +13,7 @@ import * as fs from "node:fs";
 import git from "isomorphic-git";
 
 import { hasSchemaChange } from "./adapter.ts";
+import type { SchemaMatcher } from "../schema/matcher.ts";
 import type { GitCommit } from "../types.ts";
 
 /** An entry of isomorphic-git's `readCommit` result. */
@@ -160,12 +161,12 @@ const listExcluded = async (
 
 /**
  * Lists the first-parent commits of `sinceSha..HEAD` changing any of the
- * schema paths, newest first, similar to
+ * schema files, newest first, similar to
  * `git log --first-parent --diff-merges=first-parent [sinceSha..HEAD] -- <paths>`.
  * Trees are only compared for commits inside the range and the entry cap.
  *
  * @param repoRoot - The repository root
- * @param schemaPaths - Repository-relative schema paths (posix separators)
+ * @param matcher - The compiled schema paths
  * @param maxEntries - The maximum number of entries wanted
  * @param sinceSha - The exclusive lower bound commit sha, when set
  * @param walkBound - The walk bound (defaults to {@link WALK_BOUND})
@@ -173,7 +174,7 @@ const listExcluded = async (
  */
 export const listSchemaCommits = async (
   repoRoot: string,
-  schemaPaths: string[],
+  matcher: SchemaMatcher,
   maxEntries: number,
   sinceSha: string | undefined,
   walkBound: number = WALK_BOUND,
@@ -198,7 +199,7 @@ export const listSchemaCommits = async (
     const changed = await hasSchemaChange(
       repoRoot,
       { before: parent?.commit.tree, after: entry.commit.tree },
-      schemaPaths,
+      matcher,
       cache,
     );
     if (changed) {

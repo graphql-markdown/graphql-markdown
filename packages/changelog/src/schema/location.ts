@@ -6,8 +6,7 @@
  */
 import { log, LogLevel } from "@graphql-markdown/logger";
 
-/** Characters that make a path segment a glob pattern. */
-const GLOB_CHARACTERS = /[*?[\]{}]/;
+import { NEGATION_PREFIX } from "./matcher.ts";
 
 /** A URL scheme prefix (`https://`): such a location is not a repository file. */
 const URL_SCHEME = /^[a-z][a-z0-9+.-]*:\/\//i;
@@ -16,35 +15,13 @@ const URL_SCHEME = /^[a-z][a-z0-9+.-]*:\/\//i;
 const UNPARSEABLE_URL = "<url>";
 
 /**
- * Reduces a glob schema pointer to its static directory prefix, since the
- * git source matches literal repository paths (file or directory).
- * Non-glob locations are returned unchanged.
- *
- * @param location - A schema location, possibly a glob pattern
- * @returns The location up to (excluding) the first glob segment
- */
-const globToStaticPrefix = (location: string): string => {
-  if (!GLOB_CHARACTERS.test(location)) {
-    return location;
-  }
-  const segments = location.split("/");
-  const firstGlob = segments.findIndex((segment) => {
-    return GLOB_CHARACTERS.test(segment);
-  });
-  const prefix = segments.slice(0, firstGlob).join("/");
-  log(
-    `The changelog "git" source cannot match the glob "${location}": it uses the directory "${prefix || "."}" instead.`,
-    LogLevel.warn,
-  );
-  return prefix === "" ? "." : prefix;
-};
-
-/**
  * Normalizes a schema location to a list of file path strings, for the
  * changelog's git source. Non-string entries (e.g. pointer objects) are
  * dropped, and URL locations are filtered out with a warning: the git source
  * only supports SDL files committed to the repository, and a single URL
- * mixed into the locations must not kill the whole changelog.
+ * mixed into the locations must not kill the whole changelog. Glob patterns
+ * and `!` exclusions are kept as is. Exclusions alone select nothing, so they
+ * yield no path.
  *
  * @param schemaLocation - The schema location as configured: one location or a list
  * @returns The schema file paths as a string array
@@ -73,7 +50,10 @@ export const schemaLocationToPaths = (schemaLocation: unknown): string[] => {
       );
       continue;
     }
-    paths.push(globToStaticPrefix(entry));
+    paths.push(entry);
   }
-  return paths;
+  const selectsFiles = paths.some((path) => {
+    return !path.startsWith(NEGATION_PREFIX);
+  });
+  return selectsFiles ? paths : [];
 };

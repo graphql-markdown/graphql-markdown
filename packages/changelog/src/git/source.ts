@@ -46,6 +46,7 @@ import { loadLastValidSchema, loadRevision } from "./revision.ts";
 import { computeLabel, hashTagRefs, listTagsByCommit } from "./tags.ts";
 import { emptySchema } from "../schema/loader.ts";
 import { isUpwardRelative } from "../paths.ts";
+import { createSchemaMatcher, NEGATION_PREFIX } from "../schema/matcher.ts";
 import type {
   ChangelogEntry,
   CompareSchemasFn,
@@ -115,6 +116,45 @@ const validateSinceRef = async (
   }
 };
 
+/** A URL reduced to its origin: it may embed credentials or secret query params. */
+const redactUrl = (url: string): string => {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return "<invalid URL>";
+  }
+};
+
+/**
+ * Maps a schema location to a repository-relative path.
+ *
+ * @param repoRoot - The repository root
+ * @param cwd - The directory the location is relative to
+ * @param location - The location, without any exclusion prefix
+ * @returns The path with posix separators, or `undefined` when it is outside
+ *   the repository
+ * @throws Error on a URL
+ */
+const toRepoPath = (
+  repoRoot: string,
+  cwd: string,
+  location: string,
+): string | undefined => {
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(location)) {
+    throw new Error(
+      `The "git" changelog source only supports schema files committed to the repository, got the URL "${redactUrl(location)}". Use "source: snapshot" for remote schemas.`,
+    );
+  }
+  const rel = relative(repoRoot, resolve(cwd, location));
+  // Only a real ".." segment escapes the repository: a name merely
+  // starting with two dots (e.g. a directory named "..config") is inside.
+  if (isUpwardRelative(rel) || isAbsolute(rel)) {
+    return undefined;
+  }
+  // Git pathspecs use posix separators on every platform.
+  return rel.split(sep).join("/");
+};
+
 /**
  * Maps user-declared schema paths to repository-relative paths for git
  * commands. URLs and paths outside the repository throw: the git source only
@@ -126,15 +166,6 @@ const validateSinceRef = async (
  * @returns The repository-relative paths, with posix separators
  * @throws Error on a URL schema or a path outside the repository
  */
-/** A URL reduced to its origin: it may embed credentials or secret query params. */
-const redactUrl = (url: string): string => {
-  try {
-    return new URL(url).origin;
-  } catch {
-    return "<invalid URL>";
-  }
-};
-
 const resolveRepoPaths = (
   repoRoot: string,
   cwd: string,
@@ -145,24 +176,43 @@ const resolveRepoPaths = (
       'The "git" changelog source requires at least one schema path. Use "source: snapshot" for remote or generated schemas.',
     );
   }
-  return schemaPaths.map((schemaPath) => {
-    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(schemaPath)) {
-      throw new Error(
-        `The "git" changelog source only supports schema files committed to the repository, got the URL "${redactUrl(schemaPath)}". Use "source: snapshot" for remote schemas.`,
-      );
+  return schemaPaths.flatMap((schemaPath) => {
+    const excluded = schemaPath.startsWith(NEGATION_PREFIX);
+    const location = excluded
+      ? schemaPath.slice(NEGATION_PREFIX.length)
+      : schemaPath;
+    const rel = toRepoPath(repoRoot, cwd, location);
+    if (rel !== undefined) {
+      return [excluded ? `${NEGATION_PREFIX}${rel}` : rel];
     }
-    const absolute = resolve(cwd, schemaPath);
-    const rel = relative(repoRoot, absolute);
-    // Only a real ".." segment escapes the repository: a name merely
-    // starting with two dots (e.g. a directory named "..config") is inside.
-    if (isUpwardRelative(rel) || isAbsolute(rel)) {
-      throw new Error(
-        `The schema path "${schemaPath}" is outside the git repository. The "git" changelog source requires schema files committed to the repository; use "source: snapshot" otherwise.`,
-      );
+    // An exclusion outside the repository removes nothing from it.
+    if (excluded) {
+      return [];
     }
-    // Git pathspecs use posix separators on every platform.
-    return rel.split(sep).join("/");
+    throw new Error(
+      `The schema path "${schemaPath}" is outside the git repository. The "git" changelog source requires schema files committed to the repository; use "source: snapshot" otherwise.`,
+    );
   });
+};
+
+/**
+ * Completes an entry with its optional fields, which are left out when unset.
+ *
+ * @param entry - The entry without its optional fields
+ * @param options - Whether it is the initial entry, and its release
+ * @returns The changelog entry
+ */
+const toEntry = (
+  entry: Pick<ChangelogEntry, "changes" | "date" | "label" | "ref">,
+  { initial, release }: { initial: boolean; release: string | undefined },
+): ChangelogEntry => {
+  const { changes, ...identity } = entry;
+  return {
+    ...identity,
+    ...(release === undefined ? {} : { release }),
+    changes,
+    ...(initial ? { initial } : {}),
+  };
 };
 
 /**
@@ -197,11 +247,8 @@ const computeCommittedEntries = async (
     return [];
   }
 
-  // One batched tag listing for all entries (none needed in "dates" mode).
-  const tagsByCommit =
-    ctx.labels === "tags"
-      ? await listTagsByCommit(ctx.repoRoot)
-      : new Map<string, string[]>();
+  // One batched tag listing for all entries.
+  const tagsByCommit = await listTagsByCommit(ctx.repoRoot);
 
   // Walk the revisions oldest first, diffing each against the previous one.
   // The previous schema is discarded as soon as the next one is loaded, so
@@ -229,15 +276,20 @@ const computeCommittedEntries = async (
       currentSchema,
       ctx.compareOptions,
     );
-    const release = releaseByCommit.get(commit.sha);
-    entries.push({
-      ref: commit.sha,
-      date: commit.date,
-      label: computeLabel(ctx, commit, tagsByCommit),
-      ...(release === undefined ? {} : { release }),
-      changes,
-      ...(initial ? { initial } : {}),
-    });
+    const entry = toEntry(
+      {
+        ref: commit.sha,
+        date: commit.date,
+        label: computeLabel(ctx, commit, tagsByCommit),
+        changes,
+      },
+      { initial, release: releaseByCommit.get(commit.sha) },
+    );
+    // A file change without a schema change (comments, formatting) is only
+    // worth an entry when it is the initial or a tagged revision.
+    if (changes.length > 0 || initial || tagsByCommit.has(commit.sha)) {
+      entries.push(entry);
+    }
     initial = false;
     previousSchema = currentSchema;
   }
@@ -360,7 +412,8 @@ export const getGitSource = async (
       ? undefined
       : await validateSinceRef(repoRoot, config.since);
   const headSha = await resolveHead(repoRoot);
-  await assertSchemaFilesAtHead(repoRoot, resolvedPaths);
+  const matcher = createSchemaMatcher(resolvedPaths);
+  await assertSchemaFilesAtHead(repoRoot, resolvedPaths, matcher);
 
   const cacheDir = join(tmpDir, CACHE_DIR_NAME);
   await mkdir(cacheDir, { recursive: true });
@@ -403,6 +456,7 @@ export const getGitSource = async (
     const ctx: GitContext = {
       repoRoot,
       schemaPaths: resolvedPaths,
+      matcher,
       sinceSha,
       labels,
       maxEntries,
@@ -423,7 +477,7 @@ export const getGitSource = async (
       ({ latestRelease, hasTags } = releaseInfo);
       const history = await listSchemaCommits(
         ctx.repoRoot,
-        ctx.schemaPaths,
+        ctx.matcher,
         ctx.maxEntries,
         ctx.sinceSha,
       );

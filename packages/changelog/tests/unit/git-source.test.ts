@@ -321,12 +321,12 @@ describe("git source edge cases", () => {
         paths: ["api"],
         file: "api/schema.graphql",
       });
-      expect(entries).toHaveLength(2);
+      // The notes-only commit changes no schema file: it has no entry.
       expect(
         entries.map((e) => {
           return e.changes.length > 0;
         }),
-      ).toEqual([false, true]);
+      ).toEqual([true]);
     });
 
     test("skips a schema file above the size limit with a warning", async () => {

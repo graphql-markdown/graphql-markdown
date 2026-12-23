@@ -68,6 +68,8 @@ Set `changelog.source` to match how your schema is stored:
 
 **1. Commit your schema files.** The git source reads the history of the schema files themselves: they must be SDL files committed to the repository. A URL, introspection or code-first schema cannot be read from git — use the [snapshot source](#snapshot-source-remote-schemas) instead.
 
+The history covers the GraphQL files your [`schema`](/docs/reference/settings#schema) location selects: a file, a folder, a glob such as `./schema/**/*.graphql`, or a list of them. As when the documentation is generated, wildcards skip hidden files and folders, and a `!` pattern (file, folder or glob) excludes what it matches, so excluded types stay out of the changelog. Glob matching is case-sensitive.
+
 **2. Enable the changelog** in your configuration:
 
 ```js title="docusaurus.config.js"

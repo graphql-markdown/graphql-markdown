@@ -361,4 +361,130 @@ describe("git source history", () => {
       expect(warnings[0]).not.toMatch(/Secret|Client|gqlmd-history/);
     });
   });
+
+  describe("schema files matching the location", () => {
+    test.each([["**/*.graphql"], ["*.graphql"]])(
+      "lists no entry for commits without a file matching %s",
+      async (location) => {
+        const first = await commit(dir, 1, { "schema.graphql": query("a") });
+        await commit(dir, 2, { "README.md": "readme\n" });
+        await commit(dir, 3, { "schema.gql": "type Other { a: Int }\n" });
+
+        expect(
+          summary(await run({ location })).map(([ref]) => {
+            return ref;
+          }),
+        ).toStrictEqual([first]);
+      },
+    );
+
+    test("ignores nested files a flat glob does not match", async () => {
+      const first = await commit(dir, 1, { "schema.graphql": query("a") });
+      await commit(dir, 2, {
+        "fixtures/other.graphql": "type Other { a: Int }\n",
+      });
+
+      const entries = await run({ location: "*.graphql" });
+
+      expect(
+        entries.map((entry) => {
+          return entry.ref;
+        }),
+      ).toStrictEqual([first]);
+    });
+
+    test("drops entries without changes, except tagged and initial ones", async () => {
+      const first = await commit(dir, 1, { "schema.graphql": query("a") });
+      await commit(dir, 2, { "schema.graphql": `# one\n${query("a")}` });
+      const tagged = await commit(dir, 3, {
+        "schema.graphql": `# two\n${query("a")}`,
+      });
+      git(dir, "tag", "v1.0.0");
+
+      const entries = summary(await run());
+
+      expect(
+        entries.map(([ref]) => {
+          return ref;
+        }),
+      ).toStrictEqual([tagged, first]);
+      expect(entries[0]?.[1]).toStrictEqual([]);
+    });
+
+    test.each([
+      ["a literal file", "schema/internal.graphql"],
+      ["a folder", "schema/internal"],
+      ["a glob", "schema/**/internal*"],
+    ])("leaves out what %s exclusion matches", async (_kind, exclusion) => {
+      const excluded = exclusion.endsWith("/internal")
+        ? "schema/internal/secret.graphql"
+        : "schema/internal.graphql";
+      const secret = (field: string): Record<string, string> => {
+        return { [excluded]: `type Secret { ${field}: Int }\n` };
+      };
+      const first = await commit(dir, 1, {
+        "schema/public.graphql": query("a"),
+        ...secret("one"),
+      });
+      await commit(dir, 2, secret("two"));
+      const last = await commit(dir, 3, {
+        "schema/public.graphql": query("a", "b"),
+        ...secret("three"),
+      });
+      const location = ["schema/**/*.graphql", `!${exclusion}`];
+      const schema = await loadSchema(location, {
+        cwd: dir,
+        loaders: [new GraphQLFileLoader()],
+      });
+      // An uncommitted change of an excluded file is not "Unreleased".
+      await writeFile(join(dir, excluded), "type Secret { four: Int }\n");
+
+      const entries = await generateChangelog(
+        {},
+        schema,
+        location,
+        tmpDir,
+        undefined,
+        { cwd: dir },
+      );
+
+      expect(
+        entries.map((entry) => {
+          return entry.ref;
+        }),
+      ).toStrictEqual([last, first]);
+      expect(JSON.stringify(entries)).not.toContain("Secret");
+    });
+
+    test("fails when the exclusions remove every schema file of HEAD", async () => {
+      await commit(dir, 1, { "schema.graphql": query("a") });
+      const schema = await loadSchema(join(dir, "schema.graphql"), {
+        loaders: [new GraphQLFileLoader()],
+      });
+
+      await expect(
+        generateChangelog(
+          {},
+          schema,
+          ["*.graphql", "!schema.graphql"],
+          tmpDir,
+          undefined,
+          { cwd: dir },
+        ),
+      ).rejects.toThrow("found no .graphql, .gql or .graphqls file");
+    });
+
+    test("takes exclusions alone as no schema location", async () => {
+      await commit(dir, 1, { "schema.graphql": query("a") });
+      const schema = await loadSchema(join(dir, "schema.graphql"), {
+        loaders: [new GraphQLFileLoader()],
+      });
+
+      await expect(
+        generateChangelog({}, schema, ["!schema.graphql"], tmpDir, undefined, {
+          cwd: dir,
+        }),
+      ).rejects.toThrow("requires at least one schema path");
+    });
+  });
 });

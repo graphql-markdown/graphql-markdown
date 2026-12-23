@@ -15,6 +15,7 @@ import type { GraphQLSchema } from "@graphql-markdown/types";
 import { listSchemaBlobsAtRef, readBlobContent } from "./adapter.ts";
 import { MAX_SCHEMA_FILE_BYTES } from "../schema/files.ts";
 import { loadSchemaFromDir } from "../schema/loader.ts";
+import type { SchemaMatcher } from "../schema/matcher.ts";
 import { isUpwardRelative } from "../paths.ts";
 import type { GitContext } from "../types.ts";
 
@@ -30,8 +31,9 @@ const SHORT_REF_LENGTH: number = 7;
 export const assertSchemaFilesAtHead = async (
   repoRoot: string,
   schemaPaths: string[],
+  matcher: SchemaMatcher,
 ): Promise<void> => {
-  const blobs = await listSchemaBlobsAtRef(repoRoot, "HEAD", schemaPaths);
+  const blobs = await listSchemaBlobsAtRef(repoRoot, "HEAD", matcher);
   if (blobs.length === 0) {
     const shown = schemaPaths
       .map((path) => {
@@ -69,11 +71,7 @@ export const loadSchemaAtRef = async (
   const extractDir = join(ctx.workDir, ref.replaceAll(/[^a-zA-Z0-9._-]/g, "_"));
   await mkdir(extractDir, { recursive: true });
   try {
-    const blobs = await listSchemaBlobsAtRef(
-      ctx.repoRoot,
-      ref,
-      ctx.schemaPaths,
-    );
+    const blobs = await listSchemaBlobsAtRef(ctx.repoRoot, ref, ctx.matcher);
     for (const { path, oid } of blobs) {
       const content = await readBlobContent(ctx.repoRoot, oid);
       if (content.byteLength > MAX_SCHEMA_FILE_BYTES) {
