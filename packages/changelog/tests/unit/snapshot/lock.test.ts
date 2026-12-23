@@ -13,12 +13,19 @@ import { join } from "node:path";
 
 vi.mock("node:fs/promises", async (importOriginal) => {
   const actual = await importOriginal<typeof FsPromises>();
-  return { ...actual, stat: vi.fn(actual.stat) };
+  return {
+    ...actual,
+    readFile: vi.fn(actual.readFile),
+    rm: vi.fn(actual.rm),
+    stat: vi.fn(actual.stat),
+  };
 });
 
-import { withSnapshotLock } from "../../../src/snapshot/lock";
+import { LOCK_REFRESH_MS, withSnapshotLock } from "../../../src/snapshot/lock";
 
 const statMock = vi.mocked(stat);
+const readFileMock = vi.mocked(readFile);
+const rmMock = vi.mocked(rm);
 
 /** Age, well past the lock staleness delay, given to abandoned files. */
 const ABANDONED_AGE_MS = 120_000;
@@ -47,6 +54,7 @@ describe("withSnapshotLock", () => {
   });
 
   afterEach(async () => {
+    vi.useRealTimers();
     await rm(dir, { recursive: true, force: true });
   });
 
@@ -110,5 +118,63 @@ describe("withSnapshotLock", () => {
       /another changelog update is running/i,
     );
     expect(await readFile(lock, "utf8")).toBe("crashed");
+  });
+
+  test("removes stale claims once the lock is held, keeping fresh ones", async () => {
+    await writeAbandoned(`${lock}.takeover-0`);
+    await writeFile(`${lock}.takeover-1`, "other");
+
+    await withSnapshotLock(dir, async () => {
+      expect(await readdir(dir)).toEqual([
+        ".update.lock",
+        ".update.lock.takeover-1",
+      ]);
+    });
+  });
+
+  test("reports a stale lock that cannot be removed", async () => {
+    await writeAbandoned(lock);
+    const cause = Object.assign(new Error("EPERM: operation not permitted"), {
+      code: "EPERM",
+    });
+    rmMock.mockRejectedValueOnce(cause);
+
+    await expect(withSnapshotLock(dir, async () => {})).rejects.toMatchObject({
+      message: expect.stringMatching(
+        /another changelog update is running.*"\.update\.lock".*EPERM/i,
+      ),
+      cause,
+    });
+    expect(await readdir(dir)).toEqual([".update.lock"]);
+  });
+
+  test("refreshes its lock while the update runs, then stops", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+
+    await withSnapshotLock(dir, async () => {
+      const past = new Date(Date.now() - ABANDONED_AGE_MS);
+      await utimes(lock, past, past);
+      await vi.advanceTimersByTimeAsync(LOCK_REFRESH_MS);
+      await vi.waitFor(async () => {
+        const { mtimeMs } = await stat(lock);
+        expect(mtimeMs).toBeGreaterThan(past.getTime() + LOCK_REFRESH_MS);
+      });
+    });
+
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  test("does not refresh a lock holding another token", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+
+    await withSnapshotLock(dir, async () => {
+      await writeAbandoned(lock);
+      const { mtimeMs } = await stat(lock);
+      readFileMock.mockClear();
+      await vi.advanceTimersByTimeAsync(LOCK_REFRESH_MS);
+      await readFileMock.mock.results[0]!.value;
+      await new Promise(setImmediate);
+      expect((await stat(lock)).mtimeMs).toBe(mtimeMs);
+    });
   });
 });
