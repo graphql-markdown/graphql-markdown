@@ -110,6 +110,10 @@ The changelog follows the main line of the branch you build from: the commits sh
 
 Each run lists the main-line commits changing your schema files (newest first, at most 100 entries) and loads the schema at each of them: each entry is compared with the previous valid schema on the main line. Uncommitted working-tree changes appear as an **Unreleased** entry, computed on every run and never cached; the committed history is cached in [`tmpDir`](/docs/reference/settings#tmpdir), so an unchanged repository costs nothing. The result is deterministic: the same git history always produces the same page.
 
+A commit whose schema is invalid is skipped with a warning naming the commit. The next entry is compared with the last valid schema, so its changes are not lost. If the oldest commit is invalid, the history starts at the first valid one. If the commit `since` points at is invalid, the first valid commit after it has no entry: the next ones are compared with it. If `HEAD` is invalid, uncommitted changes are compared with the last valid schema.
+
+A release tag on a skipped commit titles no entry: the changes of that commit are listed with the next valid entry, in the release of that entry. The earlier commits since the previous tag stay in the release of the tag.
+
 ### Bound the history
 
 Use `since` to start the history at a tag or a commit sha, and `labels` to choose how entries are titled:
