@@ -273,8 +273,11 @@ Badges describe the latest changes, not the last time you generated. Pages skipp
 - Entries newest first (those covered by the [badges](#show-new-and-updated-badges) open with `*Latest changes*`), each entry's changes grouped into **Breaking**, **Dangerous**, **Safe** and **Other**.
 - Names in a change message link to their documentation page, built with the same link generation as the type pages themselves:
   - **Linked**: types and directives, including built-in directives such as `@deprecated` when they have a page, and queries, mutations and subscriptions, [namespaced](/docs/guides/namespaced-operations) ones included (`Query.user` links to the page of the `user` query, `AdminQuery.users` to the page of `admin.users`).
-  - **Linked through their parent**: other fields, arguments and enum values have no page of their own, so the type or directive they belong to is linked.
-  - **Never linked**: built-in scalars, root operation types, types that only group [namespaced operations](/docs/guides/namespaced-operations), operations of a namespace reached by several paths, entities removed from the schema, and anything quoted inside descriptions, default values or deprecation reasons.
+  - **Linked through their parent**: other fields, arguments and enum values have no page of their own, so the type, directive or operation they belong to is linked (`Query.user(id:)` links to the page of the `user` query).
+  - **Never linked**: built-in scalars, the root types (`Query`, `Mutation`, `Subscription`), types that only group [namespaced operations](/docs/guides/namespaced-operations), operations whose namespace type is used in several places, because the right page cannot be determined, and entities removed from the schema.
+
+  With the built-in diff modules, text quoted from the schema (descriptions, default values, deprecation reasons) is never linked either. With a [custom diff module](/docs/customize/custom-diff-module), a type name in such text may be linked.
+
 - All change messages and labels go through the same MDX escaping as schema descriptions, and long messages are truncated, so a verbose change cannot flood the page.
 - The changelog is independent of [`diffMethod`](/docs/reference/settings#diffmethod): it is generated with `NONE`, `FORCE` and `--force` alike. A changelog failure is logged as a warning and never fails the documentation generation.
 
