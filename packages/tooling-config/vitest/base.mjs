@@ -43,6 +43,10 @@ const createAlias = (packagesDir) => [
     replacement: packagePath(packagesDir, "formatters/src/$1/index"),
   },
   {
+    find: /^@graphql-markdown\/core\/(.*)$/,
+    replacement: packagePath(packagesDir, "core/src/$1"),
+  },
+  {
     find: /^@graphql-markdown\/tooling-config\/(.*)$/,
     replacement: packagePath(packagesDir, "tooling-config/$1"),
   },

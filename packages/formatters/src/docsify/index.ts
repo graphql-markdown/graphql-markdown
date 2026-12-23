@@ -1,8 +1,8 @@
 /**
  * Docsify formatter for GraphQL documentation output.
  *
- * Builds on the Hugo preset (GitHub-style `> [!TYPE]` callouts, which Docsify
- * v5 renders natively) and adapts the output to Docsify:
+ * Uses GitHub-style `> [!TYPE]` callouts, which Docsify v5 renders natively,
+ * and adapts the output to Docsify:
  * - no front matter (Docsify would print it as text), only a `# Title` heading;
  * - internal links are root-absolute `/<path>.md` routes;
  * - every category folder gets a `README.md` (Docsify's folder index);
@@ -29,12 +29,14 @@ import { MARKDOWN_EOL, startCase } from "@graphql-markdown/utils";
 import {
   formatMDXAdmonition,
   formatMDXBadge,
-  formatMDXBullet,
   formatMDXDetails,
+} from "../blocks.ts";
+import {
+  formatMDXBullet,
   formatMDXNameEntity,
   formatMDXPermalink,
   formatMDXSpecifiedByLink,
-} from "../hugo/index.ts";
+} from "../defaults.ts";
 import { readOptionalOutput, writeOutput } from "../output.ts";
 
 /** File extension used for generated pages. */
@@ -82,12 +84,14 @@ export const formatMDXLink = ({ text, url }: TypeLink): TypeLink => {
 export {
   formatMDXAdmonition,
   formatMDXBadge,
-  formatMDXBullet,
   formatMDXDetails,
+} from "../blocks.ts";
+export {
+  formatMDXBullet,
   formatMDXNameEntity,
   formatMDXPermalink,
   formatMDXSpecifiedByLink,
-} from "../hugo/index.ts";
+} from "../defaults.ts";
 
 /**
  * Creates a Docsify formatter.

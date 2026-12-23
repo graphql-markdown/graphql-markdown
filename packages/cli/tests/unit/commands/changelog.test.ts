@@ -10,7 +10,7 @@ import { dirname, join, resolve } from "node:path";
 
 import * as core from "@graphql-markdown/core";
 import type * as ChangelogPackage from "@graphql-markdown/changelog";
-import type * as ChangelogEntries from "../../../../core/src/changelog/entries";
+import type * as ChangelogEntries from "@graphql-markdown/core/changelog/entries";
 import type {
   GraphQLSchema,
   Options,
@@ -28,7 +28,7 @@ import {
 vi.mock("@graphql-markdown/core", async () => {
   const { loadChangelogDiffModule } = await vi.importActual<
     typeof ChangelogEntries
-  >("../../../../core/src/changelog/entries");
+  >("@graphql-markdown/core/changelog/entries");
   return { buildConfig: vi.fn(), loadChangelogDiffModule };
 });
 

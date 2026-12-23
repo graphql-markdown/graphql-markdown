@@ -172,6 +172,10 @@ bunx gqlmd changelog update
 
 **3. Commit the snapshot folder** together with the schema change. Each `gqlmd changelog update` writes one JSON file (`<date>-<hash>.json`) holding the changes **and** the full SDL of that schema version. The newest entry is the baseline of the next update, so there is no shared "latest" file and branches do not conflict.
 
+Do not commit the command's [lock file](/docs/reference/settings#gqlmd-changelog-update): add `.update.lock*` to your `.gitignore`.
+
+One entry file is at most 64 MiB, and a docs build keeps at most 256 MiB of entry files. See the [command reference](/docs/reference/settings#gqlmd-changelog-update) for what happens beyond these limits.
+
 :::note
 Run `gqlmd changelog update` on your machine or as a pull-request step, not in the docs build: a build only reads the committed snapshots. See the [command reference](/docs/reference/settings#gqlmd-changelog-update).
 
@@ -276,8 +280,15 @@ Badges describe the latest changes, not the last time you generated. Pages skipp
 - A **Schema changes** page at the root of the generated documentation, written after the homepage, through your configured [`outputAdapter`](/docs/reference/settings#outputadapter).
 - With the [Nuxt theme](/docs/guides/nuxt), the page keeps its own route (`/api-reference/changelog`) and is linked as **Changelog** in the sidebar: it is not an entry of the single-page API reference.
 - Entries newest first (those covered by the [badges](#show-new-and-updated-badges) open with `*Latest changes*`), each entry's changes grouped into **Breaking**, **Dangerous**, **Safe** and **Other**.
-- The types and directives named in a change message link to their documentation page, built with the same link generation as the type pages themselves. Fields and arguments have no page of their own and stay plain text, and a type removed from the schema is not linked.
+- Names in a change message link to their documentation page, built with the same link generation as the type pages themselves:
+  - **Linked**: types and directives, including built-in directives such as `@deprecated` when they have a page, and queries, mutations and subscriptions, [namespaced](/docs/guides/namespaced-operations) ones included (`Query.user` links to the page of the `user` query, `AdminQuery.users` to the page of `admin.users`).
+  - **Linked through their parent**: other fields, arguments and enum values have no page of their own, so the type, directive or operation they belong to is linked (`Query.user(id:)` links to the page of the `user` query).
+  - **Never linked**: built-in scalars, the root types (`Query`, `Mutation`, `Subscription`), types that only group [namespaced operations](/docs/guides/namespaced-operations), operations whose namespace type can be reached by several paths from the root types, because the right page cannot be determined, and entities removed from the schema.
+
+  With the built-in diff modules, text quoted from the schema (descriptions, default values, deprecation reasons) is never linked either. With a [custom diff module](/docs/customize/custom-diff-module), a type name in such text may be linked.
+
 - All change messages and labels go through the same MDX escaping as schema descriptions, and long messages are truncated, so a verbose change cannot flood the page.
 - The changelog is independent of [`diffMethod`](/docs/reference/settings#diffmethod): it is generated with `NONE`, `FORCE` and `--force` alike. A changelog failure is logged as a warning and never fails the documentation generation.
+- When `diffMethod` skips an unchanged schema, the changelog page is still updated. With DocFX, mdBook, Docsify or YARD, the documentation is generated once if the page does not exist, so the navigation lists it. If the page exists but is missing from the navigation, for example after a hook veto, run once with [`--force`](/docs/reference/settings#force).
 
 For the full option list, see the [`changelog` settings reference](/docs/reference/settings#changelog).

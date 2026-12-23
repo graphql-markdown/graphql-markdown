@@ -925,42 +925,25 @@ describe("changelog", () => {
       ).rejects.toThrow(/must stay inside the project directory/);
     });
 
-    test("updateSnapshot falls back to an empty baseline when the newest SDL is unloadable", async () => {
-      expect.assertions(5);
+    test("updateSnapshot fails and writes nothing when the newest SDL is unloadable", async () => {
+      expect.assertions(2);
       const dir = await mkdtemp(join(tmpdir(), "gqlmd-snapshot-"));
       cleanup.push(dir);
-      // A poisoned entry: SDL with an applied directive but no definition
-      // (programmatic schemas, transforms) cannot be reloaded.
+      // A damaged entry: the SDL is truncated.
       await writeFile(
         join(dir, "2024-01-01T00-00-00-000Z-poisoned.json"),
         JSON.stringify({
           date: "2024-01-01T00:00:00.000Z",
           changes: [change("old change")],
-          sdl: "type Query { a: String @auth }",
+          sdl: "type Query {",
         }),
       );
       const schema = buildSchema("type Query { a: String, b: Int }");
 
-      const entry = await updateSnapshot(schema, dir);
-
-      // The update proceeds instead of throwing, with a warning...
-      expect(logMock).toHaveBeenCalledWith(
-        expect.stringContaining("could not be loaded"),
-        "warn",
+      await expect(updateSnapshot(schema, dir)).rejects.toThrow(
+        /"2024-01-01[^"]+poisoned\.json" could not be loaded.*Nothing was written.*delete it/s,
       );
-      expect(logMock).toHaveBeenCalledWith(
-        expect.stringContaining("empty baseline"),
-        "warn",
-      );
-      // ...and a new entry file is written next to the poisoned one.
-      expect(await readdir(dir)).toHaveLength(2);
-      // The baseline is treated as empty: the changes match a first run of
-      // the same schema against an empty directory.
-      const firstRunDir = await mkdtemp(join(tmpdir(), "gqlmd-snapshot-"));
-      cleanup.push(firstRunDir);
-      const firstRun = await updateSnapshot(schema, firstRunDir);
-      expect(entry.changes).toEqual(firstRun.changes);
-      expect(entry.changes.length).toBeGreaterThan(0);
+      expect(await readdir(dir)).toHaveLength(1);
     });
 
     test("updateSnapshot skips the write when nothing changed since the newest entry", async () => {
