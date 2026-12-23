@@ -2,7 +2,7 @@ import { join } from "node:path";
 
 import ts from "typescript";
 
-const FIXTURE = join(__dirname, "hook-types.fixture.ts");
+const FIXTURE = join(__dirname, "../../__data__/hook-types.fixture.ts");
 const PACKAGES_DIR = join(__dirname, "../../../..");
 /** Type-checking the fixture loads the whole types package. */
 const TYPE_CHECK_TIMEOUT_MS = 30_000;

@@ -10,8 +10,6 @@
   // rather than the workspace one.
   "entry": [
     "dangerfile.js",
-    // type-checked by path from hook-types.test.ts, never imported
-    "packages/core/tests/unit/events/hook-types.fixture.ts",
     ".github/scripts/**",
     "**/stryker.conf.mjs",
     "packages/tooling-config/scripts/**",
