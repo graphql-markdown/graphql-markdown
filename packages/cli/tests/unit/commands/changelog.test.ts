@@ -1,12 +1,15 @@
 import {
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   rmSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+
+import { buildSchema } from "graphql";
 
 import * as core from "@graphql-markdown/core";
 import type * as ChangelogPackage from "@graphql-markdown/changelog";
@@ -51,9 +54,9 @@ vi.mock("@graphql-markdown/graphql", () => {
 // injected `loadChangelogModule` mocks below expose it so the
 // project-directory guard under test is the production one, not a
 // reimplementation.
-const { resolveSnapshotDir } = await vi.importActual<typeof ChangelogPackage>(
-  "@graphql-markdown/changelog",
-);
+const { resolveSnapshotDir, updateSnapshot } = await vi.importActual<
+  typeof ChangelogPackage
+>("@graphql-markdown/changelog");
 
 describe("changelog update command", () => {
   let output: string[];
@@ -101,6 +104,7 @@ describe("changelog update command", () => {
       resolve("/project", ".graphql-markdown/changelog-docs-v2"),
       null,
       undefined,
+      expect.any(Function),
     );
   });
 
@@ -175,6 +179,7 @@ describe("changelog update command", () => {
       resolve("/project", ".graphql-markdown/changelog"),
       null,
       undefined,
+      expect.any(Function),
     );
     expect(output.join("\n")).toContain(
       'Changelog snapshot updated: "v1.2.3" (2 changes)',
@@ -289,46 +294,21 @@ describe("changelog update command", () => {
     },
   );
 
-  test("writes to the directory returned by the last check", async () => {
-    mockConfig({ changelog: { source: "snapshot" }, loaders: {} });
-    const updateSnapshot = vi
-      .fn()
-      .mockResolvedValue({ ref: "v1", date: "2025-01-01", changes: [] });
-
-    await runChangelogUpdate({}, undefined, {
-      cwd: "/project",
-      write,
-      loadChangelogModule: async () => {
-        return {
-          resolveSnapshotDir: vi
-            .fn()
-            .mockResolvedValueOnce("/project/first")
-            .mockResolvedValueOnce("/project/checked"),
-          updateSnapshot,
-        };
-      },
-      loadGraphqlModule: async () => {
-        return {
-          getDocumentLoaders: vi.fn().mockResolvedValue({}),
-          loadSchema: vi.fn().mockResolvedValue({}),
-        };
-      },
-    });
-
-    expect(updateSnapshot).toHaveBeenCalledWith(
-      expect.anything(),
-      "/project/checked",
-      null,
-      undefined,
-    );
-    expect(output.join("\n")).toContain('written to "/project/checked"');
-  });
-
-  test("checks the snapshot directory again just before writing", async () => {
-    const project = mkdtempSync(join(tmpdir(), "changelog-cmd-late-"));
+  test("writes nothing through a link made by the diff module", async () => {
+    const root = mkdtempSync(join(tmpdir(), "changelog-cmd-late-"));
     try {
-      mockConfig({ changelog: { source: "snapshot" }, loaders: {} });
-      const updateSnapshot = vi.fn();
+      const project = join(root, "project");
+      const outside = join(root, "outside");
+      mkdirSync(project);
+      mkdirSync(outside);
+      const folder = join(project, ".graphql-markdown");
+      mockConfig({
+        changelog: {
+          source: "snapshot",
+          diff: { module: "swap", method: "x" },
+        },
+        loaders: {},
+      });
 
       await expect(
         runChangelogUpdate({}, undefined, {
@@ -340,18 +320,26 @@ describe("changelog update command", () => {
           loadGraphqlModule: async () => {
             return {
               getDocumentLoaders: vi.fn().mockResolvedValue({}),
-              // The folder becomes a link while the schema loads.
-              loadSchema: vi.fn(async () => {
-                symlinkSync(tmpdir(), join(project, ".graphql-markdown"));
-                return {} as GraphQLSchema;
-              }),
+              loadSchema: vi
+                .fn()
+                .mockResolvedValue(buildSchema("type Query { a: Int }")),
+            };
+          },
+          loadDiffModule: async () => {
+            return {
+              // Swaps the folder for a link once the update is running.
+              compareSchemas: async () => {
+                rmSync(folder, { recursive: true, force: true });
+                symlinkSync(outside, folder);
+                return [];
+              },
             };
           },
         }),
       ).rejects.toThrow("Replace the link by a folder");
-      expect(updateSnapshot).not.toHaveBeenCalled();
+      expect(readdirSync(outside, { recursive: true })).toStrictEqual([]);
     } finally {
-      rmSync(project, { recursive: true, force: true });
+      rmSync(root, { recursive: true, force: true });
     }
   });
 
@@ -394,6 +382,7 @@ describe("changelog update command", () => {
       "/outside",
       null,
       undefined,
+      expect.any(Function),
     );
     expect(process.exitCode).toBeUndefined();
   });

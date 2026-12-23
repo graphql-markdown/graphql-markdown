@@ -260,11 +260,15 @@ export interface ChangelogModule {
     trusted: boolean,
     instanceId?: string,
   ) => Promise<string>;
-  /** Records a new snapshot entry. */
+  /**
+   * Records a new snapshot entry. `checkDir` rejects when `dir` may not be
+   * used; it is called before `dir` is used and again just before the write.
+   */
   updateSnapshot: (
     schema: GraphQLSchema,
     dir: string,
     diffModule?: ChangelogDiffModule | null,
     options?: Record<string, unknown>,
+    checkDir?: () => Promise<unknown>,
   ) => Promise<ChangelogEntry>;
 }
