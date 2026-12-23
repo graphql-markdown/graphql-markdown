@@ -38,7 +38,11 @@ import {
   warnUnloadableReference,
 } from "@graphql-markdown/diff";
 
-import { fileExists, writeFileAtomically } from "@graphql-markdown/utils";
+import {
+  fileExists,
+  isTypeObject,
+  writeFileAtomically,
+} from "@graphql-markdown/utils";
 
 /**
  * Options for the `@graphql-markdown/diff-inspector` module.
@@ -102,10 +106,6 @@ const INSPECTOR_RULES: Record<
   simplifyChanges: DiffRule.simplifyChanges,
 };
 
-const isRecord = (value: unknown): value is Record<string, unknown> => {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-};
-
 /**
  * Reads the `ignoreDirectives` rule configuration: `config.directives` must
  * be a non-empty array of directive names.
@@ -114,7 +114,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> => {
  * @returns The directive names, or `undefined` when the config is unusable
  */
 const getConfiguredDirectives = (config: unknown): string[] | undefined => {
-  if (!isRecord(config)) {
+  if (!isTypeObject(config)) {
     return undefined;
   }
   const directives: unknown = config.directives;
@@ -142,6 +142,38 @@ const getConfiguredDirectives = (config: unknown): string[] | undefined => {
  */
 const hasDirectivesConfig = (config: unknown): boolean => {
   return getConfiguredDirectives(config) !== undefined;
+};
+
+/**
+ * Validates rule names and the `ignoreDirectives` config requirement, both
+ * for `validateOptions` and at run time, for callers that bypass it.
+ *
+ * @param ruleNames - The configured rule names, not yet narrowed
+ * @param config - The module `config` option
+ * @throws Error on an unknown rule, or `ignoreDirectives` without directives
+ */
+const assertRulesUsable = (
+  ruleNames: readonly unknown[],
+  config: unknown,
+): void => {
+  // `compareSchemas` and direct consumers bypass `validateOptions`, and the
+  // cast in the `.map()` of `diffWithRules` disables type checking, so an
+  // unknown rule would otherwise reach Inspector's `diff()` as `undefined`
+  // and crash.
+  for (const name of ruleNames) {
+    if (!isSupportedRule(name)) {
+      throw new Error(
+        `Unknown Inspector rule "${String(name)}". Supported rules: ${SUPPORTED_RULES.join(", ")}.`,
+      );
+    }
+  }
+  // L12: without this check the local filter would silently no-op on a missing
+  // `config.directives`.
+  if (ruleNames.includes("ignoreDirectives") && !hasDirectivesConfig(config)) {
+    throw new Error(
+      `The "ignoreDirectives" rule requires "config.directives" to be a non-empty array of directive names.`,
+    );
+  }
 };
 
 /**
@@ -174,7 +206,7 @@ export const validateOptions = (
   const config: unknown = options.config;
   // Check "config must be an object" before the rules checks, so a non-object
   // config reports the right error even when "ignoreDirectives" is requested.
-  if (config !== undefined && !isRecord(config)) {
+  if (config !== undefined && !isTypeObject(config)) {
     throw new Error(
       `"@graphql-markdown/diff-inspector" option "config" must be an object.`,
     );
@@ -185,18 +217,7 @@ export const validateOptions = (
         `"@graphql-markdown/diff-inspector" option "rules" must be an array of rule names.`,
       );
     }
-    for (const rule of rules) {
-      if (!isSupportedRule(rule)) {
-        throw new Error(
-          `Unknown Inspector rule "${String(rule)}". Supported rules: ${SUPPORTED_RULES.join(", ")}.`,
-        );
-      }
-    }
-    if (rules.includes("ignoreDirectives") && !hasDirectivesConfig(config)) {
-      throw new Error(
-        `The "ignoreDirectives" rule requires "config.directives" to be a non-empty array of directive names.`,
-      );
-    }
+    assertRulesUsable(rules, config);
   }
 };
 
@@ -278,43 +299,6 @@ const filterIgnoredDirectiveChanges = (
 };
 
 /**
- * Validates rule names and the `ignoreDirectives` config requirement at run
- * time, for callers that bypass `validateOptions`.
- *
- * @param ruleNames - The configured rule names
- * @param options - The module options
- * @throws Error on an unknown rule, or `ignoreDirectives` without directives
- */
-const assertRulesUsable = (
-  ruleNames: readonly string[],
-  options?: DiffInspectorOptions,
-): void => {
-  // Runtime validation of rule names: `compareSchemas` and direct consumers
-  // bypass `validateOptions`, and the cast in the `.map()` below disables type
-  // checking, so an unknown rule would otherwise reach Inspector's `diff()`
-  // as `undefined` and crash. Throw a clear error before calling `diff()`.
-  for (const name of ruleNames) {
-    if (!isSupportedRule(name)) {
-      throw new Error(
-        `Unknown Inspector rule "${String(name)}". Supported rules: ${SUPPORTED_RULES.join(", ")}.`,
-      );
-    }
-  }
-  // L12: enforce the same `ignoreDirectives` config requirement as
-  // `validateOptions` here too: `compareSchemas` and direct consumers bypass
-  // `validateOptions`, and without this check the local filter would
-  // silently no-op on a missing `config.directives`.
-  if (
-    ruleNames.includes("ignoreDirectives") &&
-    !hasDirectivesConfig(options?.config)
-  ) {
-    throw new Error(
-      `The "ignoreDirectives" rule requires "config.directives" to be a non-empty array of directive names.`,
-    );
-  }
-};
-
-/**
  * Diffs two schemas with the configured rules applied.
  *
  * The supported rules are passed to Inspector's `diff()`, except
@@ -332,7 +316,7 @@ const diffWithRules = async (
   options?: DiffInspectorOptions,
 ): Promise<Change[]> => {
   const ruleNames = options?.rules ?? [];
-  assertRulesUsable(ruleNames, options);
+  assertRulesUsable(ruleNames, options?.config);
   const rules = ruleNames
     .filter((name) => {
       return name !== "ignoreDirectives";

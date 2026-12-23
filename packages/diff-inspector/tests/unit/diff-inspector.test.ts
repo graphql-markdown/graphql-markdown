@@ -140,6 +140,15 @@ describe("diff-inspector", () => {
       }).toThrow("Unknown Inspector rule");
     });
 
+    test("reports an unknown rule before the missing directives config", () => {
+      expect.assertions(1);
+      expect(() => {
+        return validateOptions("SCHEMA-DIFF", {
+          rules: ["ignoreDirectives", "unknownRule"],
+        });
+      }).toThrow('Unknown Inspector rule "unknownRule"');
+    });
+
     test("throws when ignoreDirectives has no config", () => {
       expect.assertions(1);
       expect(() => {
