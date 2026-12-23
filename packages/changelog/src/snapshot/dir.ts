@@ -19,6 +19,12 @@ const DEFAULT_INSTANCE_ID = "default";
 /** Characters allowed in the instance suffix of a snapshot directory. */
 const UNSAFE_ID_CHARS = /[^A-Za-z0-9._-]/g;
 
+/** Error codes of a path which does not exist (yet): its parent is checked. */
+const MISSING_PATH_CODES: ReadonlySet<string> = new Set(["ENOENT", "ENOTDIR"]);
+
+/** Error code of a link loop. */
+const LINK_LOOP_CODE = "ELOOP";
+
 /** Replacement for unsafe characters and for ids that are not a usable name. */
 const ID_REPLACEMENT = "_";
 
@@ -90,6 +96,8 @@ const isSymbolicLink = async (path: string): Promise<boolean> => {
  * @param path - The absolute path to resolve
  * @returns The real path of the path or of its nearest existing ancestor, or
  *   `undefined` when an unresolvable link is on the way
+ * @throws Error when the path cannot be inspected (e.g. permission denied):
+ *   where it leads is unknown
  */
 const realpathOfNearestAncestor = async (
   path: string,
@@ -98,7 +106,14 @@ const realpathOfNearestAncestor = async (
   for (;;) {
     try {
       return await realpath(current);
-    } catch {
+    } catch (error: unknown) {
+      const code = (error as NodeJS.ErrnoException).code ?? "";
+      if (code === LINK_LOOP_CODE) {
+        return undefined;
+      }
+      if (!MISSING_PATH_CODES.has(code)) {
+        throw error;
+      }
       if (await isSymbolicLink(current)) {
         return undefined;
       }

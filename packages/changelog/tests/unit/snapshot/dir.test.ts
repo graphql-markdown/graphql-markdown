@@ -1,6 +1,13 @@
 import { describe, expect, test } from "vitest";
 
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -112,6 +119,32 @@ describe("resolveSnapshotDir with a link leading nowhere", () => {
       ).rejects.toThrow("Replace the link by a folder");
     },
   );
+
+  // Permission bits do not apply to root, nor on Windows.
+  test.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+    "rejects a directory which cannot be inspected",
+    async () => {
+      const parent = join(project, ".graphql-markdown");
+      mkdirSync(join(parent, "changelog"), { recursive: true });
+      chmodSync(parent, 0o000);
+
+      try {
+        await expect(resolveSnapshotDir({}, project, true)).rejects.toThrow(
+          "EACCES",
+        );
+      } finally {
+        chmodSync(parent, 0o755);
+      }
+    },
+  );
+
+  test("accepts a directory below a file, left to the read to report", async () => {
+    writeFileSync(join(project, "file"), "");
+
+    await expect(
+      resolveSnapshotDir({ file: "file/sub" }, project, false),
+    ).resolves.toBe(join(project, "file", "sub"));
+  });
 
   test("rejects an untrusted file below a dangling link", async () => {
     link("../nowhere", "s");
