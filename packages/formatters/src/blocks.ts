@@ -17,8 +17,8 @@ import { quoteMarkdownLines } from "@graphql-markdown/helpers";
 import { MARKDOWN_EOL, MARKDOWN_EOP } from "@graphql-markdown/utils";
 
 /**
- * Maps graphql-markdown admonition types to Hugo GitHub-style alert types (Hugo 0.132+).
- * @see https://gohugo.io/render-hooks/blockquotes/#alerts
+ * Maps graphql-markdown admonition types to GitHub-style alert types.
+ * @see https://docs.github.com/en/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax#alerts
  */
 const ALERT_TYPE_MAP: Record<string, string> = {
   note: "NOTE",
@@ -41,8 +41,8 @@ export const formatMDXBadge = ({ text }: Badge): MDXString => {
 };
 
 /**
- * Formats an admonition using Hugo GitHub-style alert syntax (`> [!TYPE]`).
- * Requires Hugo 0.132 or later.
+ * Formats an admonition using GitHub-style alert syntax (`> [!TYPE]`).
+ * The site must render alerts, as Docsify 5 does, or Hugo 0.132 or later.
  * @param admonition - Admonition data with text, optional title, and type (e.g. `note`, `warning`, `danger`) mapped via {@link ALERT_TYPE_MAP}
  * @param _meta - Unused metadata parameter
  * @returns Formatted blockquote alert string
