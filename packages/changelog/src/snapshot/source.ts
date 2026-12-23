@@ -75,13 +75,13 @@ export const MAX_SNAPSHOT_TOTAL_BYTES: number = 268_435_456;
 /** Length of the SDL hash prefix used in snapshot file names. */
 const SNAPSHOT_HASH_LENGTH: number = 12;
 
-/** An entry file, read or about to be written, exceeds the size limit. */
-class SnapshotFileTooLargeError extends Error {
-  constructor() {
-    super(`file larger than ${MAX_SNAPSHOT_FILE_BYTES} bytes`);
-    this.name = "SnapshotFileTooLargeError";
-  }
-}
+/**
+ * Name of an entry file written by {@link updateSnapshot}
+ * (`<iso date>-<hash>.json`). Other files of the directory are foreign.
+ */
+const GENERATED_ENTRY_NAME: RegExp = new RegExp(
+  String.raw`^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}\.\d{3}Z-[\da-f]{${SNAPSHOT_HASH_LENGTH}}\.json$`,
+);
 
 /** Reading an entry file would exceed the total read limit. */
 class SnapshotBudgetExceededError extends Error {
@@ -157,10 +157,11 @@ interface ReadSnapshotFilesOptions {
    */
   includeSdl?: boolean;
   /**
-   * Whether an oversized file aborts the read instead of being skipped, so
-   * an update never diffs against an older baseline or none at all.
+   * Whether an unreadable generated entry aborts the read instead of being
+   * skipped, so an update never diffs against an older baseline or none at
+   * all. Foreign files are always skipped.
    */
-  failOnOversized?: boolean;
+  failOnUnreadableEntry?: boolean;
   /**
    * Maximum number of bytes read across entries. Unbounded by default, so an
    * update always reaches its baseline.
@@ -221,7 +222,7 @@ const readBoundedFile = async (
       throw new Error("not a regular file");
     }
     if (stats.size > MAX_SNAPSHOT_FILE_BYTES) {
-      throw new SnapshotFileTooLargeError();
+      throw new Error(`file larger than ${MAX_SNAPSHOT_FILE_BYTES} bytes`);
     }
     if (stats.size > budget) {
       throw new SnapshotBudgetExceededError();
@@ -325,29 +326,31 @@ const listEntryNames = async (dir: string): Promise<string[]> => {
 
 /**
  * Handles an entry file that could not be read: it is skipped with a warning,
- * unless the caller needs it as a baseline.
+ * unless it is a generated entry and the caller needs it as a baseline.
  *
  * @param fileName - The entry file name
  * @param error - The read failure
  * @param options - The read options
- * @throws Error if `failOnOversized` is set and the file is too large
+ * @throws Error if `failOnUnreadableEntry` is set and the file is a generated
+ *   entry
  */
 const handleReadError = (
   fileName: string,
   error: unknown,
   options: ReadSnapshotFilesOptions,
 ): void => {
+  const reason = error instanceof Error ? error.message : String(error);
   if (
-    options.failOnOversized === true &&
-    error instanceof SnapshotFileTooLargeError
+    options.failOnUnreadableEntry === true &&
+    GENERATED_ENTRY_NAME.test(fileName)
   ) {
     throw new Error(
-      `The snapshot entry "${fileName}" is larger than ${MAX_SNAPSHOT_FILE_BYTES} bytes, so it cannot be used as the baseline of the update. Nothing was written. Restore the file from version control, or delete it so that the next update compares with the entry before it.`,
+      `The newest snapshot entry "${fileName}" could not be read (${reason}), so it cannot be used as the baseline of the update. Nothing was written. Restore the file from version control, or delete it so that the next update compares with the entry before it.`,
       { cause: error },
     );
   }
   log(
-    `The snapshot entry "${fileName}" could not be read (${error instanceof Error ? error.message : String(error)}). It is skipped.`,
+    `The snapshot entry "${fileName}" could not be read (${reason}). It is skipped.`,
     LogLevel.warn,
   );
 };
@@ -370,8 +373,8 @@ const handleReadError = (
  * @param options - The read options (entry cap, SDL retention, byte limit)
  * @returns A promise resolving to the parsed entries and, when older entries
  *   were left unread, the limit reached
- * @throws Error if `failOnOversized` is set and a file newer than the kept
- *   entries is too large
+ * @throws Error if `failOnUnreadableEntry` is set and a generated entry newer
+ *   than the kept entries cannot be read
  */
 const readSnapshotFiles = async (
   dir: string,
@@ -592,8 +595,8 @@ const writeEntry = async (
  *   module options)
  * @returns A promise resolving to the written entry, or to the no-op result
  *   when nothing changed since the newest entry
- * @throws Error if the newest entry file, or the entry to write, is larger
- *   than {@link MAX_SNAPSHOT_FILE_BYTES}
+ * @throws Error if the newest generated entry cannot be read, or if the entry
+ *   to write is larger than {@link MAX_SNAPSHOT_FILE_BYTES}
  */
 const updateSnapshotLocked = async (
   schema: GraphQLSchema,
@@ -607,7 +610,7 @@ const updateSnapshotLocked = async (
   const { files } = await readSnapshotFiles(dir, {
     maxEntries: 1,
     includeSdl: true,
-    failOnOversized: true,
+    failOnUnreadableEntry: true,
   });
   const newest = files.at(0);
 
@@ -639,8 +642,9 @@ const updateSnapshotLocked = async (
  * @param diffModule - The configured diff module, when any
  * @param options - Options forwarded to the comparison
  * @returns A promise resolving to the written entry, or to the no-op result
- * @throws Error if another update is running, or if the newest entry file or
- *   the entry to write is larger than {@link MAX_SNAPSHOT_FILE_BYTES}
+ * @throws Error if another update is running, if the newest generated entry
+ *   cannot be read, or if the entry to write is larger than
+ *   {@link MAX_SNAPSHOT_FILE_BYTES}
  */
 export const updateSnapshot = async (
   schema: GraphQLSchema,

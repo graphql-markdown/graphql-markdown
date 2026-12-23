@@ -344,14 +344,40 @@ describe("snapshot", () => {
       expect(entry.changes).toHaveLength(written.changes.length);
     });
 
-    test("fails when the newest entry file is over the size limit", async () => {
-      await writeFile(join(dir, "a.json"), entryFile());
-      await writeFile(join(dir, "b.json"), "");
-      await truncate(join(dir, "b.json"), MAX_SNAPSHOT_FILE_BYTES + 1);
-      await expect(updateSnapshot(schema, dir)).rejects.toThrow(
-        /"b\.json" is larger than 67108864 bytes.*version control/,
+    const older = "2026-01-01T00-00-00.000Z-000000000000.json";
+    const newer = "2026-02-01T00-00-00.000Z-000000000000.json";
+
+    test.each([
+      ["invalid JSON", "{ nope", undefined],
+      ["a wrong shape", "[]", undefined],
+      ["over the size limit", "", MAX_SNAPSHOT_FILE_BYTES + 1],
+    ])(
+      "fails when the newest generated entry is %s",
+      async (_name, content, size) => {
+        await writeFile(join(dir, older), entryFile());
+        await writeFile(join(dir, newer), content);
+        if (size !== undefined) {
+          await truncate(join(dir, newer), size);
+        }
+        await expect(updateSnapshot(schema, dir)).rejects.toThrow(
+          /"2026-02-01[^"]+\.json" could not be read.*Nothing was written.*version control/,
+        );
+        expect((await readdir(dir)).toSorted()).toEqual([older, newer]);
+      },
+    );
+
+    test("skips an oversized foreign file", async () => {
+      await writeFile(join(dir, older), entryFile());
+      await writeFile(join(dir, "introspection.json"), "");
+      await truncate(
+        join(dir, "introspection.json"),
+        MAX_SNAPSHOT_FILE_BYTES + 1,
       );
-      expect((await readdir(dir)).toSorted()).toEqual(["a.json", "b.json"]);
+      expect((await updateSnapshot(schema, dir)).changes).toEqual([]);
+      expect(logMock).toHaveBeenCalledWith(
+        expect.stringContaining('"introspection.json" could not be read'),
+        "warn",
+      );
     });
 
     test("rejects when a fresh update lock exists", async () => {
