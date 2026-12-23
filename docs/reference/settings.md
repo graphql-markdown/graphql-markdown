@@ -953,13 +953,13 @@ Show **new** and **updated** badges (lowercase, like the `deprecated` badge) on 
 
 Record a new snapshot entry for a [`source: "snapshot"`](#changelog) changelog. The current schema is diffed against the newest existing entry (the baseline), and one JSON file (`<date>-<hash>.json`) holding the changes and the full SDL of this schema version is written to the [`changelog.file`](#changelog) directory. Run it locally, or as a pull-request step, and commit the snapshot folder: a docs build never writes snapshot files. The command reads the `changelog` option from your configuration file; there is no matching setting.
 
-The baseline is the newest `<date>-<hash>.json` entry. A hand-named entry file is used only when there is no such entry, the newest entry date winning.
+The baseline is the newest `<date>-<hash>.json` entry. Entry files with another name are used only when there is no such file; the one with the most recent date inside is then the baseline. If such a file cannot be read, it is skipped with a warning, and when no other one is left, the whole schema is recorded as a first entry.
 
-One entry file is at most 64 MiB. The limit is fixed, it is not a setting. The first entry is usually the largest, because it lists the whole schema as additions: the file is 10 to 26 times the size of the schema. The command fails without writing anything when:
+One entry file is at most 64 MiB. The limit is fixed, it is not a setting. The first entry is usually the largest, because it lists the whole schema as additions: in our tests, the file is 10 to 26 times the size of the schema, so a schema of up to about 2.4 MB should fit. The command fails without writing anything when:
 
 - **The new entry is larger than 64 MiB.** Use the [git source](#changelog) instead. It needs SDL files in the repository, so for a remote schema, first save the schema as an SDL file, commit it on each change, and set `schema` to that file.
-- **The new entry could not be read back**, because the [`changelog.diff`](#changelogdiff) module reports malformed changes or the printed SDL cannot be loaded. Fix the diff module or the schema named in the error.
-- **The newest entry (`<date>-<hash>.json`) cannot be used**, for example because it is not valid JSON, is larger than 64 MiB, or holds an SDL that cannot be loaded. Restore the file from version control, or delete it so that the next update compares with the entry before it. If there is no earlier entry, the next update records the whole schema as a first entry.
+- **The new entry could not be read back**, because the [`changelog.diff`](#changelogdiff) module returns changes in an unexpected shape, or because the schema cannot be loaded again from its SDL. The error names the cause. For a custom module, see [the shape of a change](/docs/customize/custom-diff-module#shape-of-a-change).
+- **The newest entry (`<date>-<hash>.json`) cannot be used**, for example because it is not valid JSON, is larger than 64 MiB, or holds an SDL that cannot be loaded. Restore the file from version control if it was damaged. Otherwise, delete it so that the next update compares with the entry before it. If there is no earlier entry, the next update records the whole schema as a first entry.
 
 A docs build skips an entry it cannot read, with a warning. It keeps at most 256 MiB of entry files in total, newest first, and stops after skipping 256 MiB of files it cannot read. Older entries are then left out of the page, with a log message.
 

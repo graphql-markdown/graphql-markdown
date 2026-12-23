@@ -39,6 +39,8 @@ Only `checkSchemaChanges` is required; core detects the optional exports at runt
 | `getSchemaChanges(schema, dir, method, options?)`      | no       | Before `checkSchemaChanges`                             | Returns the changes passed to [`afterCheckDiffHook`](/docs/reference/hooks) as `event.data.changes`. Return `undefined` when no list can be produced (for example on the first run). When it returns an array, core derives the boolean from it (non-empty means changed) and skips `checkSchemaChanges` |
 | `compareSchemas(oldSchema, newSchema, options?)`       | no       | Never during generation                                 | Compares two arbitrary schemas. Meant for consumers such as a changelog generator, not for core                                                                                                                                                                                                          |
 
+### Shape of a change
+
 Changes are reported in the structural `SchemaChange` shape, independent of any diff implementation:
 
 ```ts
@@ -48,9 +50,21 @@ interface SchemaChange {
   path?: string; // affected entity, e.g. "Query.field"
   changePath?: SchemaChangePath; // structured location, optional
   category?: SchemaChangeCategory; // nature of the change, optional
-  criticality: { level: "BREAKING" | "DANGEROUS" | "SAFE" };
+  criticality: {
+    level: "BREAKING" | "DANGEROUS" | "SAFE" | "UNKNOWN";
+    reason?: string;
+  };
 }
 ```
+
+`compareSchemas` must return an array. For a [snapshot changelog](/docs/guides/schema-changelog#snapshot-source-remote-schemas), `gqlmd changelog update` writes nothing unless every change has:
+
+- `message`: a string.
+- `criticality.level`: a string. A level not listed above is shown under "Other".
+- `category`, when set: one of the values of the table below.
+- `changePath`, when set: one of the forms of the table below, with all its names as non-empty strings.
+
+Leave an optional field out, or set it to `undefined`: `null` is rejected.
 
 ### Change path and category
 
