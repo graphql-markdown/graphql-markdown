@@ -110,6 +110,14 @@ describe("withSnapshotLock", () => {
     expect(await readdir(dir)).toEqual([]);
   });
 
+  test("asks to retry later when the lock is held", async () => {
+    await writeFile(lock, "other");
+
+    await expect(withSnapshotLock(dir, async () => {})).rejects.toThrow(
+      /a previous one was interrupted: retry in 60 seconds\.$/,
+    );
+  });
+
   test("leaves the lock to a takeover in progress", async () => {
     await writeAbandoned(lock);
     await writeFile(`${lock}.takeover-0`, "other");
@@ -141,7 +149,7 @@ describe("withSnapshotLock", () => {
 
     await expect(withSnapshotLock(dir, async () => {})).rejects.toMatchObject({
       message: expect.stringMatching(
-        /another changelog update is running.*"\.update\.lock".*EPERM/i,
+        /another changelog update is running.*"\.update\.lock".*delete it and retry.*EPERM/i,
       ),
       cause,
     });

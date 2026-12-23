@@ -35,6 +35,9 @@ const STALE_LOCK_MS: number = 60_000;
  */
 export const LOCK_REFRESH_MS: number = 10_000;
 
+/** Milliseconds in a second, to report durations in seconds. */
+const MS_PER_SECOND = 1000;
+
 /**
  * Suffix, followed by an index, of the files claiming the takeover of a stale
  * lock.
@@ -95,9 +98,11 @@ const isLockStale = async (lockPath: string): Promise<boolean> => {
  * @returns The error, naming the lock file
  */
 const createLockedError = (cause?: Error): Error => {
-  const detail = cause ? ` Cause: ${cause.message}` : "";
+  const advice = cause
+    ? `The abandoned lock file could not be removed: delete it and retry. Cause: ${cause.message}`
+    : `If no update is running, a previous one was interrupted: retry in ${STALE_LOCK_MS / MS_PER_SECOND} seconds.`;
   return new Error(
-    `Another changelog update is running (lock file "${UPDATE_LOCK_FILE_NAME}" in the snapshot directory). If no update is running, remove the lock file and retry.${detail}`,
+    `Another changelog update is running (lock file "${UPDATE_LOCK_FILE_NAME}" in the snapshot directory). ${advice}`,
     { cause },
   );
 };
@@ -119,9 +124,11 @@ const removeClaim = async (claimPath: string): Promise<void> => {
  * Takes over a stale lock. Only the holder of a takeover claim may remove a
  * lock, and it checks that the lock is still stale once it holds the claim, so
  * a contender acting on an outdated check leaves a fresh lock alone. This
- * assumes that no process is suspended for more than {@link STALE_LOCK_MS}
- * (laptop sleep, for example) while it holds a claim or the lock: its claim or
- * lock then looks abandoned, and two updates may run at once.
+ * assumes that no process holding a claim or the lock stalls for more than
+ * {@link STALE_LOCK_MS}: a suspended process (laptop sleep, for example), or a
+ * blocked event loop, since the refresh does not run while a synchronous step
+ * takes longer than that. Its claim or lock then looks abandoned, and two
+ * updates may run at once.
  *
  * A claim is an exclusively created file `<lock>.takeover-<n>`. A claim left
  * by a crashed process goes stale like the lock and is not removed to be
