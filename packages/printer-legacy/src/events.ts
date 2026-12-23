@@ -7,6 +7,7 @@
  */
 
 import type {
+  IBeforeComposePageTypeEvent,
   IPrintCodeEvent,
   IPrintTypeEvent,
   MDXString,
@@ -111,10 +112,10 @@ export class PrintTypeEvent
  *
  * @category Events
  */
-export class BeforeComposePageTypeEvent extends DataOutputEvent<
-  ComposePageTypeEventData,
-  (keyof PageSections)[]
-> {
+export class BeforeComposePageTypeEvent
+  extends DataOutputEvent<ComposePageTypeEventData, (keyof PageSections)[]>
+  implements IBeforeComposePageTypeEvent
+{
   constructor(
     data: ComposePageTypeEventData,
     initialOutput: (keyof PageSections)[],

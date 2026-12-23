@@ -4,7 +4,10 @@
  * @packageDocumentation
  */
 
-import type { DiffCheckEventData } from "@graphql-markdown/types";
+import type {
+  DiffCheckEvent as IDiffCheckEvent,
+  DiffCheckEventData,
+} from "@graphql-markdown/types";
 import type { CancellableEventOptions } from "@graphql-markdown/utils";
 import { DataOutputEvent } from "@graphql-markdown/utils";
 
@@ -41,10 +44,10 @@ export type { DiffCheckEventData } from "@graphql-markdown/types";
  *
  * @category Events
  */
-export class DiffCheckEvent extends DataOutputEvent<
-  DiffCheckEventData,
-  boolean
-> {
+export class DiffCheckEvent
+  extends DataOutputEvent<DiffCheckEventData, boolean>
+  implements IDiffCheckEvent
+{
   /**
    * @param data - The payload of the event.
    * @param output - Whether documentation should be generated.
