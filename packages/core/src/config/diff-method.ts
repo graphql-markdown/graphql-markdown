@@ -136,9 +136,10 @@ const resolveStringDiffMethod = (
  *
  * @param diff - The diff method as a string or a {@link DiffMethodConfig}.
  * @param trusted - Whether the value comes from a trusted source (CLI flag,
- *   JS config file, entry-point defaults). Trusted sources allow absolute
- *   paths (only URL schemes are rejected); untrusted data config files
- *   (`.graphqlrc.yml`) reject absolute paths too. Defaults to `false` (strict).
+ *   options passed to `buildConfig`, entry-point defaults). Trusted sources
+ *   allow absolute paths (only URL schemes are rejected); a GraphQL Config
+ *   file, in any format, rejects absolute paths too. Defaults to `false`
+ *   (strict).
  * @param option - The configuration option name used in error messages.
  *   Defaults to `"diffMethod"`; the changelog feature passes
  *   `"changelog.diff"` so validation errors name the right setting.
@@ -199,8 +200,8 @@ export const resolveDiffMethodOption = (
   }
   return getDiffMethodWithDedupedWarning(
     cliOpts.diff ?? config.diffMethod!,
-    // M5: trusted unless the effective module comes from the GraphQL Config
-    // data file (.graphqlrc.yml).
+    // M5: trusted unless the effective module comes from a GraphQL Config
+    // file.
     !isUntrustedDiffMethod(cliOpts, config, configFileOpts, graphqlConfigOpts),
   );
 };

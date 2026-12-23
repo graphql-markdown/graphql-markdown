@@ -84,8 +84,9 @@ const getLoaderSpecifier = (entry: unknown): unknown => {
 
 /**
  * Validates every loader specifier. Trust is decided per loader key (see
- * {@link isUntrustedValue}): a key the config file defines without its own
- * `module` (e.g. only `options`) does not make the specifier trusted.
+ * {@link isUntrustedValue}): a key the options passed to `buildConfig` define
+ * without their own `module` (e.g. only `options`) does not make the specifier
+ * trusted.
  *
  * @internal
  */
