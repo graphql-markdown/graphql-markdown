@@ -16,6 +16,17 @@ describe("listExportPaths() conditions", () => {
   });
 });
 
+describe("expandPattern() with several stars", () => {
+  test.each([
+    ["a key", "./a/*/*", "./dist/*.js"],
+    ["a target", "./*", "./dist/*/*.js"],
+  ])("throws on several * in %s", (_label, key, target) => {
+    expect(() => {
+      return expandPattern(key, target, ["dist/a/b.js"]);
+    }).toThrow("Unsupported pattern");
+  });
+});
+
 describe("expandPattern()", () => {
   test("lists one path per file that the target matches", () => {
     const files = ["dist/index.js", "dist/diff/index.js", "dist/index.d.ts"];

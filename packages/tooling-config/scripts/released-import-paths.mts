@@ -96,6 +96,15 @@ export const expandPattern = (
   if (!target.includes(PATTERN_CHAR)) {
     return [key];
   }
+  // Node allows one `*` in a key; a target with several would be cut short here.
+  if (
+    key.split(PATTERN_CHAR).length !== 2 ||
+    target.split(PATTERN_CHAR).length !== 2
+  ) {
+    throw new Error(
+      `Unsupported pattern "${key}" -> "${target}": use one "*" in the key and one in the target.`,
+    );
+  }
   const [keyPrefix, keySuffix] = key.split(PATTERN_CHAR) as [string, string];
   const [targetPrefix, targetSuffix] = target
     .replace(/^\.\//, "")
