@@ -224,7 +224,7 @@ describe("release membership", () => {
     const cache = JSON.parse(
       await readFile(join(cacheDir, file as string), "utf8"),
     ) as { version: number; entries: { ref: string; release?: string }[] };
-    expect(cache.version).toBe(4);
+    expect(cache.version).toBe(5);
     expect(releases(cache.entries)).toEqual({ [a]: "v1" });
     expect(releases(await getGitSourceEntries(options))).toEqual({ [a]: "v1" });
   });
@@ -331,7 +331,7 @@ describe("release membership", () => {
     expect(releases(rebuilt.entries)).toEqual({ [a]: "v1" });
     expect(
       (JSON.parse(await readFile(path, "utf8")) as { version: number }).version,
-    ).toBe(4);
+    ).toBe(5);
     const hit = await source();
     expect(releases(hit.entries)).toEqual({ [a]: "v1" });
     expect(hit.latestRelease).toBe("v1");

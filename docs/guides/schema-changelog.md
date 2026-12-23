@@ -102,7 +102,13 @@ plugins: [
 
 A shallow clone is detected and logged once as a warning; the page is rendered from the history that is available.
 
-Each run lists the commits touching your schema files (newest first, at most 100 entries), loads the schema at each revision and diffs consecutive revisions. Uncommitted working-tree changes appear as an **Unreleased** entry, computed on every run and never cached; the committed history is cached in [`tmpDir`](/docs/reference/settings#tmpdir), so an unchanged repository costs nothing. The result is deterministic: the same git history always produces the same page.
+The changelog follows the main line of the branch you build from: the commits shown by `git log --first-parent`. How a branch was merged decides its entries:
+
+- A merge commit is one entry with all the schema changes of the branch.
+- A squash merge is one entry.
+- A rebase or fast-forward merge is one entry per commit that changes the schema.
+
+Each run lists the main-line commits changing your schema files (newest first, at most 100 entries) and loads the schema at each of them: each entry is compared with the previous valid schema on the main line. Uncommitted working-tree changes appear as an **Unreleased** entry, computed on every run and never cached; the committed history is cached in [`tmpDir`](/docs/reference/settings#tmpdir), so an unchanged repository costs nothing. The result is deterministic: the same git history always produces the same page.
 
 ### Bound the history
 
@@ -111,11 +117,15 @@ Use `since` to start the history at a tag or a commit sha, and `labels` to choos
 ```js
 changelog: {
   source: "git",
-  since: "v1.0.0", // oldest ref to include (a tag or commit sha; a date throws)
+  since: "v1.0.0", // list the commits of v1.0.0..HEAD (a tag or commit sha; a date throws)
   labels: "tags", // default: the tag pointing at the commit, else the commit date
   // labels: "dates", // title every entry with its commit date instead
 },
 ```
+
+`since: "v1.0.0"` lists what changed after `v1.0.0`. The tagged commit has no entry; the first entry is compared with the schema at `v1.0.0`. If `since` is a commit of a branch that was merged, the history starts after the last main-line commit that `since` already contains, so the merge of that branch is listed.
+
+Only tags on the main line can title an entry.
 
 ## Snapshot source (remote schemas)
 
@@ -210,6 +220,8 @@ changelog: {
 - `{ latest: "release", includeUnreleased: true }`: also what is in progress, the commits after the last tag and the "Unreleased" entry.
 
 With `latest: "release"`, the window is the entries released in the latest tag: those after the previous tag, up to and including the latest tag. Entries after the latest tag are covered only with `includeUnreleased`. In tag mode the badges change only when you tag a release, not on every schema commit. Setting `labels: "dates"` does not change which tag defines the release.
+
+Tag the merge commit or a later commit on the main line, not a commit of the feature branch. If the latest tag is on a feature-branch commit that was merged with a merge commit, no entry belongs to that release and nothing gets a badge. With `includeUnreleased`, the merge is badged as unreleased work.
 
 ### Example
 

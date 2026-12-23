@@ -26,8 +26,10 @@ import type { ChangelogEntry } from "../types.ts";
  * their changes.
  * Version 3: entries carry the `initial` marker of the entry compared
  * against an empty schema.
+ * Version 4: entries carry their `release`, and the file the release summary.
+ * Version 5: entries follow the first-parent history.
  */
-const CACHE_VERSION: number = 4;
+const CACHE_VERSION: number = 5;
 
 /** Sub-directory of `tmpDir` holding the changelog cache and scratch data. */
 export const CACHE_DIR_NAME: string = "changelog";

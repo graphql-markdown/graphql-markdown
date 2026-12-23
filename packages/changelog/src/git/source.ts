@@ -40,7 +40,7 @@ import {
   resolveHead,
 } from "./adapter.ts";
 import { assertSchemaFilesAtHead, loadSchemaAtRef } from "./extract.ts";
-import { listSchemaCommits } from "./log.ts";
+import { listSchemaCommits, type SchemaCommits } from "./log.ts";
 import { computeReleaseInfo } from "./releases.ts";
 import { computeLabel, hashTagRefs, listTagsByCommit } from "./tags.ts";
 import { emptySchema } from "../schema/loader.ts";
@@ -165,33 +165,12 @@ const resolveRepoPaths = (
 };
 
 /**
- * Lists the commits touching the schema paths, newest first, bounded by the
- * `since` ref (exclusive: the schema at `since` is the baseline of the
- * oldest entry) and by `maxEntries` (+1 fetched to detect truncation).
- *
- * @param ctx - The git context
- * @returns A promise resolving to the commits and whether the history was
- *   truncated at `maxEntries`
- */
-const listSchemaCommitsCached = async (
-  ctx: GitContext,
-): Promise<{ commits: GitCommit[]; truncated: boolean }> => {
-  return listSchemaCommits(
-    ctx.repoRoot,
-    ctx.schemaPaths,
-    ctx.maxEntries,
-    ctx.sinceSha,
-  );
-};
-
-/**
  * Diffs every listed commit against the previous schema revision and builds
  * the committed history entries, newest first.
  *
- * The baseline of the oldest entry is the schema at the `since` ref, the
- * schema at the first commit beyond the entry bound when the history is
- * truncated, or an empty schema when the listed commit is the first schema
- * revision ever.
+ * The baseline of the oldest entry is the schema where the walk stopped (the
+ * `since` range bound, or the first commit beyond the entry bound), or an
+ * empty schema when the listed commit is the first schema revision ever.
  *
  * Schemas are loaded and diffed pairwise, oldest revision first: only the
  * previous schema and the current one are held in memory at any time (two
@@ -199,26 +178,19 @@ const listSchemaCommitsCached = async (
  * first and reversed once at the end.
  *
  * @param ctx - The git context
- * @param commits - The commits to build entries from (newest first, at most
- *   `maxEntries + 1`)
+ * @param history - The commits to build entries from, with their baseline
  * @param releaseByCommit - The release (tag name) of each commit, when tagged
  * @returns A promise resolving to the entries, newest first
  */
 const computeCommittedEntries = async (
   ctx: GitContext,
-  commits: GitCommit[],
+  history: SchemaCommits,
   releaseByCommit: Map<string, string>,
 ): Promise<ChangelogEntry[]> => {
-  const entryCommits = commits.slice(0, ctx.maxEntries);
+  const { commits: entryCommits, baselineSha } = history;
   if (entryCommits.length === 0) {
     return [];
   }
-  // The extra fetched commit (or the `since` ref) is the diff baseline of
-  // the oldest entry; without either, the baseline is an empty schema.
-  const baselineRef: string | undefined =
-    commits.length > ctx.maxEntries
-      ? commits.at(ctx.maxEntries)?.sha
-      : ctx.sinceSha;
 
   // One batched tag listing for all entries (none needed in "dates" mode).
   const tagsByCommit =
@@ -230,13 +202,13 @@ const computeCommittedEntries = async (
   // The previous schema is discarded as soon as the next one is loaded, so
   // at most two schemas are held in memory regardless of the history length.
   const entries: ChangelogEntry[] = [];
-  // Without a baseline ref, the oldest entry is compared against an empty
+  // Without a baseline, the oldest entry is compared against an empty
   // schema and is marked as the initial one.
   let previousSchema: GraphQLSchema =
-    baselineRef !== undefined
-      ? await loadSchemaAtRef(ctx, baselineRef)
+    baselineSha !== undefined
+      ? await loadSchemaAtRef(ctx, baselineSha)
       : emptySchema();
-  let initial = baselineRef === undefined;
+  let initial = baselineSha === undefined;
   for (let index = entryCommits.length - 1; index >= 0; index--) {
     const commit = entryCommits[index] as GitCommit;
     const currentSchema = await loadSchemaAtRef(ctx, commit.sha);
@@ -418,8 +390,13 @@ export const getGitSource = async (
     if (cached === undefined) {
       const releaseInfo = await computeReleaseInfo(repoRoot);
       ({ latestRelease, hasTags } = releaseInfo);
-      const { commits, truncated } = await listSchemaCommitsCached(ctx);
-      if (truncated) {
+      const history = await listSchemaCommits(
+        ctx.repoRoot,
+        ctx.schemaPaths,
+        ctx.maxEntries,
+        ctx.sinceSha,
+      );
+      if (history.truncated) {
         log(
           `The changelog history is truncated to the newest ${maxEntries} entries.`,
           LogLevel.info,
@@ -427,7 +404,7 @@ export const getGitSource = async (
       }
       entries = await computeCommittedEntries(
         ctx,
-        commits,
+        history,
         releaseInfo.releaseByCommit,
       );
       if (dirSafety !== "unsafe") {

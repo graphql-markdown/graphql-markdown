@@ -246,6 +246,22 @@ const isSchemaPathCandidate = (
 };
 
 /**
+ * Tells whether a path is one of the schema paths or under one of them.
+ *
+ * @param entryPath - The repository-relative path
+ * @param schemaPaths - Repository-relative schema paths to match
+ * @returns True when the path matches a schema path
+ */
+const isUnderSchemaPath = (
+  entryPath: string,
+  schemaPaths: string[],
+): boolean => {
+  return schemaPaths.some((p) => {
+    return p === "" || entryPath === p || entryPath.startsWith(`${p}/`);
+  });
+};
+
+/**
  * Tells whether a blob path is a GraphQL file under one of the schema paths.
  *
  * @param entryPath - The repository-relative blob path
@@ -259,9 +275,7 @@ const isSchemaBlobPath = (
   if (!GRAPHQL_FILE_PATTERN.test(entryPath)) {
     return false;
   }
-  return schemaPaths.some((p) => {
-    return p === "" || entryPath === p || entryPath.startsWith(`${p}/`);
-  });
+  return isUnderSchemaPath(entryPath, schemaPaths);
 };
 
 /**
@@ -352,4 +366,132 @@ export const readBlobContent = async (
 ): Promise<Uint8Array> => {
   const { blob } = await git.readBlob({ fs, dir: repoRoot, oid });
   return blob;
+};
+
+/** The type and sha of a tree entry. */
+interface TreeItem {
+  type: string;
+  oid: string;
+}
+
+/**
+ * Reads the entries of a tree by name; an absent tree has none.
+ *
+ * @param repoRoot - The repository root
+ * @param oid - The tree sha, when the tree exists
+ * @param cache - isomorphic-git's object cache
+ * @returns A promise resolving to the entries by name
+ */
+const readTreeEntries = async (
+  repoRoot: string,
+  oid: string | undefined,
+  cache: object,
+): Promise<Map<string, TreeItem>> => {
+  if (oid === undefined) {
+    return new Map<string, TreeItem>();
+  }
+  const { tree } = await git.readTree({ fs, dir: repoRoot, oid, cache });
+  return new Map(
+    tree.map((entry) => {
+      return [entry.path, { type: entry.type, oid: entry.oid }] as const;
+    }),
+  );
+};
+
+/**
+ * Gets the sha of a tree entry that is itself a tree.
+ *
+ * @param item - The tree entry, when present
+ * @returns The tree sha, or `undefined`
+ */
+const subTreeOid = (item: TreeItem | undefined): string | undefined => {
+  return item?.type === "tree" ? item.oid : undefined;
+};
+
+/**
+ * Tells whether a tree entry is present and is not a tree.
+ *
+ * @param item - The tree entry, when present
+ * @returns True for a file (or submodule) entry
+ */
+const isFileItem = (item: TreeItem | undefined): boolean => {
+  return item !== undefined && item.type !== "tree";
+};
+
+/**
+ * Classifies the difference of one tree entry between two revisions.
+ *
+ * @param previous - The entry before, when present
+ * @param next - The entry after, when present
+ * @param entryPath - The repository-relative path of the entry
+ * @param schemaPaths - Repository-relative schema paths to match
+ * @returns `"schema"` when a schema file differs, `"descend"` when the subtree
+ *   has to be compared, `"none"` otherwise
+ */
+const classifyChange = (
+  previous: TreeItem | undefined,
+  next: TreeItem | undefined,
+  entryPath: string,
+  schemaPaths: string[],
+): "descend" | "none" | "schema" => {
+  if (previous?.oid === next?.oid) {
+    return "none";
+  }
+  const isFile = isFileItem(previous) || isFileItem(next);
+  if (isFile && isUnderSchemaPath(entryPath, schemaPaths)) {
+    return "schema";
+  }
+  return isSchemaPathCandidate(entryPath, schemaPaths) ? "descend" : "none";
+};
+
+/**
+ * Tells whether the schema paths differ between two trees, similar to
+ * `git diff-tree --quiet <before> <after> -- <paths>`. Identical subtrees are
+ * not read.
+ *
+ * @param repoRoot - The repository root
+ * @param trees - The tree shas to compare; `before` is unset for a root commit
+ * @param schemaPaths - Repository-relative schema paths to match
+ * @param cache - isomorphic-git's object cache
+ * @returns A promise resolving to `true` when a schema path differs
+ */
+export const hasSchemaChange = async (
+  repoRoot: string,
+  trees: { before: string | undefined; after: string | undefined },
+  schemaPaths: string[],
+  cache: object,
+): Promise<boolean> => {
+  const compareTrees = async (
+    beforeOid: string | undefined,
+    afterOid: string | undefined,
+    prefix: string,
+    depth: number,
+  ): Promise<boolean> => {
+    if (beforeOid === afterOid || depth > MAX_TREE_DEPTH) {
+      return false;
+    }
+    const before = await readTreeEntries(repoRoot, beforeOid, cache);
+    const after = await readTreeEntries(repoRoot, afterOid, cache);
+    for (const name of new Set([...before.keys(), ...after.keys()])) {
+      const entryPath = prefix === "" ? name : `${prefix}/${name}`;
+      const previous = before.get(name);
+      const next = after.get(name);
+      const change = classifyChange(previous, next, entryPath, schemaPaths);
+      const changed =
+        change === "schema" ||
+        (change === "descend" &&
+          (await compareTrees(
+            subTreeOid(previous),
+            subTreeOid(next),
+            entryPath,
+            depth + 1,
+          )));
+      if (changed) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  return compareTrees(trees.before, trees.after, "", 0);
 };
