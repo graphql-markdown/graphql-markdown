@@ -1,7 +1,7 @@
 {
   "@graphql-markdown/cli": {
     "version": "1.4.0",
-    "paths": ["."]
+    "paths": [".", "./package.json"]
   },
   "@graphql-markdown/core": {
     "version": "1.29.0",
@@ -38,6 +38,7 @@
       "./index",
       "./optional-dependencies",
       "./options/builder",
+      "./package.json",
       "./printer",
       "./renderer",
       "./rendererHelpers",
@@ -57,11 +58,11 @@
   },
   "@graphql-markdown/diff": {
     "version": "1.2.0",
-    "paths": ["."]
+    "paths": [".", "./*", "./package.json"]
   },
   "@graphql-markdown/docusaurus": {
     "version": "1.40.0",
-    "paths": [".", "./mdx"]
+    "paths": [".", "./mdx", "./package.json"]
   },
   "@graphql-markdown/formatters": {
     "version": "1.5.0",
@@ -77,6 +78,7 @@
       "./mdbook",
       "./mdx",
       "./mkdocs",
+      "./package.json",
       "./starlight",
       "./vocs",
       "./yard",
@@ -93,6 +95,7 @@
       "./index",
       "./introspection",
       "./loader",
+      "./package.json",
       "./predicate",
       "./relation"
     ]
@@ -103,16 +106,17 @@
       ".",
       "./directives/descriptor",
       "./directives/tag",
-      "./directives/with-directive"
+      "./directives/with-directive",
+      "./package.json"
     ]
   },
   "@graphql-markdown/logger": {
     "version": "1.1.9",
-    "paths": ["."]
+    "paths": [".", "./package.json"]
   },
   "@graphql-markdown/nuxt-theme": {
     "version": "0.4.0",
-    "paths": [".", "./formatter", "./generate"]
+    "paths": [".", "./formatter", "./generate", "./package.json"]
   },
   "@graphql-markdown/printer-legacy": {
     "version": "1.21.4",
@@ -140,6 +144,7 @@
       "./group",
       "./index",
       "./link",
+      "./package.json",
       "./printer",
       "./relation",
       "./section"
@@ -147,7 +152,7 @@
   },
   "@graphql-markdown/telemetry": {
     "version": "0.3.0",
-    "paths": [".", "./schema"]
+    "paths": [".", "./package.json", "./schema"]
   },
   "@graphql-markdown/utils": {
     "version": "1.15.0",
@@ -164,6 +169,7 @@
       "./module",
       "./object",
       "./optional-dependencies",
+      "./package.json",
       "./prettier",
       "./staging-adapter",
       "./string",

@@ -1,12 +1,27 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 
 import { describe, expect, test } from "vitest";
 
 // Every import path of the published versions must keep working. This needs the
 // packages to be built: run `bun run build` first.
+//
+// released-import-paths.json is generated from the latest npm tarballs by
+// `bun run released-import-paths:update` (packages/tooling-config/scripts/
+// released-import-paths.mts): run it after each release, and commit the result.
+// A pattern path such as `./*` is resolved with a probe subpath.
+//
+// Checked, for each recorded path: it resolves with `require` and with `import`,
+// and its JavaScript file comes with a declaration file. Also checked: every
+// `types` target of each package's `exports` map exists (a target with `*` must
+// match at least one file).
+//
+// Not checked: the names each module exports. A removed export is not caught by
+// this test. Packages without an `exports` map in their published version (such
+// as `@graphql-markdown/types` and `create-graphql-markdown-docs`) have no
+// recorded paths.
 
 interface ReleasedPackage {
   version: string;
@@ -23,8 +38,15 @@ const packageDir = (name: string): string => {
   return join(repoRoot, "packages", name.replace("@graphql-markdown/", ""));
 };
 
+// Stands for any subpath matched by a pattern path such as `./*`.
+const PROBE_SUBPATH = "import-paths-probe";
+
 const toSpecifier = (name: string, path: string): string => {
-  return path === "." ? name : `${name}/${path.slice("./".length)}`;
+  if (path === ".") {
+    return name;
+  }
+  const subpath = path.slice("./".length);
+  return `${name}/${subpath.replace("*", PROBE_SUBPATH)}`;
 };
 
 // A package resolves its own name through its `exports`, like a dependant does.
@@ -108,4 +130,56 @@ describe("import paths table of the upgrade guide", () => {
       }
     },
   );
+});
+
+// Every `types` target of an exports map, at any depth.
+const typesTargets = (exports: unknown): string[] => {
+  if (exports === null || typeof exports !== "object") {
+    return [];
+  }
+  return Object.entries(exports).flatMap(([key, value]) => {
+    return key === "types" && typeof value === "string"
+      ? [value]
+      : typesTargets(value);
+  });
+};
+
+const escapeRegExp = (text: string): string => {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+};
+
+// A target without `*` must exist. A target with `*` must match a file.
+const isMissingTarget = (dir: string, target: string): boolean => {
+  const file = target.replace(/^\.\//, "");
+  if (!file.includes("*")) {
+    return !existsSync(join(dir, file));
+  }
+  const [prefix = "", suffix = ""] = file.split("*");
+  const matcher = new RegExp(
+    `^${escapeRegExp(prefix)}.+${escapeRegExp(suffix)}$`,
+  );
+  // Lists only under the directory of the target, not the whole package.
+  const base = join(dir, prefix);
+  if (!existsSync(base)) {
+    return true;
+  }
+  const files = readdirSync(base, { recursive: true }).map((entry) => {
+    return `${prefix}${String(entry).split(sep).join("/")}`;
+  });
+  return !files.some((entry) => {
+    return matcher.test(entry);
+  });
+};
+
+describe.each(Object.keys(released))("%s types targets", (name) => {
+  test("every types target of the exports map exists", () => {
+    const pkg = JSON.parse(
+      readFileSync(join(packageDir(name), "package.json"), "utf8"),
+    ) as { exports?: unknown };
+
+    const missing = typesTargets(pkg.exports).filter((target) => {
+      return isMissingTarget(packageDir(name), target);
+    });
+    expect(missing).toEqual([]);
+  });
 });
