@@ -71,4 +71,4 @@ Some features load their package only when they are used, so a JSR install does 
 - **Deno**: the packages are fetched from JSR or npm the first time the feature runs. Allow it with `--allow-import` (or `-A`), see [Deno permissions for dynamic imports](https://docs.deno.com/runtime/fundamentals/modules/#dynamic-imports).
 - On Deno, a loader or other package named without a version is fetched at its latest version. Pin one with an `npm:` specifier, for example `GraphQLFileLoader: "npm:@graphql-tools/graphql-file-loader@^9.0.0"`.
 
-If a package cannot be loaded, most features are skipped with a logged warning and the generation continues. The exception is a `diffMethod` module that is configured but cannot be loaded: it stops the generation with an error.
+If a schema loader, a `formatter` preset or a configured `diffMethod` module cannot be loaded, the generation stops with an error. If `prettier`, `graphql-config` or `@graphql-markdown/changelog` cannot be loaded, a message is logged and the generation continues without that feature: pages are not formatted, the GraphQL Config file is ignored, or the changelog page is not generated.
