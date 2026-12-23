@@ -246,6 +246,48 @@ describe("snapshot", () => {
   describe("updateSnapshot", () => {
     const schema = buildSchema("type Query { a: Int }");
 
+    test("round-trips a schema larger than 1 MiB", async () => {
+      // About 1.2 MiB of SDL, more than the former 1 MiB read limit.
+      const description = "x".repeat(1_200_000);
+      const large = (fields: string) => {
+        return buildSchema(`"""${description}""" type Query { ${fields} }`);
+      };
+      await updateSnapshot(large("a: Int"), dir);
+
+      const unchanged = await updateSnapshot(large("a: Int"), dir);
+      expect(unchanged.changes).toEqual([]);
+      expect(await readdir(dir)).toHaveLength(1);
+
+      const changed = await updateSnapshot(large("a: Int b: Int"), dir);
+      expect(changed.initial).toBeUndefined();
+      expect(
+        changed.changes.map((entry) => {
+          return entry.message;
+        }),
+      ).toEqual([expect.stringContaining("'Query.b'")]);
+      expect(await readSnapshotEntries(dir)).toHaveLength(2);
+    });
+
+    test("rejects an entry over the size limit and writes no file", async () => {
+      await expect(
+        updateSnapshot(schema, dir, undefined, undefined, 100),
+      ).rejects.toThrow(/over the 100 bytes limit.*Nothing was written/);
+      expect(await readdir(dir)).toEqual([]);
+    });
+
+    test("fails when the newest entry file is over the size limit", async () => {
+      const maxFileBytes = 1000;
+      await writeFile(join(dir, "a.json"), entryFile());
+      await writeFile(
+        join(dir, "b.json"),
+        entryFile({ sdl: "x".repeat(maxFileBytes) }),
+      );
+      await expect(
+        updateSnapshot(schema, dir, undefined, undefined, maxFileBytes),
+      ).rejects.toThrow(/"b\.json" is larger than 1000 bytes/);
+      expect((await readdir(dir)).toSorted()).toEqual(["a.json", "b.json"]);
+    });
+
     test("rejects when a fresh update lock exists", async () => {
       await writeFile(join(dir, ".update.lock"), "1");
       await expect(updateSnapshot(schema, dir)).rejects.toThrow(

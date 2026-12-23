@@ -55,14 +55,24 @@ export const DEFAULT_SNAPSHOT_DIR: string = ".graphql-markdown/changelog";
 export const MAX_SNAPSHOT_ENTRIES: number = 100;
 
 /**
- * Maximum size in bytes (1 MiB) of a snapshot entry file read from the
- * directory. A committed directory is untrusted input: larger files are
- * skipped with a warning instead of being loaded into memory.
+ * Maximum size in bytes (16 MiB) of a snapshot entry file. Each entry holds
+ * the full SDL, and very large public schemas are about 1.5 MB, so this
+ * leaves ample headroom. A committed directory is untrusted input: larger
+ * files are not loaded into memory (rendering skips them with a warning,
+ * {@link updateSnapshot} fails), and {@link updateSnapshot} never writes one.
  */
-export const MAX_SNAPSHOT_FILE_BYTES: number = 1_048_576;
+export const MAX_SNAPSHOT_FILE_BYTES: number = 16_777_216;
 
 /** Length of the SDL hash prefix used in snapshot file names. */
 const SNAPSHOT_HASH_LENGTH: number = 12;
+
+/** An entry file, read or about to be written, exceeds the size limit. */
+class SnapshotFileTooLargeError extends Error {
+  constructor(maxBytes: number) {
+    super(`file larger than ${maxBytes} bytes`);
+    this.name = "SnapshotFileTooLargeError";
+  }
+}
 
 /**
  * A parsed snapshot entry file, with its file name. The SDL is optional: it
@@ -126,36 +136,45 @@ interface ReadSnapshotFilesOptions {
    * metadata-only readers (rendering) pass `false`.
    */
   includeSdl?: boolean;
+  /**
+   * Maximum size of an entry file. Defaults to
+   * {@link MAX_SNAPSHOT_FILE_BYTES}.
+   */
+  maxFileBytes?: number;
+  /**
+   * Whether an oversized file aborts the read instead of being skipped, so
+   * an update never diffs against an older baseline or none at all.
+   */
+  failOnOversized?: boolean;
 }
 
 /**
- * Reads and validates one snapshot entry file.
+ * Reads a snapshot entry file, never loading more than `maxBytes`.
  *
- * @param dir - The snapshot directory
- * @param fileName - The entry file name
- * @param includeSdl - Whether to retain the stored SDL
- * @returns A promise resolving to the parsed entry file
- * @throws Error if the file is unreadable, not JSON, or has an unexpected shape
+ * @param filePath - The entry file path
+ * @param maxBytes - The size limit
+ * @returns A promise resolving to the file content
+ * @throws Error if the file is unreadable, not a regular file, or too large
  */
-const readBoundedFile = async (filePath: string): Promise<string> => {
+const readBoundedFile = async (
+  filePath: string,
+  maxBytes: number,
+): Promise<string> => {
   const handle = await open(filePath, "r");
   try {
     const stats = await handle.stat();
     if (!stats.isFile()) {
       throw new Error("not a regular file");
     }
-    if (stats.size > MAX_SNAPSHOT_FILE_BYTES) {
-      throw new Error(`file larger than ${MAX_SNAPSHOT_FILE_BYTES} bytes`);
+    if (stats.size > maxBytes) {
+      throw new SnapshotFileTooLargeError(maxBytes);
     }
-    const buffer = Buffer.alloc(MAX_SNAPSHOT_FILE_BYTES + 1);
-    const { bytesRead } = await handle.read(
-      buffer,
-      0,
-      MAX_SNAPSHOT_FILE_BYTES + 1,
-      0,
-    );
-    if (bytesRead > MAX_SNAPSHOT_FILE_BYTES) {
-      throw new Error(`file larger than ${MAX_SNAPSHOT_FILE_BYTES} bytes`);
+    // Sized from the file, not the limit, to avoid a large allocation per
+    // entry. The extra byte detects a file that grew after the stat.
+    const buffer = Buffer.alloc(stats.size + 1);
+    const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0);
+    if (bytesRead > stats.size) {
+      throw new Error("file changed while being read");
     }
     return buffer.toString("utf8", 0, bytesRead);
   } finally {
@@ -163,13 +182,27 @@ const readBoundedFile = async (filePath: string): Promise<string> => {
   }
 };
 
+/**
+ * Reads and validates one snapshot entry file.
+ *
+ * @param dir - The snapshot directory
+ * @param fileName - The entry file name
+ * @param includeSdl - Whether to retain the stored SDL
+ * @param maxFileBytes - The size limit of the file
+ * @returns A promise resolving to the parsed entry file
+ * @throws Error if the file is unreadable, too large, not JSON, or has an
+ *   unexpected shape
+ */
 const readSnapshotFile = async (
   dir: string,
   fileName: string,
   includeSdl: boolean,
+  maxFileBytes: number,
 ): Promise<SnapshotFile> => {
   const filePath = join(dir, fileName);
-  const parsed: unknown = JSON.parse(await readBoundedFile(filePath));
+  const parsed: unknown = JSON.parse(
+    await readBoundedFile(filePath, maxFileBytes),
+  );
   if (!isSnapshotEntryFile(parsed)) {
     throw new Error("unexpected entry shape");
   }
@@ -231,9 +264,11 @@ const hasPlainFile = async (dir: string, names: string[]): Promise<boolean> => {
  * deterministic file-name order.
  *
  * @param dir - The snapshot directory
- * @param options - The read options (entry cap, SDL retention)
+ * @param options - The read options (entry cap, SDL retention, size limit)
  * @returns A promise resolving to the parsed entries and whether the read
  *   was truncated at `maxEntries`
+ * @throws Error if `failOnOversized` is set and a file newer than the kept
+ *   entries is too large
  */
 const readSnapshotFiles = async (
   dir: string,
@@ -241,6 +276,7 @@ const readSnapshotFiles = async (
 ): Promise<SnapshotReadResult> => {
   const maxEntries = options.maxEntries ?? MAX_SNAPSHOT_ENTRIES;
   const includeSdl = options.includeSdl ?? true;
+  const maxFileBytes = options.maxFileBytes ?? MAX_SNAPSHOT_FILE_BYTES;
   let names: string[];
   try {
     names = await readdir(dir);
@@ -268,8 +304,19 @@ const readSnapshotFiles = async (
       break;
     }
     try {
-      files.push(await readSnapshotFile(dir, fileName, includeSdl));
+      files.push(
+        await readSnapshotFile(dir, fileName, includeSdl, maxFileBytes),
+      );
     } catch (error: unknown) {
+      if (
+        options.failOnOversized === true &&
+        error instanceof SnapshotFileTooLargeError
+      ) {
+        throw new Error(
+          `The snapshot entry "${fileName}" is larger than ${maxFileBytes} bytes, so it cannot be used as the baseline of the update. Nothing was written. Remove or reduce the file, then retry.`,
+          { cause: error },
+        );
+      }
       log(
         `The snapshot entry "${fileName}" could not be read (${error instanceof Error ? error.message : String(error)}). It is skipped.`,
         LogLevel.warn,
@@ -371,14 +418,18 @@ const resolveCompare = (
  *   plain `@graphql-markdown/diff` comparison
  * @param options - Options forwarded to the comparison (the `changelog.diff`
  *   module options)
+ * @param maxFileBytes - The size limit of an entry file
  * @returns A promise resolving to the written entry, or to the no-op result
  *   when nothing changed since the newest entry
+ * @throws Error if the newest entry file, or the entry to write, is larger
+ *   than `maxFileBytes`
  */
 const updateSnapshotLocked = async (
   schema: GraphQLSchema,
   dir: string,
   diffModule?: DiffModule | null,
   options?: Record<string, unknown>,
+  maxFileBytes: number = MAX_SNAPSHOT_FILE_BYTES,
 ): Promise<ChangelogEntry> => {
   const compare = resolveCompare(diffModule);
   // Only the newest entry is the baseline of the next update, and it is the
@@ -386,6 +437,8 @@ const updateSnapshotLocked = async (
   const { files } = await readSnapshotFiles(dir, {
     maxEntries: 1,
     includeSdl: true,
+    maxFileBytes,
+    failOnOversized: true,
   });
   const newest = files.at(0);
 
@@ -441,10 +494,14 @@ const updateSnapshotLocked = async (
     ...(initial ? { initial } : {}),
     sdl,
   };
-  await writeFileAtomically(
-    join(dir, fileName),
-    JSON.stringify(entryFile, null, 2),
-  );
+  const content = JSON.stringify(entryFile, null, 2);
+  const size = Buffer.byteLength(content, "utf8");
+  if (size > maxFileBytes) {
+    throw new Error(
+      `The snapshot entry would be ${size} bytes, over the ${maxFileBytes} bytes limit of a readable entry. Nothing was written. Reduce the schema (e.g. shorter descriptions) or use the git changelog source.`,
+    );
+  }
+  await writeFileAtomically(join(dir, fileName), content);
   return {
     ref: fileName.replace(/\.json$/, ""),
     date,
@@ -462,16 +519,20 @@ const updateSnapshotLocked = async (
  * @param dir - The snapshot directory (`changelog.file`)
  * @param diffModule - The configured diff module, when any
  * @param options - Options forwarded to the comparison
+ * @param maxFileBytes - The size limit of an entry file, defaulting to
+ *   {@link MAX_SNAPSHOT_FILE_BYTES}
  * @returns A promise resolving to the written entry, or to the no-op result
- * @throws Error if another update is running
+ * @throws Error if another update is running, or if the newest entry file or
+ *   the entry to write is larger than `maxFileBytes`
  */
 export const updateSnapshot = async (
   schema: GraphQLSchema,
   dir: string,
   diffModule?: DiffModule | null,
   options?: Record<string, unknown>,
+  maxFileBytes?: number,
 ): Promise<ChangelogEntry> => {
   return withSnapshotLock(dir, async () => {
-    return updateSnapshotLocked(schema, dir, diffModule, options);
+    return updateSnapshotLocked(schema, dir, diffModule, options, maxFileBytes);
   });
 };
