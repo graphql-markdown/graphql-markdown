@@ -276,5 +276,6 @@ Badges describe the latest changes, not the last time you generated. Pages skipp
 - The types and directives named in a change message link to their documentation page, built with the same link generation as the type pages themselves. Fields and arguments have no page of their own and stay plain text, and a type removed from the schema is not linked.
 - All change messages and labels go through the same MDX escaping as schema descriptions, and long messages are truncated, so a verbose change cannot flood the page.
 - The changelog is independent of [`diffMethod`](/docs/reference/settings#diffmethod): it is generated with `NONE`, `FORCE` and `--force` alike. A changelog failure is logged as a warning and never fails the documentation generation.
+- When `diffMethod` skips an unchanged schema, the changelog page is still updated. With DocFX, mdBook, Docsify or YARD, the documentation is generated once if the page does not exist, so the navigation lists it. If the page exists but is missing from the navigation, for example after a hook veto, run once with [`--force`](/docs/reference/settings#force).
 
 For the full option list, see the [`changelog` settings reference](/docs/reference/settings#changelog).
