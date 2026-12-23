@@ -1,7 +1,7 @@
 import {
   describeLoadError,
   isInvalidSchemaError,
-} from "../../src/git/revision";
+} from "../../src/git/load-error";
 
 /** An error carrying a system error code. */
 const systemError = (code: string): Error => {
