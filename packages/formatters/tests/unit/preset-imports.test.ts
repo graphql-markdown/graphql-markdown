@@ -20,13 +20,24 @@ const sources = readdirSync(SOURCE_DIR, { recursive: true, encoding: "utf8" })
     return file.split(sep).join("/");
   });
 
-/**
- * Preset folder a source path belongs to, if any. A path without a slash is a
- * root module when it ends in `.ts`, else a folder imported by its name.
- */
+/** The preset folders, one per directory of the sources. */
+const PRESETS = new Set(
+  readdirSync(SOURCE_DIR, { withFileTypes: true })
+    .filter((entry) => {
+      return entry.isDirectory();
+    })
+    .map((entry) => {
+      return entry.name;
+    }),
+);
+
+/** The specifiers of the package entry point, relative to the sources. */
+const BARREL_TARGETS = new Set(["", "index", BARREL]);
+
+/** Preset folder a source path belongs to, if any. */
 const presetOf = (path: string): string | undefined => {
-  const [first, ...rest] = path.split(sep).join("/").split("/");
-  return rest.length > 0 || !first.endsWith(".ts") ? first : undefined;
+  const [first] = path.split(sep).join("/").split("/");
+  return PRESETS.has(first) ? first : undefined;
 };
 
 /** Tells whether a specifier in `file` reaches a preset other than its own. */
@@ -38,8 +49,8 @@ const reachesAnotherPreset = (file: string, specifier: string): boolean => {
     SOURCE_DIR,
     resolve(SOURCE_DIR, dirname(file), specifier),
   );
-  // the barrel reaches every preset
-  if (target === "" || target === BARREL) {
+  // the package entry point, `..` included, exports every preset
+  if (BARREL_TARGETS.has(target)) {
     return true;
   }
   const preset = presetOf(target);
@@ -53,6 +64,8 @@ describe("preset imports", () => {
     ["../hugo/index.ts", true],
     ["../blocks.ts", false],
     ["..", true],
+    ["../index", true],
+    ["../blocks", false],
     ["./x.ts", false],
   ])("from a preset, %s reaches another preset: %s", (specifier, expected) => {
     expect(reachesAnotherPreset("zola/index.ts", specifier)).toBe(expected);
