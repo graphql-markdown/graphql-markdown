@@ -4,6 +4,11 @@
  */
 import { GraphQLSchema } from "graphql";
 
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+
 import { checkSchemaChanges as moduleCheck } from "@graphql-markdown/diff";
 
 import { hasChanges, updateSchemaReference } from "../../src/diff";
@@ -15,13 +20,7 @@ const update = vi.hoisted(() => {
 });
 
 vi.mock("@graphql-markdown/diff", () => {
-  // The module mocker throws on an export the factory does not declare.
-  return {
-    checkSchemaChanges: vi.fn(),
-    getSchemaChanges: undefined,
-    updateSchemaReference: update,
-    validateOptions: undefined,
-  };
+  return { checkSchemaChanges: vi.fn(), updateSchemaReference: update };
 });
 
 vi.mock("@graphql-markdown/logger");
@@ -91,6 +90,77 @@ describe("signatures published by 1.29.0", () => {
       await updateSchemaReference(schema, "/tmp", null);
 
       expect(update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("custom diff modules", () => {
+    let dir: string;
+
+    // Writes a module and returns its `file:` URL.
+    const diffModule = async (name: string, code: string): Promise<string> => {
+      const file = join(dir, `${name}.mjs`);
+      await writeFile(file, code);
+      return pathToFileURL(file).href;
+    };
+
+    beforeAll(async () => {
+      dir = await mkdtemp(join(tmpdir(), "published-diff-"));
+    });
+
+    afterAll(async () => {
+      await rm(dir, { recursive: true, force: true });
+    });
+
+    test.each([
+      ["undefined", undefined],
+      ["0", 0],
+    ])("returns the %s of the module", async (code, expected) => {
+      const url = await diffModule(
+        `result-${code}`,
+        `export const checkSchemaChanges = async () => ${code};`,
+      );
+
+      await expect(
+        hasChanges(schema, "/tmp", "SCHEMA-DIFF", url),
+      ).resolves.toBe(expected);
+    });
+
+    test("refreshes a module which only exports updateSchemaReference", async () => {
+      const url = await diffModule(
+        "update-only",
+        "export const updateSchemaReference = async () => { globalThis.refreshed = true; };",
+      );
+
+      await updateSchemaReference(schema, "/tmp", "SCHEMA-DIFF", url);
+
+      expect(globalThis).toHaveProperty("refreshed", true);
+    });
+
+    test.each([
+      ["throws", "throw new Error('not supported');"],
+      ["disagrees", "return [{ type: 'change' }];"],
+    ])("ignores getSchemaChanges which %s", async (name, body) => {
+      const url = await diffModule(
+        `changes-${name}`,
+        `export const getSchemaChanges = async () => { ${body} };
+         export const checkSchemaChanges = async () => false;`,
+      );
+
+      await expect(
+        hasChanges(schema, "/tmp", "SCHEMA-DIFF", url),
+      ).resolves.toBe(false);
+    });
+
+    test("does not call validateOptions", async () => {
+      const url = await diffModule(
+        "validate",
+        `export const validateOptions = () => { throw new Error('bad'); };
+         export const checkSchemaChanges = async () => false;`,
+      );
+
+      await expect(
+        hasChanges(schema, "/tmp", "SCHEMA-DIFF", url),
+      ).resolves.toBe(false);
     });
   });
 
