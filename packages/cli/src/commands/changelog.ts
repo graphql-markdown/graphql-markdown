@@ -93,12 +93,9 @@ export interface ChangelogCommandDeps {
   /** Loads the diff module configured in `changelog.diff`. */
   loadDiffModule?: (
     diffConfig: DiffMethodConfig,
+    cwd: string,
   ) => Promise<ChangelogDiffModule>;
-  /**
-   * Project directory the snapshot directory is resolved from. Defaults to
-   * `process.cwd()`. A relative `changelog.diff` module is not resolved from
-   * it, but from `process.cwd()`.
-   */
+  /** Working directory resolving relative paths. Defaults to `process.cwd()`. */
   cwd?: string;
   /** Writes a user-facing message. Defaults to stderr. */
   write?: (message: string) => void;
@@ -192,18 +189,20 @@ const loadUpdateSchema = async (
  * the plain `@graphql-markdown/diff` comparison.
  *
  * @param diff - The configured `changelog.diff`, when any.
+ * @param cwd - The project directory.
  * @param deps - Injectable dependencies (diff module loader).
  * @returns The loaded diff module, or `null` for the default comparison.
  */
 const loadUpdateDiffModule = async (
   diff: DiffMethodConfig | undefined,
+  cwd: string,
   deps: ChangelogCommandDeps,
 ): Promise<ChangelogDiffModule | null> => {
   if (diff === undefined) {
     return null;
   }
   const loadDiffModule = deps.loadDiffModule ?? loadChangelogDiffModule;
-  return loadDiffModule(diff);
+  return loadDiffModule(diff, cwd);
 };
 
 /**
@@ -279,7 +278,7 @@ export const runChangelogUpdate = async (
 
   const schema = await loadUpdateSchema(config, deps);
 
-  const diffModule = await loadUpdateDiffModule(changelog?.diff, deps);
+  const diffModule = await loadUpdateDiffModule(changelog?.diff, cwd, deps);
 
   const entry = await changelogModule.updateSnapshot(
     schema,

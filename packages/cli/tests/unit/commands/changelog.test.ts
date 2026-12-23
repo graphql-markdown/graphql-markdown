@@ -438,12 +438,12 @@ describe("changelog update command", () => {
       });
     };
 
-    test("loads a relative diff module from the project directory", async () => {
+    test("loads a relative diff module from the project directory, not process.cwd()", async () => {
       writeFileSync(
         join(cwd, "diff.mjs"),
         "export const compareSchemas = async () => [];\n",
       );
-      vi.spyOn(process, "cwd").mockReturnValue(cwd);
+      expect(cwd).not.toBe(process.cwd());
       await run({ module: "./diff.mjs", method: "compareSchemas" });
       expect(output.join("\n")).toContain("No schema changes since");
     });
@@ -458,7 +458,6 @@ describe("changelog update command", () => {
 
     test("rejects a diff module without compareSchemas", async () => {
       writeFileSync(join(cwd, "bad.mjs"), "export const other = 1;\n");
-      vi.spyOn(process, "cwd").mockReturnValue(cwd);
       await expect(
         run({ module: "./bad.mjs", method: "compareSchemas" }),
       ).rejects.toThrow("does not export a 'compareSchemas' function");
