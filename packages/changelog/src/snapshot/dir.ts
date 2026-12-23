@@ -86,6 +86,29 @@ const isSymbolicLink = async (path: string): Promise<boolean> => {
 };
 
 /**
+ * Tells whether an unresolved path can be checked from its parent instead.
+ *
+ * @param path - The absolute path which could not be resolved
+ * @param error - The error of its resolution
+ * @returns `false` for a link which leads nowhere (dangling, or a loop)
+ * @throws Error when the path cannot be inspected (e.g. permission denied):
+ *   where it leads is unknown
+ */
+const canCheckParent = async (
+  path: string,
+  error: unknown,
+): Promise<boolean> => {
+  const code = (error as NodeJS.ErrnoException).code ?? "";
+  if (code === LINK_LOOP_CODE) {
+    return false;
+  }
+  if (!MISSING_PATH_CODES.has(code)) {
+    throw error;
+  }
+  return !(await isSymbolicLink(path));
+};
+
+/**
  * Resolves the real path of a directory, or of its nearest existing ancestor
  * when it does not exist yet (the snapshot directory is created on first
  * update), so symlinks anywhere along the path are followed.
@@ -107,14 +130,7 @@ const realpathOfNearestAncestor = async (
     try {
       return await realpath(current);
     } catch (error: unknown) {
-      const code = (error as NodeJS.ErrnoException).code ?? "";
-      if (code === LINK_LOOP_CODE) {
-        return undefined;
-      }
-      if (!MISSING_PATH_CODES.has(code)) {
-        throw error;
-      }
-      if (await isSymbolicLink(current)) {
+      if (!(await canCheckParent(current, error))) {
         return undefined;
       }
       const parent = dirname(current);
