@@ -564,4 +564,48 @@ describe("git source history", () => {
       );
     });
   });
+
+  describe("linked worktree", () => {
+    let linked: string;
+
+    beforeEach(async () => {
+      linked = `${dir}-linked`;
+    });
+
+    afterEach(async () => {
+      await rm(linked, { recursive: true, force: true });
+    });
+
+    test("walks globbed and renamed schema files", async () => {
+      await commit(dir, 1, { "s/a.graphql": query("a") });
+      git(dir, "worktree", "add", "-q", "-b", "feature", linked);
+      git(linked, "mv", "s/a.graphql", "s/b.graphql");
+      const renamed = await commit(linked, 2, {
+        "s/b.graphql": query("a", "b"),
+      });
+      const extended = await commit(linked, 3, {
+        "s/more.graphql": "extend type Query { c: Int }\n",
+        "s/internal.graphql": "type Secret { s: Int }\n",
+      });
+      // The main working tree moves elsewhere: its history must not be read.
+      await commit(dir, 4, { "s/a.graphql": query("z") });
+
+      const entries = await generateChangelog(
+        {},
+        await loadSchema(join(linked, "s/{b,more}.graphql"), {
+          loaders: [new GraphQLFileLoader()],
+        }),
+        ["s/*.graphql", "!s/internal.graphql"],
+        tmpDir,
+        undefined,
+        { cwd: linked },
+      );
+
+      expect(summary(entries).slice(0, 2)).toStrictEqual([
+        [extended, [added("c")]],
+        [renamed, [added("b")]],
+      ]);
+      expect(entries).toHaveLength(3);
+    });
+  });
 });

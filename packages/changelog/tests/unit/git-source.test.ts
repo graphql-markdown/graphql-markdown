@@ -133,6 +133,39 @@ describe("git source edge cases", () => {
     return join(tmpDir, "changelog");
   };
 
+  test.each([
+    ["on its own branch", ["-b", "feature"]],
+    ["with a detached HEAD", ["--detach"]],
+  ])("reads the history of a linked worktree %s", async (_name, args) => {
+    const dir = await track(initRepo());
+    await commitSchema(dir, "schema.graphql", "type Query { a: Int }\n");
+    git(dir, "tag", "-am", "v1", "v1.0.0");
+    const linked = join(await track(newTmpDir()), "linked");
+    git(dir, "worktree", "add", "-q", ...args, linked);
+    const sha = await commitSchema(
+      linked,
+      "schema.graphql",
+      "type Query { a: Int b: Int }\n",
+    );
+    // The main working tree moves elsewhere: its HEAD must not be read.
+    await commitSchema(dir, "schema.graphql", "type Query { c: Int }\n");
+
+    const entries = await run(linked, await newTmpDir(), {
+      config: { since: "v1.0.0" },
+    });
+
+    expect(
+      entries.map(({ ref, changes }) => {
+        return [
+          ref,
+          changes.map(({ path }) => {
+            return path;
+          }),
+        ];
+      }),
+    ).toStrictEqual([[sha, ["Query.b"]]]);
+  });
+
   const historyFiles = async (tmpDir: string): Promise<string[]> => {
     return (await readdir(cacheDirOf(tmpDir))).filter((name) => {
       return name.startsWith("history-");

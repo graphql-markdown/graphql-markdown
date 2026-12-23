@@ -8,11 +8,9 @@
  * @module
  */
 
-import * as fs from "node:fs";
-
 import git from "isomorphic-git";
 
-import { hasSchemaChange } from "./adapter.ts";
+import { hasSchemaChange, openRepository, resolveHead } from "./adapter.ts";
 import type { SchemaMatcher } from "../schema/matcher.ts";
 import type { GitCommit } from "../types.ts";
 
@@ -103,7 +101,11 @@ const readCommitIfPresent = async (
   cache: object,
 ): Promise<CommitEntry | undefined> => {
   try {
-    return await git.readCommit({ fs, dir: repoRoot, oid, cache });
+    return await git.readCommit({
+      ...(await openRepository(repoRoot)),
+      oid,
+      cache,
+    });
   } catch (error: unknown) {
     if (error instanceof git.Errors.NotFoundError) {
       return undefined;
@@ -123,7 +125,11 @@ const listReachable = async (
   repoRoot: string,
   ref: string,
 ): Promise<Set<string>> => {
-  const walked = await git.log({ fs, dir: repoRoot, ref, depth: WALK_BOUND });
+  const walked = await git.log({
+    ...(await openRepository(repoRoot)),
+    ref,
+    depth: WALK_BOUND,
+  });
   return new Set(
     walked.map((entry) => {
       return entry.oid;
@@ -148,7 +154,7 @@ const listExcluded = async (
   if (sinceSha === undefined) {
     return new Set();
   }
-  const fromHead = await listReachable(repoRoot, "HEAD");
+  const fromHead = await listReachable(repoRoot, await resolveHead(repoRoot));
   if (!fromHead.has(sinceSha) && fromHead.size < WALK_BOUND) {
     throw new Error(
       `The "changelog.since" commit ${sinceSha.slice(0, SHORT_SHA_LENGTH)} is not an ancestor of HEAD.`,
@@ -177,7 +183,7 @@ export const walkSchemaCommits = async function* (
 ): AsyncGenerator<GitCommit, WalkEnd> {
   const excluded = await listExcluded(repoRoot, sinceSha);
   const cache = {};
-  const headSha = await git.resolveRef({ fs, dir: repoRoot, ref: "HEAD" });
+  const headSha = await resolveHead(repoRoot);
   let entry = await readCommitIfPresent(repoRoot, headSha, cache);
   for (let walked = 0; entry !== undefined; walked++) {
     if (excluded.has(entry.oid)) {
