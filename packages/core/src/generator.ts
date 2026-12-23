@@ -473,17 +473,12 @@ export interface GenerationOutcome {
 // fallow-ignore-next-line complexity
 const runGeneration = async (
   options: GeneratorOptions,
+  mdxModule: unknown,
   start: bigint,
   outcome: GenerationOutcome,
 ): Promise<void> => {
-  await Logger(options.loggerModule);
-
-  const mdxModule = await loadMDXModule(options.formatter);
-  // Register MDX lifecycle event handlers if mdxModule loaded successfully
-  // This must be called BEFORE getEvents() because it resets the singleton
-  registerFormatterHandlers(mdxModule);
-
-  // Get events AFTER registration (registerFormatterHandlers can reset the singleton)
+  // Get events AFTER the formatter hooks registration, which can reset the
+  // singleton
   const events = getEvents();
 
   // Emitted before destructuring `options` below, so a hook that mutates
@@ -997,6 +992,26 @@ const runGeneration = async (
 };
 
 /**
+ * Runs a generation with the hooks of its formatter registered, and removes
+ * them when the run ends, however it ends.
+ */
+const runWithFormatter = async (
+  options: GeneratorOptions,
+  start: bigint,
+  outcome: GenerationOutcome,
+): Promise<void> => {
+  await Logger(options.loggerModule);
+
+  const mdxModule = await loadMDXModule(options.formatter);
+  const detachHooks = registerFormatterHandlers(mdxModule);
+  try {
+    await runGeneration(options, mdxModule, start, outcome);
+  } finally {
+    detachHooks();
+  }
+};
+
+/**
  * Main entry point for generating Markdown documentation from a GraphQL schema.
  *
  * This function coordinates the entire documentation generation process:
@@ -1022,7 +1037,7 @@ export const generateDocFromSchema = async (
   let thrown: unknown;
 
   try {
-    await runGeneration(options, start, outcome);
+    await runWithFormatter(options, start, outcome);
   } catch (error) {
     failed = true;
     thrown = error;

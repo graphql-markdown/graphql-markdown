@@ -149,17 +149,14 @@ export const registerMDXEventHandlers = (mdxModule: unknown): void => {
   attachHandlers(mdxModule);
 };
 
-/** Removes the hooks of the last {@link registerFormatterHandlers} call. */
-let detachFormatterHandlers = (): void => {};
-
 /**
- * Registers the hooks of the formatter of a generation run, and removes the
- * ones of the previous run, so a later run in the same process never runs them.
- * Hooks registered any other way are not removed by the latter.
+ * Registers the hooks of the formatter of a generation run. The run removes
+ * them when it ends, so a later run in the same process never runs them, and a
+ * run starting meanwhile does not remove them.
  *
  * @param mdxModule - The formatter module of this run, if any
+ * @returns Removes the hooks registered by this call, and no other
  */
-export const registerFormatterHandlers = (mdxModule: unknown): void => {
-  detachFormatterHandlers();
-  detachFormatterHandlers = attachHandlers(mdxModule);
+export const registerFormatterHandlers = (mdxModule: unknown): (() => void) => {
+  return attachHandlers(mdxModule);
 };

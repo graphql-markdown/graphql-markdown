@@ -8,13 +8,13 @@ import { buildSchema } from "graphql";
 
 vi.mock("../../../src/telemetry");
 
-const { afterRenderFilesHook } = vi.hoisted(() => {
-  return { afterRenderFilesHook: vi.fn() };
+const { afterRenderFilesHook, beforeLoadSchemaHook } = vi.hoisted(() => {
+  return { afterRenderFilesHook: vi.fn(), beforeLoadSchemaHook: vi.fn() };
 });
 
 /** Virtual formatter exporting a lifecycle hook. */
 vi.mock("mdx-parser-mock", () => {
-  return { default: undefined, afterRenderFilesHook };
+  return { default: undefined, afterRenderFilesHook, beforeLoadSchemaHook };
 });
 
 import { generateDocFromSchema } from "../../../src/generator";
@@ -30,7 +30,10 @@ const schema = buildSchema(`
 describe("formatter hooks across generations in one process", () => {
   let root: string;
 
-  const generate = async (formatter?: string): Promise<void> => {
+  const generate = async (
+    formatter?: string,
+    folder = "docs",
+  ): Promise<void> => {
     await generateDocFromSchema({
       baseURL: "schema",
       linkRoot: "/",
@@ -41,7 +44,7 @@ describe("formatter hooks across generations in one process", () => {
       skipDocDirective: [],
       prettify: false,
       printTypeOptions: {},
-      outputDir: join(root, "docs"),
+      outputDir: join(root, folder),
       schemaLocation: "schema.graphql",
       tmpDir: join(root, "tmp"),
       preloadedSchema: schema,
@@ -51,7 +54,8 @@ describe("formatter hooks across generations in one process", () => {
 
   beforeEach(async () => {
     resetEvents();
-    afterRenderFilesHook.mockClear();
+    afterRenderFilesHook.mockReset();
+    beforeLoadSchemaHook.mockReset();
     root = await mkdtemp(join(tmpdir(), "gqlmd-hook-reset-"));
     vi.spyOn(globalThis.console, "info").mockImplementation(() => {});
   });
@@ -66,6 +70,42 @@ describe("formatter hooks across generations in one process", () => {
     await generate();
 
     expect(afterRenderFilesHook).toHaveBeenCalledTimes(1);
+  });
+
+  test("drops the hooks of a formatter run that failed", async () => {
+    // an invalid output folder fails the run after the hooks registration
+    await expect(generate("mdx-parser-mock", "\0")).rejects.toThrow();
+
+    await generate();
+
+    expect(afterRenderFilesHook).not.toHaveBeenCalled();
+  });
+
+  test("keeps the hooks of a run in progress when another one starts", async () => {
+    let release = (): void => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let reached = (): void => {};
+    const started = new Promise<void>((resolve) => {
+      reached = resolve;
+    });
+    beforeLoadSchemaHook.mockImplementationOnce(async () => {
+      reached();
+      await gate;
+    });
+
+    const first = generate("mdx-parser-mock", "first");
+    await started;
+    await generate(undefined, "second");
+    afterRenderFilesHook.mockClear();
+    release();
+    await first;
+
+    expect(afterRenderFilesHook).toHaveBeenCalledTimes(1);
+    expect(afterRenderFilesHook.mock.calls[0][0].data.outputDir).toBe(
+      join(root, "first"),
+    );
   });
 
   test("keeps the hooks a user registered separately", async () => {
