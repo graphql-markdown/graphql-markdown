@@ -112,7 +112,7 @@ interface SnapshotReadResult {
   /** The parsed entries, newest first. */
   files: SnapshotFile[];
   /** Set when older entries were left unread, with the limit reached. */
-  truncated?: Truncation;
+  truncated: Truncation | undefined;
 }
 
 /**
@@ -411,10 +411,7 @@ const readSnapshotFiles = async (
       handleReadError(fileName, error, options);
     }
   }
-  return {
-    files: files.toSorted(compareSnapshotFiles),
-    ...(truncated === undefined ? {} : { truncated }),
-  };
+  return { files: files.toSorted(compareSnapshotFiles), truncated };
 };
 
 /**
