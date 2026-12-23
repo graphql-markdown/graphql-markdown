@@ -136,7 +136,7 @@ export const beforeRenderTypeEntitiesHook: RenderTypeEntitiesHook = async (
 };
 ```
 
-A `before` hook and its `after` hook share the same type, with one exception: use `RenderTypeEntitiesHook` for `beforeRenderTypeEntitiesHook` and `AfterRenderTypeEntitiesHook` for `afterRenderTypeEntitiesHook`. `data.filePath` is always present in the second and optional in the first. `ConfigBuildHook` types `afterConfigBuildHook`.
+A `before` hook and its `after` hook share the same type, with one exception: use `RenderTypeEntitiesHook` for `beforeRenderTypeEntitiesHook` and `AfterRenderTypeEntitiesHook` for `afterRenderTypeEntitiesHook`. `data.filePath` is always present in the second and optional in the first.
 
 `TransformRenderedPageHook`, the type of the [page transform](#page-transform), comes from the same package. Use the same release of `@graphql-markdown/types` as of your other `@graphql-markdown` packages.
 
