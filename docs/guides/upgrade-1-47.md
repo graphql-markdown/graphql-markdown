@@ -50,6 +50,8 @@ The string diffMethod "SCHEMA-DIFF" is deprecated and no longer loads any diff m
 
 Migrating with the same module and method keeps your stored schema reference in [`tmpDir`](/docs/reference/settings#tmpdir): the next run compares against it as before, and nothing is regenerated for that reason alone.
 
+In TypeScript, `ConfigOptions.diffMethod` and the generator options can now hold the object form: code which reads `diffMethod` as a string must check `typeof diffMethod === "string"` first.
+
 ## Install the diff module you configure
 
 `@graphql-markdown/diff` is no longer a dependency of core, optional or not: install it yourself when you configure it. A module you configure with the object form that cannot be loaded now stops the generation with an error:
