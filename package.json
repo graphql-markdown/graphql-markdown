@@ -101,6 +101,7 @@
     "prettier:fix": "turbo run prettier:fix",
     "release:tag": "changeset tag",
     "release:version": "node packages/tooling-config/scripts/template-ranges.mts --plan && changeset version && node packages/tooling-config/scripts/template-ranges.mts --apply && bun run jsr:sync && bun install",
+    "released-import-paths:update": "node packages/tooling-config/scripts/released-import-paths.mts",
     "showcase:add": "node packages/tooling-config/scripts/showcase-add.mts",
     "smoke": ".github/scripts/e2e/run-smoke.sh",
     "test": "turbo run test",

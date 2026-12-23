@@ -1,0 +1,60 @@
+import { describe, expect, test } from "vitest";
+
+import {
+  expandPattern,
+  listExportPaths,
+  mergePaths,
+} from "../../packages/tooling-config/scripts/released-import-paths.mts";
+
+describe("expandPattern()", () => {
+  test("lists one path per file that the target matches", () => {
+    const files = ["dist/index.js", "dist/diff/index.js", "dist/index.d.ts"];
+    expect(expandPattern("./*", "./dist/*.js", files)).toEqual([
+      "./index",
+      "./diff/index",
+    ]);
+  });
+
+  test("keeps the key prefix and suffix", () => {
+    expect(
+      expandPattern("./formats/*.json", "./dist/formats/*.json", [
+        "dist/formats/a.json",
+        "dist/other/b.json",
+      ]),
+    ).toEqual(["./formats/a.json"]);
+  });
+
+  test("records the pattern itself when the target has no *", () => {
+    expect(expandPattern("./*", "./dist/index.js", ["dist/index.js"])).toEqual([
+      "./*",
+    ]);
+  });
+});
+
+describe("listExportPaths()", () => {
+  test("keeps plain keys and expands patterns in the same map", () => {
+    const exports = {
+      ".": { default: "./dist/index.js" },
+      "./*": { default: "./dist/*.js" },
+      "./package.json": "./package.json",
+    };
+    expect(
+      listExportPaths(exports, ["dist/index.js", "dist/config.js"]),
+    ).toEqual([".", "./index", "./config", "./package.json"]);
+  });
+
+  test("prefers the default condition, not types", () => {
+    const exports = {
+      "./*": { types: "./dist/*.d.ts", default: "./dist/*.js" },
+    };
+    expect(listExportPaths(exports, ["dist/a.d.ts", "dist/a.js"])).toEqual([
+      "./a",
+    ]);
+  });
+});
+
+describe("mergePaths()", () => {
+  test("keeps recorded paths that are no longer listed, sorted once", () => {
+    expect(mergePaths(["./b", "."], [".", "./a"])).toEqual([".", "./a", "./b"]);
+  });
+});
