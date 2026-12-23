@@ -6,6 +6,8 @@ import {
   readFile,
   readdir,
   rm,
+  stat,
+  truncate,
   utimes,
   writeFile,
 } from "node:fs/promises";
@@ -32,6 +34,7 @@ import { log } from "@graphql-markdown/logger";
 
 import {
   MAX_SNAPSHOT_FILE_BYTES,
+  MAX_SNAPSHOT_TOTAL_BYTES,
   readSnapshotEntries,
   updateSnapshot,
 } from "../../src/snapshot/source";
@@ -196,10 +199,8 @@ describe("snapshot", () => {
   describe("snapshot read limits", () => {
     test("skips an entry file larger than the cap with a warning", async () => {
       await writeFile(join(dir, "a.json"), entryFile());
-      await writeFile(
-        join(dir, "b.json"),
-        entryFile({ sdl: "x".repeat(MAX_SNAPSHOT_FILE_BYTES) }),
-      );
+      await writeFile(join(dir, "b.json"), "");
+      await truncate(join(dir, "b.json"), MAX_SNAPSHOT_FILE_BYTES + 1);
       const entries = await readSnapshotEntries(dir);
       expect(
         entries.map((entry) => {
@@ -209,6 +210,34 @@ describe("snapshot", () => {
       expect(logMock).toHaveBeenCalledWith(
         expect.stringContaining('"b.json" could not be read'),
         "warn",
+      );
+    });
+
+    test("reads an entry of exactly the size limit", async () => {
+      await writeFile(
+        join(dir, "a.json"),
+        entryFile().padEnd(MAX_SNAPSHOT_FILE_BYTES, " "),
+      );
+      expect(await readSnapshotEntries(dir)).toHaveLength(1);
+    });
+
+    test("stops at the total read limit, keeping the newest entries", async () => {
+      await writeFile(join(dir, "a.json"), entryFile());
+      // Sparse files: they count toward the limit, then fail to parse.
+      for (const name of ["b", "c", "d", "e", "f"]) {
+        await writeFile(join(dir, `${name}.json`), "");
+        await truncate(join(dir, `${name}.json`), 60 * 1_048_576);
+      }
+      await writeFile(join(dir, "g.json"), entryFile());
+      const entries = await readSnapshotEntries(dir);
+      expect(
+        entries.map((entry) => {
+          return entry.ref;
+        }),
+      ).toEqual(["g"]);
+      expect(logMock).toHaveBeenCalledWith(
+        `The changelog history is truncated to the newest 1 entries: reading older ones would exceed the ${MAX_SNAPSHOT_TOTAL_BYTES} bytes read limit.`,
+        "info",
       );
     });
 
@@ -269,22 +298,34 @@ describe("snapshot", () => {
     });
 
     test("rejects an entry over the size limit and writes no file", async () => {
-      await expect(
-        updateSnapshot(schema, dir, undefined, undefined, 100),
-      ).rejects.toThrow(/over the 100 bytes limit.*Nothing was written/);
+      const description = "x".repeat(MAX_SNAPSHOT_FILE_BYTES);
+      const huge = buildSchema(`"""${description}""" type Query { a: Int }`);
+      await expect(updateSnapshot(huge, dir)).rejects.toThrow(
+        /would be \d+ bytes \(SDL: \d+ bytes, changes: \d+\), over the 67108864 bytes limit.*Nothing was written.*git changelog source/,
+      );
       expect(await readdir(dir)).toEqual([]);
     });
 
+    test("writes and reads back an entry of many changes over 16 MiB", async () => {
+      const fields = Array.from({ length: 9000 }, (_, index) => {
+        return `"""${"x".repeat(1000)}""" f${index}: Int`;
+      });
+      const many = buildSchema(`type Query { ${fields.join(" ")} }`);
+      const written = await updateSnapshot(many, dir);
+      const [name] = await readdir(dir);
+      expect((await stat(join(dir, name))).size).toBeGreaterThan(16_777_216);
+      expect((await updateSnapshot(many, dir)).changes).toEqual([]);
+      const [entry] = await readSnapshotEntries(dir);
+      expect(entry.changes).toHaveLength(written.changes.length);
+    });
+
     test("fails when the newest entry file is over the size limit", async () => {
-      const maxFileBytes = 1000;
       await writeFile(join(dir, "a.json"), entryFile());
-      await writeFile(
-        join(dir, "b.json"),
-        entryFile({ sdl: "x".repeat(maxFileBytes) }),
+      await writeFile(join(dir, "b.json"), "");
+      await truncate(join(dir, "b.json"), MAX_SNAPSHOT_FILE_BYTES + 1);
+      await expect(updateSnapshot(schema, dir)).rejects.toThrow(
+        /"b\.json" is larger than 67108864 bytes.*version control/,
       );
-      await expect(
-        updateSnapshot(schema, dir, undefined, undefined, maxFileBytes),
-      ).rejects.toThrow(/"b\.json" is larger than 1000 bytes/);
       expect((await readdir(dir)).toSorted()).toEqual(["a.json", "b.json"]);
     });
 
