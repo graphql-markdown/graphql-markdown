@@ -677,14 +677,6 @@ const getDiffMethodWithDedupedWarning = (
   return resolveStringDiffMethod(diff, !alreadyLogged);
 };
 
-// Used only by unit tests for direct whitebox coverage; not part of the production public API.
-export const parseDeprecatedDocOptions = (
-  _cliOpts?: Maybe<CliOptions>,
-  _configOptions?: Maybe<ConfigDocOptions>,
-): Record<string, never> => {
-  return {};
-};
-
 /**
  * Builds the document options by merging CLI options, config file options, and defaults.
  * Handles index generation flag and front matter configuration.
@@ -731,7 +723,6 @@ export const getDocOptions = (
   cliOpts?: Maybe<CliOptions>,
   configOptions?: Maybe<ConfigDocOptions>,
 ): Required<ConfigDocOptions> => {
-  const deprecated = parseDeprecatedDocOptions(cliOpts, configOptions);
   const cliIndex =
     typeof cliOpts?.index === "boolean" ? cliOpts.index : undefined;
   const configIndex =
@@ -748,10 +739,7 @@ export const getDocOptions = (
     frontMatter:
       configOptions?.frontMatter === false
         ? false
-        : {
-            ...deprecated,
-            ...configOptions?.frontMatter,
-          },
+        : { ...configOptions?.frontMatter },
     // the framework name and version are set by the framework plugin, and are
     // needed by the formatters to adjust their output to the target version
     generatorFrameworkName: configOptions?.generatorFrameworkName,
@@ -839,13 +827,10 @@ export const getTypeHierarchyOption = (
   return cliHierarchy ?? configHierarchy ?? DEFAULT_HIERARCHY;
 };
 
-// Used only by unit tests for direct whitebox coverage; not part of the production public API.
-export const parseDeprecatedPrintTypeOptions = (
-  _cliOpts?: Maybe<CliOptions>,
-  _configOptions?: Maybe<ConfigPrintTypeOptions>,
-): Record<string, never> => {
-  return {};
-};
+export {
+  parseDeprecatedDocOptions,
+  parseDeprecatedPrintTypeOptions,
+} from "./deprecated.ts";
 
 /**
  * Builds the print type options by merging CLI options, config file options, and defaults.
@@ -1456,11 +1441,6 @@ export const buildConfig = async (
   cliOpts ??= {};
 
   const graphqlConfig = await loadConfiguration(id);
-
-  parseDeprecatedPrintTypeOptions(cliOpts, {
-    ...(graphqlConfig as Maybe<ConfigOptions>)?.printTypeOptions,
-    ...configFileOpts?.printTypeOptions,
-  });
 
   // Precedence (lowest first): built-in defaults, entry-point defaults (for
   // example a framework package's formatter), GraphQL Config, config file.
