@@ -9,7 +9,7 @@ const TYPE_CHECK_TIMEOUT_MS = 30_000;
 
 describe("hook types", () => {
   test(
-    "accept user hooks typed against unknown or a subset of the event",
+    "accept user hooks and casts of their events",
     () => {
       const program = ts.createProgram([FIXTURE], {
         allowImportingTsExtensions: true,

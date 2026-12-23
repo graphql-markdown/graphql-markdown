@@ -8,7 +8,11 @@ import type {
   TypeExampleSectionOption,
   TypeHierarchyObjectType,
 } from "./core.ts";
-import type { ICancellableEvent } from "./event.ts";
+import type {
+  CancellableEventMembers,
+  ICancellableEvent,
+  TypeLiteral,
+} from "./event.ts";
 import type { MDXString, Maybe } from "./utils.ts";
 
 /**
@@ -62,51 +66,51 @@ export interface PageSections {
 /**
  * Data payload for print code events.
  */
-export interface PrintCodeEventData {
+export type PrintCodeEventData = TypeLiteral<{
   /** The GraphQL type being printed */
   readonly type: unknown;
   /** The name of the type */
   readonly typeName: string;
   /** The print options in effect */
   readonly options: PrintTypeOptions;
-}
+}>;
 
 /**
  * Data payload for print type events.
  */
-export interface PrintTypeEventData {
+export type PrintTypeEventData = TypeLiteral<{
   /** The GraphQL type being printed */
   readonly type: unknown;
   /** The name identifier for the type */
   readonly name: Maybe<string>;
   /** The print options in effect */
   readonly options: PrintTypeOptions;
-}
+}>;
 
 /**
  * Public interface contract for print code events.
  *
  * Matches the runtime shape of printer event class instances.
  */
-export interface IPrintCodeEvent extends ICancellableEvent {
+export type IPrintCodeEvent = CancellableEventMembers & {
   readonly data: PrintCodeEventData;
   output: string;
-}
+};
 
 /**
  * Public interface contract for print type events.
  *
  * Matches the runtime shape of printer event class instances.
  */
-export interface IPrintTypeEvent extends ICancellableEvent {
+export type IPrintTypeEvent = CancellableEventMembers & {
   readonly data: PrintTypeEventData;
   output: Maybe<MDXString>;
-}
+};
 
 /**
  * Data payload for compose page type events.
  */
-export interface ComposePageTypeEventData {
+export type ComposePageTypeEventData = TypeLiteral<{
   /** The GraphQL type being composed */
   readonly type: unknown;
   /** The name identifier for the type */
@@ -115,18 +119,18 @@ export interface ComposePageTypeEventData {
   readonly options: PrintTypeOptions;
   /** The map of all page sections (mutable in BEFORE event) */
   readonly sections: PageSections;
-}
+}>;
 
 /**
  * Public interface contract for compose page type events.
  *
  * Matches the runtime shape of printer event class instances.
  */
-export interface IBeforeComposePageTypeEvent extends ICancellableEvent {
+export type IBeforeComposePageTypeEvent = CancellableEventMembers & {
   readonly data: ComposePageTypeEventData;
   /** Keys of the sections to compose, in order */
   output: (keyof PageSections)[];
-}
+};
 
 import type { ChangeBadgeLookup } from "./diff.ts";
 import type { Formatter } from "./formatter.ts";

@@ -50,24 +50,36 @@ export interface ICancellableEvent {
 /**
  * Data payload for schema loading events.
  */
-export interface SchemaEventData {
+export type SchemaEventData = TypeLiteral<{
   /** Where the schema is loaded from */
   schemaLocation?: string[] | string;
   /** The loaded schema (after load) */
   schema?: GraphQLSchema | null;
   /** The schema entities by root type (schema mapping) */
   rootTypes?: SchemaMap;
-}
+}>;
 
 /**
  * Event object passed to schema loading hooks.
  *
  * @category Events
  */
-export interface SchemaEvent extends ICancellableEvent {
+export type SchemaEvent = CancellableEventMembers & {
   /** Read-only event data payload */
   readonly data: SchemaEventData;
-}
+};
+
+/**
+ * Same members as `T`, as a type literal. Events and their data payloads are
+ * type aliases built on it, not interfaces, so that casting one to a record
+ * type compiles.
+ */
+export type TypeLiteral<T> = Pick<T, keyof T>;
+
+/**
+ * The members of {@link ICancellableEvent} as a type literal.
+ */
+export type CancellableEventMembers = TypeLiteral<ICancellableEvent>;
 
 /**
  * Hook callback for schema loading events.
@@ -160,20 +172,20 @@ export type DiffCheckHook = (event: DiffCheckEvent) => Promise<void>;
 /**
  * Data payload for render root types events.
  */
-export interface RenderRootTypesEventData {
+export type RenderRootTypesEventData = TypeLiteral<{
   /** The schema entities to render, by root type */
   rootTypes: SchemaMap;
-}
+}>;
 
 /**
  * Event object passed to render root types hooks.
  *
  * @category Events
  */
-export interface RenderRootTypesEvent extends ICancellableEvent {
+export type RenderRootTypesEvent = CancellableEventMembers & {
   /** Read-only event data payload */
   readonly data: RenderRootTypesEventData;
-}
+};
 
 /**
  * Hook callback for render root types events.
@@ -185,20 +197,20 @@ export type RenderRootTypesHook = (
 /**
  * Data payload for render homepage events.
  */
-export interface RenderHomepageEventData {
+export type RenderHomepageEventData = TypeLiteral<{
   /** The output directory for generated documentation */
   outputDir: string;
-}
+}>;
 
 /**
  * Event object passed to render homepage hooks.
  *
  * @category Events
  */
-export interface RenderHomepageEvent extends ICancellableEvent {
+export type RenderHomepageEvent = CancellableEventMembers & {
   /** Read-only event data payload */
   readonly data: RenderHomepageEventData;
-}
+};
 
 /**
  * Hook callback for render homepage events.
@@ -208,7 +220,7 @@ export type RenderHomepageHook = (event: RenderHomepageEvent) => Promise<void>;
 /**
  * Data payload for render type entities events.
  */
-export interface RenderTypeEntitiesEventData {
+export type RenderTypeEntitiesEventData = TypeLiteral<{
   /** Base URL of the documentation */
   baseURL: string;
   /** Root for documentation links, as used when printing them. */
@@ -227,17 +239,17 @@ export interface RenderTypeEntitiesEventData {
   type?: unknown;
   /** The schema entity kind being rendered, e.g. `queries`. */
   entity?: SchemaEntity;
-}
+}>;
 
 /**
  * Event object passed to render type entities hooks.
  *
  * @category Events
  */
-export interface RenderTypeEntitiesEvent extends ICancellableEvent {
+export type RenderTypeEntitiesEvent = CancellableEventMembers & {
   /** Read-only event data payload */
   readonly data: RenderTypeEntitiesEventData;
-}
+};
 
 /**
  * Hook callback for render type entities events.
@@ -249,7 +261,7 @@ export type RenderTypeEntitiesHook = (
 /**
  * Data payload for generate index metafile events.
  */
-export interface GenerateIndexMetafileEventData {
+export type GenerateIndexMetafileEventData = TypeLiteral<{
   /** Directory the metafile belongs to */
   dirPath: string;
   /** Name of the section */
@@ -258,17 +270,17 @@ export interface GenerateIndexMetafileEventData {
   outputAdapter?: OutputAdapter;
   /** Generator options of the section; set in the before event only. */
   options?: Record<string, unknown>;
-}
+}>;
 
 /**
  * Event object passed to generate index metafile hooks.
  *
  * @category Events
  */
-export interface GenerateIndexMetafileEvent extends ICancellableEvent {
+export type GenerateIndexMetafileEvent = CancellableEventMembers & {
   /** Read-only event data payload */
   readonly data: GenerateIndexMetafileEventData;
-}
+};
 
 /**
  * Hook callback for generate index metafile events.
@@ -280,7 +292,7 @@ export type GenerateIndexMetafileHook = (
 /**
  * Data payload for render files events.
  */
-export interface RenderFilesEventData {
+export type RenderFilesEventData = TypeLiteral<{
   /** Base URL of the documentation */
   baseURL: string;
   /** The output directory for generated documentation */
@@ -293,17 +305,17 @@ export interface RenderFilesEventData {
   changelogPage?: string;
   /** Destination the pages were written to; use it for any summary file. */
   outputAdapter?: OutputAdapter;
-}
+}>;
 
 /**
  * Event object passed to render files hooks.
  *
  * @category Events
  */
-export interface RenderFilesEvent extends ICancellableEvent {
+export type RenderFilesEvent = CancellableEventMembers & {
   /** Read-only event data payload */
   readonly data: RenderFilesEventData;
-}
+};
 
 /**
  * Hook callback fired once after all files (entities + homepage) have been written.
@@ -335,20 +347,20 @@ export type BeforeComposePageTypeHook = (
 /**
  * Data payload for config build events.
  */
-export interface ConfigBuildEventData {
+export type ConfigBuildEventData = TypeLiteral<{
   /** The resolved configuration */
   config: Options;
-}
+}>;
 
 /**
  * Event object passed to config build hooks.
  *
  * @category Events
  */
-export interface ConfigBuildEvent extends ICancellableEvent {
+export type ConfigBuildEvent = CancellableEventMembers & {
   /** Read-only event data payload */
   readonly data: ConfigBuildEventData;
-}
+};
 
 /**
  * Hook callback fired once after the final configuration has been resolved.
