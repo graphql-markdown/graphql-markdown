@@ -42,7 +42,9 @@
         }"
         class="[--sidebar-width:var(--gqlmd-sidebar-width)]"
       >
-        <template #header>
+        <!-- A custom header replaces Nuxt UI's own, close button included, and
+             the mobile slide-over covers the whole screen. -->
+        <template #header="{ close }">
           <!-- The base route is where the schema homepage renders as the intro.
                Already on it (the single-page view, scrolled down an entry), the
                router sees no route change and wouldn't move, so scroll back up. -->
@@ -53,18 +55,30 @@
           >
             GraphQL API
           </NuxtLink>
+          <UButton
+            icon="i-lucide-x"
+            color="neutral"
+            variant="ghost"
+            class="ms-auto lg:hidden"
+            aria-label="Close navigation"
+            @click="close"
+          />
         </template>
 
         <!-- `default-open` opens only branches holding a leaf whose `path`
              equals the route path. Single-page leaves are `#anchor` links that
              never match, so there it would collapse every bucket and hide the
              active entry; leaving it unset opens every bucket instead. -->
-        <UContentNavigation
-          class="gqlmd-api-nav"
-          :navigation="navigationSections as unknown as ContentNavigationItem[]"
-          :default-open="isFlat ? undefined : true"
-          :ui="{ link: 'text-sm', trigger: 'font-normal' }"
-        />
+        <div @click="onSidebarClick">
+          <UContentNavigation
+            class="gqlmd-api-nav"
+            :navigation="
+              navigationSections as unknown as ContentNavigationItem[]
+            "
+            :default-open="isFlat ? undefined : true"
+            :ui="{ link: 'text-sm', trigger: 'font-normal' }"
+          />
+        </div>
       </USidebar>
 
       <slot />
@@ -99,14 +113,30 @@ import {
   withSearchGroupIds,
 } from "~/utils/search-sections";
 import { scrollToIntro } from "~/utils/scroll-to-intro";
+import { isFollowedLink } from "~/utils/sidebar-links";
 
 const config = useAppConfig();
 const baseURLPath = useApiBaseURL();
 const isSidebarOpen = ref(true);
 const route = useRoute();
 
-const onHeaderClick = (): void => {
+/** The width from which `USidebar` is a column instead of a slide-over. */
+const SIDEBAR_COLUMN_QUERY = "(min-width: 64rem)";
+
+// The slide-over covers the page, so following one of its links closes it. The
+// desktop column must stay open.
+const onSidebarClick = (event: MouseEvent): void => {
+  if (
+    isFollowedLink(event) &&
+    !window.matchMedia(SIDEBAR_COLUMN_QUERY).matches
+  ) {
+    isSidebarOpen.value = false;
+  }
+};
+
+const onHeaderClick = (event: MouseEvent): void => {
   scrollToIntro(route.path, baseURLPath.value);
+  onSidebarClick(event);
 };
 
 // @nuxt/content's ContentNavigationItem requires a `path` on every node,
