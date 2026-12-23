@@ -48,7 +48,7 @@ const toSpecifier = (name: string, path: string): string => {
     return name;
   }
   const subpath = path.slice("./".length);
-  return `${name}/${subpath.replace("*", PROBE_SUBPATH)}`;
+  return `${name}/${subpath.replaceAll("*", PROBE_SUBPATH)}`;
 };
 
 // A package resolves its own name through its `exports`, like a dependant does.
