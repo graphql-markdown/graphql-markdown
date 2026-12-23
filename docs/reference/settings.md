@@ -52,7 +52,7 @@ Settings such as `loaders`, `formatter` and `diffMethod.module` name modules tha
 | [`pretty`](#pretty)                     | `boolean`           | `false`             | Format generated files with Prettier                         |
 | [`force`](#force)                       | `boolean`           | `false`             | Force regeneration of all files                              |
 | [`diffMethod`](#diffmethod)             | `string \| object`  | `NONE`              | Change detection: diff module `{ module, method, options? }` |
-| [`tmpDir`](#tmpdir)                     | `string`            | _User cache folder_ | Folder for the schema copy and signature                     |
+| [`tmpDir`](#tmpdir)                     | `string`            | _User cache folder_ | Folder for the schema copy, signature and changelog cache    |
 | [`telemetry`](#telemetry)               | `boolean`           | _on_                | Anonymous usage telemetry                                    |
 | [`changelog`](#changelog)               | `object`            | _off_               | "Schema changes" page from git history or snapshots          |
 
@@ -666,6 +666,8 @@ bun add @graphql-markdown/diff-inspector
 
 The folder used by the [`diffMethod`](#diffmethod) setting for storing the schema reference (schema copy for `SCHEMA-DIFF`, signature for `SCHEMA-HASH`). The reference is saved there after each successful generation, and an unchanged schema skips generation when the output already exists.
 
+[`changelog`](#changelog) with the `git` source also caches the committed history there, in a `changelog/` subfolder, whatever `diffMethod` is (`NONE` included). Everything GraphQL-Markdown writes in this folder is derived data and can be deleted safely: the next run recreates it.
+
 | Setting  | CLI flag             | Default             |
 | -------- | -------------------- | ------------------- |
 | `tmpDir` | `-t, --tmp <tmpDir>` | _User cache folder_ |
@@ -918,7 +920,7 @@ plugins: [
   ],
 ```
 
-With `source: "git"` (default), the schema must be SDL files committed to the git repository: a URL, introspection or code-first schema is rejected with an error pointing to `source: "snapshot"` (logged as a warning, as described below). The commits touching the schema files are listed newest first (at most 100 entries, bounded by `since`), the schema is loaded at each revision and consecutive revisions are diffed. Uncommitted working-tree changes appear as an **Unreleased** entry, computed on every run and never cached; the committed history is cached in [`tmpDir`](#tmpdir), keyed by HEAD sha and configuration. A shallow clone is detected and logged once with the `fetch-depth: 0` fix.
+With `source: "git"` (default), the schema must be SDL files committed to the git repository: a URL, introspection or code-first schema is rejected with an error pointing to `source: "snapshot"` (logged as a warning, as described below). The commits touching the schema files are listed newest first (at most 100 entries, bounded by `since`), the schema is loaded at each revision and consecutive revisions are diffed. Uncommitted working-tree changes appear as an **Unreleased** entry, computed on every run and never cached; the committed history is cached in [`tmpDir`](#tmpdir), keyed by HEAD sha, configuration and package versions (changelog, diff and a package `diff.module`), so an upgrade of these rebuilds the history. A shallow clone is detected and logged once with the `fetch-depth: 0` fix.
 
 With `source: "snapshot"`, entries are read from the `file` directory: one JSON file per entry (`<date>-<hash>.json`), each holding the changes and the full SDL of that schema version. The newest entry is the baseline of the next update. Entries are recorded only by [`gqlmd changelog update`](#gqlmd-changelog-update), never by a docs build, so CI builds stay read-only and reproducible.
 
