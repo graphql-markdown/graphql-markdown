@@ -19,7 +19,8 @@ GraphQL-Markdown 1.47 makes schema change detection pluggable. [`diffMethod`](/d
 Check this guide if:
 
 - you set `diffMethod` in your configuration: read the sections below;
-- your code imports modules of `@graphql-markdown/core` by their path: read [the new import paths](#new-import-paths).
+- your code imports modules of `@graphql-markdown/core` by their path: read [the new import paths](#new-import-paths);
+- your code calls `hasChanges`, `updateSchemaReference`, `checkSchemaDifferences` or `new DiffCheckEvent(...)`: read [the deprecated functions](#deprecated-functions-of-graphql-markdowncore).
 
 Other projects are not affected: `diffMethod` defaults to `NONE`, no diff module is loaded, and the documentation is always regenerated.
 
@@ -55,6 +56,8 @@ The string diffMethod "SCHEMA-DIFF" is deprecated and no longer loads any diff m
 ```
 
 Migrating with the same module and method keeps your stored schema reference in [`tmpDir`](/docs/reference/settings#tmpdir): the next run compares against it as before, and nothing is regenerated for that reason alone.
+
+In TypeScript, `ConfigOptions.diffMethod` and the generator options can now hold the object form: code which reads `diffMethod` as a string must check `typeof diffMethod === "string"` first.
 
 ## Install the diff module you configure
 
@@ -122,3 +125,44 @@ When the root does not export the name, change the path only:
 -import { getRenderer } from "@graphql-markdown/core/renderer";
 +import { getRenderer } from "@graphql-markdown/core/render/renderer";
 ```
+
+## Deprecated functions of `@graphql-markdown/core`
+
+This section concerns you only if your code calls these functions or creates a `DiffCheckEvent`. Existing calls still work, with the parameters and results they had before 1.47, but these forms are deprecated. No removal date is set.
+
+**Install `@graphql-markdown/diff` if you call these functions with a method name: core no longer installs it.** Without it, `hasChanges` and `checkSchemaDifferences` log a warning and resolve to `true`, so everything is regenerated, and `updateSchemaReference` logs a warning and saves no reference.
+
+| Deprecated                                                                                       | Replacement                                                                                               |
+| ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| `hasChanges` from `@graphql-markdown/core/diff`, resolves to a boolean                           | `checkSchemaChanges` from `@graphql-markdown/core/diff/index`, resolves to `{ changed, changes, module }` |
+| `updateSchemaReference` from `@graphql-markdown/core/diff`                                       | `refreshSchemaReference` from `@graphql-markdown/core/diff/index`                                         |
+| `checkSchemaDifferences` from `@graphql-markdown/core/generator`, resolves to a boolean          | `getSchemaDifferences` from `@graphql-markdown/core/generator`, resolves to `{ changed, changes, ... }`   |
+| `new DiffCheckEvent(data, options)`, `DiffCheckEvent` from `@graphql-markdown/core/events/index` | `new DiffCheckEvent(data, output, options)`                                                               |
+
+The replacements take the object form of `diffMethod`:
+
+```ts
+// Before
+import { hasChanges } from "@graphql-markdown/core/diff";
+
+if (await hasChanges(schema, tmpDir, "SCHEMA-DIFF")) {
+  await generate();
+}
+```
+
+```ts
+// After
+import { checkSchemaChanges } from "@graphql-markdown/core/diff/index";
+
+const { changed } = await checkSchemaChanges(schema, tmpDir, {
+  module: "@graphql-markdown/diff",
+  method: "SCHEMA-DIFF",
+});
+if (changed) {
+  await generate();
+}
+```
+
+The replacements return an object, which is always truthy: test its `changed` property. Unlike `hasChanges`, `checkSchemaChanges` throws if the diff module cannot be loaded.
+
+Unlike the `diffMethod` setting, where the strings `"SCHEMA-DIFF"` and `"SCHEMA-HASH"` no longer compare anything, these functions still accept a method name and load `@graphql-markdown/diff` for it.

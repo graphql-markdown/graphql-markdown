@@ -52,7 +52,11 @@ import {
   validateLoadersSpecifiers,
   validateModuleSpecifierScheme,
 } from "./config/index.ts";
-import { hasChanges, updateSchemaReference } from "./diff/index.ts";
+import {
+  checkSchemaChanges,
+  hasChanges,
+  refreshSchemaReference,
+} from "./diff/index.ts";
 import { Printer } from "@graphql-markdown/printer-legacy";
 
 import {
@@ -361,7 +365,7 @@ export interface SchemaDifferences {
  * When no changes are detected, a log message is generated indicating that the schema is unchanged.
  */
 // Used only by unit tests for direct whitebox coverage; not part of the production public API.
-export const checkSchemaDifferences = async (
+export const getSchemaDifferences = async (
   schema: GraphQLSchema,
   schemaLocation: SchemaLocation,
   diffMethod: Maybe<DiffMethodConfig | TypeDiffMethod>,
@@ -382,7 +386,7 @@ export const checkSchemaDifferences = async (
     return { changed: true };
   }
 
-  const check = await hasChanges(schema, tmpDir, resolved, {
+  const check = await checkSchemaChanges(schema, tmpDir, resolved, {
     isDefaultTmpDir,
   });
   return {
@@ -391,6 +395,31 @@ export const checkSchemaDifferences = async (
     diffModule: check.module,
     diffConfig: resolved,
   };
+};
+
+/**
+ * Tells whether the documentation should be (re)generated.
+ *
+ * @param schema - The GraphQL schema to check for differences.
+ * @param _schemaLocation - Unused, kept for the published signature.
+ * @param diffMethod - The diff method name, or `NONE` to skip the check.
+ * @param tmpDir - The folder where the schema reference is stored.
+ * @param isDefaultTmpDir - Whether `tmpDir` is the default folder.
+ * @returns `true` if the schema changed or cannot be compared.
+ *
+ * @deprecated Use {@link getSchemaDifferences}.
+ */
+export const checkSchemaDifferences = async (
+  schema: GraphQLSchema,
+  _schemaLocation: SchemaLocation,
+  diffMethod: Maybe<TypeDiffMethod>,
+  tmpDir: string,
+  isDefaultTmpDir: boolean = false,
+): Promise<boolean> => {
+  if (diffMethod === "NONE") {
+    return true;
+  }
+  return hasChanges(schema, tmpDir, diffMethod, undefined, { isDefaultTmpDir });
 };
 
 /**
@@ -581,7 +610,7 @@ const runGeneration = async (
       outputDir,
     }),
   );
-  const differences = await checkSchemaDifferences(
+  const differences = await getSchemaDifferences(
     schema,
     location,
     diffMethod,
@@ -1024,7 +1053,7 @@ const runGeneration = async (
     differences.diffConfig !== undefined &&
     typeof differences.diffModule?.updateSchemaReference === "function"
   ) {
-    await updateSchemaReference(schema, tmpDir, differences.diffConfig, {
+    await refreshSchemaReference(schema, tmpDir, differences.diffConfig, {
       isDefaultTmpDir,
       // the check above already warned about an unusable folder
       quiet: true,
