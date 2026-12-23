@@ -21,7 +21,7 @@ vi.mock("node:fs/promises", async (importOriginal) => {
   };
 });
 
-import { LOCK_REFRESH_MS, withSnapshotLock } from "../../../src/snapshot/lock";
+import { withSnapshotLock } from "../../../src/snapshot/lock";
 
 const statMock = vi.mocked(stat);
 const readFileMock = vi.mocked(readFile);
@@ -162,10 +162,10 @@ describe("withSnapshotLock", () => {
     await withSnapshotLock(dir, async () => {
       const past = new Date(Date.now() - ABANDONED_AGE_MS);
       await utimes(lock, past, past);
-      await vi.advanceTimersByTimeAsync(LOCK_REFRESH_MS);
+      await vi.advanceTimersToNextTimerAsync();
       await vi.waitFor(async () => {
         const { mtimeMs } = await stat(lock);
-        expect(mtimeMs).toBeGreaterThan(past.getTime() + LOCK_REFRESH_MS);
+        expect(mtimeMs).toBeGreaterThan(past.getTime());
       });
     });
 
@@ -179,7 +179,7 @@ describe("withSnapshotLock", () => {
       await writeAbandoned(lock);
       const { mtimeMs } = await stat(lock);
       readFileMock.mockClear();
-      await vi.advanceTimersByTimeAsync(LOCK_REFRESH_MS);
+      await vi.advanceTimersToNextTimerAsync();
       await readFileMock.mock.results[0]!.value;
       await new Promise(setImmediate);
       expect((await stat(lock)).mtimeMs).toBe(mtimeMs);

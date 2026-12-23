@@ -33,7 +33,7 @@ const STALE_LOCK_MS: number = 60_000;
  * Interval in milliseconds (10 s) at which a holder refreshes its lock, well
  * under {@link STALE_LOCK_MS} so that a running update never looks stale.
  */
-export const LOCK_REFRESH_MS: number = 10_000;
+const LOCK_REFRESH_MS: number = 10_000;
 
 /** Milliseconds in a second, to report durations in seconds. */
 const MS_PER_SECOND = 1000;
