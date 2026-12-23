@@ -1,11 +1,12 @@
 /**
  * The one rule telling which configuration values are untrusted.
  *
- * CLI flags, JS config files and entry-point defaults are code: their values
- * are trusted, and only get scheme validation. The GraphQL Config data file
- * (`.graphqlrc.yml`) is data, which must not be able to make `import()` or a
- * file read reach outside the project. Each import site still validates schemes,
- * for programmatic use that bypasses `buildConfig`.
+ * CLI flags, the options passed to `buildConfig` (such as the Docusaurus plugin
+ * options) and entry-point defaults are trusted, and only get scheme validation.
+ * A GraphQL Config file is untrusted in every format (`.graphqlrc.yml`,
+ * `graphql.config.js`, `.graphqlrc.ts`, etc.): it must not be able to make
+ * `import()` or a file read reach outside the project. Each import site still
+ * validates schemes, for programmatic use that bypasses `buildConfig`.
  *
  * @packageDocumentation
  */
@@ -22,20 +23,20 @@ export interface ValueSources {
   effective: unknown;
   /** What the CLI flag provides, when the option has one. */
   cli?: unknown;
-  /** What the JS config file provides for this exact value. */
+  /** What the options passed to `buildConfig` provide for this exact value. */
   configFile: unknown;
   /**
-   * What the data file provides for the option holding the value. Only its
-   * presence matters: the value itself may have been merged under a trusted
-   * object.
+   * What the GraphQL Config file provides for the option holding the value.
+   * Only its presence matters: the value itself may have been merged under a
+   * trusted object.
    */
   dataFile: unknown;
 }
 
 /**
- * Tells whether a value comes from untrusted data: the data file provides the
- * option, no CLI flag overrides it, and the trusted config file does not itself
- * provide that exact value.
+ * Tells whether a value is untrusted: the GraphQL Config file provides the
+ * option, no CLI flag overrides it, and the options passed to `buildConfig` do
+ * not themselves provide that exact value.
  *
  * @param sources - The effective value and what each source provides.
  * @returns `true` when the value must get the strict checks.
