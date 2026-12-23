@@ -82,6 +82,19 @@ export type TypeLiteral<T> = Pick<T, keyof T>;
 export type CancellableEventMembers = TypeLiteral<ICancellableEvent>;
 
 /**
+ * A published event interface, with itself and its data payload turned into
+ * type literals so that casting them to a record type compiles. The interfaces
+ * stay open to declaration merging.
+ */
+export type EventLiteral<T extends { data: unknown }> = Pick<
+  T,
+  Exclude<keyof T, "data">
+> & {
+  /** Read-only event data payload */
+  readonly data: TypeLiteral<T["data"]>;
+};
+
+/**
  * Hook callback for schema loading events.
  */
 export type SchemaLoadHook = (event: SchemaEvent) => Promise<void>;
@@ -345,13 +358,17 @@ export type RenderFilesHook = (event: RenderFilesEvent) => Promise<void>;
  * Hook callback for print code events.
  * Receives an event with mutable `output` property for modifying generated code.
  */
-export type PrintCodeHook = (event: IPrintCodeEvent) => Promise<void> | void;
+export type PrintCodeHook = (
+  event: EventLiteral<IPrintCodeEvent>,
+) => Promise<void> | void;
 
 /**
  * Hook callback for print type events.
  * Receives an event with mutable `output` property for modifying generated documentation.
  */
-export type PrintTypeHook = (event: IPrintTypeEvent) => Promise<void> | void;
+export type PrintTypeHook = (
+  event: EventLiteral<IPrintTypeEvent>,
+) => Promise<void> | void;
 
 /**
  * Hook callback for before composing page type sections.
@@ -359,7 +376,7 @@ export type PrintTypeHook = (event: IPrintTypeEvent) => Promise<void> | void;
  * Handlers can mutate event.data.sections to add, modify, or remove section content.
  */
 export type BeforeComposePageTypeHook = (
-  event: IBeforeComposePageTypeEvent,
+  event: EventLiteral<IBeforeComposePageTypeEvent>,
 ) => Promise<void> | void;
 
 /**

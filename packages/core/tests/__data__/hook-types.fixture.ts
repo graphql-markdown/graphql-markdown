@@ -124,6 +124,37 @@ export const castRootTypesMapHook: RenderRootTypesHook = async (event) => {
   void (event.data.rootTypes as Record<string, Record<string, unknown>>);
 };
 
+/** The published printer types stay open to declaration merging. */
+declare module "@graphql-markdown/types" {
+  interface IPrintCodeEvent {
+    pluginCode?: string;
+  }
+  interface IPrintTypeEvent {
+    pluginType?: string;
+  }
+  interface PrintCodeEventData {
+    pluginCodeData?: string;
+  }
+  interface PrintTypeEventData {
+    pluginTypeData?: string;
+  }
+  interface ComposePageTypeEventData {
+    pluginComposeData?: string;
+  }
+}
+
+export const mergedPrintCodeHook: PrintCodeHook = (event) => {
+  void [event.pluginCode, event.data.pluginCodeData];
+};
+
+export const mergedPrintTypeHook: PrintTypeHook = (event) => {
+  void [event.pluginType, event.data.pluginTypeData];
+};
+
+export const mergedComposeHook: BeforeComposePageTypeHook = (event) => {
+  void event.data.pluginComposeData;
+};
+
 /** The `index.md` recipe of `docs/customize/hooks.md`. */
 export const recipeIndexHook: GenerateIndexMetafileHook = async (event) => {
   const { dirPath, category } = event.data;
