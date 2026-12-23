@@ -365,6 +365,7 @@ The monorepo uses `workspace:^` protocol for inter-package dependencies. These m
 3. Open a pull request titled `🔖 release 1.x.y` and merge it.
 4. Publish the project GitHub Release. The notes can be drawn from the new package `CHANGELOG.md` entries.
 5. Publishing the release triggers CI, which publishes to npm and then to JSR (see [Automated publishing on release](#automated-publishing-on-release)).
+6. Once the release is on npm, record its import paths: run `bun run released-import-paths:update` (it needs network access to the npm registry) and commit the updated `tests/ci/released-import-paths.json`. The packaging test then protects the paths of the new release too.
 
 #### Correct Publishing Process
 
