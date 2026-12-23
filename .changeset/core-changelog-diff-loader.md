@@ -2,4 +2,4 @@
 "@graphql-markdown/core": minor
 ---
 
-Export `loadChangelogDiffModule`, the loader of the `changelog.diff` module.
+Export `loadChangelogDiffModule`, which loads the module set in `changelog.diff`. The documentation generation and `gqlmd changelog update` both use it.
