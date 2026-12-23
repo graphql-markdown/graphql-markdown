@@ -64,7 +64,7 @@ interface SchemaChange {
 - `category`, when set: one of the values of the table below.
 - `changePath`, when set: one of the forms of the table below, with all its names as non-empty strings.
 
-Leave an optional field out, or set it to `undefined`: `null` is rejected.
+Leave an optional field out, or set it to `undefined`. `null` is rejected for `category` and `changePath`.
 
 ### Change path and category
 
