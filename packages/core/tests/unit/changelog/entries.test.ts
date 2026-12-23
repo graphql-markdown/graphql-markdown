@@ -127,7 +127,7 @@ describe("loadChangelogDiffModule()", () => {
         method: "SCHEMA-DIFF",
       }),
     ).rejects.toThrow(
-      `Module '${MODULE_WITHOUT_COMPARE_SCHEMAS}' does not export a 'compareSchemas' function: it is not a valid changelog diff module.`,
+      `Module '${MODULE_WITHOUT_COMPARE_SCHEMAS}' configured in "changelog.diff" does not export a 'compareSchemas' function: it is not a valid changelog diff module.`,
     );
   });
 
@@ -148,7 +148,9 @@ describe("loadChangelogDiffModule()", () => {
     );
 
     expect(error).toBeInstanceOf(DiffModuleLoadError);
-    expect(error).toBeDefined();
+    expect((error as Error).message).toContain(
+      `Cannot find module '@graphql-markdown/does-not-exist' configured in "changelog.diff"`,
+    );
   });
 
   test("rejects a URL scheme specifier", async () => {

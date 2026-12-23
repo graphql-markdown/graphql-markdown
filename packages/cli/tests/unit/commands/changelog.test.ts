@@ -451,7 +451,9 @@ describe("changelog update command", () => {
     test("reports a diff module that cannot be found", async () => {
       await expect(
         run({ module: "./missing.mjs", method: "compareSchemas" }),
-      ).rejects.toThrow("Cannot find module './missing.mjs'");
+      ).rejects.toThrow(
+        `Cannot find module './missing.mjs' configured in "changelog.diff"`,
+      );
     });
 
     test("rejects a diff module without compareSchemas", async () => {

@@ -61,12 +61,15 @@ export const loadChangelogDiffModule = async (
     mod = (await import(specifier)) as ChangelogDiffModule;
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : String(error);
-    throw new DiffModuleLoadError(config.module, message, { cause: error });
+    throw new DiffModuleLoadError(config.module, message, {
+      cause: error,
+      setting: "changelog.diff",
+    });
   }
 
   if (typeof mod.compareSchemas !== "function") {
     throw new TypeError(
-      `Module '${config.module}' does not export a 'compareSchemas' function: it is not a valid changelog diff module.`,
+      `Module '${config.module}' configured in "changelog.diff" does not export a 'compareSchemas' function: it is not a valid changelog diff module.`,
     );
   }
 
