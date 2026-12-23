@@ -5,7 +5,7 @@
  * @module
  */
 
-import { realpath } from "node:fs/promises";
+import { lstat, realpath } from "node:fs/promises";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
 
 import type { ChangelogConfig } from "@graphql-markdown/types";
@@ -66,19 +66,42 @@ export const isWithinDirectory = (root: string, candidate: string): boolean => {
 };
 
 /**
+ * Tells whether `path` is itself a symbolic link, resolvable or not.
+ *
+ * @param path - The absolute path to inspect
+ * @returns `false` when it is not a link, or cannot be inspected (missing)
+ */
+const isSymbolicLink = async (path: string): Promise<boolean> => {
+  try {
+    return (await lstat(path)).isSymbolicLink();
+  } catch {
+    return false;
+  }
+};
+
+/**
  * Resolves the real path of a directory, or of its nearest existing ancestor
  * when it does not exist yet (the snapshot directory is created on first
  * update), so symlinks anywhere along the path are followed.
  *
+ * A link which cannot be resolved (dangling, or a loop) is not skipped over:
+ * where it leads is unknown.
+ *
  * @param path - The absolute path to resolve
- * @returns The real path of the path or of its nearest existing ancestor
+ * @returns The real path of the path or of its nearest existing ancestor, or
+ *   `undefined` when an unresolvable link is on the way
  */
-const realpathOfNearestAncestor = async (path: string): Promise<string> => {
+const realpathOfNearestAncestor = async (
+  path: string,
+): Promise<string | undefined> => {
   let current = path;
   for (;;) {
     try {
       return await realpath(current);
     } catch {
+      if (await isSymbolicLink(current)) {
+        return undefined;
+      }
       const parent = dirname(current);
       if (parent === current) {
         return current;
@@ -89,10 +112,31 @@ const realpathOfNearestAncestor = async (path: string): Promise<string> => {
 };
 
 /**
+ * Tells whether `dir` stays inside `cwd`, both lexically and once their links
+ * are resolved.
+ *
+ * @param cwd - The project directory (absolute)
+ * @param dir - The directory to check (absolute)
+ * @returns `false` when `dir` leaves the project or cannot be resolved
+ */
+const staysInside = async (cwd: string, dir: string): Promise<boolean> => {
+  if (!isWithinDirectory(cwd, dir)) {
+    return false;
+  }
+  const root = await realpathOfNearestAncestor(cwd);
+  const target = await realpathOfNearestAncestor(dir);
+  return (
+    root !== undefined &&
+    target !== undefined &&
+    isWithinDirectory(root, target)
+  );
+};
+
+/**
  * Asserts that a snapshot directory stays inside the project: it must not
  * escape lexically (`..` traversal, absolute path) nor through a symlink (its
  * real path, or that of its nearest existing ancestor, must be inside the real
- * path of the project directory).
+ * path of the project directory). A dangling link or a link loop is rejected.
  *
  * @param cwd - The project directory (absolute)
  * @param dir - The resolved snapshot directory (absolute)
@@ -105,16 +149,10 @@ export const assertSnapshotDirInside = async (
   dir: string,
   file?: string,
 ): Promise<void> => {
-  if (
-    !isWithinDirectory(cwd, dir) ||
-    !isWithinDirectory(
-      await realpathOfNearestAncestor(cwd),
-      await realpathOfNearestAncestor(dir),
-    )
-  ) {
+  if (!(await staysInside(cwd, dir))) {
     throw new Error(
       file === undefined
-        ? `Invalid snapshot directory ${JSON.stringify(dir)}: the default snapshot directory must stay inside the project directory, but a link leads outside it. Set "changelog.file", or replace the link by a folder.`
+        ? `Invalid snapshot directory ${JSON.stringify(relative(cwd, dir))}: the default snapshot directory must stay inside the project directory, but a link leads outside it. Replace the link by a folder, or set "changelog.file" to a folder inside the project (a JavaScript config file may point outside).`
         : `Invalid "changelog.file" ${JSON.stringify(file)}: the snapshot directory must stay inside the project directory (use a relative path without ".." traversal, and no symlink leaving the project). Absolute paths outside the project are only allowed from a trusted configuration source.`,
     );
   }

@@ -2,8 +2,11 @@ import { describe, expect, test } from "vitest";
 
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
+import type { GraphQLSchema } from "@graphql-markdown/types";
+
+import { generateChangelogResult } from "../../../src";
 import {
   defaultSnapshotDir,
   resolveSnapshotDir,
@@ -57,7 +60,7 @@ describe("resolveSnapshotDir", () => {
     "rejects a default directory linking out of the project (trusted: %s)",
     async (trusted) => {
       await expect(resolveSnapshotDir({}, project, trusted)).rejects.toThrow(
-        'Set "changelog.file", or replace the link by a folder.',
+        'Replace the link by a folder, or set "changelog.file"',
       );
     },
   );
@@ -66,5 +69,55 @@ describe("resolveSnapshotDir", () => {
     await expect(
       resolveSnapshotDir({ file: "../outside" }, project, true),
     ).resolves.toBe(join(root, "outside"));
+  });
+});
+
+describe("resolveSnapshotDir with a link leading nowhere", () => {
+  let project: string;
+
+  beforeEach(() => {
+    project = mkdtempSync(join(tmpdir(), "changelog-dir-"));
+  });
+
+  afterEach(() => {
+    rmSync(project, { recursive: true, force: true });
+  });
+
+  const link = (target: string, path: string): void => {
+    mkdirSync(dirname(join(project, path)), { recursive: true });
+    symlinkSync(target, join(project, path));
+  };
+
+  test.each([
+    ["dangling folder", "../../nowhere", ".graphql-markdown/changelog"],
+    ["dangling parent", "../nowhere", ".graphql-markdown"],
+    ["loop", "changelog", ".graphql-markdown/changelog"],
+  ])(
+    "rejects a %s, naming it relative to the project",
+    async (_label, target, path) => {
+      link(target, path);
+
+      await expect(resolveSnapshotDir({}, project, true)).rejects.toThrow(
+        'Invalid snapshot directory ".graphql-markdown/changelog"',
+      );
+      await expect(
+        generateChangelogResult(
+          { source: "snapshot" },
+          {} as GraphQLSchema,
+          "schema.graphql",
+          join(project, "tmp"),
+          null,
+          { cwd: project, trusted: true },
+        ),
+      ).rejects.toThrow("Replace the link by a folder");
+    },
+  );
+
+  test("rejects an untrusted file below a dangling link", async () => {
+    link("../nowhere", "s");
+
+    await expect(
+      resolveSnapshotDir({ file: "s/sub" }, project, false),
+    ).rejects.toThrow('Invalid "changelog.file" "s/sub"');
   });
 });

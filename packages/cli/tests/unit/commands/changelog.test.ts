@@ -6,7 +6,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
 import * as core from "@graphql-markdown/core";
 import type * as ChangelogPackage from "@graphql-markdown/changelog";
@@ -253,6 +253,70 @@ describe("changelog update command", () => {
       expect(updateSnapshot).not.toHaveBeenCalled();
     } finally {
       rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test.each([
+    ["dangling folder", "../../nowhere", ".graphql-markdown/changelog"],
+    ["dangling parent", "../nowhere", ".graphql-markdown"],
+    ["loop", "changelog", ".graphql-markdown/changelog"],
+  ])(
+    "rejects a default snapshot directory behind a %s",
+    async (_label, target, path) => {
+      const project = mkdtempSync(join(tmpdir(), "changelog-cmd-dangling-"));
+      try {
+        mkdirSync(dirname(join(project, path)), { recursive: true });
+        symlinkSync(target, join(project, path));
+        mockConfig({
+          changelog: { source: "snapshot" },
+          changelogTrusted: true,
+        });
+        const updateSnapshot = vi.fn();
+
+        await expect(
+          runChangelogUpdate({}, undefined, {
+            cwd: project,
+            write,
+            loadChangelogModule: async () => {
+              return { resolveSnapshotDir, updateSnapshot };
+            },
+          }),
+        ).rejects.toThrow("Replace the link by a folder");
+        expect(updateSnapshot).not.toHaveBeenCalled();
+      } finally {
+        rmSync(project, { recursive: true, force: true });
+      }
+    },
+  );
+
+  test("checks the snapshot directory again just before writing", async () => {
+    const project = mkdtempSync(join(tmpdir(), "changelog-cmd-late-"));
+    try {
+      mockConfig({ changelog: { source: "snapshot" }, loaders: {} });
+      const updateSnapshot = vi.fn();
+
+      await expect(
+        runChangelogUpdate({}, undefined, {
+          cwd: project,
+          write,
+          loadChangelogModule: async () => {
+            return { resolveSnapshotDir, updateSnapshot };
+          },
+          loadGraphqlModule: async () => {
+            return {
+              getDocumentLoaders: vi.fn().mockResolvedValue({}),
+              // The folder becomes a link while the schema loads.
+              loadSchema: vi.fn(async () => {
+                symlinkSync(tmpdir(), join(project, ".graphql-markdown"));
+                return {} as GraphQLSchema;
+              }),
+            };
+          },
+        }),
+      ).rejects.toThrow("Replace the link by a folder");
+      expect(updateSnapshot).not.toHaveBeenCalled();
+    } finally {
+      rmSync(project, { recursive: true, force: true });
     }
   });
 

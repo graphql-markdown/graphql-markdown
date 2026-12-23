@@ -248,12 +248,15 @@ export const runChangelogUpdate = async (
   // Same resolution and project-directory rule as the documentation
   // generation. Fail closed: without `changelogTrusted`, the configuration is
   // treated as untrusted. The default directory is per instance.
-  const dir = await changelogModule.resolveSnapshotDir(
-    changelog ?? {},
-    cwd,
-    config.changelogTrusted === true,
-    isDefaultId(options) ? undefined : (options.id ?? undefined),
-  );
+  const resolveDir = async (): Promise<string> => {
+    return changelogModule.resolveSnapshotDir(
+      changelog ?? {},
+      cwd,
+      config.changelogTrusted === true,
+      isDefaultId(options) ? undefined : (options.id ?? undefined),
+    );
+  };
+  const dir = await resolveDir();
 
   // No changelog configured: update only when a snapshot directory already
   // exists; otherwise explain how to enable the snapshot source.
@@ -268,6 +271,10 @@ export const runChangelogUpdate = async (
   const schema = await loadUpdateSchema(config, deps);
 
   const diffModule = await loadUpdateDiffModule(changelog?.diff, deps);
+
+  // Checked again just before the write: loading the schema and the diff
+  // module takes time and runs project code, which can change the folder.
+  await resolveDir();
 
   const entry = await changelogModule.updateSnapshot(
     schema,
