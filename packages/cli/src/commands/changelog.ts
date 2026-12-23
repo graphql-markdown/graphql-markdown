@@ -94,7 +94,11 @@ export interface ChangelogCommandDeps {
   loadDiffModule?: (
     diffConfig: DiffMethodConfig,
   ) => Promise<ChangelogDiffModule>;
-  /** Working directory resolving relative paths. Defaults to `process.cwd()`. */
+  /**
+   * Project directory the snapshot directory is resolved from. Defaults to
+   * `process.cwd()`. A relative `changelog.diff` module is not resolved from
+   * it, but from `process.cwd()`.
+   */
   cwd?: string;
   /** Writes a user-facing message. Defaults to stderr. */
   write?: (message: string) => void;
