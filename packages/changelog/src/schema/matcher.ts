@@ -1,8 +1,9 @@
 /**
  * Schema path matching of the git source: tells which repository files belong
  * to the configured schema locations (files, folders, glob patterns and `!`
- * exclusions), the way the GraphQL file loader selects them from disk: with
- * the glob engine of Node.js.
+ * exclusions), the way the GraphQL file loader selects them from disk. Globs
+ * are matched with `minimatch`, set up like the glob engine of Node.js, so that
+ * every runtime reads the same files.
  *
  * A location is split in a folder, compared literally, and the pattern the
  * user wrote, so that a folder such as `apps/(site)` is never read as a glob.
@@ -12,6 +13,8 @@
 
 import { posix } from "node:path";
 
+import { minimatch } from "minimatch";
+
 /** Prefix of an exclusion pattern. */
 export const NEGATION_PREFIX: string = "!";
 
@@ -20,6 +23,20 @@ const LOADER_GLOB_CHARACTERS: RegExp = /[*?[{\\]/;
 
 /** Characters that make a path segment something else than a literal name. */
 const DYNAMIC_SEGMENT: RegExp = /[*?[\]{}()\\]/;
+
+/**
+ * The options Node.js matches globs with. Its own `path.matchesGlob` is not
+ * used: on Bun it matches hidden files and is case-sensitive.
+ */
+const GLOB_OPTIONS = {
+  nocase: process.platform === "darwin" || process.platform === "win32",
+  nocaseMagicOnly: true,
+  nocomment: true,
+  nonegate: true,
+  optimizationLevel: 2,
+  windowsPathsNoEscape: true,
+  platform: "linux",
+} as const;
 
 /** One schema location, relative to the repository root. */
 export interface SchemaPath {
@@ -90,7 +107,7 @@ const below = (path: string, folder: string): string | undefined => {
 const matchesPattern = (path: string, pattern: string): boolean => {
   return (
     path === pattern ||
-    (DYNAMIC_SEGMENT.test(pattern) && posix.matchesGlob(path, pattern))
+    (DYNAMIC_SEGMENT.test(pattern) && minimatch(path, pattern, GLOB_OPTIONS))
   );
 };
 
@@ -135,7 +152,7 @@ const excludes = ({ folder, pattern }: SchemaPath, file: string): boolean => {
   const segments = below(file, folder)?.split("/") ?? [];
   const matches = DYNAMIC_SEGMENT.test(pattern)
     ? (path: string): boolean => {
-        return posix.matchesGlob(path, pattern);
+        return minimatch(path, pattern, GLOB_OPTIONS);
       }
     : (path: string): boolean => {
         return path === pattern;

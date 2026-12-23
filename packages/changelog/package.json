@@ -71,7 +71,8 @@
     "@graphql-markdown/utils": "workspace:^",
     "@graphql-tools/graphql-file-loader": "catalog:graphql-tools",
     "@graphql-tools/load": "catalog:graphql-tools",
-    "isomorphic-git": "^1.45.14"
+    "isomorphic-git": "^1.45.14",
+    "minimatch": "^10.2.6"
   },
   "devDependencies": {
     "@graphql-markdown/tooling-config": "workspace:^"
