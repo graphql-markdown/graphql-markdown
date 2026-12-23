@@ -107,6 +107,23 @@ describe("hashDiffModule with a package-name module", () => {
     );
   });
 
+  test("covers the default module and its inspector when none is set", async () => {
+    expect.assertions(2);
+    install("@graphql-markdown/diff", {
+      version: "1.2.0",
+      dependencies: { "@graphql-inspector/core": "^9.0.0" },
+    });
+    install("@graphql-inspector/core", { version: "9.0.0" });
+    const from = join(root, "index.js");
+    await expect(hashDiffModule(root, undefined, from)).resolves.toBe(
+      "1.2.0 @graphql-inspector/core@9.0.0",
+    );
+    install("@graphql-inspector/core", { version: "9.0.1" });
+    await expect(hashDiffModule(root, undefined, from)).resolves.toBe(
+      "1.2.0 @graphql-inspector/core@9.0.1",
+    );
+  });
+
   test("is unknown for a module that cannot be read", async () => {
     expect.assertions(1);
     await expect(fingerprint("missing-diff")).resolves.toBe("unknown");

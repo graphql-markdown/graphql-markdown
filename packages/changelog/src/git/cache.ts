@@ -54,6 +54,12 @@ const STALE_WORK_DIR_MS: number = 3_600_000;
 const UNKNOWN_VERSION: string = "unknown";
 
 /**
+ * Module comparing the schemas when `changelog.diff` is not set: its
+ * installed versions are fingerprinted like those of a configured module.
+ */
+const DEFAULT_DIFF_MODULE: string = "@graphql-markdown/diff";
+
+/**
  * Comparison engine of diff modules such as
  * `@graphql-markdown/diff-inspector`: its version is part of the cache key of
  * a module declaring it, since upgrading it alone can change the changes found.
@@ -186,34 +192,33 @@ const describePackageModule = async (
 };
 
 /**
- * Fingerprints the configured diff module for the cache key (best effort): the
- * content hash of a file-path module, so editing it invalidates the cached
- * history, or the installed versions of a package-name module, so upgrading it
- * does. The package is looked up from this package, as core imports it from
- * its own location. Where it cannot be read (for example on Deno, where the
- * module is an `npm:` import), the version is `"unknown"` and an upgrade does
- * not invalidate the cache.
+ * Fingerprints the diff module for the cache key (best effort), the
+ * configured one or `@graphql-markdown/diff` by default: the content hash of
+ * a file-path module, so editing it invalidates the cached history, or the
+ * installed versions of a package-name module, so upgrading it does. The
+ * package is looked up from this package, as core imports it from its own
+ * location. Where it cannot be read (for example on Deno, where the module is
+ * an `npm:` or JSR import), the version is `"unknown"` and an upgrade is not
+ * seen by the fingerprint.
  *
  * @param cwd - The directory relative module paths resolve from
  * @param diff - The changelog diff configuration
  * @param resolveFrom - The file a package module is looked up from; defaults
  *   to this module
- * @returns A promise resolving to the fingerprint, or `undefined` without a
- *   module or with an unreadable file module
+ * @returns A promise resolving to the fingerprint, or `undefined` for an
+ *   unreadable file module
  */
 export const hashDiffModule = async (
   cwd: string,
   diff: ChangelogConfig["diff"],
   resolveFrom?: string,
 ): Promise<string | undefined> => {
-  if (diff === undefined) {
-    return undefined;
-  }
-  if (!isFileModuleSpecifier(diff.module)) {
-    return describePackageModule(diff.module, resolveFrom);
+  const specifier = diff?.module ?? DEFAULT_DIFF_MODULE;
+  if (!isFileModuleSpecifier(specifier)) {
+    return describePackageModule(specifier, resolveFrom);
   }
   try {
-    const content = await readFile(resolve(cwd, diff.module));
+    const content = await readFile(resolve(cwd, specifier));
     return createHash("sha256").update(content).digest("hex");
   } catch {
     return undefined;
@@ -229,10 +234,11 @@ export const hashDiffModule = async (
  * (cross-repo cache poisoning). The tag list hash makes adding, removing, or
  * moving a tag invalidate the cache, since labels come from tags. The
  * changelog and diff package versions and the diff module fingerprint (see
- * {@link hashDiffModule}) are hashed too, so upgrading these packages or a
- * package-name diff module, or editing a file diff module, recomputes the
- * history. Other dependency upgrades do not, `@graphql-inspector/core` under
- * the default comparison included.
+ * {@link hashDiffModule}) are hashed too, so upgrading these packages, the
+ * diff module or the `@graphql-inspector/core` it declares, or editing a file
+ * diff module, recomputes the history. Other dependency upgrades do not. The
+ * diff package version is a source constant, so its upgrades are also seen
+ * where the fingerprint is `"unknown"` (Deno).
  *
  * @param input - The cache key inputs
  * @returns The hex config hash
