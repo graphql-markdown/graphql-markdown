@@ -105,6 +105,21 @@ describe("withSearchGroupIds", () => {
     expect("path" in a!).toBe(true);
   });
 
+  it("wraps a top-level page in its own group next to branches", () => {
+    // Nuxt UI only lists a top-level node's children once any node has some,
+    // so a bare page (the changelog) would have no search results.
+    const changelog = { title: "Changelog", path: "/api-reference/changelog" };
+    const [, group] = withSearchGroupIds([
+      { title: "Types", children: [{ title: "User", path: "/user" }] },
+      changelog,
+    ]);
+    expect(group).toEqual({
+      title: "Changelog",
+      path: "search-group-changelog",
+      children: [changelog],
+    });
+  });
+
   it("does not mutate the input", () => {
     const input = [{ title: "Group", children: [] as unknown[] }];
     const out = withSearchGroupIds(input);

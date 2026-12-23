@@ -98,9 +98,11 @@ export const toSinglePageSearchSections = <T extends SearchSection>(
 };
 
 /**
- * Gives every top-level navigation branch without a `path` a synthetic one so
- * Nuxt UI's UContentSearch (which keys each CommandPalette group by
- * `group.path` and silently drops groups without an `id`) keeps its results.
+ * Shapes the navigation for Nuxt UI's UContentSearch. It keys each
+ * CommandPalette group by `group.path` and silently drops groups without an
+ * `id`, so a branch without a `path` gets a synthetic one. Once any top-level
+ * node has children, it also lists only those children, so a top-level page
+ * (the changelog) is wrapped in a group of its own.
  * Returns a shallow copy; the input is not mutated.
  */
 export const withSearchGroupIds = <
@@ -108,13 +110,19 @@ export const withSearchGroupIds = <
 >(
   navigation: readonly T[],
 ): T[] => {
+  const isGrouped = navigation.some((node) => {
+    return Boolean(node.children?.length);
+  });
   return navigation.map((node, index) => {
-    if (!node.children || node.path) {
-      return { ...node };
-    }
     const slug =
       (node.title ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "-") ||
       String(index);
-    return { ...node, path: `search-group-${slug}` };
+    const path = `search-group-${slug}`;
+    if (!node.children) {
+      return isGrouped
+        ? ({ title: node.title, path, children: [node] } as T)
+        : { ...node };
+    }
+    return node.path ? { ...node } : { ...node, path };
   });
 };
