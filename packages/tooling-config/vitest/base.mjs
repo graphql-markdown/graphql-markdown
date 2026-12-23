@@ -42,9 +42,12 @@ const createAlias = (packagesDir) => [
     find: /^@graphql-markdown\/formatters\/(.*)$/,
     replacement: packagePath(packagesDir, "formatters/src/$1/index"),
   },
+  // One file only: the CLI tests take core's real diff loader from it, because
+  // the core index imports a package they mock as missing. Any other subpath
+  // would let a test import what the published package does not export.
   {
-    find: /^@graphql-markdown\/core\/(.*)$/,
-    replacement: packagePath(packagesDir, "core/src/$1"),
+    find: /^@graphql-markdown\/core\/changelog\/entries$/,
+    replacement: packagePath(packagesDir, "core/src/changelog/entries"),
   },
   {
     find: /^@graphql-markdown\/tooling-config\/(.*)$/,
