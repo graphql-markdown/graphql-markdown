@@ -498,6 +498,39 @@ describe("snapshot", () => {
       },
     );
 
+    const circular: Record<string, unknown> = {};
+    circular.self = circular;
+
+    test.each([
+      ["a circular value", circular],
+      ["a BigInt", 1n],
+    ])(
+      "writes nothing when the diff module reports %s",
+      async (_name, value) => {
+        const diffModule = {
+          compareSchemas: async () => {
+            return [{ ...change, extra: value }];
+          },
+        } as unknown as DiffModule;
+        await expect(updateSnapshot(schema, dir, diffModule)).rejects.toThrow(
+          /diff module \(`changelog\.diff`\).*cannot be written as JSON.*Nothing was written/s,
+        );
+        expect(await readdir(dir)).toEqual([]);
+      },
+    );
+
+    test("skips a broken hand-named only file and records the whole schema", async () => {
+      await writeFile(join(dir, "old.json"), "{ nope");
+      const entry = await updateSnapshot(schema, dir);
+      expect(entry.initial).toBe(true);
+      expect(entry.changes.length).toBeGreaterThan(0);
+      expect(logMock).toHaveBeenCalledWith(
+        expect.stringContaining('"old.json" could not be read'),
+        "warn",
+      );
+      expect(await readdir(dir)).toHaveLength(2);
+    });
+
     test("writes nothing when the SDL cannot be loaded again", async () => {
       const loader = vi
         .spyOn(loaderModule, "loadSchemaFromSdl")

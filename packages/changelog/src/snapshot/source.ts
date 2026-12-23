@@ -57,11 +57,11 @@ export const MAX_SNAPSHOT_ENTRIES: number = 100;
 /**
  * Maximum size in bytes (64 MiB) of a snapshot entry file. An entry holds the
  * full SDL and every change, and the first one lists the whole schema as
- * additions: in our tests, the file is 10 (GitHub's 1.44 MB public schema) to
- * 26 times (a schema without descriptions) the size of the schema, so a schema
- * of up to about 2.4 MB should fit. A committed directory is untrusted input: larger files are not loaded into memory (rendering skips
- * them with a warning, {@link updateSnapshot} fails), and
- * {@link updateSnapshot} never writes one.
+ * additions: the file is usually 10 to 30 times the size of the schema, and
+ * more for a schema with many short fields, arguments or enum values. A schema
+ * under 1 MB normally fits. A committed directory is untrusted input: larger
+ * files are not loaded into memory (rendering skips them with a warning,
+ * {@link updateSnapshot} fails), and {@link updateSnapshot} never writes one.
  */
 export const MAX_SNAPSHOT_FILE_BYTES: number = 67_108_864;
 
@@ -75,7 +75,9 @@ export const MAX_SNAPSHOT_TOTAL_BYTES: number = 268_435_456;
 /**
  * Number of bytes (256 MiB) of unparseable or foreign files a docs build
  * reads and skips before it stops, which bounds its time. It is separate from
- * {@link MAX_SNAPSHOT_TOTAL_BYTES} so skipped files do not hide valid entries.
+ * {@link MAX_SNAPSHOT_TOTAL_BYTES} so skipped files do not use up the room of
+ * valid entries. The remaining total is still checked before a file is parsed,
+ * so close to that limit a broken file that does not fit ends the read.
  */
 export const MAX_SNAPSHOT_SKIPPED_BYTES: number = 268_435_456;
 
@@ -642,6 +644,28 @@ const assertReadableEntry = async (
 };
 
 /**
+ * Serializes an entry file.
+ *
+ * @param entryFile - The entry
+ * @returns The file content
+ * @throws Error if a change holds a value JSON cannot represent (circular
+ *   reference, BigInt)
+ */
+const serializeEntry = (entryFile: SnapshotEntryFile): string => {
+  try {
+    return JSON.stringify(entryFile, null, 2);
+  } catch (error: unknown) {
+    if (!(error instanceof TypeError)) {
+      throw error;
+    }
+    throw new Error(
+      `The diff module (\`changelog.diff\`) reported changes that cannot be written as JSON (${error.message}). Nothing was written.`,
+      { cause: error },
+    );
+  }
+};
+
+/**
  * Writes a new entry file, unless it could not be read back.
  *
  * @param dir - The snapshot directory
@@ -670,7 +694,7 @@ const writeEntry = async (
     ...(initial ? { initial } : {}),
     sdl,
   };
-  const content = JSON.stringify(entryFile, null, 2);
+  const content = serializeEntry(entryFile);
   const size = Buffer.byteLength(content, "utf8");
   if (size > MAX_SNAPSHOT_FILE_BYTES) {
     throw new Error(
