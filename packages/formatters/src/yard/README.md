@@ -44,7 +44,7 @@ The preset always uses the flat hierarchy (`printTypeOptions.hierarchy: flat`). 
 
 `.yardopts`:
 
-```
+```text
 --markup markdown
 --markup-provider kramdown
 --readme README.md
