@@ -91,6 +91,8 @@ describe("hashDiffModule with a package-name module", () => {
   });
 
   afterEach(() => {
+    vi.doUnmock("node:module");
+    vi.resetModules();
     rmSync(root, { recursive: true, force: true });
   });
 
@@ -162,8 +164,6 @@ describe("hashDiffModule with a package-name module", () => {
     await expect(
       cache.hashDiffModule(root, { module: "pnp-diff" }),
     ).resolves.toBe("2.0.0");
-    vi.doUnmock("node:module");
-    vi.resetModules();
   });
 
   test("is unknown for a module that cannot be read", async () => {
