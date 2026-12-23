@@ -56,7 +56,7 @@ See [custom formatter](/docs/reference/formatter) for the functions a formatter 
 Add a `markdown` project next to your existing one, with the same schema and the same `baseURL`:
 
 ```js title="graphql.config.mjs"
-// Formatter paths in a GraphQL Config file must start with `./`: they resolve from the current working directory, so run `gqlmd` from the project root
+// In a GraphQL Config file, a formatter is a package name or a `./` path. The path resolves from the folder where you run `gqlmd`: run it from the folder that contains `lib/`
 export default {
   projects: {
     default: {
