@@ -115,8 +115,6 @@ export interface GitCommit {
 export interface GitContext {
   /** Absolute path of the repository root. */
   repoRoot: string;
-  /** Schema paths, relative to the repository root, posix separators. */
-  schemaPaths: string[];
   /** The schema paths, compiled once per run. */
   matcher: SchemaMatcher;
   /** Resolved `since` commit sha, when configured. */

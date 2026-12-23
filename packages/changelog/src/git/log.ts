@@ -60,17 +60,15 @@ export const WALK_BOUND: number = 10_000;
 /** Length of the abbreviated commit sha shown in messages. */
 const SHORT_SHA_LENGTH = 7;
 
-/** The commits to build changelog entries from. */
-export interface SchemaCommits {
-  /** The commits changing the schema, newest first, at most `maxEntries`. */
-  commits: GitCommit[];
-  /** Whether older commits were left out (entry cap or walk bound). */
-  truncated: boolean;
+/** Where a walk of the history stopped. */
+export interface WalkEnd {
   /**
-   * The revision the oldest commit is compared against: where the walk
-   * stopped. Unset when the walk reached the start of the history.
+   * The revision the oldest listed commit is compared against. Unset when the
+   * walk reached the start of the history.
    */
   baselineSha: string | undefined;
+  /** Whether older commits were left out by the walk bound. */
+  bounded: boolean;
 }
 
 /**
@@ -160,36 +158,33 @@ const listExcluded = async (
 };
 
 /**
- * Lists the first-parent commits of `sinceSha..HEAD` changing any of the
+ * Walks the first-parent commits of `sinceSha..HEAD` changing any of the
  * schema files, newest first, similar to
  * `git log --first-parent --diff-merges=first-parent [sinceSha..HEAD] -- <paths>`.
- * Trees are only compared for commits inside the range and the entry cap.
+ * Trees are only compared for the commits asked for.
  *
  * @param repoRoot - The repository root
  * @param matcher - The compiled schema paths
- * @param maxEntries - The maximum number of entries wanted
  * @param sinceSha - The exclusive lower bound commit sha, when set
  * @param walkBound - The walk bound (defaults to {@link WALK_BOUND})
- * @returns A promise resolving to the {@link SchemaCommits}
+ * @returns A generator of the commits, returning where the walk stopped
  */
-export const listSchemaCommits = async (
+export const walkSchemaCommits = async function* (
   repoRoot: string,
   matcher: SchemaMatcher,
-  maxEntries: number,
   sinceSha: string | undefined,
   walkBound: number = WALK_BOUND,
-): Promise<SchemaCommits> => {
+): AsyncGenerator<GitCommit, WalkEnd> {
   const excluded = await listExcluded(repoRoot, sinceSha);
   const cache = {};
-  const commits: GitCommit[] = [];
   const headSha = await git.resolveRef({ fs, dir: repoRoot, ref: "HEAD" });
   let entry = await readCommitIfPresent(repoRoot, headSha, cache);
   for (let walked = 0; entry !== undefined; walked++) {
     if (excluded.has(entry.oid)) {
-      return { commits, truncated: false, baselineSha: entry.oid };
+      return { baselineSha: entry.oid, bounded: false };
     }
     if (walked >= walkBound) {
-      return { commits, truncated: true, baselineSha: entry.oid };
+      return { baselineSha: entry.oid, bounded: true };
     }
     const parentSha = entry.commit.parent.at(0);
     const parent =
@@ -203,12 +198,9 @@ export const listSchemaCommits = async (
       cache,
     );
     if (changed) {
-      if (commits.length >= maxEntries) {
-        return { commits, truncated: true, baselineSha: entry.oid };
-      }
-      commits.push(toGitCommit(entry));
+      yield toGitCommit(entry);
     }
     entry = parent;
   }
-  return { commits, truncated: false, baselineSha: undefined };
+  return { baselineSha: undefined, bounded: false };
 };

@@ -32,10 +32,16 @@ describe("schemaLocationToPaths()", () => {
     );
   });
 
-  test("accepts a list and drops non-string entries", () => {
+  test("accepts a list, reading the keys of pointer objects", () => {
     expect(
-      schemaLocationToPaths(["a.graphql", { pointer: "b" }, 3, "c.graphql"]),
-    ).toStrictEqual(["a.graphql", "c.graphql"]);
+      schemaLocationToPaths([
+        "a.graphql",
+        { "!b.graphql": {} },
+        3,
+        null,
+        "c.graphql",
+      ]),
+    ).toStrictEqual(["a.graphql", "!b.graphql", "c.graphql"]);
   });
 
   test("skips URLs with a warning that shows only the origin", () => {

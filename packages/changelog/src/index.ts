@@ -142,9 +142,8 @@ export interface ChangelogResult {
  * @param schema - The current schema (the working-tree schema for the git
  *   source)
  * @param schemaLocation - The configured schema location (one location or a
- *   list), reduced to repository paths for the git source: globs resolve to
- *   their static directory and URLs are skipped, both with a warning (git
- *   source only)
+ *   list): the git source reads the files it selects, globs and `!`
+ *   exclusions included, and skips URLs with a warning (git source only)
  * @param tmpDir - The tool cache directory holding the history cache (git
  *   source only)
  * @param diffModule - The configured diff module, when any; defaults to the

@@ -88,14 +88,14 @@ export const loadRevision = async (
  * `HEAD`, or of the last valid revision when `HEAD` is invalid.
  *
  * @param ctx - The git context
- * @param listRevisions - Lists the revisions of the history, newest first;
- *   only called when `HEAD` is invalid
+ * @param revisions - The revisions of the history, newest first; only read
+ *   when `HEAD` is invalid
  * @returns A promise resolving to the schema, or `undefined` when no revision
  *   can be loaded
  */
 export const loadLastValidSchema = async (
   ctx: GitContext,
-  listRevisions: () => Promise<string[]>,
+  revisions: AsyncIterable<string>,
 ): Promise<GraphQLSchema | undefined> => {
   const head = await tryLoadRevision(ctx, "HEAD");
   if ("schema" in head) {
@@ -106,7 +106,7 @@ export const loadLastValidSchema = async (
     `The schema committed at HEAD cannot be loaded, so uncommitted changes are compared with the last valid revision: ${reason}`,
     LogLevel.warn,
   );
-  for (const sha of await listRevisions()) {
+  for await (const sha of revisions) {
     const result = await tryLoadRevision(ctx, sha);
     if ("schema" in result) {
       return result.schema;

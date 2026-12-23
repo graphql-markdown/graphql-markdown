@@ -239,6 +239,17 @@ const isSchemaBlobPath = (
   return GRAPHQL_FILE_PATTERN.test(entryPath) && matcher.matchesFile(entryPath);
 };
 
+/** Git tree entry mode of a symbolic link. */
+const SYMLINK_MODE: string = "120000";
+
+/** A schema file of a revision. */
+export interface SchemaBlob {
+  path: string;
+  oid: string;
+  /** Whether the file is a symbolic link: its content is the target path. */
+  isSymlink: boolean;
+}
+
 /**
  * Appends a schema blob to the result, enforcing the file cap.
  *
@@ -247,17 +258,13 @@ const isSchemaBlobPath = (
  * @param oid - The blob sha
  * @throws When the cap on schema files is exceeded
  */
-const collectSchemaBlob = (
-  result: { path: string; oid: string }[],
-  entryPath: string,
-  oid: string,
-): void => {
+const collectSchemaBlob = (result: SchemaBlob[], blob: SchemaBlob): void => {
   if (result.length >= MAX_SCHEMA_FILES) {
     throw new Error(
       `The schema paths match more than ${MAX_SCHEMA_FILES} GraphQL files at one revision: narrow "schema" to the schema directory.`,
     );
   }
-  result.push({ path: entryPath, oid });
+  result.push(blob);
 };
 
 /**
@@ -274,7 +281,7 @@ export const listSchemaBlobsAtRef = async (
   repoRoot: string,
   ref: string,
   matcher: SchemaMatcher,
-): Promise<{ path: string; oid: string }[]> => {
+): Promise<SchemaBlob[]> => {
   // Resolve the ref to a commit, then read its tree.
   const commitOid = await git.resolveRef({
     fs,
@@ -283,7 +290,7 @@ export const listSchemaBlobsAtRef = async (
     depth: 10,
   });
   const commit = await git.readCommit({ fs, dir: repoRoot, oid: commitOid });
-  const result: { path: string; oid: string }[] = [];
+  const result: SchemaBlob[] = [];
 
   const walkTree = async (
     treeOid: string,
@@ -304,7 +311,11 @@ export const listSchemaBlobsAtRef = async (
         entry.type === "blob" &&
         isSchemaBlobPath(entryPath, matcher)
       ) {
-        collectSchemaBlob(result, entryPath, entry.oid);
+        collectSchemaBlob(result, {
+          path: entryPath,
+          oid: entry.oid,
+          isSymlink: entry.mode === SYMLINK_MODE,
+        });
       }
       // "commit" entries (submodules) are skipped.
     }

@@ -12,15 +12,42 @@ import { dirname, isAbsolute, join, relative } from "node:path";
 import { log, LogLevel } from "@graphql-markdown/logger";
 import type { GraphQLSchema } from "@graphql-markdown/types";
 
-import { listSchemaBlobsAtRef, readBlobContent } from "./adapter.ts";
+import {
+  listSchemaBlobsAtRef,
+  readBlobContent,
+  type SchemaBlob,
+} from "./adapter.ts";
 import { MAX_SCHEMA_FILE_BYTES } from "../schema/files.ts";
 import { loadSchemaFromDir } from "../schema/loader.ts";
-import type { SchemaMatcher } from "../schema/matcher.ts";
+import {
+  formatSchemaPath,
+  type SchemaMatcher,
+  type SchemaPath,
+} from "../schema/matcher.ts";
 import { isUpwardRelative } from "../paths.ts";
 import type { GitContext } from "../types.ts";
 
 /** Length of the abbreviated revision shown in log messages. */
 const SHORT_REF_LENGTH: number = 7;
+
+/**
+ * Fails on a schema file that is a symbolic link: the link is not followed,
+ * so its content is not a schema.
+ *
+ * @param blobs - The schema files of a revision
+ * @throws Error naming the first symbolic link
+ */
+const assertNoSymlink = (blobs: SchemaBlob[]): void => {
+  const link = blobs.find((blob) => {
+    return blob.isSymlink;
+  });
+  if (link !== undefined) {
+    // The path comes last: warnings cut the message at the first path.
+    throw new Error(
+      `A schema file is a symbolic link, which the "git" changelog source does not follow. List the target file in "schema" instead of ${link.path}`,
+    );
+  }
+};
 
 /**
  * Fails when HEAD holds no GraphQL SDL file under the schema paths: the "git"
@@ -30,20 +57,21 @@ const SHORT_REF_LENGTH: number = 7;
  */
 export const assertSchemaFilesAtHead = async (
   repoRoot: string,
-  schemaPaths: string[],
+  schemaPaths: SchemaPath[],
   matcher: SchemaMatcher,
 ): Promise<void> => {
   const blobs = await listSchemaBlobsAtRef(repoRoot, "HEAD", matcher);
   if (blobs.length === 0) {
     const shown = schemaPaths
       .map((path) => {
-        return JSON.stringify(path === "" ? "." : path);
+        return JSON.stringify(formatSchemaPath(path) || ".");
       })
       .join(", ");
     throw new Error(
       `The "git" changelog source found no .gql, .gqls, .graphql or .graphqls file committed under ${shown}. Other schema formats are not supported: use "source: snapshot" instead.`,
     );
   }
+  assertNoSymlink(blobs);
 };
 
 /**
@@ -72,6 +100,7 @@ export const loadSchemaAtRef = async (
   await mkdir(extractDir, { recursive: true });
   try {
     const blobs = await listSchemaBlobsAtRef(ctx.repoRoot, ref, ctx.matcher);
+    assertNoSymlink(blobs);
     for (const { path, oid } of blobs) {
       const content = await readBlobContent(ctx.repoRoot, oid);
       if (content.byteLength > MAX_SCHEMA_FILE_BYTES) {

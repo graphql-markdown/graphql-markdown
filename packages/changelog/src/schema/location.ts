@@ -15,9 +15,22 @@ const URL_SCHEME = /^[a-z][a-z0-9+.-]*:\/\//i;
 const UNPARSEABLE_URL = "<url>";
 
 /**
+ * Gets the pointers of one configured entry: a string, or the keys of a
+ * pointer object, as the schema loader reads them.
+ *
+ * @param entry - The configured entry
+ * @returns The pointers
+ */
+const toPointers = (entry: unknown): string[] => {
+  if (typeof entry === "string") {
+    return [entry];
+  }
+  return typeof entry === "object" && entry !== null ? Object.keys(entry) : [];
+};
+
+/**
  * Normalizes a schema location to a list of file path strings, for the
- * changelog's git source. Non-string entries (e.g. pointer objects) are
- * dropped, and URL locations are filtered out with a warning: the git source
+ * changelog's git source. Other entries are dropped, and URL locations are filtered out with a warning: the git source
  * only supports SDL files committed to the repository, and a single URL
  * mixed into the locations must not kill the whole changelog. Glob patterns
  * and `!` exclusions are kept as is. Exclusions alone select nothing, so they
@@ -31,10 +44,7 @@ export const schemaLocationToPaths = (schemaLocation: unknown): string[] => {
     ? schemaLocation
     : [schemaLocation];
   const paths: string[] = [];
-  for (const entry of locations) {
-    if (typeof entry !== "string") {
-      continue;
-    }
+  for (const entry of locations.flatMap(toPointers)) {
     if (URL_SCHEME.test(entry)) {
       // Log only the URL origin: remote schema URLs may embed credentials
       // (userinfo or query parameters) that must not end up in logs.

@@ -68,7 +68,13 @@ Set `changelog.source` to match how your schema is stored:
 
 **1. Commit your schema files.** The git source reads the history of the schema files themselves: they must be SDL files committed to the repository. A URL, introspection or code-first schema cannot be read from git — use the [snapshot source](#snapshot-source-remote-schemas) instead.
 
-The history covers the GraphQL files your [`schema`](/docs/reference/settings#schema) location selects: a file, a folder, a glob such as `./schema/**/*.graphql`, or a list of them. As when the documentation is generated, wildcards skip hidden files and folders, and a `!` pattern (file, folder or glob) excludes what it matches, so excluded types stay out of the changelog. Glob matching is case-sensitive.
+The history covers the GraphQL files your [`schema`](/docs/reference/settings#schema) location selects: a file, a folder, a glob such as `./schema/**/*.graphql`, or a list of them. As when the documentation is generated, wildcards skip hidden files and folders, and a `!` pattern (file, folder or glob) excludes what it matches, so excluded types stay out of the changelog.
+
+- The current `schema` setting is applied to every past commit.
+- Exclusions apply to the file paths of each revision: a type that was in an included file before it moved into an excluded one still shows in the history.
+- Globs are matched like the schema loader does: on macOS and Windows, the parts holding wildcards ignore case, on Linux they do not.
+- Symbolic links are not followed. A schema file that is one stops the changelog with a message: list the file it points to instead.
+- A file read with `#import` must also be selected by the `schema` location, or the revision cannot be loaded.
 
 **2. Enable the changelog** in your configuration:
 
@@ -115,6 +121,8 @@ Each run lists the main-line commits changing your schema files (newest first, a
 A commit whose schema is invalid is skipped with a warning naming the commit. The next entry is compared with the last valid schema, so its changes are not lost. If the oldest commit is invalid, the history starts at the first valid one. If the commit `since` points at is invalid, the first valid commit after it has no entry: the next ones are compared with it. If `HEAD` is invalid, uncommitted changes are compared with the last valid schema.
 
 A release tag on a skipped commit titles no entry: the changes of that commit are listed with the next valid entry, in the release of that entry. The earlier commits since the previous tag stay in the release of the tag.
+
+A commit that edits schema files without changing the schema (comments, formatting) has no entry. Exceptions: the oldest commit of the history, and a tagged commit, which is listed with "No changes" so that the release is visible. A tagged commit that does not touch the schema files has no entry.
 
 ### Bound the history
 

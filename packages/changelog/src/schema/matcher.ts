@@ -1,26 +1,35 @@
 /**
  * Schema path matching of the git source: tells which repository files belong
  * to the configured schema locations (files, folders, glob patterns and `!`
- * exclusions), the way the GraphQL file loader selects them from disk.
+ * exclusions), the way the GraphQL file loader selects them from disk: with
+ * the glob engine of Node.js.
  *
- * The patterns are compiled once, then applied to the paths of every revision.
+ * A location is split in a folder, compared literally, and the pattern the
+ * user wrote, so that a folder such as `apps/(site)` is never read as a glob.
  *
  * @module
  */
 
-import micromatch from "micromatch";
+import { posix } from "node:path";
 
 /** Prefix of an exclusion pattern. */
 export const NEGATION_PREFIX: string = "!";
 
-/**
- * Matching options of the schema locations: as for the loader, wildcards do
- * not match hidden files and folders.
- */
-const INCLUDE_OPTIONS: micromatch.Options = { dot: false, posix: true };
+/** Characters the loader reads a pattern, rather than a literal path, from. */
+const LOADER_GLOB_CHARACTERS: RegExp = /[*?[{\\]/;
 
-/** Matching options of the exclusions, which also apply to hidden paths. */
-const EXCLUDE_OPTIONS: micromatch.Options = { dot: true, posix: true };
+/** Characters that make a path segment something else than a literal name. */
+const DYNAMIC_SEGMENT: RegExp = /[*?[\]{}()\\]/;
+
+/** One schema location, relative to the repository root. */
+export interface SchemaPath {
+  /** Folder the pattern is relative to, compared literally; `""` is the root. */
+  folder: string;
+  /** File, folder or glob written by the user; `""` is the whole folder. */
+  pattern: string;
+  /** Whether the location is a `!` exclusion. */
+  excluded: boolean;
+}
 
 /** Tells which repository-relative paths belong to the schema. */
 export interface SchemaMatcher {
@@ -30,16 +39,23 @@ export interface SchemaMatcher {
   mayContain: (folder: string) => boolean;
 }
 
-/** One compiled schema location. */
-interface Location {
-  /** Static part of the location: every file it selects is under it. */
-  base: string;
-  /** Whether the location selects the file. */
-  selects: (path: string) => boolean;
-}
+/**
+ * Formats a schema location for messages.
+ *
+ * @param path - The schema location
+ * @returns The location relative to the repository root, `.` for the root
+ */
+export const formatSchemaPath = ({
+  folder,
+  pattern,
+  excluded,
+}: SchemaPath): string => {
+  const location = posix.join(folder, pattern);
+  return excluded ? `${NEGATION_PREFIX}${location}` : location;
+};
 
 /**
- * Tells whether a path is under a folder, `""` being the repository root.
+ * Tells whether a path is under a folder, `""` being the root.
  *
  * @param path - The path
  * @param folder - The folder
@@ -50,93 +66,132 @@ const isUnder = (path: string, folder: string): boolean => {
 };
 
 /**
- * Tells whether a path has a hidden segment below a folder.
+ * Gets a path relative to the folder of a location.
  *
- * @param path - A path under the folder
+ * @param path - A repository-relative path
  * @param folder - The folder
- * @returns `true` when a segment below the folder starts with a dot
+ * @returns The path below the folder, or `undefined` when it is not inside
  */
-const isHiddenUnder = (path: string, folder: string): boolean => {
-  return path
-    .slice(folder === "" ? 0 : folder.length + 1)
-    .split("/")
-    .some((segment) => {
+const below = (path: string, folder: string): string | undefined => {
+  if (!isUnder(path, folder)) {
+    return undefined;
+  }
+  return folder === "" ? path : path.slice(folder.length + 1);
+};
+
+/**
+ * Matches a path against a pattern. The glob engine is only asked for
+ * patterns, never for literal names.
+ *
+ * @param path - A path relative to the folder of the location
+ * @param pattern - The pattern written by the user
+ * @returns `true` when they match
+ */
+const matchesPattern = (path: string, pattern: string): boolean => {
+  return (
+    path === pattern ||
+    (DYNAMIC_SEGMENT.test(pattern) && posix.matchesGlob(path, pattern))
+  );
+};
+
+/**
+ * Tells whether a location selects a file: by its pattern, or, like the
+ * loader, as part of a folder, whose hidden content is left out.
+ *
+ * @param path - The location
+ * @param file - A repository-relative file
+ * @returns `true` when the file is selected
+ */
+const selects = ({ folder, pattern }: SchemaPath, file: string): boolean => {
+  const rest = below(file, folder);
+  if (rest === undefined) {
+    return false;
+  }
+  if (matchesPattern(rest, pattern)) {
+    return true;
+  }
+  const inside = LOADER_GLOB_CHARACTERS.test(pattern)
+    ? undefined
+    : below(rest, pattern);
+  return (
+    inside !== undefined &&
+    !inside.split("/").some((segment) => {
       return segment.startsWith(".");
-    });
+    })
+  );
 };
 
 /**
- * Compiles a schema location. It is tried as a literal file or folder first,
- * so a folder whose name holds glob characters still matches.
+ * Tells whether an exclusion removes a file. As in the loader, an excluded
+ * folder excludes its content, so each folder of the file is tested too, with
+ * and without a trailing slash (`!s/!(x)` removes `s/` itself). The loader
+ * reads an exclusion holding pattern characters only as a pattern.
  *
- * @param location - A repository-relative file, folder or glob
- * @returns The compiled location
+ * @param path - The exclusion
+ * @param file - A repository-relative file
+ * @returns `true` when the file is excluded
  */
-const compileLocation = (location: string): Location => {
-  const { base, isGlob } = micromatch.scan(location);
-  const matches = isGlob
-    ? micromatch.matcher(location, INCLUDE_OPTIONS)
-    : undefined;
-  return {
-    base,
-    selects: (path: string): boolean => {
-      return (
-        path === location ||
-        (isUnder(path, location) && !isHiddenUnder(path, location)) ||
-        matches?.(path) === true
-      );
-    },
-  };
+const excludes = ({ folder, pattern }: SchemaPath, file: string): boolean => {
+  const segments = below(file, folder)?.split("/") ?? [];
+  const matches = DYNAMIC_SEGMENT.test(pattern)
+    ? (path: string): boolean => {
+        return posix.matchesGlob(path, pattern);
+      }
+    : (path: string): boolean => {
+        return path === pattern;
+      };
+  return segments.some((_segment, index) => {
+    const path = segments.slice(0, index + 1).join("/");
+    const isFolder = index < segments.length - 1;
+    return matches(path) || (isFolder && matches(`${path}/`));
+  });
 };
 
 /**
- * Compiles an exclusion, applied to a file and to each of its folders: an
- * excluded folder excludes everything in it.
+ * Gets the static part of a location: every file it selects is under it.
  *
- * @param exclusion - The exclusion pattern, without its `!` prefix
- * @returns A predicate telling whether the exclusion removes a file
+ * @param path - The location
+ * @returns The folder followed by the leading literal segments of the pattern
  */
-const compileExclusion = (exclusion: string): ((path: string) => boolean) => {
-  const matches = micromatch.matcher(exclusion, EXCLUDE_OPTIONS);
-  return (path: string): boolean => {
-    const segments = path.split("/");
-    return segments.some((_segment, index) => {
-      const ancestor = segments.slice(0, index + 1).join("/");
-      return ancestor === exclusion || matches(ancestor);
-    });
-  };
+const staticBase = ({ folder, pattern }: SchemaPath): string => {
+  const segments = pattern.split("/");
+  const firstDynamic = segments.findIndex((segment) => {
+    return DYNAMIC_SEGMENT.test(segment);
+  });
+  const literal =
+    firstDynamic === -1 ? segments : segments.slice(0, firstDynamic);
+  return posix.join(folder, ...literal).replace(/^\.$/, "");
 };
 
 /**
  * Compiles the schema paths of the git source.
  *
- * @param schemaPaths - Repository-relative schema paths, posix separators,
- *   exclusions prefixed with `!`
+ * @param schemaPaths - The schema locations and exclusions
  * @returns The {@link SchemaMatcher}
  */
-export const createSchemaMatcher = (schemaPaths: string[]): SchemaMatcher => {
-  const locations: Location[] = [];
-  const exclusions: ((path: string) => boolean)[] = [];
-  for (const path of schemaPaths) {
-    if (path.startsWith(NEGATION_PREFIX)) {
-      exclusions.push(compileExclusion(path.slice(NEGATION_PREFIX.length)));
-    } else {
-      locations.push(compileLocation(path));
-    }
-  }
+export const createSchemaMatcher = (
+  schemaPaths: SchemaPath[],
+): SchemaMatcher => {
+  const locations = schemaPaths.filter((path) => {
+    return !path.excluded;
+  });
+  const exclusions = schemaPaths.filter((path) => {
+    return path.excluded;
+  });
+  const bases = locations.map(staticBase);
   return {
-    matchesFile: (path: string): boolean => {
+    matchesFile: (file: string): boolean => {
       return (
         locations.some((location) => {
-          return location.selects(path);
+          return selects(location, file);
         }) &&
-        !exclusions.some((excludes) => {
-          return excludes(path);
+        !exclusions.some((exclusion) => {
+          return excludes(exclusion, file);
         })
       );
     },
     mayContain: (folder: string): boolean => {
-      return locations.some(({ base }) => {
+      return bases.some((base) => {
         return (
           base === folder || isUnder(base, folder) || isUnder(folder, base)
         );

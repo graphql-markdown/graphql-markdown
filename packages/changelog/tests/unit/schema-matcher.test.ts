@@ -7,6 +7,7 @@ import { loadSchema } from "@graphql-tools/load";
 
 import { GRAPHQL_FILE_PATTERN } from "../../src/schema/files";
 import { createSchemaMatcher } from "../../src/schema/matcher";
+import { resolveRepoPaths } from "../../src/schema/repo-paths";
 
 /** Schema files of the fixture, by the type each of them declares. */
 const FILES: Record<string, string> = {
@@ -17,6 +18,10 @@ const FILES: Record<string, string> = {
   Sibling: "s/internal2.graphql",
   HiddenFolder: "s/.hidden/h.graphql",
   HiddenFile: "s/.dot.graphql",
+  Public: "s/public.graphql",
+  PublicInternal: "s/public-internal.graphql",
+  Group: "s/(grp)/q.graphql",
+  HiddenInside: "s/internal/.dot2.graphql",
 };
 
 describe("createSchemaMatcher()", () => {
@@ -47,9 +52,14 @@ describe("createSchemaMatcher()", () => {
       .sort();
   };
 
+  /** The matcher of the locations, relative to the fixture folder. */
+  const matcherOf = (locations: string[]) => {
+    return createSchemaMatcher(resolveRepoPaths(dir, dir, locations));
+  };
+
   /** The types of the files the matcher selects for the locations. */
   const matched = (locations: string[]): string[] => {
-    const matcher = createSchemaMatcher(locations);
+    const matcher = matcherOf(locations);
     return Object.entries(FILES)
       .filter(([, file]) => {
         return matcher.matchesFile(file);
@@ -80,15 +90,35 @@ describe("createSchemaMatcher()", () => {
     [["s/**/*.graphql", "!*.graphql"]],
     [["s/a.graphql", "s/B.graphql", "!s/a.graphql"]],
     [["s", "!s/internal"]],
+    [["s/(grp)"]],
+    [["s/(grp)/q.graphql"]],
+    [["s/!(public).graphql"]],
+    [["s/!(internal)/**"]],
+    [["s/.hidden/*.graphql"]],
+    [["s/**/*.graphql", "!s/!(public).graphql"]],
+    [["s/**/*.graphql", "!s/!(internal)/**"]],
+    [["s/**/*.graphql", "!s/internal/!(sub)"]],
+    [["s/**/*.graphql", "!s/**/!(public).graphql"]],
+    [["s", "a-missing-file.graphql", "!s/(grp)"]],
+    [["s/.*.graphql", "s/a.graphql", "!s/internal/**"]],
   ])("selects the files the loader reads for %j", async (locations) => {
     const expected = await loaded(locations);
 
-    expect(expected.length).toBeGreaterThan(0);
     expect(matched(locations)).toStrictEqual(expected);
   });
 
+  test.each([
+    [["s/**/*.graphql", "!s/!(internal)"]],
+    [["s/**/*.graphql", "!s/**"]],
+    [["s/.hidden/*.graphql", "s/a.graphql", "!s/**"]],
+    [["s/(a|B).graphql"]],
+  ])("selects nothing for %j, as the loader does", async (locations) => {
+    await expect(loaded(locations)).rejects.toThrow("Unable to find any");
+    expect(matched(locations)).toStrictEqual([]);
+  });
+
   test("walks only the folders a location can select from", () => {
-    const matcher = createSchemaMatcher(["s/internal/+(a|b).graphql"]);
+    const matcher = matcherOf(["s/internal/+(a|b).graphql"]);
 
     expect(
       ["s", "s/internal", "s/other", "t"].filter((folder) => {
@@ -97,8 +127,29 @@ describe("createSchemaMatcher()", () => {
     ).toStrictEqual(["s", "s/internal"]);
   });
 
+  test.each([["apps/(site)"], ["apps/[docs]"], ["apps/{y}"], ["apps/!z"]])(
+    "compares the project folder %s literally",
+    (project) => {
+      const cwd = join(dir, project);
+      for (const locations of [
+        ["s/**/*.graphql", "!s/internal/**"],
+        [join(cwd, "s/**/*.graphql"), `!${join(cwd, "s/internal/**")}`],
+      ]) {
+        const matcher = createSchemaMatcher(
+          resolveRepoPaths(dir, cwd, locations),
+        );
+
+        expect(
+          ["s/a.graphql", "s/internal/i.graphql"].filter((file) => {
+            return matcher.matchesFile(`${project}/${file}`);
+          }),
+        ).toStrictEqual(["s/a.graphql"]);
+      }
+    },
+  );
+
   test("matches a literal folder holding glob characters", () => {
-    const matcher = createSchemaMatcher(["app/[id]/schema.graphql"]);
+    const matcher = matcherOf(["app/[id]/schema.graphql"]);
 
     expect(matcher.matchesFile("app/[id]/schema.graphql")).toBe(true);
   });

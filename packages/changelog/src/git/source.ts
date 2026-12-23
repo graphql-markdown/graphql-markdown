@@ -18,7 +18,7 @@
 
 import { tmpdir } from "node:os";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
-import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import { join } from "node:path";
 
 import { log, LogLevel } from "@graphql-markdown/logger";
 import type { ChangelogConfig, GraphQLSchema } from "@graphql-markdown/types";
@@ -40,19 +40,14 @@ import {
   resolveHead,
 } from "./adapter.ts";
 import { assertSchemaFilesAtHead } from "./extract.ts";
-import { listSchemaCommits, type SchemaCommits } from "./log.ts";
+import { computeCommittedEntries, type CommittedEntries } from "./entries.ts";
+import { walkSchemaCommits, WALK_BOUND } from "./log.ts";
 import { computeReleaseInfo } from "./releases.ts";
-import { loadLastValidSchema, loadRevision } from "./revision.ts";
-import { computeLabel, hashTagRefs, listTagsByCommit } from "./tags.ts";
-import { emptySchema } from "../schema/loader.ts";
-import { isUpwardRelative } from "../paths.ts";
-import { createSchemaMatcher, NEGATION_PREFIX } from "../schema/matcher.ts";
-import type {
-  ChangelogEntry,
-  CompareSchemasFn,
-  GitCommit,
-  GitContext,
-} from "../types.ts";
+import { loadLastValidSchema } from "./revision.ts";
+import { hashTagRefs } from "./tags.ts";
+import { createSchemaMatcher } from "../schema/matcher.ts";
+import { resolveRepoPaths } from "../schema/repo-paths.ts";
+import type { ChangelogEntry, CompareSchemasFn, GitContext } from "../types.ts";
 
 /**
  * Maximum number of committed history entries kept in the changelog.
@@ -116,205 +111,24 @@ const validateSinceRef = async (
   }
 };
 
-/** A URL reduced to its origin: it may embed credentials or secret query params. */
-const redactUrl = (url: string): string => {
-  try {
-    return new URL(url).origin;
-  } catch {
-    return "<invalid URL>";
-  }
-};
-
-/**
- * Maps a schema location to a repository-relative path.
- *
- * @param repoRoot - The repository root
- * @param cwd - The directory the location is relative to
- * @param location - The location, without any exclusion prefix
- * @returns The path with posix separators, or `undefined` when it is outside
- *   the repository
- * @throws Error on a URL
- */
-const toRepoPath = (
-  repoRoot: string,
-  cwd: string,
-  location: string,
-): string | undefined => {
-  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(location)) {
-    throw new Error(
-      `The "git" changelog source only supports schema files committed to the repository, got the URL "${redactUrl(location)}". Use "source: snapshot" for remote schemas.`,
-    );
-  }
-  const rel = relative(repoRoot, resolve(cwd, location));
-  // Only a real ".." segment escapes the repository: a name merely
-  // starting with two dots (e.g. a directory named "..config") is inside.
-  if (isUpwardRelative(rel) || isAbsolute(rel)) {
-    return undefined;
-  }
-  // Git pathspecs use posix separators on every platform.
-  return rel.split(sep).join("/");
-};
-
-/**
- * Maps user-declared schema paths to repository-relative paths for git
- * commands. URLs and paths outside the repository throw: the git source only
- * supports SDL files committed to the repository.
- *
- * @param repoRoot - The repository root
- * @param cwd - The directory the user paths are relative to
- * @param schemaPaths - The user-declared schema paths (globs allowed)
- * @returns The repository-relative paths, with posix separators
- * @throws Error on a URL schema or a path outside the repository
- */
-const resolveRepoPaths = (
-  repoRoot: string,
-  cwd: string,
-  schemaPaths: string[],
-): string[] => {
-  if (schemaPaths.length === 0) {
-    throw new Error(
-      'The "git" changelog source requires at least one schema path. Use "source: snapshot" for remote or generated schemas.',
-    );
-  }
-  return schemaPaths.flatMap((schemaPath) => {
-    const excluded = schemaPath.startsWith(NEGATION_PREFIX);
-    const location = excluded
-      ? schemaPath.slice(NEGATION_PREFIX.length)
-      : schemaPath;
-    const rel = toRepoPath(repoRoot, cwd, location);
-    if (rel !== undefined) {
-      return [excluded ? `${NEGATION_PREFIX}${rel}` : rel];
-    }
-    // An exclusion outside the repository removes nothing from it.
-    if (excluded) {
-      return [];
-    }
-    throw new Error(
-      `The schema path "${schemaPath}" is outside the git repository. The "git" changelog source requires schema files committed to the repository; use "source: snapshot" otherwise.`,
-    );
-  });
-};
-
-/**
- * Completes an entry with its optional fields, which are left out when unset.
- *
- * @param entry - The entry without its optional fields
- * @param options - Whether it is the initial entry, and its release
- * @returns The changelog entry
- */
-const toEntry = (
-  entry: Pick<ChangelogEntry, "changes" | "date" | "label" | "ref">,
-  { initial, release }: { initial: boolean; release: string | undefined },
-): ChangelogEntry => {
-  const { changes, ...identity } = entry;
-  return {
-    ...identity,
-    ...(release === undefined ? {} : { release }),
-    changes,
-    ...(initial ? { initial } : {}),
-  };
-};
-
-/**
- * Diffs every listed commit against the previous schema revision and builds
- * the committed history entries, newest first.
- *
- * The baseline of the oldest entry is the schema where the walk stopped (the
- * `since` range bound, or the first commit beyond the entry bound), or an
- * empty schema when the listed commit is the first schema revision ever.
- *
- * Schemas are loaded and diffed pairwise, oldest revision first: only the
- * previous schema and the current one are held in memory at any time (two
- * schemas at peak instead of one per revision). Entries are collected oldest
- * first and reversed once at the end.
- *
- * A revision that cannot be loaded gets no entry: the next one is compared
- * with the last revision that loaded. When the baseline itself cannot be
- * loaded, the oldest loadable revision becomes the baseline.
- *
- * @param ctx - The git context
- * @param history - The commits to build entries from, with their baseline
- * @param releaseByCommit - The release (tag name) of each commit, when tagged
- * @returns A promise resolving to the entries, newest first
- */
-const computeCommittedEntries = async (
-  ctx: GitContext,
-  history: SchemaCommits,
-  releaseByCommit: Map<string, string>,
-): Promise<ChangelogEntry[]> => {
-  const { commits: entryCommits, baselineSha } = history;
-  if (entryCommits.length === 0) {
-    return [];
-  }
-
-  // One batched tag listing for all entries.
-  const tagsByCommit = await listTagsByCommit(ctx.repoRoot);
-
-  // Walk the revisions oldest first, diffing each against the previous one.
-  // The previous schema is discarded as soon as the next one is loaded, so
-  // at most two schemas are held in memory regardless of the history length.
-  const entries: ChangelogEntry[] = [];
-  // Without a baseline, the oldest entry is compared against an empty
-  // schema and is marked as the initial one.
-  let previousSchema: GraphQLSchema | undefined =
-    baselineSha !== undefined
-      ? await loadRevision(ctx, baselineSha)
-      : emptySchema();
-  let initial = baselineSha === undefined;
-  for (let index = entryCommits.length - 1; index >= 0; index--) {
-    const commit = entryCommits[index] as GitCommit;
-    const currentSchema = await loadRevision(ctx, commit.sha);
-    if (currentSchema === undefined) {
-      continue;
-    }
-    if (previousSchema === undefined) {
-      previousSchema = currentSchema;
-      continue;
-    }
-    const changes = await ctx.compare(
-      previousSchema,
-      currentSchema,
-      ctx.compareOptions,
-    );
-    const entry = toEntry(
-      {
-        ref: commit.sha,
-        date: commit.date,
-        label: computeLabel(ctx, commit, tagsByCommit),
-        changes,
-      },
-      { initial, release: releaseByCommit.get(commit.sha) },
-    );
-    // A file change without a schema change (comments, formatting) is only
-    // worth an entry when it is the initial or a tagged revision.
-    if (changes.length > 0 || initial || tagsByCommit.has(commit.sha)) {
-      entries.push(entry);
-    }
-    initial = false;
-    previousSchema = currentSchema;
-  }
-  // Entries were collected oldest first; the output is newest first.
-  entries.reverse();
-  return entries;
-};
-
 /**
  * Lists the revisions of the history, newest first, with its baseline.
  *
  * @param ctx - The git context
- * @returns A promise resolving to the commit shas
+ * @returns A generator of the commit shas
  */
-const listRevisions = async (ctx: GitContext): Promise<string[]> => {
-  const { commits, baselineSha } = await listSchemaCommits(
-    ctx.repoRoot,
-    ctx.schemaPaths,
-    ctx.maxEntries,
-    ctx.sinceSha,
-  );
-  const shas = commits.map((commit) => {
-    return commit.sha;
-  });
-  return baselineSha === undefined ? shas : [...shas, baselineSha];
+const listRevisions = async function* (
+  ctx: GitContext,
+): AsyncGenerator<string> {
+  const walk = walkSchemaCommits(ctx.repoRoot, ctx.matcher, ctx.sinceSha);
+  let step = await walk.next();
+  while (step.done !== true) {
+    yield step.value.sha;
+    step = await walk.next();
+  }
+  if (step.value.baselineSha !== undefined) {
+    yield step.value.baselineSha;
+  }
 };
 
 /**
@@ -365,6 +179,103 @@ const CACHE_REFERENCE_FILES: readonly string[] = [];
 /** Warning logged when the changelog cache directory cannot be trusted. */
 const UNSAFE_CACHE_DIR_WARNING: string =
   "The changelog cache folder is not used, so the git history is recomputed on every run";
+
+/**
+ * Logs what left older history out of the entries.
+ *
+ * @param truncatedBy - The entry cap or the walk bound, when either did
+ * @param maxEntries - The entry cap
+ */
+const logTruncation = (
+  truncatedBy: CommittedEntries["truncatedBy"],
+  maxEntries: number,
+): void => {
+  if (truncatedBy === "entries") {
+    log(
+      `The changelog history is truncated to the newest ${maxEntries} entries.`,
+      LogLevel.info,
+    );
+  }
+  if (truncatedBy === "commits") {
+    log(
+      `The changelog history is truncated: only the newest ${WALK_BOUND} commits of the main line are read.`,
+      LogLevel.info,
+    );
+  }
+};
+
+/** Where the committed history is cached, and what may be done with it. */
+interface CacheAccess {
+  cacheFile: string;
+  headSha: string;
+  configHash: string;
+  readable: boolean;
+  writable: boolean;
+}
+
+/**
+ * Reads the committed history from the cache, or computes and caches it.
+ *
+ * @param ctx - The git context
+ * @param cache - The cache file and its access
+ * @returns A promise resolving to the history
+ */
+const loadHistory = async (
+  ctx: GitContext,
+  { cacheFile, headSha, configHash, readable, writable }: CacheAccess,
+): Promise<GitSourceResult> => {
+  const cached = readable
+    ? await readCache(cacheFile, headSha, configHash)
+    : undefined;
+  if (cached !== undefined) {
+    return cached;
+  }
+  const { releaseByCommit, latestRelease, hasTags } = await computeReleaseInfo(
+    ctx.repoRoot,
+  );
+  const { entries, truncatedBy } = await computeCommittedEntries(
+    ctx,
+    releaseByCommit,
+  );
+  logTruncation(truncatedBy, ctx.maxEntries);
+  const history = { entries, latestRelease, hasTags };
+  if (writable) {
+    await writeCache(cacheFile, headSha, configHash, history);
+  }
+  return history;
+};
+
+/**
+ * Builds the "Unreleased" entry. It is never cached: it diffs HEAD against
+ * the current working-tree schema on every run. HEAD is loaded with
+ * GraphQLFileLoader while the working schema comes from the caller's
+ * configured loaders, so custom loaders or transforms can produce spurious
+ * changes here (see the @remarks of getGitSource).
+ *
+ * @param ctx - The git context
+ * @param schema - The working-tree schema
+ * @returns A promise resolving to the entry, or none without any change
+ */
+const buildUnreleasedEntries = async (
+  ctx: GitContext,
+  schema: GraphQLSchema,
+): Promise<ChangelogEntry[]> => {
+  const headSchema = await loadLastValidSchema(ctx, listRevisions(ctx));
+  if (headSchema === undefined) {
+    return [];
+  }
+  const changes = await ctx.compare(headSchema, schema, ctx.compareOptions);
+  return changes.length === 0
+    ? []
+    : [
+        {
+          ref: "HEAD",
+          date: new Date().toISOString(),
+          label: UNRELEASED_LABEL,
+          changes,
+        },
+      ];
+};
 
 /**
  * Builds the changelog entries from the git history of the schema files.
@@ -445,7 +356,9 @@ export const getGitSource = async (
       repoRoot,
       sinceSha,
       labels,
-      schemaPaths: resolvedPaths,
+      schemaPaths: resolvedPaths.map((path) => {
+        return JSON.stringify(path);
+      }),
       maxEntries,
       diff: config.diff,
       tagsHash,
@@ -455,7 +368,6 @@ export const getGitSource = async (
 
     const ctx: GitContext = {
       repoRoot,
-      schemaPaths: resolvedPaths,
       matcher,
       sinceSha,
       labels,
@@ -465,66 +377,15 @@ export const getGitSource = async (
       compareOptions,
     };
 
-    const cached =
-      dirSafety === "safe"
-        ? await readCache(cacheFile, headSha, configHash)
-        : undefined;
-    let entries: ChangelogEntry[] = cached?.entries ?? [];
-    let latestRelease = cached?.latestRelease;
-    let hasTags = cached?.hasTags ?? false;
-    if (cached === undefined) {
-      const releaseInfo = await computeReleaseInfo(repoRoot);
-      ({ latestRelease, hasTags } = releaseInfo);
-      const history = await listSchemaCommits(
-        ctx.repoRoot,
-        ctx.matcher,
-        ctx.maxEntries,
-        ctx.sinceSha,
-      );
-      if (history.truncated) {
-        log(
-          `The changelog history is truncated to the newest ${maxEntries} entries.`,
-          LogLevel.info,
-        );
-      }
-      entries = await computeCommittedEntries(
-        ctx,
-        history,
-        releaseInfo.releaseByCommit,
-      );
-      if (dirSafety !== "unsafe") {
-        await writeCache(cacheFile, headSha, configHash, {
-          entries,
-          latestRelease,
-          hasTags,
-        });
-      }
-    }
-
-    // The Unreleased entry is never cached: it diffs HEAD against the
-    // current working-tree schema on every run. HEAD is loaded with
-    // GraphQLFileLoader while the working schema comes from the caller's
-    // configured loaders, so custom loaders or transforms can produce
-    // spurious changes here (see the @remarks of getGitSourceEntries).
-    const headSchema = await loadLastValidSchema(ctx, async () => {
-      return listRevisions(ctx);
+    const history = await loadHistory(ctx, {
+      cacheFile,
+      headSha,
+      configHash,
+      readable: dirSafety === "safe",
+      writable: dirSafety !== "unsafe",
     });
-    const unreleasedChanges =
-      headSchema === undefined
-        ? []
-        : await compare(headSchema, schema, compareOptions);
-    if (unreleasedChanges.length > 0) {
-      entries = [
-        {
-          ref: "HEAD",
-          date: new Date().toISOString(),
-          label: UNRELEASED_LABEL,
-          changes: unreleasedChanges,
-        },
-        ...entries,
-      ];
-    }
-    return { entries, latestRelease, hasTags };
+    const unreleased = await buildUnreleasedEntries(ctx, schema);
+    return { ...history, entries: [...unreleased, ...history.entries] };
   } finally {
     await rm(workDir, { recursive: true, force: true });
     // Bound the cache growth and clean up scratch dirs of crashed runs.

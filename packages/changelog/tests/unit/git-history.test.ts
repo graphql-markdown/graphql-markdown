@@ -1,5 +1,12 @@
 import { execFileSync } from "node:child_process";
-import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  realpath,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -485,6 +492,76 @@ describe("git source history", () => {
           cwd: dir,
         }),
       ).rejects.toThrow("requires at least one schema path");
+    });
+  });
+
+  describe("entry cap", () => {
+    test("counts the listed entries, not the commits without changes", async () => {
+      const first = await commit(dir, 1, { "schema.graphql": query("a") });
+      const second = await commit(dir, 2, {
+        "schema.graphql": query("a", "b"),
+      });
+      for (const day of [3, 4, 5]) {
+        await commit(dir, day, {
+          "schema.graphql": `# ${day}\n${query("a", "b")}`,
+        });
+      }
+
+      const entries = await run({ maxEntries: 2 });
+
+      expect(
+        summary(entries).map(([ref]) => {
+          return ref;
+        }),
+      ).toStrictEqual([second, first]);
+      expect(logMock).not.toHaveBeenCalledWith(
+        expect.stringContaining("truncated"),
+        "info",
+      );
+    });
+
+    test("reports a truncation when an older entry exists", async () => {
+      await commit(dir, 1, { "schema.graphql": query("a") });
+      const second = await commit(dir, 2, {
+        "schema.graphql": query("a", "b"),
+      });
+
+      expect(summary(await run({ maxEntries: 1 }))).toStrictEqual([
+        [second, [added("b")]],
+      ]);
+      expect(logMock).toHaveBeenCalledWith(
+        "The changelog history is truncated to the newest 1 entries.",
+        "info",
+      );
+    });
+  });
+
+  describe("unsupported schema files", () => {
+    test("fails on a symbolic link with a clear message", async () => {
+      await commit(dir, 1, {
+        "s/a.graphql": query("a"),
+        "lib/t.graphql": "type T { a: Int }\n",
+      });
+      await symlink("../lib/t.graphql", join(dir, "s/t.graphql"));
+      await commit(dir, 2, {});
+
+      await expect(run({ location: "s/*.graphql" })).rejects.toThrow(
+        "is a symbolic link",
+      );
+    });
+
+    test("names the cause of an #import outside the location", async () => {
+      await commit(dir, 1, {
+        "s/a.graphql": '#import "../lib/t.graphql"\ntype Query { a: T }\n',
+        "lib/t.graphql": "type T { a: Int }\n",
+      });
+
+      await run({ location: "s/a.graphql" });
+
+      expect(logMock).toHaveBeenCalledWith(
+        expect.stringContaining('the "schema" location selects'),
+        "warn",
+      );
     });
   });
 });
