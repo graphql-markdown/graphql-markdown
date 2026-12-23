@@ -50,6 +50,7 @@ const PACKAGE_ROOT_IN_TARBALL = "package";
 const TARBALL_FILE = "package.tgz";
 const PATTERN_CHAR = "*";
 const DEFAULT_CONDITION = "default";
+const TYPES_CONDITION = "types";
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(scriptDir, "..", "..", "..");
@@ -68,9 +69,12 @@ const pickTarget = (entry: unknown): string | undefined => {
   if (entry === null || typeof entry !== "object") {
     return undefined;
   }
-  const conditions = Object.entries(entry).sort(([a], [b]) => {
-    return Number(b === DEFAULT_CONDITION) - Number(a === DEFAULT_CONDITION);
-  });
+  // `types` names declarations, not the file that runs: it is never picked.
+  const conditions = Object.entries(entry)
+    .filter(([key]) => key !== TYPES_CONDITION)
+    .sort(([a], [b]) => {
+      return Number(b === DEFAULT_CONDITION) - Number(a === DEFAULT_CONDITION);
+    });
   for (const [, value] of conditions) {
     const target = pickTarget(value);
     if (target !== undefined) {

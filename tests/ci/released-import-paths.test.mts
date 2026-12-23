@@ -6,6 +6,16 @@ import {
   mergePaths,
 } from "../../packages/tooling-config/scripts/released-import-paths.mts";
 
+describe("listExportPaths() conditions", () => {
+  test("never picks the types condition, even when it comes first", () => {
+    const exports = {
+      "./*": { types: "./dist/*.d.ts", import: "./dist/*.js" },
+    };
+    expect(listExportPaths(exports, ["dist/a.d.ts"])).toEqual([]);
+    expect(listExportPaths(exports, ["dist/a.js"])).toEqual(["./a"]);
+  });
+});
+
 describe("expandPattern()", () => {
   test("lists one path per file that the target matches", () => {
     const files = ["dist/index.js", "dist/diff/index.js", "dist/index.d.ts"];
