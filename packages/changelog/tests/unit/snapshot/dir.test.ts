@@ -129,9 +129,13 @@ describe("resolveSnapshotDir with a link leading nowhere", () => {
       chmodSync(parent, 0o000);
 
       try {
-        await expect(resolveSnapshotDir({}, project, true)).rejects.toThrow(
-          "EACCES",
-        );
+        await expect(
+          resolveSnapshotDir({}, project, true),
+        ).rejects.toMatchObject({
+          message:
+            'The snapshot directory ".graphql-markdown/changelog" cannot be used (EACCES): check its permissions, or set "changelog.file".',
+          cause: { code: "EACCES" },
+        });
       } finally {
         chmodSync(parent, 0o755);
       }

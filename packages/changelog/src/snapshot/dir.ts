@@ -180,7 +180,14 @@ export const assertSnapshotDirInside = async (
   dir: string,
   file?: string,
 ): Promise<void> => {
-  if (!(await staysInside(cwd, dir))) {
+  const inside = await staysInside(cwd, dir).catch((error: unknown) => {
+    const { code } = error as NodeJS.ErrnoException;
+    throw new Error(
+      `The snapshot directory ${JSON.stringify(relative(cwd, dir))} cannot be used (${code}): check its permissions, or set "changelog.file".`,
+      { cause: error },
+    );
+  });
+  if (!inside) {
     throw new Error(
       file === undefined
         ? `Invalid snapshot directory ${JSON.stringify(relative(cwd, dir))}: the default snapshot directory must stay inside the project directory, but a link leads outside it. Replace the link by a folder, or set "changelog.file" to a folder inside the project.`
