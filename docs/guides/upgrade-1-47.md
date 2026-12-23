@@ -19,7 +19,7 @@ GraphQL-Markdown 1.47 makes schema change detection pluggable. [`diffMethod`](/d
 Check this guide if:
 
 - you set `diffMethod` in your configuration: read the sections below;
-- your code imports modules of `@graphql-markdown/core` by their path: read [the new import paths](#import-paths).
+- your code imports modules of `@graphql-markdown/core` by their path: read [the new import paths](#new-import-paths).
 
 Other projects are not affected: `diffMethod` defaults to `NONE`, no diff module is loaded, and the documentation is always regenerated.
 
@@ -90,7 +90,7 @@ It supports the `SCHEMA-DIFF` method and the rule names `ignoreDescriptionChange
 
 [`afterCheckDiffHook`](/docs/reference/hooks) now receives the detected changes in `event.data.changes` when the diff module exports `getSchemaChanges`, and can override the regeneration decision through the mutable `event.output`: set it to `false` to skip regeneration for selected changes. The `event.data.schemaHasChanges` field is deprecated in favour of `event.output`. See the [hooks reference](/docs/reference/hooks) for an example, and [custom diff module](/docs/customize/custom-diff-module) to write your own diff module.
 
-## Import paths of `@graphql-markdown/core` moved {#import-paths}
+## New import paths
 
 This section concerns you only if your code imports a module of `@graphql-markdown/core` by its path, such as `@graphql-markdown/core/renderer`. Settings and the `gqlmd` command are not affected. Check your scripts, custom formatters and hook modules, and any JavaScript configuration file that imports from `@graphql-markdown/core/...`.
 
