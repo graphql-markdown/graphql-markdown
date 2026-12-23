@@ -83,3 +83,16 @@ It supports the `SCHEMA-DIFF` method and the rule names `ignoreDescriptionChange
 ## `afterCheckDiffHook` receives the changes
 
 [`afterCheckDiffHook`](/docs/reference/hooks) now receives the detected changes in `event.data.changes` when the diff module exports `getSchemaChanges`, and can override the regeneration decision through the mutable `event.output`: set it to `false` to skip regeneration for selected changes. The `event.data.schemaHasChanges` field is deprecated in favour of `event.output`. See the [hooks reference](/docs/reference/hooks) for an example, and [custom diff module](/docs/customize/custom-diff-module) to write your own diff module.
+
+## Deprecated functions of `@graphql-markdown/core`
+
+This section concerns you only if your code calls these functions. They keep the parameters and results they had before 1.47, so existing calls still work, but they are deprecated. No removal date is set. Their replacements take the object form of `diffMethod`:
+
+| Deprecated                                         | Replacement                                                      |
+| -------------------------------------------------- | ---------------------------------------------------------------- |
+| `hasChanges` of `diff`, resolves to a boolean      | `checkSchemaChanges`, resolves to `{ changed, changes, module }` |
+| `updateSchemaReference` of `diff`                  | `refreshSchemaReference`                                         |
+| `checkSchemaDifferences` of `generator`, a boolean | `getSchemaDifferences`, resolves to `{ changed, changes, ... }`  |
+| `new DiffCheckEvent(data, options)`                | `new DiffCheckEvent(data, output, options)`                      |
+
+`hasChanges`, `updateSchemaReference` and `checkSchemaDifferences` still load `@graphql-markdown/diff` when you pass a method name without a module: install it if you call them.
