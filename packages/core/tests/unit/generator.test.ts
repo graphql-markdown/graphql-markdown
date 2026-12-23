@@ -22,10 +22,15 @@ import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-// `readdir` backs the "output already exists" check; the rest stays real.
+// `readdir` backs the "output already exists" check and `access` the "changelog
+// page already exists" one (present by default); the rest stays real.
 vi.mock("node:fs/promises", async (importOriginal) => {
   const original = await importOriginal<Record<string, unknown>>();
-  return { ...original, readdir: vi.fn().mockResolvedValue([]) };
+  return {
+    ...original,
+    access: vi.fn().mockResolvedValue(undefined),
+    readdir: vi.fn().mockResolvedValue([]),
+  };
 });
 
 import * as GraphQL from "@graphql-markdown/graphql";
