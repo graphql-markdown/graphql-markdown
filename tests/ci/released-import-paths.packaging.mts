@@ -159,16 +159,47 @@ describe.each(Object.keys(released))("%s types targets", (name) => {
   });
 });
 
-// A compiled file of core is importable by its subpath only when the exports map
-// lists it. A new internal file therefore stays private, and an `exports` entry
-// that exposes a whole folder (such as `./*`) fails here.
+// Only the files listed in the exports map of core are public, so a new internal
+// file stays private. The map itself is checked: a key with `*` would expose
+// files nobody listed, and the three conditions of an entry must not diverge.
 describe("@graphql-markdown/core exposes only its listed files", () => {
-  test("every compiled file is importable exactly when it is an exports target", () => {
-    const core = "@graphql-markdown/core";
-    const dir = packageDir(core);
-    const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as {
-      exports: Record<string, unknown>;
-    };
+  const core = "@graphql-markdown/core";
+  const dir = packageDir(core);
+  const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as {
+    exports: Record<string, unknown>;
+  };
+  const entries = Object.entries(pkg.exports).filter(([key]) => {
+    return key !== "./package.json";
+  });
+
+  test("no exports key is a pattern", () => {
+    const patterns = Object.keys(pkg.exports).filter((key) => {
+      return key.includes("*");
+    });
+    expect(patterns).toEqual([]);
+  });
+
+  test.each(entries)(
+    "%s has the same types and file for every condition",
+    (_key, entry) => {
+      const file = (entry as { default?: { default?: string } }).default
+        ?.default;
+      const target = {
+        types: file?.replace(/\.js$/, ".d.ts"),
+        default: file,
+      };
+      expect(entry).toStrictEqual({
+        require: target,
+        import: target,
+        default: target,
+      });
+    },
+  );
+
+  // Sanity check of what Node does with the map: among the compiled files, the
+  // ones whose own subpath (the file path without `.js`) resolves are exactly the
+  // ones the map targets.
+  test("a compiled file resolves by its own subpath only when it is listed", () => {
     const targets = new Set(
       JSON.stringify(pkg.exports).match(/"\.\/dist\/[^"]+\.js"/g) ?? [],
     );
