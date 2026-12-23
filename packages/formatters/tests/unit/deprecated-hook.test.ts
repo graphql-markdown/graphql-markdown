@@ -1,5 +1,8 @@
 import { log } from "@graphql-markdown/logger";
-import type { OutputAdapter } from "@graphql-markdown/types";
+import type {
+  OutputAdapter,
+  RenderTypeEntitiesEvent,
+} from "@graphql-markdown/types";
 
 import { createDeprecatedRenderHook } from "../../src/output";
 
@@ -22,14 +25,26 @@ const createAdapter = (content: string | undefined): OutputAdapter => {
   } as unknown as OutputAdapter;
 };
 
-const eventFor = (outputAdapter: OutputAdapter) => {
+/** A render event as the generator emits it; `data` overrides its payload. */
+const eventFor = (
+  outputAdapter: OutputAdapter,
+  data: Partial<RenderTypeEntitiesEvent["data"]> = {},
+): RenderTypeEntitiesEvent => {
   return {
     data: {
       filePath: PAGE_PATH,
       outputDir: "/docs",
       baseURL: "graphql",
+      name: "Page",
       outputAdapter,
+      ...data,
     },
+    defaultPrevented: false,
+    propagationStopped: false,
+    defaultAction: undefined,
+    preventDefault: vi.fn(),
+    stopPropagation: vi.fn(),
+    runDefaultAction: vi.fn(),
   };
 };
 
@@ -80,9 +95,8 @@ describe("createDeprecatedRenderHook", () => {
       return `${content}!`;
     });
     const adapter = createAdapter("page");
-    const { data } = eventFor(adapter);
 
-    await hook({ data: { ...data, filePath: undefined } });
+    await hook(eventFor(adapter, { filePath: undefined }));
 
     expect(adapter.readFile).not.toHaveBeenCalled();
     expect(adapter.writeFile).not.toHaveBeenCalled();
