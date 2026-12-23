@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 
 import { describe, expect, test } from "vitest";
 
@@ -156,5 +156,42 @@ describe.each(Object.keys(released))("%s types targets", (name) => {
       return isMissingTarget(packageDir(name), target);
     });
     expect(missing).toEqual([]);
+  });
+});
+
+// A compiled file of core is importable by its subpath only when the exports map
+// lists it. A new internal file therefore stays private, and an `exports` entry
+// that exposes a whole folder (such as `./*`) fails here.
+describe("@graphql-markdown/core exposes only its listed files", () => {
+  test("every compiled file is importable exactly when it is an exports target", () => {
+    const core = "@graphql-markdown/core";
+    const dir = packageDir(core);
+    const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as {
+      exports: Record<string, unknown>;
+    };
+    const targets = new Set(
+      JSON.stringify(pkg.exports).match(/"\.\/dist\/[^"]+\.js"/g) ?? [],
+    );
+    const load = requireFrom(core);
+    const compiled = readdirSync(join(dir, "dist"), { recursive: true })
+      .map((entry) => {
+        return String(entry).split(sep).join("/");
+      })
+      .filter((file) => {
+        return file.endsWith(".js");
+      });
+
+    const isImportable = (file: string): boolean => {
+      try {
+        load.resolve(`${core}/${file.replace(/\.js$/, "")}`);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    const mismatches = compiled.filter((file) => {
+      return isImportable(file) !== targets.has(`"./dist/${file}"`);
+    });
+    expect(mismatches).toEqual([]);
   });
 });
