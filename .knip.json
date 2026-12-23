@@ -74,6 +74,7 @@
         "scripts/template-ranges.mts",
         "scripts/jsr-publish.mts",
         "scripts/showcase-add.mts",
+        "scripts/released-import-paths.mts",
         "scripts/docs-api.mjs",
         "scripts/docs-api.d.mts",
         "husky/prepare-husky.js",
