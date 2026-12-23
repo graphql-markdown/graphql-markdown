@@ -983,3 +983,5 @@ bunx gqlmd changelog update
 
 </TabItem>
 </Tabs>
+
+While it runs, the command holds a lock file, `.update.lock`, in the snapshot folder, and removes it at the end. Do not commit it: add `.update.lock*` to your `.gitignore`. When the command fails with "Another changelog update is running", it exits with an error code: wait for the other update to finish, then run it again. After a crash, there is nothing to delete: the lock is taken over automatically after 60 seconds.
