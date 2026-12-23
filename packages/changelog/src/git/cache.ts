@@ -1,6 +1,6 @@
 /**
  * History cache of the git source: the committed history is cached in
- * `<tmpDir>/changelog/`, keyed by repository root + HEAD sha + a config hash
+ * `<tmpDir>/git-history-cache/`, keyed by repository root + HEAD sha + a config hash
  * (schema paths, labels, entry bound, `since` sha, tag list, diff module
  * and its version or content, and package versions). Reading is fail-soft (any problem is a cache miss),
  * and pruning bounds the cache growth.
@@ -31,11 +31,29 @@ import { VERSION as CHANGELOG_VERSION } from "../version.ts";
  */
 const CACHE_VERSION: number = 4;
 
-/** Sub-directory of `tmpDir` holding the changelog cache and scratch data. */
-export const CACHE_DIR_NAME: string = "changelog";
+/**
+ * Sub-directory of `tmpDir` holding the changelog cache and scratch data. It
+ * must not start with `changelog`: snapshot folders are named `changelog` or
+ * `changelog-<id>`, and `tmpDir` can be their parent folder.
+ */
+export const CACHE_DIR_NAME: string = "git-history-cache";
+
+/** Name prefix of the per-run scratch directories in the cache directory. */
+export const WORK_DIR_PREFIX: string = "work-";
 
 /** Length of the sha/hash prefixes used in cache file names. */
 const CACHE_KEY_PREFIX_LENGTH: number = 12;
+
+/** A sha/hash prefix as it appears in a history cache file name. */
+const CACHE_KEY_PREFIX_PATTERN: string = `[0-9a-f]{${CACHE_KEY_PREFIX_LENGTH}}`;
+
+/** Names of the history cache files (see {@link getCacheFilePath}). */
+const HISTORY_FILE_NAME: RegExp = new RegExp(
+  `^history-${CACHE_KEY_PREFIX_PATTERN}-${CACHE_KEY_PREFIX_PATTERN}-${CACHE_KEY_PREFIX_PATTERN}\\.json$`,
+);
+
+/** Names of the scratch directories: the prefix plus the `mkdtemp` suffix. */
+const WORK_DIR_NAME: RegExp = new RegExp(`^${WORK_DIR_PREFIX}[A-Za-z0-9]{6}$`);
 
 /**
  * Maximum number of history cache files kept in the cache directory. Older
@@ -413,7 +431,9 @@ const removeQuietly = async (path: string): Promise<void> => {
  * keeps only the {@link MAX_CACHE_FILES} most recent history cache files
  * (by modification time) and deletes older ones, and removes stale `work-*`
  * scratch directories left behind by crashed runs (younger ones may belong
- * to a concurrent run and are left alone). Best-effort: never throws.
+ * to a concurrent run and are left alone). Only names the cache itself
+ * creates are removed, so other files are never touched. Best-effort: never
+ * throws.
  *
  * @param cacheDir - The changelog cache directory
  * @returns A promise resolving once pruning ran
@@ -425,13 +445,16 @@ export const pruneCache = async (cacheDir: string): Promise<void> => {
     await Promise.all(
       names
         .filter((name) => {
-          return name.startsWith("work-");
+          return WORK_DIR_NAME.test(name);
         })
         .map(async (name) => {
           const path = join(cacheDir, name);
           try {
             const stats = await stat(path);
-            if (now - stats.mtimeMs > STALE_WORK_DIR_MS) {
+            if (
+              stats.isDirectory() &&
+              now - stats.mtimeMs > STALE_WORK_DIR_MS
+            ) {
               await removeQuietly(path);
             }
           } catch {
@@ -440,7 +463,7 @@ export const pruneCache = async (cacheDir: string): Promise<void> => {
         }),
     );
     const historyFiles = names.filter((name) => {
-      return name.startsWith("history-") && name.endsWith(".json");
+      return HISTORY_FILE_NAME.test(name);
     });
     if (historyFiles.length <= MAX_CACHE_FILES) {
       return;

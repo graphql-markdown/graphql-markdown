@@ -1,11 +1,22 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 import {
+  CACHE_DIR_NAME,
   hashDiffModule,
+  pruneCache,
   type hashConfig as HashConfig,
 } from "../../../src/git/cache";
+import { DEFAULT_SNAPSHOT_DIR } from "../../../src/snapshot/source";
+import { defaultSnapshotDir } from "../../../src/snapshot/dir";
 
 const INPUT: Parameters<typeof HashConfig>[0] = {
   repoRoot: "/repo",
@@ -143,4 +154,45 @@ describe("hashDiffModule with a package-name module", () => {
     const second = hashConfig({ ...INPUT, diffModuleHash: "1.0.1" });
     expect(second).not.toBe(first);
   });
+});
+
+describe("pruneCache next to snapshot folders", () => {
+  let tmpDir: string;
+
+  beforeEach(() => {
+    tmpDir = mkdtempSync(join(tmpdir(), "changelog-prune-"));
+  });
+
+  afterEach(() => {
+    rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  test("never uses a snapshot folder name for the cache", () => {
+    expect.assertions(2);
+    const cacheDir = join(".graphql-markdown", CACHE_DIR_NAME);
+    expect(cacheDir).not.toBe(DEFAULT_SNAPSHOT_DIR);
+    expect(cacheDir).not.toBe(defaultSnapshotDir("cache"));
+  });
+
+  test.each(["changelog", "work-snapshots", CACHE_DIR_NAME])(
+    "keeps the snapshots of the %s folder under tmpDir",
+    async (folder) => {
+      expect.assertions(1);
+      const cacheDir = join(tmpDir, CACHE_DIR_NAME);
+      const snapshotDir = join(tmpDir, folder);
+      mkdirSync(cacheDir, { recursive: true });
+      mkdirSync(snapshotDir, { recursive: true });
+      const snapshots = Array.from({ length: 12 }, (_, index) => {
+        return `2026-01-${String(index + 1).padStart(2, "0")}T00-00-00Z-abc.json`;
+      });
+      for (const name of snapshots) {
+        writeFileSync(join(snapshotDir, name), "{}");
+        utimesSync(join(snapshotDir, name), 0, 0);
+      }
+
+      await pruneCache(cacheDir);
+
+      expect(readdirSync(snapshotDir).sort()).toStrictEqual(snapshots);
+    },
+  );
 });
