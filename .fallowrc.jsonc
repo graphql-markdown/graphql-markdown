@@ -284,9 +284,6 @@
   //   hooks at runtime (fallow can't trace accessor usage through dispatch).
   // Renderer.preCollectCategories is called in generator.ts via an instance
   //   variable; fallow misses the indirect call.
-  // OptionBuilder methods (addDefault, addFromConfig, addFromCli, get, build,
-  //   transformIf) are all called via fluent method chaining in config.ts;
-  //   fallow can't trace instance-level chain calls.
   // CancellableEventEmitter.emitAsync is called in generator.ts and renderer.ts
   //   on the instance returned by getEvents(); fallow can't trace the call
   //   through the factory's return value.
@@ -306,12 +303,6 @@
     "runDefaultAction",
     "emitAsync",
     "preCollectCategories",
-    "transformIf",
-    "addDefault",
-    "addFromConfig",
-    "addFromCli",
-    "get",
-    "build",
   ],
 
   "production": false,

@@ -31,8 +31,6 @@ import {
   getSkipDocDirectives,
   getTypeHierarchyOption,
   getVisibilityDirectives,
-  parseDeprecatedDocOptions,
-  parseDeprecatedPrintTypeOptions,
   parseGroupByOption,
   parseHomepageOption,
   TypeHierarchy,
@@ -1779,20 +1777,6 @@ describe("config", () => {
 
       expect(generatorFrameworkName).toBe("docusaurus");
       expect(generatorFrameworkVersion).toBe("3.10.2");
-    });
-  });
-
-  describe("parseDeprecatedPrintTypeOptions", () => {
-    test("returns empty object", () => {
-      expect.hasAssertions();
-      expect(parseDeprecatedPrintTypeOptions({}, undefined)).toStrictEqual({});
-    });
-  });
-
-  describe("parseDeprecatedDocOptions", () => {
-    test("returns empty object", () => {
-      expect.hasAssertions();
-      expect(parseDeprecatedDocOptions({}, undefined)).toStrictEqual({});
     });
   });
 

@@ -68,9 +68,10 @@ export interface ChangelogConfig {
 
 /**
  * Resolves a top-level entity name (a type, or a directive written with its
- * leading `@`) to the URL of its documentation page.
+ * leading `@`) or a root field coordinate (an operation) to the URL of its
+ * documentation page.
  *
- * @param entityName - The entity name, e.g. `Project` or `@deprecated`
+ * @param entityName - The name, e.g. `Project`, `@deprecated` or `Query.user`
  * @returns The page URL, or `undefined` when the entity has no page (removed
  *   from the schema, built-in, or not documented)
  */

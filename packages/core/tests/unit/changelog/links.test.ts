@@ -50,12 +50,106 @@ describe("createEntityLinkResolver", () => {
     expect(resolve("@gone")).toBeUndefined();
   });
 
-  test("does not link built-in directives and types", () => {
+  test("links built-in directives to the page generated for them", () => {
     const resolve = createEntityLinkResolver(schema, Printer.options as never)!;
-    expect(resolve("@deprecated")).toBeUndefined();
+    expect(resolve("@deprecated")).toBe(
+      "/api-reference/types/directives/deprecated",
+    );
+  });
+
+  test("does not link built-in types", () => {
+    const resolve = createEntityLinkResolver(schema, Printer.options as never)!;
     expect(resolve("String")).toBeUndefined();
     expect(resolve("__Schema")).toBeUndefined();
     expect(resolve("Project")).toBeDefined();
     expect(resolve("@example")).toBeDefined();
+  });
+
+  test("links a root field to the page of its operation", () => {
+    const resolve = createEntityLinkResolver(schema, Printer.options as never)!;
+    expect(resolve("Query.project")).toBe(
+      "/api-reference/operations/queries/project",
+    );
+  });
+
+  test("does not link members that have no page", () => {
+    const resolve = createEntityLinkResolver(schema, Printer.options as never)!;
+    expect(resolve("Query.gone")).toBeUndefined();
+    expect(resolve("Project.id")).toBeUndefined();
+    expect(resolve("Status.ACTIVE")).toBeUndefined();
+  });
+
+  test("links the operations of renamed root types", async () => {
+    const renamed = buildSchema(`
+      schema { query: Root mutation: Writes subscription: Events }
+      type Root { a: ID }
+      type Writes { b: ID }
+      type Events { c: ID }
+    `);
+    await Printer.init(renamed, "api-reference", "/");
+    const resolve = createEntityLinkResolver(
+      renamed,
+      Printer.options as never,
+    )!;
+
+    expect(resolve("Root.a")).toBe("/api-reference/operations/queries/a");
+    expect(resolve("Writes.b")).toBe("/api-reference/operations/mutations/b");
+    expect(resolve("Events.c")).toBe(
+      "/api-reference/operations/subscriptions/c",
+    );
+  });
+
+  describe("namespaced operations", () => {
+    const namespaced = buildSchema(`
+      type Query {
+        admin: AdminQuery
+        public: PublicQuery
+        other: OtherQuery
+      }
+      type AdminQuery { users: ID, audit: AuditQuery }
+      type AuditQuery { log: ID }
+      type PublicQuery { shared: SharedQuery, me: ID }
+      type OtherQuery { shared: SharedQuery }
+      type SharedQuery { ping: ID }
+    `);
+    let resolve: (name: string) => string | undefined;
+
+    beforeAll(async () => {
+      await Printer.init(namespaced, "api", "/");
+      resolve = createEntityLinkResolver(namespaced, Printer.options as never)!;
+    });
+
+    test.each(["AdminQuery", "Query.admin", "AuditQuery", "AdminQuery.audit"])(
+      "does not link %s, which has no page",
+      (name) => {
+        expect(resolve(name)).toBeUndefined();
+      },
+    );
+
+    test.each([
+      ["AdminQuery.users", "/api/operations/queries/admin/users"],
+      ["AuditQuery.log", "/api/operations/queries/admin/audit/log"],
+      ["PublicQuery.me", "/api/operations/queries/public/me"],
+    ])("links %s to its operation page", (name, url) => {
+      expect(resolve(name)).toBe(url);
+    });
+
+    test("links to the group folder of the whole operation path", async () => {
+      await Printer.init(namespaced, "api", "/", {
+        groups: { queries: { "admin.users": "Accounts" } },
+      } as never);
+      const grouped = createEntityLinkResolver(
+        namespaced,
+        Printer.options as never,
+      )!;
+
+      expect(grouped("AdminQuery.users")).toBe(
+        "/api/accounts/operations/queries/admin/users",
+      );
+    });
+
+    test("does not link a field of a namespace reached by several paths", () => {
+      expect(resolve("SharedQuery.ping")).toBeUndefined();
+    });
   });
 });
