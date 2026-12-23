@@ -4,15 +4,18 @@
  * @packageDocumentation
  */
 import {
+  getNamedType,
   isDirective,
   isIntrospectionType,
+  isObjectType,
   isSpecifiedScalarType,
   type GraphQLDirective,
   type GraphQLNamedType,
+  type GraphQLObjectType,
   type GraphQLSchema,
 } from "graphql";
 
-import { getOperation } from "@graphql-markdown/graphql";
+import { getSchemaMap } from "@graphql-markdown/graphql";
 import { toLink } from "@graphql-markdown/printer-legacy";
 import type {
   EntityLinkResolver,
@@ -38,16 +41,42 @@ const isBuiltInType = (
 };
 
 /**
+ * Finds the type declaring the last field of an operation path: `AdminQuery`
+ * for `admin.users`.
+ *
+ * @param rootType - The root operation type the path starts from
+ * @param path - The field names leading to the operation
+ * @returns The declaring type, or `undefined` when the path cannot be followed
+ */
+const findDeclaringType = (
+  rootType: GraphQLObjectType,
+  path: readonly string[],
+): GraphQLObjectType | undefined => {
+  let type: GraphQLObjectType = rootType;
+  for (const name of path.slice(0, -1)) {
+    const next = getNamedType(type.getFields()[name].type);
+    if (!isObjectType(next)) {
+      return undefined;
+    }
+    type = next;
+  }
+  return type;
+};
+
+/**
  * Builds the resolver the changelog page uses to link the types and
  * directives named in its messages. It reuses the printer's own link
  * generation (`toLink`) with the printer's options, so a changelog link points
  * at exactly the page the type's own documentation page lives at, whatever the
  * hierarchy, grouping, base URL or link root.
  *
- * Only entities of the current schema resolve: a removed type has no page. The
- * root operation types (`Query`, `Mutation`, `Subscription`, whatever their
- * names) have none either: they are documented as one page per operation, which
- * their fields (`Query.user`) resolve to.
+ * Only the entities the documentation generates a page for resolve, as listed
+ * by `getSchemaMap`: a removed type has none, nor has a type that only groups
+ * namespaced operations (`AdminQuery`). The root operation types (`Query`,
+ * `Mutation`, `Subscription`, whatever their names) have none either: they are
+ * documented as one page per operation. An operation resolves from the field
+ * declaring it (`Query.user`, or `AdminQuery.users` for `admin.users`), unless
+ * that field is reached by several paths and so has several pages.
  *
  * @param schema - The current schema
  * @param options - The initialized printer options (`Printer.options`)
@@ -65,28 +94,48 @@ export const createEntityLinkResolver = (
     schema.getMutationType(),
     schema.getSubscriptionType(),
   ]);
-  // Operation pages by coordinate (`Query.user`), with their category. A root
-  // field returning a namespace of operations has no page and is not listed.
+  const schemaMap = getSchemaMap(schema);
+  const pagedEntities = new Set<unknown>(
+    [
+      schemaMap.directives,
+      schemaMap.objects,
+      schemaMap.unions,
+      schemaMap.interfaces,
+      schemaMap.enums,
+      schemaMap.inputs,
+      schemaMap.scalars,
+    ].flatMap((entities) => {
+      return Object.values(entities ?? {});
+    }),
+  );
+  // Operation pages by the coordinate of the field declaring them, `undefined`
+  // when several paths lead to that field.
   const operations = new Map<
     string,
-    { name: string; operation: unknown; category: string }
+    { name: string; operation: unknown; category: string } | undefined
   >();
-  for (const [rootType, kind, category] of [
-    [schema.getQueryType(), "query", "queries"],
-    [schema.getMutationType(), "mutation", "mutations"],
-    [schema.getSubscriptionType(), "subscription", "subscriptions"],
+  for (const [rootType, category] of [
+    [schema.getQueryType(), "queries"],
+    [schema.getMutationType(), "mutations"],
+    [schema.getSubscriptionType(), "subscriptions"],
   ] as const) {
     if (!rootType) {
       continue;
     }
-    for (const [name, operation] of Object.entries(
-      getOperation(rootType, kind),
-    )) {
-      operations.set(`${rootType.name}.${name}`, {
-        name,
-        operation,
-        category,
-      });
+    for (const [name, operation] of Object.entries(schemaMap[category] ?? {})) {
+      const path = name.split(".");
+      const declaringType = findDeclaringType(rootType, path);
+      if (declaringType === undefined) {
+        continue;
+      }
+      const coordinate = `${declaringType.name}.${path.at(-1)}`;
+      operations.set(
+        coordinate,
+        operations.has(coordinate)
+          ? undefined
+          : // Named after its whole path, as the printer groups it.
+            { name, operation: { ...operation, name }, category },
+      );
     }
   }
   const toPageUrl = (
@@ -101,16 +150,16 @@ export const createEntityLinkResolver = (
       : undefined;
   };
   return (entityName) => {
-    const operation = operations.get(entityName);
-    if (operation !== undefined) {
-      return toPageUrl(operation.operation, operation.name, operation.category);
+    if (operations.has(entityName)) {
+      const page = operations.get(entityName);
+      return page && toPageUrl(page.operation, page.name, page.category);
     }
     const entity = entityName.startsWith("@")
       ? schema.getDirective(entityName.slice(1))
       : schema.getType(entityName);
     if (
-      entity === undefined ||
-      entity === null ||
+      !entity ||
+      !pagedEntities.has(entity) ||
       rootTypes.has(entity) ||
       isBuiltInType(entity)
     ) {

@@ -272,9 +272,9 @@ Badges describe the latest changes, not the last time you generated. Pages skipp
 - With the [Nuxt theme](/docs/guides/nuxt), the page keeps its own route (`/api-reference/changelog`) and is linked as **Changelog** in the sidebar: it is not an entry of the single-page API reference.
 - Entries newest first (those covered by the [badges](#show-new-and-updated-badges) open with `*Latest changes*`), each entry's changes grouped into **Breaking**, **Dangerous**, **Safe** and **Other**.
 - Names in a change message link to their documentation page, built with the same link generation as the type pages themselves:
-  - **Linked**: types and directives, including built-in directives such as `@deprecated` when they have a page, and queries, mutations and subscriptions (`Query.user` links to the page of the `user` query).
+  - **Linked**: types and directives, including built-in directives such as `@deprecated` when they have a page, and queries, mutations and subscriptions, [namespaced](/docs/guides/namespaced-operations) ones included (`Query.user` links to the page of the `user` query, `AdminQuery.users` to the page of `admin.users`).
   - **Linked through their parent**: other fields, arguments and enum values have no page of their own, so the type or directive they belong to is linked.
-  - **Never linked**: built-in scalars, root operation types, entities removed from the schema, and anything quoted inside descriptions, default values or deprecation reasons.
+  - **Never linked**: built-in scalars, root operation types, types that only group [namespaced operations](/docs/guides/namespaced-operations), operations of a namespace reached by several paths, entities removed from the schema, and anything quoted inside descriptions, default values or deprecation reasons.
 - All change messages and labels go through the same MDX escaping as schema descriptions, and long messages are truncated, so a verbose change cannot flood the page.
 - The changelog is independent of [`diffMethod`](/docs/reference/settings#diffmethod): it is generated with `NONE`, `FORCE` and `--force` alike. A changelog failure is logged as a warning and never fails the documentation generation.
 
