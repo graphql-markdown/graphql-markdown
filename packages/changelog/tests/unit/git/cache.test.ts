@@ -135,6 +135,37 @@ describe("hashDiffModule with a package-name module", () => {
     );
   });
 
+  test("asks the resolver when no node_modules folder has the package", async () => {
+    expect.assertions(1);
+    install("pnp-diff", { version: "2.0.0" });
+    const resolved = join(root, "node_modules", "pnp-diff", "package.json");
+    vi.resetModules();
+    vi.doMock("node:module", () => {
+      const resolve = Object.assign(
+        () => {
+          return resolved;
+        },
+        {
+          paths: () => {
+            return [];
+          },
+        },
+      );
+      return {
+        createRequire: () => {
+          return { resolve };
+        },
+      };
+    });
+    const cache = await import("../../../src/git/cache");
+
+    await expect(
+      cache.hashDiffModule(root, { module: "pnp-diff" }),
+    ).resolves.toBe("2.0.0");
+    vi.doUnmock("node:module");
+    vi.resetModules();
+  });
+
   test("is unknown for a module that cannot be read", async () => {
     expect.assertions(1);
     await expect(fingerprint("missing-diff")).resolves.toBe("unknown");

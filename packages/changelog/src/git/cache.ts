@@ -68,6 +68,19 @@ const MAX_CACHE_FILES: number = 10;
  */
 const STALE_WORK_DIR_MS: number = 3_600_000;
 
+/**
+ * This module file, or `undefined` in ESM (JSR), where `__filename` does not
+ * exist.
+ */
+const CURRENT_FILE: string | undefined =
+  typeof __filename === "string" ? __filename : undefined;
+
+/**
+ * File name, in the project folder, a package lookup starts from when this
+ * module file is unknown. The file does not need to exist.
+ */
+const PROJECT_LOOKUP_FILE: string = "index.js";
+
 /** Value used in the cache key when a module version cannot be read. */
 const UNKNOWN_VERSION: string = "unknown";
 
@@ -131,9 +144,23 @@ const isFileModuleSpecifier = (specifier: string): boolean => {
 };
 
 /**
+ * Reads a package manifest.
+ *
+ * @param path - The `package.json` path
+ * @returns A promise resolving to the package
+ * @throws Error when the file cannot be read or parsed
+ */
+const readManifest = async (path: string): Promise<InstalledPackage> => {
+  const file = await realpath(path);
+  const manifest = JSON.parse(await readFile(file, "utf8")) as PackageManifest;
+  return { manifest, file };
+};
+
+/**
  * Reads an installed package, looked up in the `node_modules` folders Node
  * searches from a file. The `package.json` is read directly, as a package
- * does not have to export it.
+ * does not have to export it. Without such a folder (Yarn PnP), the module
+ * resolver is asked, which finds packages exporting their `package.json`.
  *
  * @param name - The package name
  * @param from - The file the lookup starts from
@@ -144,18 +171,19 @@ const readInstalledPackage = async (
   name: string,
   from: string,
 ): Promise<InstalledPackage | undefined> => {
-  for (const directory of createRequire(from).resolve.paths(name) ?? []) {
+  const require = createRequire(from);
+  for (const directory of require.resolve.paths(name) ?? []) {
     try {
-      const file = await realpath(join(directory, name, "package.json"));
-      const manifest = JSON.parse(
-        await readFile(file, "utf8"),
-      ) as PackageManifest;
-      return { manifest, file };
+      return await readManifest(join(directory, name, "package.json"));
     } catch {
       // Not installed in this folder: try the next one.
     }
   }
-  return undefined;
+  try {
+    return await readManifest(require.resolve(`${name}/package.json`));
+  } catch {
+    return undefined;
+  }
 };
 
 /**
@@ -174,23 +202,18 @@ const getVersion = (installed: InstalledPackage | undefined): string => {
  * module declares it, of `@graphql-inspector/core` as resolved from the module.
  *
  * @param specifier - The configured module specifier, subpath included
- * @param resolveFrom - The file the module is looked up from; defaults to
- *   this module
+ * @param from - The file the module is looked up from
  * @returns A promise resolving to the versions, `"unknown"` for those that
  *   cannot be read
  */
 const describePackageModule = async (
   specifier: string,
-  resolveFrom: string | undefined,
+  from: string,
 ): Promise<string> => {
   const segments = specifier.startsWith("@") ? 2 : 1;
   const name = specifier.split("/").slice(0, segments).join("/");
   try {
-    // `__filename` does not exist in ESM (JSR/Deno): the version is unknown.
-    const installed = await readInstalledPackage(
-      name,
-      resolveFrom ?? __filename,
-    );
+    const installed = await readInstalledPackage(name, from);
     const version = getVersion(installed);
     const declared = {
       ...installed?.manifest.dependencies,
@@ -215,9 +238,11 @@ const describePackageModule = async (
  * a file-path module, so editing it invalidates the cached history, or the
  * installed versions of a package-name module, so upgrading it does. The
  * package is looked up from this package, as core imports it from its own
- * location. Where it cannot be read (for example on Deno, where the module is
- * an `npm:` or JSR import), the version is `"unknown"` and an upgrade is not
- * seen by the fingerprint.
+ * location. In ESM (JSR packages, on Node or Deno), the lookup starts from
+ * `cwd` instead, so it only reads packages installed under their own name in
+ * the project's `node_modules`. Otherwise (Deno without a `node_modules`
+ * folder, or a package installed only as the dependency of another one), the
+ * version is `"unknown"` and an upgrade is not seen by the fingerprint.
  *
  * @param cwd - The directory relative module paths resolve from
  * @param diff - The changelog diff configuration
@@ -233,7 +258,10 @@ export const hashDiffModule = async (
 ): Promise<string | undefined> => {
   const specifier = diff?.module ?? DEFAULT_DIFF_MODULE;
   if (!isFileModuleSpecifier(specifier)) {
-    return describePackageModule(specifier, resolveFrom);
+    return describePackageModule(
+      specifier,
+      resolveFrom ?? CURRENT_FILE ?? join(cwd, PROJECT_LOOKUP_FILE),
+    );
   }
   try {
     const content = await readFile(resolve(cwd, specifier));
@@ -256,7 +284,7 @@ export const hashDiffModule = async (
  * diff module or the `@graphql-inspector/core` it declares, or editing a file
  * diff module, recomputes the history. Other dependency upgrades do not. The
  * diff package version is a source constant, so its upgrades are also seen
- * where the fingerprint is `"unknown"` (Deno).
+ * where the fingerprint is `"unknown"` (see {@link hashDiffModule}).
  *
  * @param input - The cache key inputs
  * @returns The hex config hash
