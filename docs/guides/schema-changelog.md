@@ -258,7 +258,7 @@ Each run logs which window is badged, for example (the text is an example) `Chan
 
 ### After upgrading
 
-After you upgrade, the git history cache is rebuilt once, on the next run. There is nothing to do.
+After you upgrade GraphQL-Markdown or its diff packages, the git history cache is rebuilt once, on the next run. There is nothing to do, with one exception on Deno: after upgrading another diff module or `@graphql-inspector/core`, delete the `git-history-cache/` folder in [`tmpDir`](/docs/reference/settings#tmpdir).
 
 :::warning Needs a diff module that reports change paths
 Badges are built from the `changePath` and `category` of each change. Both the default `@graphql-markdown/diff` and `@graphql-markdown/diff-inspector` report them. A [custom diff module](/docs/customize/custom-diff-module#change-path-and-category) that does not gets **no badge**, and a warning is logged. Snapshot entries recorded before change paths existed are never rewritten: run `gqlmd changelog update` after the next schema change to record an entry that has them.
