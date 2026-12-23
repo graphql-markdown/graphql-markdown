@@ -61,6 +61,8 @@ export {
   DEFAULT_SNAPSHOT_DIR,
   MAX_SNAPSHOT_ENTRIES,
   MAX_SNAPSHOT_FILE_BYTES,
+  MAX_SNAPSHOT_SKIPPED_BYTES,
+  MAX_SNAPSHOT_TOTAL_BYTES,
   readSnapshotEntries,
   updateSnapshot,
 } from "./snapshot/source.ts";

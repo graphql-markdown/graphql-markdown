@@ -157,6 +157,8 @@ describe("computeAffected() smoke targets", () => {
     ["tests/e2e/__data__/anilist.md", true, true, true, true],
     ["tests/e2e/helpers/cli.mjs", true, true, true, true],
     [".github/workflows/smoke.yml", true, true, true, true],
+    // The guide's import paths table is read by the packaging smoke check.
+    ["docs/guides/upgrade-1-47.md", true, true, true, true],
   ])(
     "scopes %s to the smoke targets it exercises",
     (file, cli, docusaurus, nuxt, migrate) => {
