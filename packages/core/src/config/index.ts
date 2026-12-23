@@ -65,6 +65,7 @@ import { reportTelemetry, resolveTelemetryContext } from "../telemetry.ts";
 import type { BuildConfigContext, TelemetryReport } from "../telemetry.ts";
 import { PATTERNS, CONFIG_CONSTANTS } from "../const/patterns.ts";
 import { resolveOption } from "./precedence.ts";
+import { isUntrustedValue } from "./trust.ts";
 
 /**
  * Type hierarchy options for organizing schema documentation.
@@ -1190,31 +1191,6 @@ const getTelemetryRunFlags = (
 };
 
 /**
- * Tells whether a value comes from an untrusted source: only when the
- * highest-precedence source that provided it is the GraphQL Config data file.
- * CLI flags and JS config files are code, not data: they are trusted.
- *
- * M5: trusted sources (CLI flags, JS config files, entry-point defaults) only
- * get scheme validation (absolute paths allowed); untrusted data config files
- * (.graphqlrc.yml / graphql-config) get the strict absolute-path rejection.
- * Each import site still validates schemes as defense in depth for
- * programmatic use that bypasses buildConfig.
- *
- * @internal
- */
-const isUntrustedSource = (
-  cliValue: unknown,
-  configFileValue: unknown,
-  graphqlConfigValue: unknown,
-): boolean => {
-  return (
-    cliValue === undefined &&
-    configFileValue === undefined &&
-    graphqlConfigValue !== undefined
-  );
-};
-
-/**
  * Validates a string `formatter` specifier according to its source trust.
  *
  * @internal
@@ -1229,11 +1205,12 @@ const validateFormatterSpecifier = (
     return;
   }
   if (
-    isUntrustedSource(
-      cliOpts.formatter,
-      configFileOpts?.formatter,
-      graphqlConfigOpts?.formatter,
-    )
+    isUntrustedValue({
+      effective: formatter,
+      cli: cliOpts.formatter,
+      configFile: configFileOpts?.formatter,
+      dataFile: graphqlConfigOpts?.formatter,
+    })
   ) {
     validateModuleSpecifier(formatter, "formatter");
   } else {
@@ -1266,12 +1243,9 @@ const getLoaderSpecifier = (entry: unknown): unknown => {
 };
 
 /**
- * Validates every loader specifier. Trust is decided per loader key, from the
- * source of the effective specifier: it is trusted only when the trusted config
- * file itself provides it (a string, or an object with its own `module`). A
- * specifier that the merge took from the GraphQL Config data file, even under a
- * key the trusted file also defines (e.g. an object with only `options`), is
- * untrusted.
+ * Validates every loader specifier. Trust is decided per loader key (see
+ * {@link isUntrustedValue}): a key the config file defines without its own
+ * `module` (e.g. only `options`) does not make the specifier trusted.
  *
  * @internal
  */
@@ -1282,12 +1256,13 @@ const validateConfigLoaders = (
 ): void => {
   validateLoadersSpecifiers(loaders, (specifier, option) => {
     const key = option.slice(LOADERS_OPTION_PREFIX.length);
-    const fromDataFile =
-      getLoaderEntry(graphqlConfigOpts?.loaders, key) !== undefined;
-    const trustedSpecifier = getLoaderSpecifier(
-      getLoaderEntry(configFileOpts?.loaders, key),
-    );
-    const untrusted = fromDataFile && trustedSpecifier !== specifier;
+    const untrusted = isUntrustedValue({
+      effective: specifier,
+      configFile: getLoaderSpecifier(
+        getLoaderEntry(configFileOpts?.loaders, key),
+      ),
+      dataFile: getLoaderEntry(graphqlConfigOpts?.loaders, key),
+    });
     (untrusted ? validateModuleSpecifier : validateModuleSpecifierScheme)(
       specifier,
       option,
@@ -1324,11 +1299,8 @@ const getDiffModuleSpecifier = (diffMethod: unknown): unknown => {
 };
 
 /**
- * Tells whether the effective `diffMethod` comes from untrusted data. Trust is
- * decided from the source of the effective `module`: it is trusted only when
- * the CLI or the trusted config file itself provides that exact specifier. A
- * `module` supplied by the GraphQL Config data file, even merged under a
- * trusted object that has no `module` (e.g. only `options`), is untrusted.
+ * Tells whether the effective `diffMethod.module` comes from untrusted data
+ * (see {@link isUntrustedValue}).
  *
  * @internal
  */
@@ -1338,26 +1310,19 @@ const isUntrustedDiffMethod = (
   configFileOpts: Maybe<ConfigOptions>,
   graphqlConfigOpts: Maybe<ConfigOptions>,
 ): boolean => {
-  if (
-    cliOpts.diff !== undefined ||
-    graphqlConfigOpts?.diffMethod === undefined
-  ) {
-    return false;
-  }
-  return (
-    getDiffModuleSpecifier(config.diffMethod) !==
-    getDiffModuleSpecifier(configFileOpts?.diffMethod)
-  );
+  return isUntrustedValue({
+    effective: getDiffModuleSpecifier(config.diffMethod),
+    cli: cliOpts.diff,
+    configFile: getDiffModuleSpecifier(configFileOpts?.diffMethod),
+    dataFile: graphqlConfigOpts?.diffMethod,
+  });
 };
 
 /**
- * Tells whether the effective `changelog` option carries untrusted data. The
- * options are deep-merged across sources, so trust is decided per
- * security-sensitive field (`file`, `diff.module`), like
- * {@link isUntrustedDiffMethod}: a value is trusted only when the trusted
- * config file itself provides that exact value. A field supplied by the
- * GraphQL Config data file, even merged under a trusted object that lacks it,
- * is untrusted.
+ * Tells whether the effective `changelog` option carries untrusted data. Trust
+ * is decided per security-sensitive field (`file`, `diff.module`, see
+ * {@link isUntrustedValue}), and one untrusted field makes the whole option
+ * untrusted.
  *
  * @internal
  */
@@ -1366,15 +1331,20 @@ const isUntrustedChangelog = (
   configFileOpts: Maybe<ConfigOptions>,
   graphqlConfigOpts: Maybe<ConfigOptions>,
 ): boolean => {
-  if (graphqlConfigOpts?.changelog === undefined) {
-    return false;
-  }
   const effective = config.changelog;
   const trusted = configFileOpts?.changelog;
+  const dataFile = graphqlConfigOpts?.changelog;
   return (
-    effective?.file !== trusted?.file ||
-    getDiffModuleSpecifier(effective?.diff) !==
-      getDiffModuleSpecifier(trusted?.diff)
+    isUntrustedValue({
+      effective: effective?.file,
+      configFile: trusted?.file,
+      dataFile,
+    }) ||
+    isUntrustedValue({
+      effective: getDiffModuleSpecifier(effective?.diff),
+      configFile: getDiffModuleSpecifier(trusted?.diff),
+      dataFile,
+    })
   );
 };
 
