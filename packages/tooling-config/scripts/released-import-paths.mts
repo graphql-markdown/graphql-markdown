@@ -162,7 +162,8 @@ const isCoveredBy = (key: string, path: string): boolean => {
 };
 
 // The key Node resolves a subpath through: the exact key if there is one, else
-// the pattern key with the longest prefix before its `*`.
+// the pattern key with the longest prefix before its `*`, then the longest key
+// (as Node's PATTERN_KEY_COMPARE orders them: `./a/*.js` before `./a/*`).
 const winningKey = (keys: string[], path: string): string | undefined => {
   if (keys.includes(path)) {
     return path;
@@ -172,7 +173,9 @@ const winningKey = (keys: string[], path: string): string | undefined => {
       return key.includes(PATTERN_CHAR) && isCoveredBy(key, path);
     })
     .sort((a, b) => {
-      return b.indexOf(PATTERN_CHAR) - a.indexOf(PATTERN_CHAR);
+      return (
+        b.indexOf(PATTERN_CHAR) - a.indexOf(PATTERN_CHAR) || b.length - a.length
+      );
     })[0];
 };
 

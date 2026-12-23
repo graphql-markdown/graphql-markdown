@@ -51,6 +51,16 @@ describe("listExportPaths() conditions", () => {
   });
 });
 
+describe("listExportPaths() pattern order", () => {
+  test("a longer pattern with the same prefix wins, as in Node", () => {
+    const exports = {
+      "./a/*": { default: "./dist/*" },
+      "./a/*.js": { default: "./dist/*.js" },
+    };
+    expect(listExportPaths(exports, ["dist/x.js"])).toEqual(["./a/x.js"]);
+  });
+});
+
 describe("expandPattern() with several stars", () => {
   test.each([
     ["a key", "./a/*/*", "./dist/*.js"],
