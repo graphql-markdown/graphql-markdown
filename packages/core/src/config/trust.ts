@@ -10,6 +10,12 @@
  * @packageDocumentation
  */
 
+import type { CliOptions, ConfigOptions, Maybe } from "@graphql-markdown/types";
+import {
+  validateModuleSpecifier,
+  validateModuleSpecifierScheme,
+} from "./validation.ts";
+
 /** A value and what each source provides for it. */
 export interface ValueSources {
   /** The value used, after merging the sources. */
@@ -42,5 +48,94 @@ export const isUntrustedValue = ({
 }: ValueSources): boolean => {
   return (
     cli === undefined && dataFile !== undefined && effective !== configFile
+  );
+};
+
+/**
+ * Validates a string `formatter` specifier according to its source trust.
+ *
+ * @internal
+ */
+export const validateFormatterSpecifier = (
+  formatter: unknown,
+  cliOpts: CliOptions,
+  configFileOpts: Maybe<ConfigOptions>,
+  graphqlConfigOpts: Maybe<ConfigOptions>,
+): void => {
+  if (typeof formatter !== "string") {
+    return;
+  }
+  if (
+    isUntrustedValue({
+      effective: formatter,
+      cli: cliOpts.formatter,
+      configFile: configFileOpts?.formatter,
+      dataFile: graphqlConfigOpts?.formatter,
+    })
+  ) {
+    validateModuleSpecifier(formatter, "formatter");
+  } else {
+    validateModuleSpecifierScheme(formatter, "formatter");
+  }
+};
+
+/**
+ * Reads the `module` specifier of a `diffMethod` option, if it is an object.
+ *
+ * @internal
+ */
+const getDiffModuleSpecifier = (diffMethod: unknown): unknown => {
+  return typeof diffMethod === "object" && diffMethod !== null
+    ? (diffMethod as { module?: unknown }).module
+    : undefined;
+};
+
+/**
+ * Tells whether the effective `diffMethod.module` comes from untrusted data
+ * (see {@link isUntrustedValue}).
+ *
+ * @internal
+ */
+export const isUntrustedDiffMethod = (
+  cliOpts: CliOptions,
+  config: ConfigOptions,
+  configFileOpts: Maybe<ConfigOptions>,
+  graphqlConfigOpts: Maybe<ConfigOptions>,
+): boolean => {
+  return isUntrustedValue({
+    effective: getDiffModuleSpecifier(config.diffMethod),
+    cli: cliOpts.diff,
+    configFile: getDiffModuleSpecifier(configFileOpts?.diffMethod),
+    dataFile: graphqlConfigOpts?.diffMethod,
+  });
+};
+
+/**
+ * Tells whether the effective `changelog` option carries untrusted data. Trust
+ * is decided per security-sensitive field (`file`, `diff.module`, see
+ * {@link isUntrustedValue}), and one untrusted field makes the whole option
+ * untrusted.
+ *
+ * @internal
+ */
+export const isUntrustedChangelog = (
+  config: ConfigOptions,
+  configFileOpts: Maybe<ConfigOptions>,
+  graphqlConfigOpts: Maybe<ConfigOptions>,
+): boolean => {
+  const effective = config.changelog;
+  const trusted = configFileOpts?.changelog;
+  const dataFile = graphqlConfigOpts?.changelog;
+  return (
+    isUntrustedValue({
+      effective: effective?.file,
+      configFile: trusted?.file,
+      dataFile,
+    }) ||
+    isUntrustedValue({
+      effective: getDiffModuleSpecifier(effective?.diff),
+      configFile: getDiffModuleSpecifier(trusted?.diff),
+      dataFile,
+    })
   );
 };
