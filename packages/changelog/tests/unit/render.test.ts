@@ -417,3 +417,22 @@ describe("renderChangelog badged entries", () => {
     );
   });
 });
+
+describe("renderChangelog size", () => {
+  test("renders an entry with more changes than a call accepts arguments", () => {
+    // Over 150,000 overflows Node's main thread; a test worker has a larger
+    // stack, so it takes more to fail here.
+    const count = 600_000;
+    const changes = Array.from({ length: count }, (_, index) => {
+      return {
+        type: "FIELD_ADDED",
+        message: `change ${index}`,
+        criticality: { level: "SAFE" as const },
+      };
+    });
+    const page = renderChangelog([
+      { ref: "a", date: "2026-01-01", label: "2026-01-01", changes },
+    ]);
+    expect(page).toContain(`- change ${count - 1}`);
+  });
+});
