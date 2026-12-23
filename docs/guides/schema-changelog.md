@@ -274,7 +274,7 @@ Badges describe the latest changes, not the last time you generated. Pages skipp
 - Names in a change message link to their documentation page, built with the same link generation as the type pages themselves:
   - **Linked**: types and directives, including built-in directives such as `@deprecated` when they have a page, and queries, mutations and subscriptions, [namespaced](/docs/guides/namespaced-operations) ones included (`Query.user` links to the page of the `user` query, `AdminQuery.users` to the page of `admin.users`).
   - **Linked through their parent**: other fields, arguments and enum values have no page of their own, so the type, directive or operation they belong to is linked (`Query.user(id:)` links to the page of the `user` query).
-  - **Never linked**: built-in scalars, the root types (`Query`, `Mutation`, `Subscription`), types that only group [namespaced operations](/docs/guides/namespaced-operations), operations whose namespace type is used in several places, because the right page cannot be determined, and entities removed from the schema.
+  - **Never linked**: built-in scalars, the root types (`Query`, `Mutation`, `Subscription`), types that only group [namespaced operations](/docs/guides/namespaced-operations), operations whose namespace type can be reached by several paths from the root types, because the right page cannot be determined, and entities removed from the schema.
 
   With the built-in diff modules, text quoted from the schema (descriptions, default values, deprecation reasons) is never linked either. With a [custom diff module](/docs/customize/custom-diff-module), a type name in such text may be linked.
 
