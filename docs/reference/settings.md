@@ -955,7 +955,7 @@ Record a new snapshot entry for a [`source: "snapshot"`](#changelog) changelog. 
 
 The baseline is the newest `<date>-<hash>.json` entry. A hand-named entry file is used only when there is no such entry, the newest entry date winning.
 
-One entry file is at most 64 MiB. The limit is fixed, it is not a setting. The first entry is usually the largest, because it lists the whole schema as additions: a 1.4 MB schema gives a file of about 14 MB. The command fails without writing anything when:
+One entry file is at most 64 MiB. The limit is fixed, it is not a setting. The first entry is usually the largest, because it lists the whole schema as additions: the file is 10 to 26 times the size of the schema. The command fails without writing anything when:
 
 - **The new entry is larger than 64 MiB.** Use the [git source](#changelog) instead. It needs SDL files in the repository, so for a remote schema, first save the schema as an SDL file, commit it on each change, and set `schema` to that file.
 - **The new entry could not be read back**, because the [`changelog.diff`](#changelogdiff) module reports malformed changes or the printed SDL cannot be loaded. Fix the diff module or the schema named in the error.

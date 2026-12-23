@@ -57,8 +57,8 @@ export const MAX_SNAPSHOT_ENTRIES: number = 100;
 /**
  * Maximum size in bytes (64 MiB) of a snapshot entry file. An entry holds the
  * full SDL and every change, and the first one lists the whole schema as
- * additions: GitHub's 1.44 MB public schema gives a 14 MB file, and a 1 MB
- * schema without descriptions gives 27.6 MB. A committed directory is
+ * additions: the file is 10 (GitHub's 1.44 MB public schema) to 26 times (a
+ * schema without descriptions) the size of the schema. A committed directory is
  * untrusted input: larger files are not loaded into memory (rendering skips
  * them with a warning, {@link updateSnapshot} fails), and
  * {@link updateSnapshot} never writes one.
