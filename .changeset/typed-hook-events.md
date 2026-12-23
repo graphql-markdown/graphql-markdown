@@ -14,7 +14,8 @@ Hooks written as `(event: unknown) => ...`, and casts to a record type such as `
 - Calling a preset hook, or a value typed with a hook type, with an `unknown` or partial event.
 - Assigning a preset hook to a type taking `unknown`, such as `(event: unknown) => Promise<void>`, or reading `MDXSupportType["afterRenderTypeEntitiesHook"]` into a `RenderTypeEntitiesHook`.
 - Casting an event to a type with a required field that the event does not have (`{ data: { options: { sidebarPosition: number } } }`).
-- With `strict` only: using a value typed with one hook type for another hook (a `RenderFilesHook` as `afterRenderHomepageHook`), or calling core's `new RenderFilesEvent` or `new RenderRootTypesEvent` with `unknown` data.
+- Calling core's `new RenderFilesEvent` or `new RenderRootTypesEvent` with `unknown` data.
+- With `strict` only: using a value typed with one hook type for another hook (a `RenderFilesHook` as `afterRenderHomepageHook`).
 
 To fix them:
 
