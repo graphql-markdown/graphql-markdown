@@ -169,6 +169,8 @@ bunx gqlmd changelog update
 
 Do not commit the command's [lock file](/docs/reference/settings#gqlmd-changelog-update): add `.update.lock*` to your `.gitignore`.
 
+One entry file is at most 64 MiB, and a docs build keeps at most 256 MiB of entry files. See the [command reference](/docs/reference/settings#gqlmd-changelog-update) for what happens beyond these limits.
+
 :::note
 Run `gqlmd changelog update` on your machine or as a pull-request step, not in the docs build: a build only reads the committed snapshots. See the [command reference](/docs/reference/settings#gqlmd-changelog-update).
 
