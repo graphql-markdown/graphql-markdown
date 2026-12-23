@@ -68,6 +68,8 @@ import { getPrinter } from "./render/printer.ts";
 import {
   getRenderer,
   logHandlerErrors,
+  Renderer,
+  type RendererOptions,
   writePageOutput,
 } from "./render/renderer.ts";
 import { getEvents } from "./events/emitter.ts";
@@ -755,6 +757,46 @@ const runGeneration = async (
     );
   };
 
+  const getRendererOptions = (
+    printer: RendererOptions["printer"],
+    groups: RendererOptions["group"],
+  ): RendererOptions => {
+    return {
+      printer,
+      outputDir,
+      baseURL,
+      linkRoot,
+      group: groups,
+      prettify,
+      docOptions: {
+        ...docOptions,
+        deprecated: printTypeOptions?.deprecated,
+        force,
+        hierarchy: printTypeOptions?.hierarchy as TypeHierarchyObjectType,
+      },
+      mdxExtension,
+      outputAdapter,
+      ...(transformRenderedPage !== undefined && { transformRenderedPage }),
+    };
+  };
+
+  // The changelog links must name the same category folders as the pages do:
+  // both get them from the renderer.
+  const createLinkResolver = (
+    renderer: InstanceType<typeof Renderer>,
+  ): EntityLinkResolver | undefined => {
+    const printerOptions = Printer.options;
+    return createEntityLinkResolver(
+      schema,
+      printerOptions && {
+        ...printerOptions,
+        formatCategoryFolderName: (categoryName: string): string => {
+          return renderer.resolvePrintedCategoryFolder(categoryName);
+        },
+      },
+    );
+  };
+
   let skipTypePages = false;
   if (!schemaHasChanges) {
     const schemaName = formatSchemaLocation(location);
@@ -786,8 +828,8 @@ const runGeneration = async (
     // is always generated, regardless of the diff skip decision — the
     // changelog has its own notion of change (git history). Only type page
     // generation is skipped: the homepage, the render-files event and the
-    // schema reference refresh stay skipped, and the renderer is never
-    // created (its ensureDir could empty the output directory).
+    // schema reference refresh stay skipped, and `getRenderer` is never
+    // called (its ensureDir could empty the output directory).
     //
     // Tech lead decision 2C: a hook veto can opt the changelog page into
     // the skip by setting event.data.skipChangelogOnVeto = true on the
@@ -807,8 +849,14 @@ const runGeneration = async (
     let resolveLink: EntityLinkResolver | undefined;
     if (changelogEntries !== undefined) {
       try {
-        await initPrinter(getGroups(getSchemaMap(schema), groupByDirective));
-        resolveLink = createEntityLinkResolver(schema, Printer.options);
+        const rootTypes = getSchemaMap(schema);
+        const groups = getGroups(rootTypes, groupByDirective);
+        const printer = await initPrinter(groups);
+        // Not `getRenderer`: that prepares the output directory, and can empty
+        // it. This one only names the category folders.
+        const renderer = new Renderer(getRendererOptions(printer, groups));
+        renderer.preCollectCategories(Object.keys(rootTypes));
+        resolveLink = createLinkResolver(renderer);
       } catch (error: unknown) {
         // Links are an optional enhancement of the changelog page: a printer
         // that cannot initialize must not fail a run that only skips pages.
@@ -850,23 +898,7 @@ const runGeneration = async (
 
   const printer = await initPrinter(groups, changeBadges);
 
-  const renderer = await getRenderer({
-    printer,
-    outputDir,
-    baseURL,
-    linkRoot,
-    group: groups,
-    prettify,
-    docOptions: {
-      ...docOptions,
-      deprecated: printTypeOptions?.deprecated,
-      force,
-      hierarchy: printTypeOptions?.hierarchy as TypeHierarchyObjectType,
-    },
-    mdxExtension,
-    outputAdapter,
-    ...(transformRenderedPage !== undefined && { transformRenderedPage }),
-  });
+  const renderer = await getRenderer(getRendererOptions(printer, groups));
 
   // Pre-collect all categories before rendering to ensure consistent positions
   renderer.preCollectCategories(Object.keys(rootTypes));
@@ -924,7 +956,7 @@ const runGeneration = async (
   let resolveLink: EntityLinkResolver | undefined;
   if (changelog !== undefined && changelog !== null) {
     try {
-      resolveLink = createEntityLinkResolver(schema, Printer.options);
+      resolveLink = createLinkResolver(renderer);
     } catch (error: unknown) {
       // Links are an optional enhancement of the changelog page: a resolver
       // that cannot be created must not fail the whole generation.
