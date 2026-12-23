@@ -289,6 +289,41 @@ describe("changelog update command", () => {
     },
   );
 
+  test("writes to the directory returned by the last check", async () => {
+    mockConfig({ changelog: { source: "snapshot" }, loaders: {} });
+    const updateSnapshot = vi
+      .fn()
+      .mockResolvedValue({ ref: "v1", date: "2025-01-01", changes: [] });
+
+    await runChangelogUpdate({}, undefined, {
+      cwd: "/project",
+      write,
+      loadChangelogModule: async () => {
+        return {
+          resolveSnapshotDir: vi
+            .fn()
+            .mockResolvedValueOnce("/project/first")
+            .mockResolvedValueOnce("/project/checked"),
+          updateSnapshot,
+        };
+      },
+      loadGraphqlModule: async () => {
+        return {
+          getDocumentLoaders: vi.fn().mockResolvedValue({}),
+          loadSchema: vi.fn().mockResolvedValue({}),
+        };
+      },
+    });
+
+    expect(updateSnapshot).toHaveBeenCalledWith(
+      expect.anything(),
+      "/project/checked",
+      null,
+      undefined,
+    );
+    expect(output.join("\n")).toContain('written to "/project/checked"');
+  });
+
   test("checks the snapshot directory again just before writing", async () => {
     const project = mkdtempSync(join(tmpdir(), "changelog-cmd-late-"));
     try {

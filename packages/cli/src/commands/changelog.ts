@@ -277,11 +277,11 @@ export const runChangelogUpdate = async (
 
   // Checked again just before the write: loading the schema and the diff
   // module takes time and runs project code, which can change the folder.
-  await resolveDir();
+  const writeDir = await resolveDir();
 
   const entry = await changelogModule.updateSnapshot(
     schema,
-    dir,
+    writeDir,
     diffModule,
     changelog?.diff?.options,
   );
@@ -289,12 +289,12 @@ export const runChangelogUpdate = async (
   const count = entry.changes.length;
   if (count === 0) {
     write(
-      `No schema changes since "${entry.ref}"; nothing written to "${dir}".`,
+      `No schema changes since "${entry.ref}"; nothing written to "${writeDir}".`,
     );
     return;
   }
   write(
-    `Changelog snapshot updated: "${entry.ref}" (${count} ${count === 1 ? "change" : "changes"}) written to "${dir}".`,
+    `Changelog snapshot updated: "${entry.ref}" (${count} ${count === 1 ? "change" : "changes"}) written to "${writeDir}".`,
   );
   const generateCommand = isDefaultId(options)
     ? GENERATE_COMMAND
