@@ -324,7 +324,7 @@ describe("changelog update command", () => {
     expect.assertions(2);
 
     // `changelogTrusted` set by buildConfig: the changelog option comes from
-    // a JS config file, which may point the snapshot directory anywhere.
+    // options passed in code, which may point the snapshot directory anywhere.
     mockConfig({
       changelog: { source: "snapshot", file: "/outside" },
       changelogTrusted: true,

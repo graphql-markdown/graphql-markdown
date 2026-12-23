@@ -617,9 +617,9 @@ export type Options = Omit<
     /** Grouping directive, always parsed to the object form by `buildConfig` */
     groupByDirective?: Maybe<GroupByDirectiveOptions>;
     /**
-     * `true` when the `changelog` option comes from a trusted source (a JS
-     * config file or CLI flags) rather than an untrusted data config file
-     * (`.graphqlrc.yml` / GraphQL Config). Set by `buildConfig` next to
+     * `true` when the `changelog` option comes from a trusted source
+     * (Docusaurus plugin options, or options passed in code) rather than a
+     * GraphQL Config file, in any format. Set by `buildConfig` next to
      * `changelog`; forwarded to the changelog package as `runtime.trusted`
      * so an untrusted `changelog.file` must stay inside the project
      * directory while a trusted one may point anywhere. Omitted when no

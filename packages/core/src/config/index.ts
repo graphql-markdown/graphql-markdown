@@ -1547,7 +1547,8 @@ export const buildConfig = async (
   // changelog). Carried on the built options (`changelogTrusted`) so the
   // changelog page generation and `changelog update` can forward it as
   // `runtime.trusted`: an untrusted `changelog.file` must stay inside the
-  // project directory, a trusted one (JS config file) may point anywhere.
+  // project directory, a trusted one (options passed in code) may point
+  // anywhere.
   const changelogTrusted = !isUntrustedChangelog(
     config,
     configFileOpts,

@@ -131,8 +131,9 @@ export interface ChangelogRuntimeOptions {
    */
   isDefaultTmpDir?: boolean;
   /**
-   * Whether the configuration comes from a trusted source (a JS config file)
-   * rather than an untrusted data file (e.g. `.graphqlrc.yml`). Untrusted
+   * Whether the configuration comes from a trusted source (Docusaurus plugin
+   * options, or options passed in code) rather than a GraphQL Config file,
+   * untrusted whatever its format. Untrusted
    * configurations get a strict `changelog.file`: it must resolve inside the
    * project directory (no absolute paths outside it, no `..` traversal).
    * Defaults to `false` (strict).

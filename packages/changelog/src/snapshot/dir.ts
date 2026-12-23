@@ -152,7 +152,7 @@ export const assertSnapshotDirInside = async (
   if (!(await staysInside(cwd, dir))) {
     throw new Error(
       file === undefined
-        ? `Invalid snapshot directory ${JSON.stringify(relative(cwd, dir))}: the default snapshot directory must stay inside the project directory, but a link leads outside it. Replace the link by a folder, or set "changelog.file" to a folder inside the project (a JavaScript config file may point outside).`
+        ? `Invalid snapshot directory ${JSON.stringify(relative(cwd, dir))}: the default snapshot directory must stay inside the project directory, but a link leads outside it. Replace the link by a folder, or set "changelog.file" to a folder inside the project.`
         : `Invalid "changelog.file" ${JSON.stringify(file)}: the snapshot directory must stay inside the project directory (use a relative path without ".." traversal, and no symlink leaving the project). Absolute paths outside the project are only allowed from a trusted configuration source.`,
     );
   }
@@ -165,9 +165,9 @@ export const assertSnapshotDirInside = async (
  * The default directory (no `changelog.file`) must stay inside the project,
  * whatever the trust level: nobody chose to leave it, so a link leading out
  * is not followed. An explicit `changelog.file` must stay inside the project
- * when it comes from an untrusted configuration source (e.g. a
- * `.graphqlrc.yml` data file); trusted sources (JS config files,
- * `runtime.trusted`) may use any path.
+ * when it comes from an untrusted configuration source (a GraphQL Config file
+ * in any format); trusted sources (Docusaurus plugin options, options passed
+ * in code, `runtime.trusted`) may use any path.
  *
  * @param config - The normalized changelog configuration.
  * @param cwd - The project directory.
