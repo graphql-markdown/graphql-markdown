@@ -242,7 +242,9 @@ const describePackageModule = async (
  * `cwd` instead, so it only reads packages installed under their own name in
  * the project's `node_modules`. Otherwise (Deno without a `node_modules`
  * folder, or a package installed only as the dependency of another one), the
- * version is `"unknown"` and an upgrade is not seen by the fingerprint.
+ * version is `"unknown"` and an upgrade is not seen by the fingerprint. The
+ * same applies with Yarn PnP to a diff package that does not export its
+ * `package.json`.
  *
  * @param cwd - The directory relative module paths resolve from
  * @param diff - The changelog diff configuration
