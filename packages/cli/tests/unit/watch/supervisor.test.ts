@@ -46,6 +46,16 @@ if (mode === "restart-once" && !existsSync(log + ".restarted")) {
 }
 `;
 
+/**
+ * The file watcher may not be listening yet when the test first writes, so the
+ * write is repeated. The interval is longer than the watch debounce (200 ms),
+ * which repeated writes would otherwise keep resetting.
+ */
+const REWRITE_INTERVAL_MS = 1000;
+const REWRITE_TIMEOUT_MS = 5000;
+/** Longer than the two waits of a test, so that a failure names its wait. */
+const RESTART_TEST_TIMEOUT_MS = 15_000;
+
 let dir: string;
 let logFile: string;
 
@@ -96,6 +106,8 @@ const supervise = async (
 const interrupt = (): void => {
   process.emit("SIGINT", "SIGINT");
 };
+
+vi.setConfig({ testTimeout: RESTART_TEST_TIMEOUT_MS });
 
 describe("superviseWatch", () => {
   beforeEach(() => {
@@ -151,12 +163,14 @@ describe("superviseWatch", () => {
     });
     expect(starts()).toBe(1);
 
-    appendFileSync(watched, "b");
     await vi.waitFor(
       () => {
+        if (starts() < 2) {
+          appendFileSync(watched, "b");
+        }
         expect(starts()).toBe(2);
       },
-      { timeout: 5000 },
+      { interval: REWRITE_INTERVAL_MS, timeout: REWRITE_TIMEOUT_MS },
     );
     expect(restartEnvs()).toEqual(["unset", "1"]);
 
