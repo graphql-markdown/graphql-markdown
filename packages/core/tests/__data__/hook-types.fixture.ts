@@ -2,7 +2,11 @@
  * Compile-time contract of the hook types, checked by `hook-types.test.ts`.
  * It is never executed.
  */
+import { appendFile } from "node:fs/promises";
+import { basename, dirname, join, resolve } from "node:path";
+
 import type {
+  AfterRenderTypeEntitiesHook,
   BeforeComposePageTypeHook,
   ConfigBuildHook,
   DiffCheckHook,
@@ -15,6 +19,12 @@ import type {
   RenderTypeEntitiesHook,
   SchemaLoadHook,
 } from "@graphql-markdown/types";
+import {
+  ensureDir,
+  fileExists,
+  saveFile,
+  startCase,
+} from "@graphql-markdown/utils";
 
 const untyped = async (_event: unknown): Promise<void> => {};
 
@@ -103,4 +113,44 @@ export const castPrintTypeHook: PrintTypeHook = (event) => {
 export const castComposeHook: BeforeComposePageTypeHook = (event) => {
   void (event as Record<string, unknown>);
   void (event.data as Record<string, unknown>);
+};
+
+/** The `index.md` recipe of `docs/customize/hooks.md`. */
+export const recipeIndexHook: GenerateIndexMetafileHook = async (event) => {
+  const { dirPath, category } = event.data;
+  const filePath = join(dirPath, "index.md");
+
+  if (await fileExists(filePath)) {
+    return;
+  }
+
+  const label = startCase(category);
+  const content = `---\ntitle: "${label}"\n---\n\n`;
+  await ensureDir(dirPath);
+  await saveFile(filePath, content);
+};
+
+export const recipeTypeEntitiesHook: AfterRenderTypeEntitiesHook = async (
+  event,
+) => {
+  const { filePath, name } = event.data;
+  const indexFilePath = resolve(dirname(filePath), "index.md");
+  const pageFileName = basename(filePath);
+  if (await fileExists(indexFilePath)) {
+    const entryLine = `- [${name}](./${pageFileName})\n`;
+    await appendFile(indexFilePath, entryLine);
+  }
+};
+
+/** The "Type your hooks" examples of the hooks and formatter references. */
+export const documentedFilesHook: RenderFilesHook = async (event) => {
+  const { outputDir, pages } = event.data;
+  const written = pages.flat().filter(Boolean);
+  console.log(`${written.length} pages written to ${outputDir}`);
+};
+
+export const documentedSkipHook: RenderTypeEntitiesHook = async (event) => {
+  if (event.data.name.startsWith("Internal")) {
+    event.preventDefault();
+  }
 };

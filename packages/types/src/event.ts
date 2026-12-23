@@ -259,6 +259,24 @@ export type RenderTypeEntitiesHook = (
 ) => Promise<void>;
 
 /**
+ * Event object passed to `afterRenderTypeEntitiesHook`: the page is written, so
+ * `data.filePath` is set.
+ *
+ * @category Events
+ */
+export type AfterRenderTypeEntitiesEvent = RenderTypeEntitiesEvent & {
+  /** Read-only event data payload */
+  readonly data: { filePath: string };
+};
+
+/**
+ * Hook callback for the event emitted after a type entity page is written.
+ */
+export type AfterRenderTypeEntitiesHook = (
+  event: AfterRenderTypeEntitiesEvent,
+) => Promise<void>;
+
+/**
  * Data payload for generate index metafile events.
  */
 export type GenerateIndexMetafileEventData = TypeLiteral<{
