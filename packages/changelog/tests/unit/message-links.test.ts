@@ -142,11 +142,11 @@ describe("escapeWithLinks()", () => {
     });
 
     test.each([
-      "Enum value 'Project' was added",
-      "Member 'Folder' is here",
-      "Field 'Project.a' default value '[Project]' was added",
-    ])("does not link a name without context in %s", (message) => {
-      expect(linked(message)).not.toContain("Folder");
+      ["Enum value 'Project' was added", []],
+      ["Member 'Folder' is here", []],
+      ["Field 'Project.a' default value '[Project]' was added", ["Project"]],
+    ])("does not link a name without context in %s", (message, expected) => {
+      expect(linked(message)).toStrictEqual(expected);
     });
 
     // The inspector escapes quotes in descriptions and reasons, but not in
