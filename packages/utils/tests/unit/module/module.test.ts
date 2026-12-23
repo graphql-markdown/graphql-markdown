@@ -128,4 +128,13 @@ describe("runtimeModuleSpecifier with a cwd", () => {
       "prettier",
     );
   });
+
+  test("does not read the working directory for a package name", () => {
+    const cwd = vi.spyOn(process, "cwd");
+
+    runtimeModuleSpecifier("prettier");
+
+    expect(cwd).not.toHaveBeenCalled();
+    cwd.mockRestore();
+  });
 });
