@@ -9,16 +9,17 @@
  */
 
 import { createHash } from "node:crypto";
-import { createRequire } from "node:module";
 import { readdir, readFile, rm, stat } from "node:fs/promises";
 import { isAbsolute, join, resolve } from "node:path";
 
+import { VERSION as DIFF_VERSION } from "@graphql-markdown/diff";
 import { log, LogLevel } from "@graphql-markdown/logger";
 import type { ChangelogConfig } from "@graphql-markdown/types";
 import { fileExists, writeFileAtomically } from "@graphql-markdown/utils";
 
 import { isChangelogEntry } from "../entry/validation.ts";
 import type { ChangelogEntry } from "../types.ts";
+import { VERSION as CHANGELOG_VERSION } from "../version.ts";
 
 /**
  * Version of the cache file format; bumped to invalidate old caches.
@@ -69,35 +70,6 @@ export interface CachedHistory {
   /** Whether at least one tag is reachable from HEAD. */
   hasTags: boolean;
 }
-
-/** Value used in the cache key when a version or file cannot be read. */
-const UNKNOWN_HASH_INPUT: string = "unknown";
-
-/**
- * Reads the version of an installed package, for the cache key.
- *
- * @param specifier - The `package.json` specifier, resolved from this module
- * @returns The version, or `"unknown"` when it cannot be resolved
- */
-const readPackageVersion = (specifier: string): string => {
-  try {
-    const pkg = createRequire(__filename)(specifier) as {
-      version?: unknown;
-    };
-    return typeof pkg.version === "string" ? pkg.version : UNKNOWN_HASH_INPUT;
-  } catch {
-    return UNKNOWN_HASH_INPUT;
-  }
-};
-
-/** Version of this changelog package, hashed into the cache key. */
-export const CHANGELOG_VERSION: string =
-  readPackageVersion("../../package.json");
-
-/** Version of the diff package, hashed into the cache key. */
-export const DIFF_VERSION: string = readPackageVersion(
-  "@graphql-markdown/diff/package.json",
-);
 
 /**
  * Tells whether a diff module specifier is a relative or absolute file path

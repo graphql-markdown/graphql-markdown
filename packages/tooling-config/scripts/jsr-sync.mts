@@ -35,6 +35,7 @@ export const JSR_PACKAGES = [
 export const VERSION_CONSTANTS: Partial<
   Record<(typeof JSR_PACKAGES)[number], string>
 > = {
+  changelog: "src/version.ts",
   core: "src/version.ts",
   diff: "src/version.ts",
 };

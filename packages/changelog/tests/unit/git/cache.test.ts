@@ -1,28 +1,56 @@
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import type { hashConfig as HashConfig } from "../../../src/git/cache";
 
-import { CHANGELOG_VERSION, DIFF_VERSION } from "../../../src/git/cache";
-
-const readPackageJsonVersion = (relativePath: string): string => {
-  const file = fileURLToPath(new URL(relativePath, import.meta.url));
-  const { version } = JSON.parse(readFileSync(file, "utf8")) as {
-    version: string;
-  };
-  return version;
+const INPUT: Parameters<typeof HashConfig>[0] = {
+  repoRoot: "/repo",
+  sinceSha: undefined,
+  labels: "tags",
+  schemaPaths: ["schema.graphql"],
+  maxEntries: 100,
+  diff: undefined,
+  tagsHash: "tags",
+  diffModuleHash: undefined,
 };
 
-describe("cache version keys", () => {
-  test("CHANGELOG_VERSION is the changelog package version", () => {
-    expect(CHANGELOG_VERSION).toBe(
-      readPackageJsonVersion("../../../package.json"),
-    );
-    expect(CHANGELOG_VERSION).not.toBe("unknown");
+const hashWithVersions = async (
+  changelogVersion: string,
+  diffVersion: string,
+): Promise<string> => {
+  vi.resetModules();
+  vi.doMock("../../../src/version", () => {
+    return { VERSION: changelogVersion };
+  });
+  vi.doMock("@graphql-markdown/diff", () => {
+    return { VERSION: diffVersion };
+  });
+  const { hashConfig } = await import("../../../src/git/cache");
+  return hashConfig(INPUT);
+};
+
+describe("hashConfig", () => {
+  afterEach(() => {
+    vi.doUnmock("../../../src/version");
+    vi.doUnmock("@graphql-markdown/diff");
+    vi.resetModules();
   });
 
-  test("DIFF_VERSION is the diff package version", () => {
-    expect(DIFF_VERSION).toBe(
-      readPackageJsonVersion("../../../../diff/package.json"),
-    );
-    expect(DIFF_VERSION).not.toBe("unknown");
+  test("is stable for the same versions", async () => {
+    expect.assertions(1);
+    const first = await hashWithVersions("1.0.0", "1.0.0");
+    const second = await hashWithVersions("1.0.0", "1.0.0");
+    expect(second).toBe(first);
+  });
+
+  test("changes with the changelog package version", async () => {
+    expect.assertions(1);
+    const first = await hashWithVersions("1.0.0", "1.0.0");
+    const second = await hashWithVersions("1.0.1", "1.0.0");
+    expect(second).not.toBe(first);
+  });
+
+  test("changes with the diff package version", async () => {
+    expect.assertions(1);
+    const first = await hashWithVersions("1.0.0", "1.0.0");
+    const second = await hashWithVersions("1.0.0", "1.0.1");
+    expect(second).not.toBe(first);
   });
 });
