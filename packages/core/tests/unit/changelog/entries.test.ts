@@ -1,3 +1,7 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
 import type {
   ChangelogConfig,
   DiffMethodConfig,
@@ -116,6 +120,27 @@ describe("loadChangelogDiffModule()", () => {
     const mod = await loadChangelogDiffModule(diffConfig);
 
     expect(typeof mod.compareSchemas).toBe("function");
+  });
+
+  test("resolves a relative module from the given directory", async () => {
+    expect.assertions(1);
+
+    const cwd = mkdtempSync(join(tmpdir(), "changelog-diff-"));
+    try {
+      writeFileSync(
+        join(cwd, "diff.mjs"),
+        "export const compareSchemas = async () => [];\n",
+      );
+
+      const mod = await loadChangelogDiffModule(
+        { module: "./diff.mjs", method: "SCHEMA-DIFF" },
+        cwd,
+      );
+
+      expect(typeof mod.compareSchemas).toBe("function");
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
+    }
   });
 
   test("rejects a module without a compareSchemas export", async () => {
