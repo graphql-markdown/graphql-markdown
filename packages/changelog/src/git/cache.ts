@@ -90,6 +90,15 @@ const readPackageVersion = (specifier: string): string => {
   }
 };
 
+/** Version of this changelog package, hashed into the cache key. */
+export const CHANGELOG_VERSION: string =
+  readPackageVersion("../../package.json");
+
+/** Version of the diff package, hashed into the cache key. */
+export const DIFF_VERSION: string = readPackageVersion(
+  "@graphql-markdown/diff/package.json",
+);
+
 /**
  * Tells whether a diff module specifier is a relative or absolute file path
  * (package names and URLs are not).
@@ -153,8 +162,8 @@ export const hashConfig = (input: {
     .update(
       JSON.stringify({
         version: CACHE_VERSION,
-        changelogVersion: readPackageVersion("../package.json"),
-        diffVersion: readPackageVersion("@graphql-markdown/diff/package.json"),
+        changelogVersion: CHANGELOG_VERSION,
+        diffVersion: DIFF_VERSION,
         ...input,
       }),
     )
