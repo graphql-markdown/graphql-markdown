@@ -100,7 +100,10 @@ describe("import paths table of the upgrade guide", () => {
       const load = requireFrom(core);
 
       expect(load.resolve(oldPath)).toBe(load.resolve(newPath));
-      for (const name of rootNames.filter(Boolean)) {
+      // A cell without root names reads "_none_ (use the new path)".
+      for (const name of rootNames.filter((cell) => {
+        return !cell.startsWith("_none_");
+      })) {
         expect(load(core)).toHaveProperty(name);
       }
     },
