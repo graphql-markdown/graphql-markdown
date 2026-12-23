@@ -17,7 +17,14 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { buildSchema } from "graphql";
+import {
+  buildSchema,
+  GraphQLObjectType,
+  GraphQLSchema,
+  GraphQLString,
+} from "graphql";
+
+import type { DiffModule } from "@graphql-markdown/types";
 
 vi.mock("node:fs/promises", async (importOriginal) => {
   const actual = await importOriginal<typeof FsPromises>();
@@ -46,6 +53,7 @@ import {
   readSnapshotEntries,
   updateSnapshot,
 } from "../../src/snapshot/source";
+import * as loaderModule from "../../src/schema/loader";
 
 const logMock = vi.mocked(log);
 
@@ -354,6 +362,61 @@ describe("snapshot", () => {
         }),
       ).toEqual([expect.stringContaining("'Query.b'")]);
       expect(await readSnapshotEntries(dir)).toHaveLength(2);
+    });
+
+    test("reloads a schema without types", async () => {
+      await updateSnapshot(new GraphQLSchema({}), dir);
+      expect(
+        (await updateSnapshot(new GraphQLSchema({}), dir)).changes,
+      ).toEqual([]);
+      expect(await readdir(dir)).toHaveLength(1);
+    });
+
+    test("reloads a schema that applies undefined directives", async () => {
+      const applied = { directives: { auth: { role: "x" } } };
+      const programmatic = new GraphQLSchema({
+        query: new GraphQLObjectType({
+          name: "Query",
+          fields: { a: { type: GraphQLString, extensions: applied } },
+        }),
+      });
+      await updateSnapshot(programmatic, dir);
+      expect((await updateSnapshot(programmatic, dir)).changes).toEqual([]);
+      expect(await readdir(dir)).toHaveLength(1);
+    });
+
+    test.each([
+      ["a null category", { category: null }],
+      ["a null changePath", { changePath: null }],
+      ["an unknown category", { category: "renamed" }],
+      ["no criticality", { criticality: undefined }],
+      ["a member path without member", { changePath: { kind: "member" } }],
+    ])(
+      "writes nothing when the diff module reports %s",
+      async (_name, invalid) => {
+        const diffModule = {
+          compareSchemas: async () => {
+            return [{ ...change, ...invalid }];
+          },
+        } as unknown as DiffModule;
+        for (let run = 0; run < 2; run++) {
+          await expect(updateSnapshot(schema, dir, diffModule)).rejects.toThrow(
+            /diff module \(`changelog\.diff`\).*change 1.*Nothing was written/,
+          );
+        }
+        expect(await readdir(dir)).toEqual([]);
+      },
+    );
+
+    test("writes nothing when the SDL cannot be loaded again", async () => {
+      const loader = vi
+        .spyOn(loaderModule, "loadSchemaFromSdl")
+        .mockRejectedValueOnce(new Error('Unknown type: "Nope".'));
+      await expect(updateSnapshot(schema, dir)).rejects.toThrow(
+        /SDL.*cannot be loaded again \(Unknown type: "Nope"\.\).*Nothing was written/,
+      );
+      expect(await readdir(dir)).toEqual([]);
+      loader.mockRestore();
     });
 
     test("rejects an entry over the size limit and writes no file", async () => {

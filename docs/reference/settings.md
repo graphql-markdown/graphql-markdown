@@ -956,6 +956,7 @@ Record a new snapshot entry for a [`source: "snapshot"`](#changelog) changelog. 
 One entry file is at most 64 MiB. The limit is fixed, it is not a setting. The first entry is usually the largest, because it lists the whole schema as additions: a 1.4 MB schema gives a file of about 14 MB. The command fails without writing anything when:
 
 - **The new entry is larger than 64 MiB.** Use the [git source](#changelog) instead. It needs SDL files in the repository, so for a remote schema, first save the schema as an SDL file, commit it on each change, and set `schema` to that file.
+- **The new entry could not be read back**, because the [`changelog.diff`](#changelogdiff) module reports malformed changes or the printed SDL cannot be loaded. Fix the diff module or the schema named in the error.
 - **The newest entry (`<date>-<hash>.json`) cannot be used**, for example because it is not valid JSON, is larger than 64 MiB, or holds an SDL that cannot be loaded. Restore the file from version control, or delete it so that the next update compares with the entry before it. If there is no earlier entry, the next update records the whole schema as a first entry.
 
 A docs build skips an entry it cannot read, with a warning. It reads at most 256 MiB of entry files in total, newest first, and leaves older entries out of the page, with a log message.

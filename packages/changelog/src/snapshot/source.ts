@@ -532,14 +532,49 @@ const loadBaseline = async (
 };
 
 /**
- * Writes a new entry file, unless it would be too large to be read back.
+ * Checks that an entry about to be written can be read back and used as a
+ * baseline, with the same code as the reader.
+ *
+ * @param content - The file content
+ * @param sdl - The SDL of the entry
+ * @throws Error if the changes have an unexpected shape, or if the SDL cannot
+ *   be loaded
+ */
+const assertReadableEntry = async (
+  content: string,
+  sdl: string,
+): Promise<void> => {
+  const parsed = JSON.parse(content) as SnapshotEntryFile;
+  if (!isSnapshotEntryFile(parsed)) {
+    const invalid = (parsed as SnapshotEntryFile).changes.findIndex(
+      (change) => {
+        return !isSchemaChange(change);
+      },
+    );
+    throw new Error(
+      `The diff module (\`changelog.diff\`) reported changes that cannot be read back: change ${invalid + 1} needs a string message, a criticality level, and, when set, a known category and a complete changePath. Nothing was written.`,
+    );
+  }
+  try {
+    await loadSchemaFromSdl(sdl);
+  } catch (error: unknown) {
+    throw new Error(
+      `The SDL of this schema cannot be loaded again (${errorMessage(error)}), so it could not be the baseline of the next update. Nothing was written.`,
+      { cause: error },
+    );
+  }
+};
+
+/**
+ * Writes a new entry file, unless it could not be read back.
  *
  * @param dir - The snapshot directory
  * @param sdl - The SDL of the current schema
  * @param changes - The changes since the baseline
  * @param initial - Whether this is the first entry
  * @returns A promise resolving to the written entry
- * @throws Error if the file would exceed {@link MAX_SNAPSHOT_FILE_BYTES}
+ * @throws Error if the file would exceed {@link MAX_SNAPSHOT_FILE_BYTES}, or
+ *   see {@link assertReadableEntry}
  */
 const writeEntry = async (
   dir: string,
@@ -566,6 +601,7 @@ const writeEntry = async (
       `The new snapshot entry would be ${size} bytes (SDL: ${Buffer.byteLength(sdl, "utf8")} bytes, changes: ${changes.length}), over the ${MAX_SNAPSHOT_FILE_BYTES} bytes limit of a snapshot entry file. Nothing was written. Use the git changelog source instead: it needs the schema as an SDL file committed to the repository.`,
     );
   }
+  await assertReadableEntry(content, sdl);
   await writeFileAtomically(join(dir, fileName), content);
   return {
     ref: fileName.replace(/\.json$/, ""),

@@ -929,14 +929,13 @@ describe("changelog", () => {
       expect.assertions(2);
       const dir = await mkdtemp(join(tmpdir(), "gqlmd-snapshot-"));
       cleanup.push(dir);
-      // A poisoned entry: SDL with an applied directive but no definition
-      // (programmatic schemas, transforms) cannot be reloaded.
+      // A damaged entry: the SDL is truncated.
       await writeFile(
         join(dir, "2024-01-01T00-00-00-000Z-poisoned.json"),
         JSON.stringify({
           date: "2024-01-01T00:00:00.000Z",
           changes: [change("old change")],
-          sdl: "type Query { a: String @auth }",
+          sdl: "type Query {",
         }),
       );
       const schema = buildSchema("type Query { a: String, b: Int }");
