@@ -25,6 +25,11 @@ import {
 import type { BuildConfigContext } from "../telemetry.ts";
 import { createFileWatcher, type FileWatcher } from "./file-watcher.ts";
 import { fingerprintConfig } from "./fingerprint.ts";
+import {
+  changedInputs,
+  type InputState,
+  readInputState,
+} from "./input-state.ts";
 import { resolveWatchInputs, type WatchInputs } from "./inputs.ts";
 import { maskPointer, maskUrlsInText } from "./mask.ts";
 import {
@@ -125,6 +130,12 @@ interface SessionState {
   watcher?: FileWatcher;
   restartWatcher?: FileWatcher;
   restartRequested: Set<string>;
+  /** State of the inputs before the first run loaded them. */
+  loaded: InputState;
+  /** Inputs resolved by the first run. */
+  firstInputs?: WatchInputs;
+  /** Changes reported during the first run; `undefined` once it is over. */
+  held?: (() => void)[];
   hasher?: SchemaHasher;
   hasherKey?: string;
 }
@@ -337,6 +348,8 @@ export const startWatchSession = async (
   const state: SessionState = {
     previousPaths: new Set(),
     restartRequested: new Set(),
+    loaded: new Map(),
+    held: [],
   };
   const configFilepath = await readConfigFilepath(params.id);
   const earlyPaths = [
@@ -346,6 +359,13 @@ export const startWatchSession = async (
     }),
   ];
   if (earlyPaths.length > 0) params.onWatchPaths?.(earlyPaths);
+  // The configuration is read before the other inputs are known.
+  state.loaded = readInputState(
+    resolveWatchInputs(
+      {},
+      { configFilepath, extraRestartPaths: params.watchPaths },
+    ),
+  );
 
   const generate = async (
     config: Options,
@@ -406,6 +426,7 @@ export const startWatchSession = async (
     config: Options,
     inputs: WatchInputs,
     hasher: SchemaHasher,
+    poll: boolean,
   ) => void = () => {
     return undefined;
   };
@@ -436,8 +457,14 @@ export const startWatchSession = async (
       extraRestartPaths: params.watchPaths,
     });
     params.onWatchPaths?.(allLocalPaths(inputs));
-    // Reruns bind first, so inputs added by a config edit are watched even if the run fails.
-    if (!first) bind(config, inputs, hasher);
+    // Bind before loading: a save made during the run must be seen, and inputs
+    // added by a config edit are watched even if the run fails. The first run
+    // starts polling later, from the hash of what it generated.
+    if (first) {
+      state.firstInputs = inputs;
+      state.loaded = new Map([...readInputState(inputs), ...state.loaded]);
+    }
+    bind(config, inputs, hasher, !first);
 
     const { schema, degraded } = await resolveSchema({
       config,
@@ -465,7 +492,10 @@ export const startWatchSession = async (
       };
     }
     const info = await generate(config, schema, snapshot, reasons);
-    if (first) bind(config, inputs, hasher);
+    if (first) {
+      bind(config, inputs, hasher, true);
+      logStartup(inputs, intervalSec);
+    }
     return info;
   };
 
@@ -581,15 +611,30 @@ export const startWatchSession = async (
     );
   };
 
-  bind = (config, inputs, hasher): void => {
+  // A run must not start while the first one is in progress.
+  const whenStarted = (action: () => void): void => {
+    if (state.held) state.held.push(action);
+    else action();
+  };
+  const onInputChange = (path: string): void => {
+    whenStarted(() => {
+      scheduler.trigger(path);
+    });
+  };
+  const onRestartChange = (path: string): void => {
+    whenStarted(() => {
+      restartScheduler.trigger(path);
+    });
+  };
+
+  bind = (config, inputs, hasher, poll): void => {
     // Bind the poller even when the watched inputs are unchanged: a config
     // edit can change `diffMethod` (hence the hasher) without touching the
     // inputs, and the poller must pick up the new hasher. bindPoller keeps
     // its own fingerprint key and no-ops when nothing it depends on changed.
-    bindPoller(inputs, config, hasher);
+    if (poll) bindPoller(inputs, config, hasher);
     const key = safeSerialize(inputs);
     if (key === state.inputsKey) return;
-    const first = state.inputsKey === undefined;
     state.inputsKey = key;
     state.watcher?.close();
     state.restartWatcher?.close();
@@ -598,7 +643,7 @@ export const startWatchSession = async (
       globs: inputs.globs,
       exclude: inputs.exclude,
       onChange: (paths) => {
-        for (const path of paths) scheduler.trigger(path);
+        for (const path of paths) onInputChange(path);
       },
     });
     state.restartWatcher =
@@ -610,21 +655,44 @@ export const startWatchSession = async (
             globs: [],
             exclude: [],
             onChange: (paths) => {
-              for (const path of paths) restartScheduler.trigger(path);
+              for (const path of paths) onRestartChange(path);
             },
           })
         : undefined;
-    if (first) logStartup(inputs, intervalSec);
   };
 
-  report(await runOnce([INITIAL_REASON], true));
+  const stopWatching = (): void => {
+    state.watcher?.close();
+    state.restartWatcher?.close();
+    state.lease?.release();
+  };
+
+  // A file watcher drops the saves made just after it starts: compare the
+  // inputs with what the first run loaded, then handle the held changes.
+  const releaseHeld = (): void => {
+    const held = state.held ?? [];
+    state.held = undefined;
+    for (const action of held) action();
+    const inputs = state.firstInputs;
+    if (!inputs) return;
+    for (const path of changedInputs(state.loaded, readInputState(inputs))) {
+      if (inputs.restart.includes(path)) onRestartChange(path);
+      else onInputChange(path);
+    }
+  };
+
+  try {
+    report(await runOnce([INITIAL_REASON], true));
+  } catch (error) {
+    stopWatching();
+    throw error;
+  }
+  releaseHeld();
 
   let closing: Promise<void> | undefined;
   const close = async (): Promise<void> => {
     closing ??= (async (): Promise<void> => {
-      state.watcher?.close();
-      state.restartWatcher?.close();
-      state.lease?.release();
+      stopWatching();
       await scheduler.close();
       await restartScheduler.close();
     })();

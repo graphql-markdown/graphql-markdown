@@ -1,4 +1,6 @@
-import { resolve } from "node:path";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import type { OutputAdapter } from "@graphql-markdown/types";
 
 import type * as PollerModule from "../../../src/watch/poller";
@@ -638,5 +640,114 @@ describe("startWatchSession", () => {
     await vi.advanceTimersByTimeAsync(0);
 
     expect(mocks.watchers[0].close).toHaveBeenCalled();
+  });
+
+  describe("saves made during the first run", () => {
+    let dir: string;
+    let schemaFile: string;
+    let formatterFile: string;
+
+    beforeEach(() => {
+      dir = mkdtempSync(join(tmpdir(), "gqlmd-session-"));
+      schemaFile = join(dir, "schema.graphql");
+      formatterFile = join(dir, "formatter.mjs");
+      writeFileSync(schemaFile, "a");
+      writeFileSync(formatterFile, "a");
+      mocks.buildConfig.mockImplementation(async () => {
+        return {
+          ...baseConfig(),
+          schemaLocation: schemaFile,
+          formatter: formatterFile,
+        };
+      });
+    });
+    afterEach(() => {
+      rmSync(dir, { recursive: true, force: true });
+    });
+
+    test("holds a reported save until the first run is over, then reruns", async () => {
+      let generatedDuringFirstRun = 0;
+      mocks.loadSchema.mockImplementationOnce(async () => {
+        mocks.watchers[0]?.onChange([schemaFile]);
+        await vi.advanceTimersByTimeAsync(250);
+        generatedDuringFirstRun = mocks.buildConfig.mock.calls.length - 1;
+        mocks.loadSchema.mockResolvedValue(schema("two"));
+        return schema("one");
+      });
+      const session = await start();
+      await vi.advanceTimersByTimeAsync(250);
+
+      expect(generatedDuringFirstRun).toBe(0);
+      expect(mocks.generate).toHaveBeenCalledTimes(2);
+      await session.close();
+    });
+
+    test("reruns for a save no watcher reported", async () => {
+      mocks.loadSchema.mockImplementationOnce(async () => {
+        writeFileSync(schemaFile, "changed");
+        mocks.loadSchema.mockResolvedValue(schema("two"));
+        return schema("one");
+      });
+      const session = await start();
+      await vi.advanceTimersByTimeAsync(250);
+
+      expect(mocks.generate).toHaveBeenCalledTimes(2);
+      await session.close();
+    });
+
+    test("requires a restart for an unreported save of a restart input", async () => {
+      mocks.loadSchema.mockImplementationOnce(async () => {
+        writeFileSync(formatterFile, "changed");
+        return schema("one");
+      });
+      const onRestartRequired = vi.fn();
+      const session = await start({ onRestartRequired });
+      await vi.advanceTimersByTimeAsync(250);
+
+      expect(onRestartRequired).toHaveBeenCalledWith([formatterFile]);
+      await session.close();
+    });
+
+    test("requires a restart for an extra path saved while the config is built", async () => {
+      const extra = join(dir, "site.config.js");
+      writeFileSync(extra, "a");
+      const build = mocks.buildConfig.getMockImplementation();
+      mocks.buildConfig.mockImplementationOnce(async () => {
+        writeFileSync(extra, "changed");
+        return build?.();
+      });
+      const onRestartRequired = vi.fn();
+      const session = await start({ onRestartRequired, watchPaths: [extra] });
+      await vi.advanceTimersByTimeAsync(250);
+
+      expect(onRestartRequired).toHaveBeenCalledWith([extra]);
+      await session.close();
+    });
+
+    test("does not run again when nothing was saved", async () => {
+      const onRestartRequired = vi.fn();
+      mocks.loadSchema.mockImplementationOnce(async () => {
+        // Same content: enough to leave a restart input alone.
+        writeFileSync(formatterFile, "a");
+        return schema("one");
+      });
+      const session = await start({ onRestartRequired });
+      await vi.advanceTimersByTimeAsync(250);
+
+      expect(mocks.buildConfig).toHaveBeenCalledTimes(1);
+      expect(onRestartRequired).not.toHaveBeenCalled();
+      await session.close();
+    });
+
+    test("leaves no watcher open when the first run fails", async () => {
+      mocks.loadSchema.mockRejectedValue(new Error("broken"));
+
+      await expect(start()).rejects.toThrow("broken");
+
+      expect(mocks.watchers).toHaveLength(2);
+      for (const watcher of mocks.watchers) {
+        expect(watcher.close).toHaveBeenCalled();
+      }
+    });
   });
 });
