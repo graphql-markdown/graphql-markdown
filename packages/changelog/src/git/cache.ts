@@ -2,14 +2,15 @@
  * History cache of the git source: the committed history is cached in
  * `<tmpDir>/changelog/`, keyed by repository root + HEAD sha + a config hash
  * (schema paths, labels, entry bound, `since` sha, tag list, diff module
- * and package versions). Reading is fail-soft (any problem is a cache miss),
+ * and its version or content, and package versions). Reading is fail-soft (any problem is a cache miss),
  * and pruning bounds the cache growth.
  *
  * @module
  */
 
 import { createHash } from "node:crypto";
-import { readdir, readFile, rm, stat } from "node:fs/promises";
+import { createRequire } from "node:module";
+import { readdir, readFile, realpath, rm, stat } from "node:fs/promises";
 import { isAbsolute, join, resolve } from "node:path";
 
 import { VERSION as DIFF_VERSION } from "@graphql-markdown/diff";
@@ -49,6 +50,29 @@ const MAX_CACHE_FILES: number = 10;
  */
 const STALE_WORK_DIR_MS: number = 3_600_000;
 
+/** Value used in the cache key when a module version cannot be read. */
+const UNKNOWN_VERSION: string = "unknown";
+
+/**
+ * Comparison engine of diff modules such as
+ * `@graphql-markdown/diff-inspector`: its version is part of the cache key of
+ * a module declaring it, since upgrading it alone can change the changes found.
+ */
+const INSPECTOR_PACKAGE: string = "@graphql-inspector/core";
+
+/** The `package.json` fields read for the cache key. */
+interface PackageManifest {
+  version?: unknown;
+  dependencies?: Record<string, unknown>;
+  peerDependencies?: Record<string, unknown>;
+}
+
+/** An installed package: its manifest and the manifest real path. */
+interface InstalledPackage {
+  manifest: PackageManifest;
+  file: string;
+}
+
 /** The on-disk cache file shape. */
 interface ChangelogCacheFile {
   version: number;
@@ -83,20 +107,110 @@ const isFileModuleSpecifier = (specifier: string): boolean => {
 };
 
 /**
- * Hashes the content of a file-path diff module (best effort), so editing
- * the module invalidates the cached history. Package-name modules and
- * unreadable files yield `undefined`.
+ * Reads an installed package, looked up in the `node_modules` folders Node
+ * searches from a file. The `package.json` is read directly, as a package
+ * does not have to export it.
+ *
+ * @param name - The package name
+ * @param from - The file the lookup starts from
+ * @returns A promise resolving to the package, or `undefined` when it cannot
+ *   be read
+ */
+const readInstalledPackage = async (
+  name: string,
+  from: string,
+): Promise<InstalledPackage | undefined> => {
+  for (const directory of createRequire(from).resolve.paths(name) ?? []) {
+    try {
+      const file = await realpath(join(directory, name, "package.json"));
+      const manifest = JSON.parse(
+        await readFile(file, "utf8"),
+      ) as PackageManifest;
+      return { manifest, file };
+    } catch {
+      // Not installed in this folder: try the next one.
+    }
+  }
+  return undefined;
+};
+
+/**
+ * Returns the version of an installed package, for the cache key.
+ *
+ * @param installed - The package, when it could be read
+ * @returns The version, or `"unknown"`
+ */
+const getVersion = (installed: InstalledPackage | undefined): string => {
+  const version = installed?.manifest.version;
+  return typeof version === "string" ? version : UNKNOWN_VERSION;
+};
+
+/**
+ * Describes the installed version of a package-name diff module and, when the
+ * module declares it, of `@graphql-inspector/core` as resolved from the module.
+ *
+ * @param specifier - The configured module specifier, subpath included
+ * @param resolveFrom - The file the module is looked up from; defaults to
+ *   this module
+ * @returns A promise resolving to the versions, `"unknown"` for those that
+ *   cannot be read
+ */
+const describePackageModule = async (
+  specifier: string,
+  resolveFrom: string | undefined,
+): Promise<string> => {
+  const segments = specifier.startsWith("@") ? 2 : 1;
+  const name = specifier.split("/").slice(0, segments).join("/");
+  try {
+    // `__filename` does not exist in ESM (JSR/Deno): the version is unknown.
+    const installed = await readInstalledPackage(
+      name,
+      resolveFrom ?? __filename,
+    );
+    const version = getVersion(installed);
+    const declared = {
+      ...installed?.manifest.dependencies,
+      ...installed?.manifest.peerDependencies,
+    };
+    if (installed === undefined || !(INSPECTOR_PACKAGE in declared)) {
+      return version;
+    }
+    const inspector = await readInstalledPackage(
+      INSPECTOR_PACKAGE,
+      installed.file,
+    );
+    return `${version} ${INSPECTOR_PACKAGE}@${getVersion(inspector)}`;
+  } catch {
+    return UNKNOWN_VERSION;
+  }
+};
+
+/**
+ * Fingerprints the configured diff module for the cache key (best effort): the
+ * content hash of a file-path module, so editing it invalidates the cached
+ * history, or the installed versions of a package-name module, so upgrading it
+ * does. The package is looked up from this package, as core imports it from
+ * its own location. Where it cannot be read (for example on Deno, where the
+ * module is an `npm:` import), the version is `"unknown"` and an upgrade does
+ * not invalidate the cache.
  *
  * @param cwd - The directory relative module paths resolve from
  * @param diff - The changelog diff configuration
- * @returns A promise resolving to the content hash, or `undefined`
+ * @param resolveFrom - The file a package module is looked up from; defaults
+ *   to this module
+ * @returns A promise resolving to the fingerprint, or `undefined` without a
+ *   module or with an unreadable file module
  */
 export const hashDiffModule = async (
   cwd: string,
   diff: ChangelogConfig["diff"],
+  resolveFrom?: string,
 ): Promise<string | undefined> => {
-  if (diff === undefined || !isFileModuleSpecifier(diff.module)) {
+  if (diff === undefined) {
     return undefined;
+  }
+  if (!isFileModuleSpecifier(diff.module)) {
+    return describePackageModule(diff.module, resolveFrom);
   }
   try {
     const content = await readFile(resolve(cwd, diff.module));
@@ -114,8 +228,11 @@ export const hashDiffModule = async (
  * repositories sharing the same `tmpDir` never collide on a cache file
  * (cross-repo cache poisoning). The tag list hash makes adding, removing, or
  * moving a tag invalidate the cache, since labels come from tags. The
- * changelog and diff package versions and the content of a relative-path diff
- * module are hashed too, so upgrading or editing them recomputes the history.
+ * changelog and diff package versions and the diff module fingerprint (see
+ * {@link hashDiffModule}) are hashed too, so upgrading these packages or a
+ * package-name diff module, or editing a file diff module, recomputes the
+ * history. Other dependency upgrades do not, `@graphql-inspector/core` under
+ * the default comparison included.
  *
  * @param input - The cache key inputs
  * @returns The hex config hash

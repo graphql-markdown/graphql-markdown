@@ -1,4 +1,11 @@
-import type { hashConfig as HashConfig } from "../../../src/git/cache";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+
+import {
+  hashDiffModule,
+  type hashConfig as HashConfig,
+} from "../../../src/git/cache";
 
 const INPUT: Parameters<typeof HashConfig>[0] = {
   repoRoot: "/repo",
@@ -51,6 +58,72 @@ describe("hashConfig", () => {
     expect.assertions(1);
     const first = await hashWithVersions("1.0.0", "1.0.0");
     const second = await hashWithVersions("1.0.0", "1.0.1");
+    expect(second).not.toBe(first);
+  });
+});
+
+describe("hashDiffModule with a package-name module", () => {
+  let root: string;
+
+  const install = (name: string, manifest: Record<string, unknown>): void => {
+    const file = join(root, "node_modules", name, "package.json");
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, JSON.stringify(manifest));
+  };
+
+  const fingerprint = async (module: string): Promise<string | undefined> => {
+    return hashDiffModule(root, { module }, join(root, "index.js"));
+  };
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), "changelog-module-"));
+  });
+
+  afterEach(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  test("changes with the module version", async () => {
+    expect.assertions(2);
+    install("my-diff", { version: "1.0.0", exports: { ".": "./index.js" } });
+    await expect(fingerprint("my-diff")).resolves.toBe("1.0.0");
+    install("my-diff", { version: "1.0.1" });
+    await expect(fingerprint("my-diff/subpath")).resolves.toBe("1.0.1");
+  });
+
+  test("changes with the inspector version of a module declaring it", async () => {
+    expect.assertions(2);
+    install("@scope/diff", {
+      version: "1.0.0",
+      dependencies: { "@graphql-inspector/core": "^9.0.0" },
+    });
+    install("@graphql-inspector/core", { version: "9.0.0" });
+    await expect(fingerprint("@scope/diff")).resolves.toBe(
+      "1.0.0 @graphql-inspector/core@9.0.0",
+    );
+    install("@graphql-inspector/core", { version: "9.0.1" });
+    await expect(fingerprint("@scope/diff")).resolves.toBe(
+      "1.0.0 @graphql-inspector/core@9.0.1",
+    );
+  });
+
+  test("is unknown for a module that cannot be read", async () => {
+    expect.assertions(1);
+    await expect(fingerprint("missing-diff")).resolves.toBe("unknown");
+  });
+
+  test("looks a package module up from the changelog package", async () => {
+    expect.assertions(1);
+    await expect(
+      hashDiffModule(root, { module: "@graphql-markdown/diff" }),
+    ).resolves.toMatch(/^\d+\.\d+\.\d+ @graphql-inspector\/core@\d+\./);
+  });
+
+  test("changes the config hash", async () => {
+    expect.assertions(1);
+    const { hashConfig } = await import("../../../src/git/cache");
+    const first = hashConfig({ ...INPUT, diffModuleHash: "1.0.0" });
+    const second = hashConfig({ ...INPUT, diffModuleHash: "1.0.1" });
     expect(second).not.toBe(first);
   });
 });
