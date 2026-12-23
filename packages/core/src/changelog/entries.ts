@@ -34,11 +34,13 @@ type SchemaLocation = string[] | string;
  * a module exporting only `compareSchemas` is valid for the changelog and
  * must not be rejected.
  *
+ * Exported for the CLI's `changelog update`, so the command and the docs
+ * generation load the same comparator. A relative path is resolved from the
+ * process working directory.
+ *
  * @param config - The diff method configuration naming the module to load.
  * @returns The loaded module, typed against the {@link ChangelogDiffModule} contract.
  * @throws Error when the module cannot be loaded or does not export `compareSchemas`.
- *
- * @internal
  */
 export const loadChangelogDiffModule = async (
   config: DiffMethodConfig,
