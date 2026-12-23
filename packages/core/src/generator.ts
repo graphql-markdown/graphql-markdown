@@ -44,7 +44,7 @@ import {
   toString,
 } from "@graphql-markdown/utils";
 
-import { readdir } from "node:fs/promises";
+import { access, readdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 import {
@@ -636,7 +636,7 @@ const runGeneration = async (
   // Loads the changelog entries once per run, before the printer is
   // initialized, so the page writer (and any later consumer) reuses them.
   let releaseInfo: ChangelogReleaseInfo | undefined;
-  const loadEntries = async (): Promise<ChangelogEntryLike[] | undefined> => {
+  const readEntries = async (): Promise<ChangelogEntryLike[] | undefined> => {
     if (changelog === undefined || changelog === null) {
       return undefined;
     }
@@ -660,6 +660,32 @@ const runGeneration = async (
         releaseInfo = info;
       },
     });
+  };
+
+  let entries: ReturnType<typeof readEntries> | undefined;
+  const loadEntries = async (): ReturnType<typeof readEntries> => {
+    entries ??= readEntries();
+    return entries;
+  };
+
+  // A navigation listing the changelog page is built by an AFTER_RENDER
+  // listener, which needs every page: a skipped run cannot add it. So with
+  // such a listener, the run that creates the page is not skipped.
+  const isNewChangelogPage = async (): Promise<boolean> => {
+    if (
+      changelog === undefined ||
+      changelog === null ||
+      events.listenerCount(RenderFilesEvents.AFTER_RENDER) === 0
+    ) {
+      return false;
+    }
+    try {
+      await access(join(outputDir, `${CHANGELOG_PAGE_NAME}${mdxExtension}`));
+      return false;
+    } catch {
+      // No page to add when the entries cannot be loaded.
+      return (await loadEntries()) !== undefined;
+    }
   };
 
   // The changelog page writer, shared by the skip path and the generation
@@ -768,15 +794,19 @@ const runGeneration = async (
         `Generation skipped for schema "${schemaName}" by a diff hook decision (event.output = false).`,
       );
       skipTypePages = true;
-    } else if (await hasExistingOutput(outputDir, outputAdapter)) {
+    } else if (!(await hasExistingOutput(outputDir, outputAdapter))) {
+      log(
+        `No changes detected in schema "${schemaName}", but "${outputDir}" has no documentation yet: generating it.`,
+      );
+    } else if (await isNewChangelogPage()) {
+      log(
+        `No changes detected in schema "${schemaName}", but "${outputDir}" has no changelog page yet: generating the documentation.`,
+      );
+    } else {
       log(
         `No changes detected in schema "${schemaName}": documentation not regenerated. Use --force to regenerate.`,
       );
       skipTypePages = true;
-    } else {
-      log(
-        `No changes detected in schema "${schemaName}", but "${outputDir}" has no documentation yet: generating it.`,
-      );
     }
   }
 
