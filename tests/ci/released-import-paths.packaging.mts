@@ -72,3 +72,37 @@ describe.each(Object.entries(released))("%s", (name, { paths }) => {
     expect(missingFiles(resolveEsm(name, specifiers))).toEqual([]);
   });
 });
+
+describe("import paths table of the upgrade guide", () => {
+  const core = "@graphql-markdown/core";
+  const rows = readFileSync(
+    join(repoRoot, "docs", "guides", "upgrade-1-47.md"),
+    "utf8",
+  )
+    .split("\n")
+    .filter((line) => {
+      return line.startsWith(`| \`${core}/`);
+    })
+    .map((line) => {
+      const [, oldPath, newPath, rootNames] = line.split("|").map((cell) => {
+        return cell.trim().replaceAll("`", "");
+      });
+      return { oldPath, newPath, rootNames: rootNames.split(", ") };
+    });
+
+  test("lists the moved paths", () => {
+    expect(rows.length).toBeGreaterThan(0);
+  });
+
+  test.each(rows)(
+    "$oldPath moved to $newPath",
+    ({ oldPath, newPath, rootNames }) => {
+      const load = requireFrom(core);
+
+      expect(load.resolve(oldPath)).toBe(load.resolve(newPath));
+      for (const name of rootNames.filter(Boolean)) {
+        expect(load(core)).toHaveProperty(name);
+      }
+    },
+  );
+});

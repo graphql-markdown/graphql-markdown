@@ -17,6 +17,8 @@ GraphQL-Markdown 1.47 makes schema change detection pluggable. [`diffMethod`](/d
 
 Check this guide if you set `diffMethod` in your configuration. Projects that never set it are not affected: the default remains `NONE`, no diff module is loaded, and the documentation is always regenerated.
 
+If your code imports modules of `@graphql-markdown/core` by their path, also read [the new import paths](#import-paths).
+
 ## ⚠️ Breaking change: the string forms no longer compare schemas
 
 Before 1.47, `diffMethod: "SCHEMA-DIFF"` and `diffMethod: "SCHEMA-HASH"` implicitly loaded `@graphql-markdown/diff`. Since 1.47, `@graphql-markdown/diff` is loaded only when you declare it with the object form. With the string forms, no comparison is done and the documentation is always regenerated, so incremental builds silently stop skipping unchanged schemas until you migrate. A single deprecation warning is logged per run. `"NONE"` and `"FORCE"` keep working with no warning.
@@ -83,3 +85,29 @@ It supports the `SCHEMA-DIFF` method and the rule names `ignoreDescriptionChange
 ## `afterCheckDiffHook` receives the changes
 
 [`afterCheckDiffHook`](/docs/reference/hooks) now receives the detected changes in `event.data.changes` when the diff module exports `getSchemaChanges`, and can override the regeneration decision through the mutable `event.output`: set it to `false` to skip regeneration for selected changes. The `event.data.schemaHasChanges` field is deprecated in favour of `event.output`. See the [hooks reference](/docs/reference/hooks) for an example, and [custom diff module](/docs/customize/custom-diff-module) to write your own diff module.
+
+## Import paths of `@graphql-markdown/core` moved {#import-paths}
+
+This section concerns you only if your code imports a module of `@graphql-markdown/core` by its path, such as `@graphql-markdown/core/renderer`. Configuration files and the `gqlmd` command are not affected.
+
+The source files of the package are now grouped in folders. The old paths still work but are deprecated, so move to the new ones. If the package root exports the name you need, import it from `@graphql-markdown/core`: the root does not depend on folders.
+
+| Deprecated path                          | New path                                       | Available from the package root |
+| ---------------------------------------- | ---------------------------------------------- | ------------------------------- |
+| `@graphql-markdown/core/config`          | `@graphql-markdown/core/config/index`          | `buildConfig`                   |
+| `@graphql-markdown/core/diff`            | `@graphql-markdown/core/diff/index`            |                                 |
+| `@graphql-markdown/core/event-emitter`   | `@graphql-markdown/core/events/emitter`        | `getEvents`, `resetEvents`      |
+| `@graphql-markdown/core/event-handlers`  | `@graphql-markdown/core/events/handlers`       | `registerMDXEventHandlers`      |
+| `@graphql-markdown/core/event-map`       | `@graphql-markdown/core/events/map`            | `EVENT_CALLBACK_MAP`            |
+| `@graphql-markdown/core/graphql-config`  | `@graphql-markdown/core/config/graphql-config` |                                 |
+| `@graphql-markdown/core/options/builder` | `@graphql-markdown/core/config/builder`        |                                 |
+| `@graphql-markdown/core/printer`         | `@graphql-markdown/core/render/printer`        |                                 |
+| `@graphql-markdown/core/renderer`        | `@graphql-markdown/core/render/renderer`       |                                 |
+| `@graphql-markdown/core/rendererHelpers` | `@graphql-markdown/core/render/helpers`        |                                 |
+
+For example, with `buildConfig`, which the root exports:
+
+```diff
+-import { buildConfig } from "@graphql-markdown/core/config";
++import { buildConfig } from "@graphql-markdown/core";
+```
