@@ -83,4 +83,16 @@ Formatter functions you export override the ones built by the preset's `createMD
 
 A custom MDX module can also export lifecycle hooks. The [hooks reference](/docs/reference/hooks#available-hooks) lists them, and [Hooks recipes](/docs/customize/hooks) shows examples.
 
+In TypeScript, take the hook types from `@graphql-markdown/types` (see [Type your hooks](/docs/reference/hooks#type-your-hooks)):
+
+```ts title="custom-mdx.mts"
+import type { RenderFilesHook } from "@graphql-markdown/types";
+
+export const afterRenderFilesHook: RenderFilesHook = async (event) => {
+  const { outputDir, pages } = event.data;
+  const written = pages.flat().filter(Boolean);
+  console.log(`${written.length} pages written to ${outputDir}`);
+};
+```
+
 For a formatter override combined with a hook, see [Link entities in deprecation reasons](/docs/customize/hooks#link-entities-in-deprecation-reasons).

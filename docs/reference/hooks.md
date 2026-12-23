@@ -13,7 +13,7 @@ keywords:
 
 Hooks run your code at fixed points of the generation. A formatter module exports them by name. This page lists each hook and when it runs.
 
-For event types and signatures, see the [events API](/api/category/events). For worked examples, see [Hooks recipes](/docs/customize/hooks).
+For event types and signatures, see the [events API](/api/category/events) and [Type your hooks](#type-your-hooks). For worked examples, see [Hooks recipes](/docs/customize/hooks).
 
 ## Available hooks
 
@@ -21,22 +21,22 @@ The hooks fall into three groups: generation hooks, a page transform, and printe
 
 ## Generation hooks
 
-| Hook                              | Description                                                                                                                                                                                              |
-| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `afterConfigBuildHook`            | Called once after the final configuration is resolved, before schema loading — can inspect or override resolved options (except `formatter` and `loggerModule`, which are already applied by this point) |
-| `beforeLoadSchemaHook`            | Called before loading the GraphQL schema                                                                                                                                                                 |
-| `afterLoadSchemaHook`             | Called after loading the GraphQL schema                                                                                                                                                                  |
-| `beforeCheckDiffHook`             | Called before checking schema differences                                                                                                                                                                |
-| `afterCheckDiffHook`              | Called after checking schema differences — receives the detected changes in `event.data.changes` (when the diff module reports them); can set `event.output = false` to skip regeneration                |
-| `beforeRenderRootTypesHook`       | Called before rendering root types                                                                                                                                                                       |
-| `afterRenderRootTypesHook`        | Called after rendering root types                                                                                                                                                                        |
-| `beforeRenderHomepageHook`        | Called before rendering the homepage                                                                                                                                                                     |
-| `afterRenderHomepageHook`         | Called after rendering the homepage                                                                                                                                                                      |
-| `beforeRenderTypeEntitiesHook`    | Called before rendering each type or operation page — receives the type in `event.data.type`; call `event.preventDefault()` to skip the page                                                             |
-| `afterRenderTypeEntitiesHook`     | Called after rendering type entities                                                                                                                                                                     |
-| `beforeGenerateIndexMetafileHook` | Called before generating index metafiles                                                                                                                                                                 |
-| `afterGenerateIndexMetafileHook`  | Called after generating index metafiles                                                                                                                                                                  |
-| `afterRenderFilesHook`            | Called once after all pages have been written — receives the full pages collection                                                                                                                       |
+| Hook                              | Description                                                                                                                                                                                              | Event and hook types                                          |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `afterConfigBuildHook`            | Called once after the final configuration is resolved, before schema loading — can inspect or override resolved options (except `formatter` and `loggerModule`, which are already applied by this point) | `ConfigBuildEvent`, `ConfigBuildHook`                         |
+| `beforeLoadSchemaHook`            | Called before loading the GraphQL schema                                                                                                                                                                 | `SchemaEvent`, `SchemaLoadHook`                               |
+| `afterLoadSchemaHook`             | Called after loading the GraphQL schema                                                                                                                                                                  | `SchemaEvent`, `SchemaLoadHook`                               |
+| `beforeCheckDiffHook`             | Called before checking schema differences                                                                                                                                                                | `DiffCheckEvent`, `DiffCheckHook`                             |
+| `afterCheckDiffHook`              | Called after checking schema differences — receives the detected changes in `event.data.changes` (when the diff module reports them); can set `event.output = false` to skip regeneration                | `DiffCheckEvent`, `DiffCheckHook`                             |
+| `beforeRenderRootTypesHook`       | Called before rendering root types                                                                                                                                                                       | `RenderRootTypesEvent`, `RenderRootTypesHook`                 |
+| `afterRenderRootTypesHook`        | Called after rendering root types                                                                                                                                                                        | `RenderRootTypesEvent`, `RenderRootTypesHook`                 |
+| `beforeRenderHomepageHook`        | Called before rendering the homepage                                                                                                                                                                     | `RenderHomepageEvent`, `RenderHomepageHook`                   |
+| `afterRenderHomepageHook`         | Called after rendering the homepage                                                                                                                                                                      | `RenderHomepageEvent`, `RenderHomepageHook`                   |
+| `beforeRenderTypeEntitiesHook`    | Called before rendering each type or operation page — receives the type in `event.data.type`; call `event.preventDefault()` to skip the page                                                             | `RenderTypeEntitiesEvent`, `RenderTypeEntitiesHook`           |
+| `afterRenderTypeEntitiesHook`     | Called after rendering type entities                                                                                                                                                                     | `AfterRenderTypeEntitiesEvent`, `AfterRenderTypeEntitiesHook` |
+| `beforeGenerateIndexMetafileHook` | Called before generating index metafiles                                                                                                                                                                 | `GenerateIndexMetafileEvent`, `GenerateIndexMetafileHook`     |
+| `afterGenerateIndexMetafileHook`  | Called after generating index metafiles                                                                                                                                                                  | `GenerateIndexMetafileEvent`, `GenerateIndexMetafileHook`     |
+| `afterRenderFilesHook`            | Called once after all pages have been written — receives the full pages collection                                                                                                                       | `RenderFilesEvent`, `RenderFilesHook`                         |
 
 In `afterCheckDiffHook`, the mutable `event.output` holds the decision to regenerate the documentation (initially the result of the change check): set it to `false` to skip the generation, or to `true` to force it. The `event.data.schemaHasChanges` field is deprecated in favour of `event.output`. When the configured [diff module](/docs/customize/custom-diff-module) exports `getSchemaChanges`, the detected changes are passed in `event.data.changes` (see the [events API](/api/category/events) for the event payload); the field is `undefined` when the module does not report changes.
 
@@ -91,17 +91,52 @@ It runs on each type and operation page, after prettifying and before the single
 
 ## Printer hooks
 
-| Hook                        | Description                                                                             |
-| --------------------------- | --------------------------------------------------------------------------------------- |
-| `beforePrintCodeHook`       | Called before generating code blocks — can modify options or prevent default generation |
-| `afterPrintCodeHook`        | Called after generating code blocks — can modify the generated output                   |
-| `beforePrintTypeHook`       | Called before generating type documentation — can modify options or prevent default     |
-| `afterPrintTypeHook`        | Called after generating type documentation — can modify the generated output            |
-| `beforeComposePageTypeHook` | Called before composing type page sections — can reorder, remove, or inject sections    |
+| Hook                        | Description                                                                             | Event and hook types                                       |
+| --------------------------- | --------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `beforePrintCodeHook`       | Called before generating code blocks — can modify options or prevent default generation | `IPrintCodeEvent`, `PrintCodeHook`                         |
+| `afterPrintCodeHook`        | Called after generating code blocks — can modify the generated output                   | `IPrintCodeEvent`, `PrintCodeHook`                         |
+| `beforePrintTypeHook`       | Called before generating type documentation — can modify options or prevent default     | `IPrintTypeEvent`, `PrintTypeHook`                         |
+| `afterPrintTypeHook`        | Called after generating type documentation — can modify the generated output            | `IPrintTypeEvent`, `PrintTypeHook`                         |
+| `beforeComposePageTypeHook` | Called before composing type page sections — can reorder, remove, or inject sections    | `IBeforeComposePageTypeEvent`, `BeforeComposePageTypeHook` |
 
-All hooks receive an `event` object with a `data` property containing context-specific information. Printer hooks also have an `output` property that can be modified.
+All hooks receive an `event` object with a `data` property containing context-specific information. The diff check and printer hooks also have an `output` property. You can modify it, except in `beforeCheckDiffHook`, where it is ignored.
 
 In `beforeComposePageTypeHook`, `event.output` is the ordered list of section keys to render, and `event.data.sections` is the section content map.
+
+## Type your hooks
+
+The hook and event types of the tables come from `@graphql-markdown/types`. Install it as a development dependency:
+
+```bash
+npm install --save-dev @graphql-markdown/types
+```
+
+Annotate a hook with its hook type, and the event is typed:
+
+```ts title="custom-mdx.mts"
+import type {
+  RenderFilesHook,
+  RenderTypeEntitiesHook,
+} from "@graphql-markdown/types";
+
+export const afterRenderFilesHook: RenderFilesHook = async (event) => {
+  const { outputDir, pages } = event.data;
+  const written = pages.flat().filter(Boolean);
+  console.log(`${written.length} pages written to ${outputDir}`);
+};
+
+export const beforeRenderTypeEntitiesHook: RenderTypeEntitiesHook = async (
+  event,
+) => {
+  if (event.data.name.startsWith("Internal")) {
+    event.preventDefault();
+  }
+};
+```
+
+In a JavaScript module, use a JSDoc comment: `/** @type {import("@graphql-markdown/types").RenderFilesHook} */`.
+
+`data.filePath` is set only once the page is written: `AfterRenderTypeEntitiesHook` types it as always present, `RenderTypeEntitiesHook` as optional. `ConfigBuildHook` types `afterConfigBuildHook`.
 
 ## Call order
 
