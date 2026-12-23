@@ -12,7 +12,7 @@ There is no default module: a module that cannot be loaded is an error.
 
 ### SchemaChangeCheck
 
-Defined in: packages/core/src/diff/index.ts:103
+Defined in: packages/core/src/diff/index.ts:105
 
 Result of a schema change check against the configured diff module.
 
@@ -24,7 +24,7 @@ Result of a schema change check against the configured diff module.
 changed: boolean;
 ```
 
-Defined in: packages/core/src/diff/index.ts:105
+Defined in: packages/core/src/diff/index.ts:107
 
 `true` when the schema changed since the stored reference.
 
@@ -34,7 +34,7 @@ Defined in: packages/core/src/diff/index.ts:105
 changes?: SchemaChange[];
 ```
 
-Defined in: packages/core/src/diff/index.ts:110
+Defined in: packages/core/src/diff/index.ts:112
 
 The changes reported by the diff module's optional `getSchemaChanges`
 export, when available.
@@ -45,7 +45,7 @@ export, when available.
 module?: DiffModule;
 ```
 
-Defined in: packages/core/src/diff/index.ts:116
+Defined in: packages/core/src/diff/index.ts:118
 
 The loaded diff module, so callers can detect optional capabilities
 (e.g. `typeof mod.updateSchemaReference === "function"`). Absent when no
@@ -53,10 +53,10 @@ module was loaded.
 
 ---
 
-### hasChanges()
+### checkSchemaChanges()
 
 ```ts
-function hasChanges(
+function checkSchemaChanges(
   schema,
   tmpDir,
   config,
@@ -64,7 +64,7 @@ function hasChanges(
 ): Promise<SchemaChangeCheck>;
 ```
 
-Defined in: packages/core/src/diff/index.ts:281
+Defined in: packages/core/src/diff/index.ts:283
 
 Determines if there are changes in the GraphQL schema by using the
 configured diff module.
@@ -115,7 +115,7 @@ detected, the reported changes when available, and the loaded module.
 #### Example
 
 ```typescript
-import { hasChanges } from "./index.ts";
+import { checkSchemaChanges } from "./index.ts";
 import { buildSchema } from "graphql";
 
 const schema = buildSchema(`
@@ -124,7 +124,7 @@ const schema = buildSchema(`
   }
 `);
 
-const result = await hasChanges(schema, "/tmp", {
+const result = await checkSchemaChanges(schema, "/tmp", {
   module: "@graphql-markdown/diff",
   method: "SCHEMA-DIFF",
 });
@@ -142,13 +142,74 @@ Error when the configured module cannot be loaded or is invalid.
 
 ---
 
+### ~~hasChanges()~~
+
+```ts
+function hasChanges(
+  schema,
+  tmpDir,
+  diffMethod,
+  diffModule?,
+  options?,
+): Promise<boolean>;
+```
+
+Defined in: packages/core/src/diff/index.ts:389
+
+Determines if there are changes in the GraphQL schema.
+
+#### Parameters
+
+##### schema
+
+`GraphQLSchema`
+
+The GraphQL schema to check for changes.
+
+##### tmpDir
+
+`string`
+
+The folder where the schema reference is stored.
+
+##### diffMethod
+
+`Maybe`&lt;`string`&gt;
+
+The name of the diff method.
+
+##### diffModule?
+
+`Maybe`&lt;`string`&gt; = `LEGACY_DIFF_MODULE`
+
+The diff module to load.
+
+##### options?
+
+`DiffOptions`
+
+Diff options passed to the diff module.
+
+#### Returns
+
+`Promise`&lt;`boolean`&gt;
+
+`true` if the schema changed, or if it cannot be compared: the diff
+method or module is not a string, or the module fails (with a warning).
+
+#### Deprecated
+
+Use [checkSchemaChanges](#checkschemachanges).
+
+---
+
 ### loadDiffModule()
 
 ```ts
 function loadDiffModule(config, options?): Promise<DiffModule>;
 ```
 
-Defined in: packages/core/src/diff/index.ts:158
+Defined in: packages/core/src/diff/index.ts:160
 
 Loads the configured diff module, lazily and once per module specifier.
 
@@ -180,13 +241,18 @@ Error when the module cannot be loaded or does not honor the contract.
 
 ---
 
-### updateSchemaReference()
+### refreshSchemaReference()
 
 ```ts
-function updateSchemaReference(schema, tmpDir, config, options?): Promise<void>;
+function refreshSchemaReference(
+  schema,
+  tmpDir,
+  config,
+  options?,
+): Promise<void>;
 ```
 
-Defined in: packages/core/src/diff/index.ts:344
+Defined in: packages/core/src/diff/index.ts:346
 
 Refreshes the stored schema reference after a successful generation, so that
 later runs compare against the latest schema instead of the first one.
@@ -230,3 +296,62 @@ A promise that resolves once the reference is refreshed or skipped.
 #### See
 
 DiffModule for the contract implemented by diff modules
+
+---
+
+### ~~updateSchemaReference()~~
+
+```ts
+function updateSchemaReference(
+  schema,
+  tmpDir,
+  diffMethod,
+  diffModule?,
+  options?,
+): Promise<void>;
+```
+
+Defined in: packages/core/src/diff/index.ts:429
+
+Refreshes the stored schema reference. Does nothing when the diff method or
+module is not a string.
+
+#### Parameters
+
+##### schema
+
+`GraphQLSchema`
+
+The GraphQL schema that was just documented.
+
+##### tmpDir
+
+`string`
+
+The folder where the schema reference is stored.
+
+##### diffMethod
+
+`Maybe`&lt;`string`&gt;
+
+The name of the diff method.
+
+##### diffModule?
+
+`Maybe`&lt;`string`&gt; = `LEGACY_DIFF_MODULE`
+
+The diff module to load.
+
+##### options?
+
+`DiffOptions`
+
+Diff options passed to the diff module.
+
+#### Returns
+
+`Promise`&lt;`void`&gt;
+
+#### Deprecated
+
+Use [refreshSchemaReference](#refreshschemareference).

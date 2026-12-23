@@ -11,9 +11,11 @@
  */
 import type {
   DiffMethodConfig,
+  DiffMethodName,
   DiffModule,
   DiffOptions,
   GraphQLSchema,
+  Maybe,
   SchemaChange,
 } from "@graphql-markdown/types";
 
@@ -257,7 +259,7 @@ const normalizeChanged = (rawChanged: unknown, moduleName: string): boolean => {
  *
  * @example
  * ```typescript
- * import { hasChanges } from "./index.ts";
+ * import { checkSchemaChanges } from "./index.ts";
  * import { buildSchema } from "graphql";
  *
  * const schema = buildSchema(`
@@ -266,7 +268,7 @@ const normalizeChanged = (rawChanged: unknown, moduleName: string): boolean => {
  *   }
  * `);
  *
- * const result = await hasChanges(schema, "/tmp", {
+ * const result = await checkSchemaChanges(schema, "/tmp", {
  *   module: "@graphql-markdown/diff",
  *   method: "SCHEMA-DIFF",
  * });
@@ -278,7 +280,7 @@ const normalizeChanged = (rawChanged: unknown, moduleName: string): boolean => {
  * @see {@link DiffModule} for the contract implemented by diff modules
  * @category Schema
  */
-export const hasChanges = async (
+export const checkSchemaChanges = async (
   schema: GraphQLSchema,
   tmpDir: string,
   config: DiffMethodConfig,
@@ -341,7 +343,7 @@ export const hasChanges = async (
  * @see {@link DiffModule} for the contract implemented by diff modules
  * @category Schema
  */
-export const updateSchemaReference = async (
+export const refreshSchemaReference = async (
   schema: GraphQLSchema,
   tmpDir: string,
   config: DiffMethodConfig,
@@ -365,4 +367,79 @@ export const updateSchemaReference = async (
       LogLevel.warn,
     );
   }
+};
+
+/** Diff module of the functions published by 1.29.0, when none is named. */
+const LEGACY_DIFF_MODULE = "@graphql-markdown/diff" as const;
+
+/**
+ * Determines if there are changes in the GraphQL schema.
+ *
+ * @param schema - The GraphQL schema to check for changes.
+ * @param tmpDir - The folder where the schema reference is stored.
+ * @param diffMethod - The name of the diff method.
+ * @param diffModule - The diff module to load.
+ * @param options - Diff options passed to the diff module.
+ * @returns `true` if the schema changed, or if it cannot be compared: the diff
+ *   method or module is not a string, or the module fails (with a warning).
+ *
+ * @deprecated Use {@link checkSchemaChanges}.
+ * @category Schema
+ */
+export const hasChanges = async (
+  schema: GraphQLSchema,
+  tmpDir: string,
+  diffMethod: Maybe<DiffMethodName>,
+  diffModule: Maybe<string> = LEGACY_DIFF_MODULE,
+  options?: DiffOptions,
+): Promise<boolean> => {
+  if (typeof diffMethod !== "string" || typeof diffModule !== "string") {
+    return true;
+  }
+  try {
+    const { changed } = await checkSchemaChanges(
+      schema,
+      tmpDir,
+      { module: diffModule, method: diffMethod },
+      options,
+    );
+    return changed;
+  } catch {
+    log(
+      `Cannot find module '${diffModule}' from @graphql-markdown/core!`,
+      LogLevel.warn,
+    );
+    return true;
+  }
+};
+
+/**
+ * Refreshes the stored schema reference. Does nothing when the diff method or
+ * module is not a string.
+ *
+ * @param schema - The GraphQL schema that was just documented.
+ * @param tmpDir - The folder where the schema reference is stored.
+ * @param diffMethod - The name of the diff method.
+ * @param diffModule - The diff module to load.
+ * @param options - Diff options passed to the diff module.
+ *
+ * @deprecated Use {@link refreshSchemaReference}.
+ * @category Schema
+ */
+export const updateSchemaReference = async (
+  schema: GraphQLSchema,
+  tmpDir: string,
+  diffMethod: Maybe<DiffMethodName>,
+  diffModule: Maybe<string> = LEGACY_DIFF_MODULE,
+  options?: DiffOptions,
+): Promise<void> => {
+  if (typeof diffMethod !== "string" || typeof diffModule !== "string") {
+    return;
+  }
+  await refreshSchemaReference(
+    schema,
+    tmpDir,
+    { module: diffModule, method: diffMethod },
+    options,
+  );
 };

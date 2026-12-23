@@ -45,11 +45,30 @@ export class DiffCheckEvent extends DataOutputEvent<
   DiffCheckEventData,
   boolean
 > {
+  /**
+   * @param data - The payload of the event.
+   * @param output - Whether documentation should be generated.
+   * @param options - Event options.
+   */
   constructor(
     data: DiffCheckEventData,
-    output: boolean = true,
+    output?: boolean,
+    options?: CancellableEventOptions,
+  );
+  /**
+   * @deprecated Pass `output` before the options:
+   * `new DiffCheckEvent(data, true, options)`.
+   */
+  constructor(data: DiffCheckEventData, options?: CancellableEventOptions);
+  constructor(
+    data: DiffCheckEventData,
+    outputOrOptions: CancellableEventOptions | boolean = true,
     options?: CancellableEventOptions,
   ) {
-    super(data, output, options);
+    if (typeof outputOrOptions === "boolean") {
+      super(data, outputOrOptions, options);
+    } else {
+      super(data, true, outputOrOptions);
+    }
   }
 }
