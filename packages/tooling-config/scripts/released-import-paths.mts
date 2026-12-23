@@ -118,6 +118,35 @@ export const expandPattern = (
   });
 };
 
+// Whether a `types` or `default` target of an exports map is missing from the
+// package directory. A target without `*` must exist. A target with `*` must
+// match at least one file under the directory before its `*` (up to the last
+// `/`), so `./dist/foo-*.d.ts` looks in `dist/`.
+export const isMissingTarget = (dir: string, target: string): boolean => {
+  const file = target.replace(/^\.\//, "");
+  if (!file.includes(PATTERN_CHAR)) {
+    return !existsSync(join(dir, file));
+  }
+  if (file.split(PATTERN_CHAR).length !== 2) {
+    throw new Error(`Unsupported target "${target}": use one "*" in a target.`);
+  }
+  const [prefix, suffix] = file.split(PATTERN_CHAR) as [string, string];
+  const folder = prefix.slice(0, prefix.lastIndexOf("/") + 1);
+  const base = join(dir, folder);
+  if (!existsSync(base)) {
+    return true;
+  }
+  const matcher = new RegExp(
+    `^${escapeRegExp(prefix)}.+${escapeRegExp(suffix)}$`,
+  );
+  const files = readdirSync(base, { recursive: true }).map((entry) => {
+    return `${folder}${String(entry).split(sep).join("/")}`;
+  });
+  return !files.some((entry) => {
+    return matcher.test(entry);
+  });
+};
+
 // Whether a subpath is covered by an exports key: the key itself, or a pattern
 // key whose `*` stands for any text.
 const isCoveredBy = (key: string, path: string): boolean => {

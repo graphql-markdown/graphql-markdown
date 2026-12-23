@@ -1,9 +1,11 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { join, sep } from "node:path";
+import { join } from "node:path";
 
 import { describe, expect, test } from "vitest";
+
+import { isMissingTarget } from "../../packages/tooling-config/scripts/released-import-paths.mts";
 
 // Every import path of the published versions must keep working. This needs the
 // packages to be built: run `bun run build` first.
@@ -141,33 +143,6 @@ const typesTargets = (exports: unknown): string[] => {
     return key === "types" && typeof value === "string"
       ? [value]
       : typesTargets(value);
-  });
-};
-
-const escapeRegExp = (text: string): string => {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-};
-
-// A target without `*` must exist. A target with `*` must match a file.
-const isMissingTarget = (dir: string, target: string): boolean => {
-  const file = target.replace(/^\.\//, "");
-  if (!file.includes("*")) {
-    return !existsSync(join(dir, file));
-  }
-  const [prefix = "", suffix = ""] = file.split("*");
-  const matcher = new RegExp(
-    `^${escapeRegExp(prefix)}.+${escapeRegExp(suffix)}$`,
-  );
-  // Lists only under the directory of the target, not the whole package.
-  const base = join(dir, prefix);
-  if (!existsSync(base)) {
-    return true;
-  }
-  const files = readdirSync(base, { recursive: true }).map((entry) => {
-    return `${prefix}${String(entry).split(sep).join("/")}`;
-  });
-  return !files.some((entry) => {
-    return matcher.test(entry);
   });
 };
 

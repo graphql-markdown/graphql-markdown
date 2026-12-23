@@ -1,10 +1,45 @@
-import { describe, expect, test } from "vitest";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { afterAll, describe, expect, test } from "vitest";
 
 import {
   expandPattern,
+  isMissingTarget,
   listExportPaths,
   mergePaths,
 } from "../../packages/tooling-config/scripts/released-import-paths.mts";
+
+describe("isMissingTarget()", () => {
+  const dir = mkdtempSync(join(tmpdir(), "missing-target-"));
+  mkdirSync(join(dir, "dist"));
+  writeFileSync(join(dir, "dist", "index.d.ts"), "");
+  writeFileSync(join(dir, "dist", "foo-a.d.ts"), "");
+
+  afterAll(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  test("a target without * must exist", () => {
+    expect(isMissingTarget(dir, "./dist/index.d.ts")).toBe(false);
+    expect(isMissingTarget(dir, "./dist/gone.d.ts")).toBe(true);
+  });
+
+  test("a target with * is found when its prefix has a dash", () => {
+    expect(isMissingTarget(dir, "./dist/foo-*.d.ts")).toBe(false);
+  });
+
+  test("a target with * matching no file is missing", () => {
+    expect(isMissingTarget(dir, "./dist/bar-*.d.ts")).toBe(true);
+  });
+
+  test("a target with several * throws", () => {
+    expect(() => {
+      return isMissingTarget(dir, "./dist/*/*.d.ts");
+    }).toThrow("Unsupported target");
+  });
+});
 
 describe("listExportPaths() conditions", () => {
   test("never picks the types condition, even when it comes first", () => {
