@@ -75,6 +75,19 @@ describe("createDeprecatedRenderHook", () => {
     expect(unreadable.writeFile).not.toHaveBeenCalled();
   });
 
+  it("ignores an event without the path of a written page", async () => {
+    const hook = createDeprecatedRenderHook("alias-before", (content) => {
+      return `${content}!`;
+    });
+    const adapter = createAdapter("page");
+    const { data } = eventFor(adapter);
+
+    await hook({ data: { ...data, filePath: undefined } });
+
+    expect(adapter.readFile).not.toHaveBeenCalled();
+    expect(adapter.writeFile).not.toHaveBeenCalled();
+  });
+
   it("exposes the aliased transform", () => {
     const transform = (content: string) => {
       return content;

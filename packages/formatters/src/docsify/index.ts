@@ -20,7 +20,6 @@ import type {
   MDXString,
   MetaInfo,
   FrontMatterOptions,
-  OutputAdapter,
   RenderFilesHook,
   TypeLink,
 } from "@graphql-markdown/types";
@@ -115,15 +114,7 @@ export const createMDXFormatter = (_meta?: Maybe<MetaInfo>): Formatter => {
  */
 export const beforeGenerateIndexMetafileHook: GenerateIndexMetafileHook =
   async (event): Promise<void> => {
-    const { dirPath, category, outputAdapter } = (
-      event as {
-        data: {
-          dirPath: string;
-          category: string;
-          outputAdapter?: OutputAdapter;
-        };
-      }
-    ).data;
+    const { dirPath, category, outputAdapter } = event.data;
 
     await writeOutput(
       join(dirPath, "README.md"),
@@ -163,25 +154,15 @@ const newNode = (): DirNode => {
 export const afterRenderFilesHook: RenderFilesHook = async (
   event,
 ): Promise<void> => {
-  const { baseURL, changelogPage, outputDir, rootDir, pages, outputAdapter } = (
-    event as {
-      data: {
-        baseURL: string;
-        changelogPage?: string;
-        outputDir: string;
-        rootDir: string;
-        pages: unknown[];
-        outputAdapter?: OutputAdapter;
-      };
-    }
-  ).data;
+  const { baseURL, changelogPage, outputDir, rootDir, pages, outputAdapter } =
+    event.data;
 
   const root = newNode();
   for (const page of pages.flat()) {
     if (page === null || typeof page !== "object") {
       continue;
     }
-    const { filePath } = page as { filePath: string };
+    const { filePath } = page;
     const segments = relative(outputDir, filePath).split(/[\\/]/);
     const fileName = segments.pop()!;
     if (
