@@ -64,7 +64,7 @@ export { validateModuleSpecifier, validateModuleSpecifierScheme };
 import { reportTelemetry, resolveTelemetryContext } from "../telemetry.ts";
 import type { BuildConfigContext, TelemetryReport } from "../telemetry.ts";
 import { PATTERNS, CONFIG_CONSTANTS } from "../const/patterns.ts";
-import { OptionBuilder } from "./builder.ts";
+import { resolveOption } from "./precedence.ts";
 
 /**
  * Type hierarchy options for organizing schema documentation.
@@ -1190,20 +1190,6 @@ const getTelemetryRunFlags = (
 };
 
 /**
- * Type definition for options built by buildConfig.
- * @internal
- */
-interface BuildConfigOptions extends Record<string, unknown> {
-  baseURL: string;
-  force: boolean;
-  linkRoot: string;
-  prettify: boolean;
-  rootPath: string;
-  schemaLocation: Pointer;
-  tmpDir?: string;
-}
-
-/**
  * Tells whether a value comes from an untrusted source: only when the
  * highest-precedence source that provided it is the GraphQL Config data file.
  * CLI flags and JS config files are code, not data: they are trusted.
@@ -1468,39 +1454,38 @@ export const buildConfig = async (
     config,
   );
 
-  // Build options using consistent precedence: CLI > Config > Default
-  // The precedence is enforced by the OptionBuilder's setIfProvided method
-  // which only updates values if the source has higher precedence than the current source
-  const {
-    baseURL,
-    force,
-    linkRoot,
-    prettify,
-    rootPath,
-    schemaLocation,
-    tmpDir: customTmpDir,
-  } = new OptionBuilder<BuildConfigOptions>()
-    .addDefault(DEFAULT_OPTIONS.baseURL, "baseURL")
-    .addFromConfig(config.baseURL, "baseURL")
-    .addFromCli(cliOpts.base, "baseURL")
-    .addDefault(DEFAULT_OPTIONS.force, "force")
-    .addFromConfig(config.force, "force")
-    .addFromCli(cliOpts.force, "force")
-    .addDefault(DEFAULT_OPTIONS.linkRoot, "linkRoot")
-    .addFromConfig(config.linkRoot, "linkRoot")
-    .addFromCli(cliOpts.link, "linkRoot")
-    .addDefault(DEFAULT_OPTIONS.pretty, "prettify")
-    .addFromConfig(config.pretty, "prettify")
-    .addFromCli(cliOpts.pretty, "prettify")
-    .addDefault(DEFAULT_OPTIONS.rootPath, "rootPath")
-    .addFromConfig(config.rootPath, "rootPath")
-    .addFromCli(cliOpts.root, "rootPath")
-    .addDefault(DEFAULT_OPTIONS.schema, "schemaLocation")
-    .addFromConfig(config.schema, "schemaLocation")
-    .addFromCli(cliOpts.schema, "schemaLocation")
-    .addFromConfig(config.tmpDir, "tmpDir")
-    .addFromCli(cliOpts.tmp, "tmpDir")
-    .build() as BuildConfigOptions;
+  // Precedence of each option: CLI > config > default.
+  const baseURL = resolveOption(
+    cliOpts.base,
+    config.baseURL,
+    DEFAULT_OPTIONS.baseURL,
+  )!;
+  const force = resolveOption(
+    cliOpts.force,
+    config.force,
+    DEFAULT_OPTIONS.force,
+  )!;
+  const linkRoot = resolveOption(
+    cliOpts.link,
+    config.linkRoot,
+    DEFAULT_OPTIONS.linkRoot,
+  )!;
+  const prettify = resolveOption(
+    cliOpts.pretty,
+    config.pretty,
+    DEFAULT_OPTIONS.pretty,
+  )!;
+  const rootPath = resolveOption(
+    cliOpts.root,
+    config.rootPath,
+    DEFAULT_OPTIONS.rootPath,
+  )!;
+  const schemaLocation = resolveOption<Pointer>(
+    cliOpts.schema,
+    config.schema as Maybe<Pointer>,
+    DEFAULT_OPTIONS.schema,
+  )!;
+  const customTmpDir = resolveOption(cliOpts.tmp, config.tmpDir);
 
   const outputDir = join(rootPath, baseURL);
   // The default depends on the output folder, so it is resolved once that is known.
