@@ -46,9 +46,9 @@ export const isUntrustedValue = ({
   configFile,
   dataFile,
 }: ValueSources): boolean => {
-  return (
-    cli === undefined && dataFile !== undefined && effective !== configFile
-  );
+  // A `null` CLI value sets nothing: the options fall back with `??`.
+  const isCliUnset = cli === undefined || cli === null;
+  return isCliUnset && dataFile !== undefined && effective !== configFile;
 };
 
 /**

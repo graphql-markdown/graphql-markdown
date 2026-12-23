@@ -18,7 +18,7 @@ type Source = "cli" | "configFile" | "dataFile";
 
 interface Option {
   name: string;
-  cli?: (value: string) => unknown;
+  cli?: (value: string | null) => unknown;
   config: (value: string) => unknown;
 }
 
@@ -47,7 +47,9 @@ const OPTIONS: Option[] = [
   {
     name: "diffMethod.module",
     cli: (value) => {
-      return { diff: { module: value, method: "custom" } };
+      return {
+        diff: value === null ? null : { module: value, method: "custom" },
+      };
     },
     config: (value) => {
       return { diffMethod: { module: value, method: "custom" } };
@@ -73,29 +75,34 @@ const OPTIONS: Option[] = [
 ];
 
 /** Values given by each source of a scenario. */
-const SCENARIOS: Record<string, Partial<Record<Source, string>>> = {
+type Sources = Partial<Record<Source, string | null>>;
+
+const SCENARIOS: Record<string, Sources> = {
   "CLI only": { cli: VALUE },
   "config file only": { configFile: VALUE },
   "data file only": { dataFile: VALUE },
   "same value": { configFile: VALUE, dataFile: VALUE },
   "different values": { configFile: VALUE, dataFile: OTHER },
   "CLI over data file": { cli: VALUE, dataFile: OTHER },
+  // Only programmatic callers can pass `null`: it counts as not provided.
+  "null CLI over data file": { cli: null, dataFile: VALUE },
+  "null CLI over config file": { cli: null, configFile: VALUE },
 };
 
 /** `changelog.file` is not rejected here: its trust is carried to the page. */
 const resolveTrust = async (
   option: Option,
-  sources: Partial<Record<Source, string>>,
+  sources: Sources,
 ): Promise<"trusted" | "untrusted"> => {
   const { cli, configFile, dataFile } = sources;
   vi.mocked(graphqlConfigModule.loadConfiguration).mockResolvedValue(
-    (dataFile === undefined ? undefined : option.config(dataFile)) as never,
+    (dataFile === undefined ? undefined : option.config(dataFile!)) as never,
   );
   try {
     const config = await buildConfig(
       (configFile === undefined
         ? undefined
-        : option.config(configFile)) as ConfigOptions,
+        : option.config(configFile!)) as ConfigOptions,
       (cli === undefined ? undefined : option.cli!(cli)) as CliOptions,
       "default",
       { skipTelemetry: true },
@@ -121,7 +128,12 @@ describe("buildConfig() trust per option and source", () => {
 
     expect(results).toStrictEqual({
       ...(option.cli
-        ? { "CLI only": "trusted", "CLI over data file": "trusted" }
+        ? {
+            "CLI only": "trusted",
+            "CLI over data file": "trusted",
+            "null CLI over data file": "untrusted",
+            "null CLI over config file": "trusted",
+          }
         : {}),
       "config file only": "trusted",
       "data file only": "untrusted",
