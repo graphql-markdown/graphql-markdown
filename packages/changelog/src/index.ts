@@ -14,7 +14,8 @@ import { compareSchemas as defaultCompareSchemas } from "@graphql-markdown/diff"
 import { log, LogLevel } from "@graphql-markdown/logger";
 import type {
   ChangelogConfig,
-  DiffModule,
+  ChangelogDiffModule,
+  ChangelogResult,
   GraphQLSchema,
 } from "@graphql-markdown/types";
 
@@ -71,7 +72,7 @@ export type {
   GitCommit,
   SnapshotEntryFile,
 } from "./types.ts";
-export type { ChangelogConfig } from "@graphql-markdown/types";
+export type { ChangelogConfig, ChangelogResult } from "@graphql-markdown/types";
 
 /**
  * Resolves the comparison function for the changelog: the configured diff
@@ -82,7 +83,7 @@ export type { ChangelogConfig } from "@graphql-markdown/types";
  * @returns The comparison function
  */
 const resolveCompare = (
-  diffModule: DiffModule | null | undefined,
+  diffModule: ChangelogDiffModule | null | undefined,
 ): CompareSchemasFn => {
   return diffModule?.compareSchemas ?? defaultCompareSchemas;
 };
@@ -112,18 +113,6 @@ const warnGitOnlyOptions = (config: ChangelogConfig): void => {
     LogLevel.warn,
   );
 };
-
-/** The changelog entries with the release information of the git source. */
-export interface ChangelogResult {
-  /** The entries, newest first. */
-  entries: ChangelogEntry[];
-  /** The newest tag reachable from HEAD (git source), when any. */
-  latestRelease?: string;
-  /** Whether a tag is reachable from HEAD (always `false` for a snapshot). */
-  hasTags: boolean;
-  /** The source the entries come from. */
-  source: "git" | "snapshot";
-}
 
 /**
  * Generates the changelog entries for a schema, with the release information.
@@ -158,7 +147,7 @@ export const generateChangelogResult = async (
   schema: GraphQLSchema,
   schemaLocation: unknown,
   tmpDir: string,
-  diffModule?: DiffModule | null,
+  diffModule?: ChangelogDiffModule | null,
   runtime: ChangelogRuntimeOptions = {},
 ): Promise<ChangelogResult> => {
   const cwd = runtime.cwd ?? process.cwd();
@@ -221,7 +210,7 @@ export const generateChangelog = async (
   schema: GraphQLSchema,
   schemaLocation: unknown,
   tmpDir: string,
-  diffModule?: DiffModule | null,
+  diffModule?: ChangelogDiffModule | null,
   runtime: ChangelogRuntimeOptions = {},
 ): Promise<ChangelogEntry[]> => {
   return (

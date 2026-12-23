@@ -23,7 +23,10 @@ import {
   printSchemaReference,
 } from "@graphql-markdown/diff";
 import { log, LogLevel } from "@graphql-markdown/logger";
-import type { DiffModule, GraphQLSchema } from "@graphql-markdown/types";
+import type {
+  ChangelogDiffModule,
+  GraphQLSchema,
+} from "@graphql-markdown/types";
 import { writeFileAtomically } from "@graphql-markdown/utils";
 
 import { compareCodeUnits } from "../compare.ts";
@@ -338,7 +341,7 @@ const sanitizeFileDate = (isoDate: string): string => {
  * @returns The comparison function
  */
 const resolveCompare = (
-  diffModule: DiffModule | null | undefined,
+  diffModule: ChangelogDiffModule | null | undefined,
 ): CompareSchemasFn => {
   return diffModule?.compareSchemas ?? defaultCompareSchemas;
 };
@@ -377,7 +380,7 @@ const resolveCompare = (
 const updateSnapshotLocked = async (
   schema: GraphQLSchema,
   dir: string,
-  diffModule?: DiffModule | null,
+  diffModule?: ChangelogDiffModule | null,
   options?: Record<string, unknown>,
 ): Promise<ChangelogEntry> => {
   const compare = resolveCompare(diffModule);
@@ -468,7 +471,7 @@ const updateSnapshotLocked = async (
 export const updateSnapshot = async (
   schema: GraphQLSchema,
   dir: string,
-  diffModule?: DiffModule | null,
+  diffModule?: ChangelogDiffModule | null,
   options?: Record<string, unknown>,
 ): Promise<ChangelogEntry> => {
   return withSnapshotLock(dir, async () => {

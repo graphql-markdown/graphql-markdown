@@ -14,11 +14,14 @@ import {
 } from "graphql";
 
 import type {
+  BadgeWindowOptions,
   ChangeBadge,
   ChangeBadgeIndex,
   ChangeBadgeLookup,
   ChangelogBadgesSettings,
   ChangelogConfig,
+  ChangelogEntry,
+  ChangelogModule,
   GraphQLSchema,
   Maybe,
 } from "@graphql-markdown/types";
@@ -26,12 +29,7 @@ import type {
 import { log, LogLevel } from "@graphql-markdown/logger";
 
 import type { ChangelogReleaseInfo } from "./entries.ts";
-import {
-  loadChangelogModule,
-  type ChangelogEntryLike,
-  type BadgeWindowOptionsLike,
-  type ChangelogModule,
-} from "./loader.ts";
+import { loadChangelogModule } from "./loader.ts";
 
 /** Prefix of every change badge log line. */
 const BADGES_LOG_PREFIX = "Change badges:";
@@ -75,7 +73,7 @@ export const normalizeBadgesSettings = (
 export const badgeWindowOptions = (
   settings: ChangelogBadgesSettings,
   releaseInfo: ChangelogReleaseInfo | undefined,
-): BadgeWindowOptionsLike => {
+): BadgeWindowOptions => {
   const latestRelease = releaseInfo?.latestRelease;
   return {
     ...settings,
@@ -89,7 +87,7 @@ export const badgeWindowOptions = (
  * @param entry - The changelog entry
  * @returns The label
  */
-const entryLabel = (entry: ChangelogEntryLike): string => {
+const entryLabel = (entry: ChangelogEntry): string => {
   return entry.label ?? (entry.date || entry.ref);
 };
 
@@ -114,8 +112,8 @@ const countEntries = (count: number): string => {
  * @param cap - The cap of the history entries
  */
 const reportTruncatedWindow = (
-  entries: ChangelogEntryLike[],
-  window: ChangelogEntryLike[],
+  entries: ChangelogEntry[],
+  window: ChangelogEntry[],
   config: ChangelogConfig,
   cap: number,
 ): void => {
@@ -166,7 +164,7 @@ const noReleaseReason = (
  */
 const buildIndex = (
   changelogModule: ChangelogModule,
-  entries: ChangelogEntryLike[],
+  entries: ChangelogEntry[],
   settings: ChangelogBadgesSettings,
   config: ChangelogConfig,
   releaseInfo: ChangelogReleaseInfo | undefined,
@@ -280,7 +278,7 @@ export const resolveChangeBadges = (
  * @param entries - The changelog entries
  * @returns `true` when at least one change carries both
  */
-const hasStructuredChanges = (entries: ChangelogEntryLike[]): boolean => {
+const hasStructuredChanges = (entries: ChangelogEntry[]): boolean => {
   return entries.some((entry) => {
     return entry.changes.some((change) => {
       return change.changePath !== undefined && change.category !== undefined;
@@ -293,7 +291,7 @@ interface LoadChangeBadgesOptions {
   /** The changelog configuration, the badges are off unless `badges` is set to `true` or an object. */
   config: Maybe<ChangelogConfig>;
   /** The loaded changelog entries, `undefined` when unavailable. */
-  entries: ChangelogEntryLike[] | undefined;
+  entries: ChangelogEntry[] | undefined;
   /** The current schema. */
   schema: GraphQLSchema;
   /** The release information of the entries, when the changelog package provides it. */

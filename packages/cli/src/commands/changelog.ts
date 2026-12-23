@@ -16,6 +16,7 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import type {
+  ChangelogModule,
   DiffMethodConfig,
   DiffModule,
   GraphQLMarkdownCliOptions,
@@ -23,7 +24,6 @@ import type {
   LoaderOption,
   Maybe,
   Pointer,
-  SchemaChange,
 } from "@graphql-markdown/types";
 
 import { Command } from "../commander";
@@ -55,41 +55,14 @@ const GIT_SOURCE_MESSAGE =
   'The changelog source is "git": entries are built automatically during documentation generation. There is nothing to update.' as const;
 
 /**
- * The optional `@graphql-markdown/changelog` package, loaded dynamically.
- * Only the exports this command consumes are typed here; the package is an
- * optional peer dependency, so it is imported at runtime only when the
- * command runs.
+ * The exports of the optional `@graphql-markdown/changelog` package this
+ * command consumes. The package is an optional peer dependency, so it is
+ * imported at runtime only when the command runs.
  */
-interface ChangelogModule {
-  /** Default snapshot directory of an instance, relative to the project root. */
-  defaultSnapshotDir: (instanceId?: string | null) => string;
-  /**
-   * Rejects a snapshot directory leaving the project directory, lexically or
-   * through a symlink (see `@graphql-markdown/changelog`). Applied to the
-   * resolved snapshot directory so an untrusted configuration cannot write
-   * outside the project.
-   */
-  assertSnapshotDirInside: (
-    cwd: string,
-    dir: string,
-    file?: string,
-  ) => Promise<void>;
-  /** Records a new snapshot entry (see `@graphql-markdown/changelog`). */
-  updateSnapshot: (
-    schema: GraphQLSchema,
-    dir: string,
-    diffModule?: DiffModule | null,
-    options?: Record<string, unknown>,
-  ) => Promise<ChangelogEntryLike>;
-}
-
-/** Structural view of the entry returned by `updateSnapshot`. */
-interface ChangelogEntryLike {
-  ref: string;
-  date: string;
-  label?: string;
-  changes: SchemaChange[];
-}
+type ChangelogCommandModule = Pick<
+  ChangelogModule,
+  "assertSnapshotDirInside" | "defaultSnapshotDir" | "updateSnapshot"
+>;
 
 /**
  * The `@graphql-markdown/graphql` package, loaded dynamically for schema
@@ -111,7 +84,7 @@ interface GraphqlModule {
  */
 export interface ChangelogCommandDeps {
   /** Loads the optional `@graphql-markdown/changelog` package. */
-  loadChangelogModule?: () => Promise<ChangelogModule>;
+  loadChangelogModule?: () => Promise<ChangelogCommandModule>;
   /** Loads the `@graphql-markdown/graphql` package used to read the schema. */
   loadGraphqlModule?: () => Promise<GraphqlModule>;
   /** Loads the diff module configured in `changelog.diff`. */
@@ -161,22 +134,23 @@ const resolveModuleSpecifier = (specifier: string, cwd: string): string => {
  * @returns The loaded module.
  * @throws Error with an install hint when the package cannot be loaded.
  */
-const defaultLoadChangelogModule = async (): Promise<ChangelogModule> => {
-  // Specifier kept in a variable: the package is optional, so it stays out of
-  // static analysis (JSR) and is imported only when the command runs.
-  // Resolved into a variable first: tsgo's CJS emit of `import(fn(x))` with
-  // rewriteRelativeImportExtensions leaves `fn` unqualified (ReferenceError).
-  const specifier: string = CHANGELOG_MODULE;
-  try {
-    return (await import(specifier)) as ChangelogModule;
-  } catch (error: unknown) {
-    const detail = error instanceof Error ? error.message : String(error);
-    throw new Error(
-      `The "${CHANGELOG_MODULE}" package is required to update the changelog snapshot but could not be loaded (${detail}). Install it (e.g. \`npm install ${CHANGELOG_MODULE}\`) and retry.`,
-      { cause: error },
-    );
-  }
-};
+const defaultLoadChangelogModule =
+  async (): Promise<ChangelogCommandModule> => {
+    // Specifier kept in a variable: the package is optional, so it stays out of
+    // static analysis (JSR) and is imported only when the command runs.
+    // Resolved into a variable first: tsgo's CJS emit of `import(fn(x))` with
+    // rewriteRelativeImportExtensions leaves `fn` unqualified (ReferenceError).
+    const specifier: string = CHANGELOG_MODULE;
+    try {
+      return (await import(specifier)) as ChangelogCommandModule;
+    } catch (error: unknown) {
+      const detail = error instanceof Error ? error.message : String(error);
+      throw new Error(
+        `The "${CHANGELOG_MODULE}" package is required to update the changelog snapshot but could not be loaded (${detail}). Install it (e.g. \`npm install ${CHANGELOG_MODULE}\`) and retry.`,
+        { cause: error },
+      );
+    }
+  };
 
 /**
  * Loads the `@graphql-markdown/graphql` package used to read the schema.

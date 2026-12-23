@@ -6,6 +6,8 @@
  */
 import type {
   ChangelogConfig,
+  ChangelogDiffModule,
+  ChangelogEntry,
   DiffMethodConfig,
   GraphQLSchema,
 } from "@graphql-markdown/types";
@@ -16,11 +18,7 @@ import { runtimeModuleSpecifier } from "@graphql-markdown/utils";
 
 import { validateModuleSpecifierScheme } from "../config/validation.ts";
 import { DiffModuleLoadError } from "../diff/errors.ts";
-import {
-  loadChangelogModule,
-  type ChangelogDiffModule,
-  type ChangelogEntryLike,
-} from "./loader.ts";
+import { loadChangelogModule } from "./loader.ts";
 
 /** Schema location once the configuration is loaded: one source or a list. */
 type SchemaLocation = string[] | string;
@@ -162,7 +160,7 @@ export const loadChangelogEntries = async ({
   trusted,
   instanceId,
   onReleaseInfo,
-}: LoadChangelogEntriesOptions): Promise<ChangelogEntryLike[] | undefined> => {
+}: LoadChangelogEntriesOptions): Promise<ChangelogEntry[] | undefined> => {
   const changelogModule = await loadChangelogModule();
   if (!changelogModule) {
     return undefined;
