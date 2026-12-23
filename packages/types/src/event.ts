@@ -56,7 +56,7 @@ export type SchemaEventData = TypeLiteral<{
   /** The loaded schema (after load) */
   schema?: GraphQLSchema | null;
   /** The schema entities by root type (schema mapping) */
-  rootTypes?: SchemaMap;
+  rootTypes?: TypeLiteral<SchemaMap>;
 }>;
 
 /**
@@ -101,7 +101,7 @@ export type SchemaLoadHook = (event: SchemaEvent) => Promise<void>;
  * written against either emission phase keep a single event type; consumers
  * must respect the invariant above.
  */
-export interface DiffCheckEventData {
+export type DiffCheckEventData = TypeLiteral<{
   /** The GraphQL schema being checked (before check) */
   schema?: unknown;
   /** The output directory for generated documentation (before check) */
@@ -131,7 +131,7 @@ export interface DiffCheckEventData {
    * it has no effect on a plain "no changes" diff skip.
    */
   skipChangelogOnVeto?: boolean;
-}
+}>;
 
 /**
  * Event object passed to diff check hooks.
@@ -144,14 +144,14 @@ export interface DiffCheckEventData {
  *
  * @remarks
  * Name collision: `@graphql-markdown/core` exports a concrete `DiffCheckEvent`
- * **class** (extending `DataOutputEvent`) that implements this interface.
- * This interface is the structural contract hooks are typed against; the
+ * **class** (extending `DataOutputEvent`) that implements this type.
+ * This type is the structural contract hooks are typed against; the
  * core class is the runtime implementation core instantiates and emits.
  * Their shapes are intended to be compatible — the class satisfies this
- * interface — but they are declared separately so that hooks depend only on
+ * type — but they are declared separately so that hooks depend only on
  * the structural type.
  */
-export interface DiffCheckEvent extends ICancellableEvent {
+export type DiffCheckEvent = CancellableEventMembers & {
   /** Read-only event data payload */
   readonly data: DiffCheckEventData;
   /**
@@ -159,7 +159,7 @@ export interface DiffCheckEvent extends ICancellableEvent {
    * Handlers can modify this property to change the final result.
    */
   output: boolean;
-}
+};
 
 /**
  * Hook callback for diff check events.
@@ -174,7 +174,7 @@ export type DiffCheckHook = (event: DiffCheckEvent) => Promise<void>;
  */
 export type RenderRootTypesEventData = TypeLiteral<{
   /** The schema entities to render, by root type */
-  rootTypes: SchemaMap;
+  rootTypes: TypeLiteral<SchemaMap>;
 }>;
 
 /**

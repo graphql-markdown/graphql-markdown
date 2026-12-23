@@ -115,6 +115,15 @@ export const castComposeHook: BeforeComposePageTypeHook = (event) => {
   void (event.data as Record<string, unknown>);
 };
 
+export const castDiffHook: DiffCheckHook = async (event) => {
+  void (event as Record<string, unknown>);
+  void (event.data as Record<string, unknown>);
+};
+
+export const castRootTypesMapHook: RenderRootTypesHook = async (event) => {
+  void (event.data.rootTypes as Record<string, Record<string, unknown>>);
+};
+
 /** The `index.md` recipe of `docs/customize/hooks.md`. */
 export const recipeIndexHook: GenerateIndexMetafileHook = async (event) => {
   const { dirPath, category } = event.data;
