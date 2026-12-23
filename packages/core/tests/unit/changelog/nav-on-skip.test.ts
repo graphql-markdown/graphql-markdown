@@ -118,6 +118,8 @@ describe("navigation of a changelog page added to an unchanged schema", () => {
     expect(data.changelogPage).toBe("changelog.mdx");
     expect(data.pages.flat().filter(Boolean)).toHaveLength(first.pages);
     expect(first.pages).toBeGreaterThan(0);
+    // written even without any entry yet, so the run is forced only once
+    expect(existsSync(join(root, "docs", "changelog.mdx"))).toBe(true);
 
     const second = await generateUnchanged();
 

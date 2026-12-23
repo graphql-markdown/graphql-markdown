@@ -611,7 +611,7 @@ The string form still works, but module method strings are deprecated. Any other
 
 With a diff module that stores a schema reference (such as `@graphql-markdown/diff`), the schema reference is saved in [`tmpDir`](#tmpdir) after each successful generation (never after a failed one). When the schema is unchanged and the output folder already contains files, generation is skipped and a message says so. The documentation is generated when the schema changed, when there is no reference yet, or when the output folder is empty or missing. A custom `outputAdapter` is never skipped.
 
-It is also generated when [`changelog`](#changelog) is set, the changelog page does not exist yet, and a formatter or a custom module exports [`afterRenderFilesHook`](/docs/reference/hooks), where a navigation can be built (as the DocFX, mdBook and Docsify presets do). A hook that sets `event.output` to `false` still skips the generation.
+With an unchanged schema, the documentation is also generated once when [`changelog`](#changelog) is set, the changelog page does not exist yet, and a formatter or a custom module exports [`afterRenderFilesHook`](/docs/reference/hooks), where a navigation can be built (as the DocFX, mdBook, Docsify and YARD presets do). A hook that sets `event.output` to `false` still skips the generation.
 
 :::note Settings-only changes
 The comparison only looks at the schema. After changing a setting that affects the output (`formatter`, `hierarchy`, `groupByDirective`...) with an unchanged schema, run the generation with [`--force`](#force) to regenerate. Enabling [`changelog`](#changelog) with a preset that builds a navigation needs no `--force`.
