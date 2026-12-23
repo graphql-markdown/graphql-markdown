@@ -578,7 +578,7 @@ diffMethod: {
 
 - `module`: the diff module to load — a bare package name or a path to a module (for example `./lib/my-diff.mjs`). Relative paths must start with `./` or `../` (`../` is rejected in a GraphQL Config file), and resolve from the current working directory, not from the configuration file's folder. A path without that prefix is read as a package name. Which paths are accepted depends on where the setting is written: see [module paths](#module-paths). The module is loaded lazily on the first check; a module that cannot be loaded, or that does not export a `checkSchemaChanges` function, stops the generation with an error.
 - `method`: the comparison method name, interpreted by the module. `NONE` and `FORCE` are rejected in the object form: they are core settings, not module methods. Omit `diffMethod` (or use the string `"NONE"`) to skip diffing, and use [`force`](#force) to always regenerate.
-- `options`: optional, passed to the module untouched. `method` and `options` set in a GraphQL Config file merge into the options of a module configured from a trusted source, so a third-party diff module must validate `options` in `validateOptions` and treat them as untrusted input.
+- `options`: optional, passed to the module untouched. `method` and `options` set in a GraphQL Config file merge into the options of a module set in the Docusaurus plugin options or in code, so a third-party diff module must validate `options` in `validateOptions` and treat them as untrusted input.
 
 Examples:
 

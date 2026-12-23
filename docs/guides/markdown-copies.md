@@ -66,6 +66,7 @@ export default {
           // your existing settings, for example:
           rootPath: "./docs",
           baseURL: "schema",
+          loaders: { GraphQLFileLoader: "@graphql-tools/graphql-file-loader" },
         },
       },
     },
@@ -79,6 +80,7 @@ export default {
           formatter: "./lib/markdown-copy.cjs",
           homepage: false,
           docOptions: { sectionHeaderId: false },
+          loaders: { GraphQLFileLoader: "@graphql-tools/graphql-file-loader" },
         },
       },
     },
@@ -91,6 +93,12 @@ export default {
 - **`baseURL`**: the same as the main project, so a copy has the same path as its page.
 - **`homepage: false`**: the homepage is a page of your site, not a schema entity.
 - **`docOptions.sectionHeaderId: false`**: no `{#id}` heading IDs, which plain Markdown doesn't support.
+
+Both projects need the same [`loaders`](/docs/reference/settings#loaders), and the loader package must be installed:
+
+```shell
+npm install @graphql-tools/graphql-file-loader
+```
 
 Keep the settings that change the content, such as `printTypeOptions`, the same in both projects. Add `.markdown-copies/` to `.gitignore` if you don't commit the generated docs.
 
