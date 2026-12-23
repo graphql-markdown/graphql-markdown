@@ -15,7 +15,7 @@
  */
 
 import { createHash } from "node:crypto";
-import { open, readdir, stat } from "node:fs/promises";
+import { open, readdir, stat, type FileHandle } from "node:fs/promises";
 import { join } from "node:path";
 
 import {
@@ -34,7 +34,7 @@ import {
   dateOnly,
   isValidEntryDate,
 } from "../entry/dates.ts";
-import { isSchemaChange } from "../entry/validation.ts";
+import { isSchemaChange, pickSchemaChange } from "../entry/validation.ts";
 import type {
   ChangelogEntry,
   CompareSchemasFn,
@@ -169,6 +169,38 @@ interface ReadSnapshotFilesOptions {
 }
 
 /**
+ * Reads an open file until its end, and checks that it has the expected size.
+ *
+ * @param handle - The open file
+ * @param size - The size reported by `stat`
+ * @returns A promise resolving to the content
+ * @throws Error if the file grew or shrank since the `stat`
+ */
+const readWholeFile = async (
+  handle: FileHandle,
+  size: number,
+): Promise<string> => {
+  // Sized from the file, not the limit, to avoid a large allocation per
+  // entry. The extra byte detects a file that grew after the stat.
+  const buffer = Buffer.alloc(size + 1);
+  let length = 0;
+  let bytesRead: number;
+  do {
+    ({ bytesRead } = await handle.read(
+      buffer,
+      length,
+      buffer.length - length,
+      length,
+    ));
+    length += bytesRead;
+  } while (bytesRead > 0 && length < buffer.length);
+  if (length !== size) {
+    throw new Error("file changed while being read");
+  }
+  return buffer.toString("utf8", 0, length);
+};
+
+/**
  * Reads a snapshot entry file, never loading more than
  * {@link MAX_SNAPSHOT_FILE_BYTES}.
  *
@@ -194,15 +226,8 @@ const readBoundedFile = async (
     if (stats.size > budget) {
       throw new SnapshotBudgetExceededError();
     }
-    // Sized from the file, not the limit, to avoid a large allocation per
-    // entry. The extra byte detects a file that grew after the stat.
-    const buffer = Buffer.alloc(stats.size + 1);
-    const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0);
-    if (bytesRead > stats.size) {
-      throw new Error("file changed while being read");
-    }
     return {
-      content: buffer.toString("utf8", 0, bytesRead),
+      content: await readWholeFile(handle, stats.size),
       size: stats.size,
     };
   } finally {
@@ -230,7 +255,7 @@ const parseSnapshotFile = (
   }
   const file: SnapshotFile = {
     date: parsed.date,
-    changes: parsed.changes,
+    changes: parsed.changes.map(pickSchemaChange),
     ...(parsed.initial === true ? { initial: true } : {}),
     fileName,
   };

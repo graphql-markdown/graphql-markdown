@@ -153,6 +153,31 @@ describe("snapshot", () => {
       );
     });
 
+    test("keeps only the known properties of a change", async () => {
+      const known = {
+        ...change,
+        path: "Query.a",
+        category: "added",
+        changePath: { kind: "member", type: "Query", member: "a" },
+        criticality: { level: "SAFE", reason: "why" },
+      };
+      await writeFile(
+        join(dir, "a.json"),
+        entryFile({
+          changes: [
+            {
+              ...known,
+              junk: [[]],
+              changePath: { ...known.changePath, junk: [[]] },
+              criticality: { ...known.criticality, junk: [[]] },
+            },
+          ],
+        }),
+      );
+      const [entry] = await readSnapshotEntries(dir);
+      expect(entry.changes).toStrictEqual([known]);
+    });
+
     test("accepts a date-only entry date", async () => {
       await writeFile(join(dir, "a.json"), entryFile({ date: "2026-05-06" }));
       const [entry] = await readSnapshotEntries(dir);
