@@ -5,8 +5,12 @@
  * @module
  */
 
-/** File names the changelog loads as GraphQL SDL (the other schema formats cannot be diffed from the history). */
-export const GRAPHQL_FILE_PATTERN: RegExp = /\.(graphql|gql|graphqls)$/i;
+/**
+ * File names the changelog loads as GraphQL SDL (the other schema formats
+ * cannot be diffed from the history): the extensions of
+ * `@graphql-tools/graphql-file-loader`, case-sensitive like the loader.
+ */
+export const GRAPHQL_FILE_PATTERN: RegExp = /\.(gql|gqls|graphql|graphqls)$/;
 
 /** Maximum number of schema files extracted for a single revision. */
 export const MAX_SCHEMA_FILES: number = 1000;

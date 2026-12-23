@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { GraphQLFileLoader } from "@graphql-tools/graphql-file-loader";
 import { loadSchema } from "@graphql-tools/load";
 
+import { GRAPHQL_FILE_PATTERN } from "../../src/schema/files";
 import { createSchemaMatcher } from "../../src/schema/matcher";
 
 /** Schema files of the fixture, by the type each of them declares. */
@@ -100,5 +101,50 @@ describe("createSchemaMatcher()", () => {
     const matcher = createSchemaMatcher(["app/[id]/schema.graphql"]);
 
     expect(matcher.matchesFile("app/[id]/schema.graphql")).toBe(true);
+  });
+});
+
+describe("GRAPHQL_FILE_PATTERN", () => {
+  /** File names, by the type each of them declares. */
+  const NAMES: Record<string, string> = {
+    Gql: "a.gql",
+    Gqls: "b.gqls",
+    Graphql: "c.graphql",
+    Graphqls: "d.graphqls",
+    Uppercase: "e.GRAPHQL",
+    Longer: "f.graphqlx",
+    Other: "g.txt",
+  };
+
+  test("accepts the file names the loader reads", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "gqlmd-extensions-"));
+    try {
+      for (const [type, name] of Object.entries(NAMES)) {
+        await writeFile(join(dir, name), `type ${type} { a: Int }\n`);
+      }
+      const schema = await loadSchema(".", {
+        cwd: dir,
+        loaders: [new GraphQLFileLoader()],
+      });
+
+      const accepted = Object.entries(NAMES)
+        .filter(([, name]) => {
+          return GRAPHQL_FILE_PATTERN.test(name);
+        })
+        .map(([type]) => {
+          return type;
+        });
+
+      expect(accepted).toStrictEqual(["Gql", "Gqls", "Graphql", "Graphqls"]);
+      expect(
+        Object.keys(schema.getTypeMap())
+          .filter((type) => {
+            return type in NAMES;
+          })
+          .sort(),
+      ).toStrictEqual(accepted);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });

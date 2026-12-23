@@ -24,7 +24,7 @@ const SHORT_REF_LENGTH: number = 7;
 
 /**
  * Fails when HEAD holds no GraphQL SDL file under the schema paths: the "git"
- * source can only diff `.graphql`, `.gql` and `.graphqls` files, so other
+ * source can only diff `.gql`, `.gqls`, `.graphql` and `.graphqls` files, so other
  * schema formats (introspection JSON, code-first modules) would otherwise
  * produce an empty history and an "Unreleased" entry listing every type.
  */
@@ -41,7 +41,7 @@ export const assertSchemaFilesAtHead = async (
       })
       .join(", ");
     throw new Error(
-      `The "git" changelog source found no .graphql, .gql or .graphqls file committed under ${shown}. Other schema formats are not supported: use "source: snapshot" instead.`,
+      `The "git" changelog source found no .gql, .gqls, .graphql or .graphqls file committed under ${shown}. Other schema formats are not supported: use "source: snapshot" instead.`,
     );
   }
 };

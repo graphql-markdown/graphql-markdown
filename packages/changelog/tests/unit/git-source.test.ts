@@ -309,7 +309,9 @@ describe("git source edge cases", () => {
       }).catch((e: unknown) => {
         return e as Error;
       });
-      expect(error.message).toContain("found no .graphql, .gql or .graphqls");
+      expect(error.message).toContain(
+        "found no .gql, .gqls, .graphql or .graphqls",
+      );
       expect(error.message).toContain('"introspection.json"');
     });
 

@@ -471,7 +471,7 @@ describe("git source history", () => {
           undefined,
           { cwd: dir },
         ),
-      ).rejects.toThrow("found no .graphql, .gql or .graphqls file");
+      ).rejects.toThrow("found no .gql, .gqls, .graphql or .graphqls file");
     });
 
     test("takes exclusions alone as no schema location", async () => {
