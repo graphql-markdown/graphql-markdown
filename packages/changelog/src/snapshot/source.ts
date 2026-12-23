@@ -57,9 +57,9 @@ export const MAX_SNAPSHOT_ENTRIES: number = 100;
 /**
  * Maximum size in bytes (64 MiB) of a snapshot entry file. An entry holds the
  * full SDL and every change, and the first one lists the whole schema as
- * additions: the file is 10 (GitHub's 1.44 MB public schema) to 26 times (a
- * schema without descriptions) the size of the schema. A committed directory is
- * untrusted input: larger files are not loaded into memory (rendering skips
+ * additions: in our tests, the file is 10 (GitHub's 1.44 MB public schema) to
+ * 26 times (a schema without descriptions) the size of the schema, so a schema
+ * of up to about 2.4 MB should fit. A committed directory is untrusted input: larger files are not loaded into memory (rendering skips
  * them with a warning, {@link updateSnapshot} fails), and
  * {@link updateSnapshot} never writes one.
  */
@@ -689,6 +689,20 @@ const writeEntry = async (
 };
 
 /**
+ * Checks that the diff module returned a list of changes.
+ *
+ * @param changes - The result of the comparison
+ * @throws Error if the result is not an array
+ */
+const assertChangeList = (changes: unknown): void => {
+  if (!Array.isArray(changes)) {
+    throw new Error(
+      "The diff module (`changelog.diff`) reported changes that cannot be read back: its result is not a list of changes. Nothing was written.",
+    );
+  }
+};
+
+/**
  * Records a new snapshot entry: diffs the current schema against the newest
  * existing entry (or against an empty schema for the first entry), and
  * writes a new entry file holding the changes and the full SDL of the
@@ -727,6 +741,7 @@ const updateSnapshotLocked = async (
   const oldSchema = await loadBaseline(newest);
 
   const changes = await compare(oldSchema, schema, options);
+  assertChangeList(changes);
   if (changes.length === 0 && newest !== undefined) {
     // No-op: the schema is unchanged since the newest entry. Skip the write
     // and return a no-op result identifying the existing newest entry.

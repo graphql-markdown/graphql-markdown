@@ -480,6 +480,24 @@ describe("snapshot", () => {
       },
     );
 
+    test.each([
+      ["undefined", undefined],
+      ["an object", {}],
+    ])(
+      "writes nothing when the diff module returns %s",
+      async (_name, result) => {
+        const diffModule = {
+          compareSchemas: async () => {
+            return result;
+          },
+        } as unknown as DiffModule;
+        await expect(updateSnapshot(schema, dir, diffModule)).rejects.toThrow(
+          /diff module \(`changelog\.diff`\).*not a list.*Nothing was written/,
+        );
+        expect(await readdir(dir)).toEqual([]);
+      },
+    );
+
     test("writes nothing when the SDL cannot be loaded again", async () => {
       const loader = vi
         .spyOn(loaderModule, "loadSchemaFromSdl")
