@@ -50,9 +50,15 @@ describe("createEntityLinkResolver", () => {
     expect(resolve("@gone")).toBeUndefined();
   });
 
-  test("does not link built-in directives and types", () => {
+  test("links built-in directives to the page generated for them", () => {
     const resolve = createEntityLinkResolver(schema, Printer.options as never)!;
-    expect(resolve("@deprecated")).toBeUndefined();
+    expect(resolve("@deprecated")).toBe(
+      "/api-reference/types/directives/deprecated",
+    );
+  });
+
+  test("does not link built-in types", () => {
+    const resolve = createEntityLinkResolver(schema, Printer.options as never)!;
     expect(resolve("String")).toBeUndefined();
     expect(resolve("__Schema")).toBeUndefined();
     expect(resolve("Project")).toBeDefined();

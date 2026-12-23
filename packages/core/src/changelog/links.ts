@@ -6,7 +6,6 @@
 import {
   isDirective,
   isIntrospectionType,
-  isSpecifiedDirective,
   isSpecifiedScalarType,
   type GraphQLDirective,
   type GraphQLNamedType,
@@ -21,17 +20,20 @@ import type {
 } from "@graphql-markdown/types";
 
 /**
- * Built-in directives and types (`@deprecated`, `String`, `__Schema`, ...) are
- * not generated as pages.
+ * Built-in types (`String`, `__Schema`, ...) are not linked. Built-in
+ * directives are generated as pages like any other, so the link generation
+ * alone decides for them.
  *
  * @param entity - The schema directive or type
  * @returns `true` when the entity is built in
  */
-const isBuiltIn = (entity: GraphQLDirective | GraphQLNamedType): boolean => {
-  if (isDirective(entity)) {
-    return isSpecifiedDirective(entity);
-  }
-  return isSpecifiedScalarType(entity) || isIntrospectionType(entity);
+const isBuiltInType = (
+  entity: GraphQLDirective | GraphQLNamedType,
+): boolean => {
+  return (
+    !isDirective(entity) &&
+    (isSpecifiedScalarType(entity) || isIntrospectionType(entity))
+  );
 };
 
 /**
@@ -69,7 +71,7 @@ export const createEntityLinkResolver = (
       entity === undefined ||
       entity === null ||
       rootTypes.has(entity) ||
-      isBuiltIn(entity)
+      isBuiltInType(entity)
     ) {
       return undefined;
     }
