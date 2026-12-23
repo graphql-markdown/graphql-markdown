@@ -248,17 +248,16 @@ export interface ChangelogModule {
     entries: ChangelogEntry[],
     options?: ChangelogPageOptions,
   ) => string;
-  /** Default snapshot directory of an instance, relative to the project root. */
-  defaultSnapshotDir: (instanceId?: string | null) => string;
   /**
-   * Rejects a snapshot directory leaving the project directory, lexically or
-   * through a symlink.
+   * Resolves the snapshot directory of a configuration, rejecting one that
+   * leaves the project directory where that is not allowed.
    */
-  assertSnapshotDirInside: (
+  resolveSnapshotDir: (
+    config: ChangelogConfig,
     cwd: string,
-    dir: string,
-    file?: string,
-  ) => Promise<void>;
+    trusted: boolean,
+    instanceId?: string,
+  ) => Promise<string>;
   /** Records a new snapshot entry. */
   updateSnapshot: (
     schema: GraphQLSchema,

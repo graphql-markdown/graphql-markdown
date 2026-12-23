@@ -260,4 +260,53 @@ describe("changelog", () => {
       expect(page).not.toMatch(/>(new|updated)</);
     }
   }, 60000);
+
+  test("should not follow a default snapshot folder linking out of the project", async () => {
+    const dir = path.join(rootDir, `${SCRATCH_PREFIX}symlink`);
+    const outside = `${dir}-outside`;
+    dirs.push(dir, outside);
+    await fs.rm(dir, { recursive: true, force: true });
+    await fs.rm(outside, { recursive: true, force: true });
+    await fs.mkdir(path.join(dir, ".graphql-markdown"), { recursive: true });
+    await fs.mkdir(outside, { recursive: true });
+    await fs.symlink(
+      outside,
+      path.join(dir, ".graphql-markdown", "changelog"),
+      "dir",
+    );
+    // A data configuration file naming neither `file` nor `diff`.
+    await fs.writeFile(
+      path.join(dir, ".graphqlrc.yml"),
+      `schema: schema.graphql
+extensions:
+  graphql-markdown:
+    rootPath: ./${DOCS_DIR}
+    baseURL: "."
+    loaders:
+      GraphQLFileLoader: "@graphql-tools/graphql-file-loader"
+    changelog:
+      source: snapshot
+`,
+    );
+    await fs.writeFile(path.join(dir, "schema.graphql"), SCHEMA_V1);
+
+    const update = await cli({ cmd: "changelog", args: ["update"], cwd: dir });
+    expect(update.code).toBe(1);
+    expect(update.stderr).toContain("replace the link by a folder");
+    await expect(fs.readdir(outside)).resolves.toStrictEqual([]);
+
+    const build = await cli({ args: ["--force"], cwd: dir });
+    expect(build.code).toBe(0);
+    expect(`${build.stdout}${build.stderr}`).toContain(
+      "replace the link by a folder",
+    );
+    const pages = await fs.readdir(path.join(dir, DOCS_DIR), {
+      recursive: true,
+    });
+    expect(
+      pages.filter((entry) => {
+        return /(^|[\\/])changelog\.mdx?$/.test(entry);
+      }),
+    ).toStrictEqual([]);
+  }, 60000);
 });

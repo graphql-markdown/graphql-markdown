@@ -56,10 +56,6 @@ export const defaultSnapshotDir = (instanceId?: string | null): string => {
  * name merely starting with two dots (e.g. a directory named `..config`)
  * stays inside; only a real `..` segment escapes.
  *
- * Exported so entry points that write to the snapshot directory outside
- * `generateChangelog` (the CLI's `changelog update` command) apply the same
- * project-directory guard against untrusted configuration sources.
- *
  * @param root - The project directory (absolute)
  * @param candidate - The path to check (absolute)
  * @returns `true` when `candidate` is `root` itself or inside it
@@ -93,23 +89,21 @@ const realpathOfNearestAncestor = async (path: string): Promise<string> => {
 };
 
 /**
- * Asserts that an untrusted snapshot directory stays inside the project: it
- * must not escape lexically (`..` traversal, absolute path) nor through a
- * symlink (its real path, or that of its nearest existing ancestor, must be
- * inside the real path of the project directory).
- *
- * Exported so the CLI's `changelog update` command applies the same guard
- * as `generateChangelog`. Callers skip it for trusted configuration sources.
+ * Asserts that a snapshot directory stays inside the project: it must not
+ * escape lexically (`..` traversal, absolute path) nor through a symlink (its
+ * real path, or that of its nearest existing ancestor, must be inside the real
+ * path of the project directory).
  *
  * @param cwd - The project directory (absolute)
  * @param dir - The resolved snapshot directory (absolute)
- * @param file - The configured `changelog.file`, used in the error message
+ * @param file - The configured `changelog.file`, or `undefined` for the
+ *   default directory; selects the error message
  * @throws Error if the directory escapes the project directory
  */
 export const assertSnapshotDirInside = async (
   cwd: string,
   dir: string,
-  file: string = dir,
+  file?: string,
 ): Promise<void> => {
   if (
     !isWithinDirectory(cwd, dir) ||
@@ -119,25 +113,30 @@ export const assertSnapshotDirInside = async (
     )
   ) {
     throw new Error(
-      `Invalid "changelog.file" ${JSON.stringify(file)}: the snapshot directory must stay inside the project directory (use a relative path without ".." traversal, and no symlink leaving the project). Absolute paths outside the project are only allowed from a trusted configuration source.`,
+      file === undefined
+        ? `Invalid snapshot directory ${JSON.stringify(dir)}: the default snapshot directory must stay inside the project directory, but a link leads outside it. Set "changelog.file", or replace the link by a folder.`
+        : `Invalid "changelog.file" ${JSON.stringify(file)}: the snapshot directory must stay inside the project directory (use a relative path without ".." traversal, and no symlink leaving the project). Absolute paths outside the project are only allowed from a trusted configuration source.`,
     );
   }
 };
 
 /**
- * Resolves the snapshot directory, rejecting escapes from untrusted sources.
+ * Resolves the snapshot directory, shared by the documentation generation and
+ * the CLI's `changelog update` command.
  *
- * An untrusted configuration source (e.g. a `.graphqlrc.yml` data file) must
- * not point the snapshot directory outside the project: no `..` traversal, no
- * absolute paths escaping the project directory, no symlinks leaving it.
- * Trusted sources (JS config files, `runtime.trusted`) may use any path.
+ * The default directory (no `changelog.file`) must stay inside the project,
+ * whatever the trust level: nobody chose to leave it, so a link leading out
+ * is not followed. An explicit `changelog.file` must stay inside the project
+ * when it comes from an untrusted configuration source (e.g. a
+ * `.graphqlrc.yml` data file); trusted sources (JS config files,
+ * `runtime.trusted`) may use any path.
  *
  * @param config - The normalized changelog configuration.
  * @param cwd - The project directory.
  * @param trusted - Whether the configuration source is trusted.
  * @param instanceId - The project instance id, selecting the default directory.
  * @returns A promise resolving to the absolute snapshot directory.
- * @throws Error if an untrusted source points outside the project directory.
+ * @throws Error if the directory is outside the project and not allowed there.
  */
 export const resolveSnapshotDir = async (
   config: ChangelogConfig,
@@ -145,11 +144,10 @@ export const resolveSnapshotDir = async (
   trusted: boolean,
   instanceId?: string,
 ): Promise<string> => {
-  const file = config.file ?? defaultSnapshotDir(instanceId);
   // `resolve` keeps an absolute `changelog.file` as-is.
-  const dir = resolve(cwd, file);
-  if (!trusted) {
-    await assertSnapshotDirInside(cwd, dir, file);
+  const dir = resolve(cwd, config.file ?? defaultSnapshotDir(instanceId));
+  if (!trusted || config.file === undefined) {
+    await assertSnapshotDirInside(cwd, dir, config.file);
   }
   return dir;
 };
