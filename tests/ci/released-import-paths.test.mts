@@ -87,6 +87,17 @@ describe("listExportPaths() null keys and unsupported forms", () => {
     expect(listExportPaths(exports, files)).toEqual([".", "./a"]);
   });
 
+  test("a null pattern does not hide a more specific key", () => {
+    const exports = {
+      "./*": { default: "./dist/*.js" },
+      "./internal/*": null,
+      "./internal/ok": { default: "./dist/a.js" },
+    };
+    expect(
+      listExportPaths(exports, ["dist/a.js", "dist/internal/ok.js"]),
+    ).toEqual(["./a", "./internal/ok"]);
+  });
+
   test.each([
     ["a string", "./dist/index.js"],
     ["an array", ["./dist/index.js"]],

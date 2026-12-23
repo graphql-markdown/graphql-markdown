@@ -132,9 +132,25 @@ const isCoveredBy = (key: string, path: string): boolean => {
   );
 };
 
+// The key Node resolves a subpath through: the exact key if there is one, else
+// the pattern key with the longest prefix before its `*`.
+const winningKey = (keys: string[], path: string): string | undefined => {
+  if (keys.includes(path)) {
+    return path;
+  }
+  return keys
+    .filter((key) => {
+      return key.includes(PATTERN_CHAR) && isCoveredBy(key, path);
+    })
+    .sort((a, b) => {
+      return b.indexOf(PATTERN_CHAR) - a.indexOf(PATTERN_CHAR);
+    })[0];
+};
+
 // Lists the import paths of an exports map, expanding its patterns. A key set
-// to `null` hides its own path and the paths of any other key it covers. Forms
-// the script does not understand throw, rather than being recorded wrongly.
+// to `null` hides the paths that Node resolves through it, so a more specific
+// key that is not null still keeps its own path. Forms the script does not
+// understand throw, rather than being recorded wrongly.
 export const listExportPaths = (
   exports: unknown,
   files: string[],
@@ -155,8 +171,7 @@ export const listExportPaths = (
       'Unsupported exports form: no subpath key starts with "." (top-level conditions are not handled).',
     );
   }
-  const hidden = keys.filter((key) => map[key] === null);
-  const listed = keys.flatMap((key) => {
+  return keys.flatMap((key) => {
     const entry = map[key];
     if (entry === null) {
       return [];
@@ -165,10 +180,12 @@ export const listExportPaths = (
       return [key];
     }
     const target = pickTarget(entry);
-    return target === undefined ? [] : expandPattern(key, target, files);
-  });
-  return listed.filter((path) => {
-    return !hidden.some((key) => isCoveredBy(key, path));
+    const listed =
+      target === undefined ? [] : expandPattern(key, target, files);
+    // A path belongs to this key only when Node resolves it through this key.
+    return listed.filter((path) => {
+      return winningKey(keys, path) === key;
+    });
   });
 };
 
