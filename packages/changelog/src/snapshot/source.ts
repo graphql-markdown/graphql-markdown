@@ -164,12 +164,6 @@ interface ReadSnapshotFilesOptions {
    */
   includeSdl?: boolean;
   /**
-   * Whether an unreadable generated entry aborts the read instead of being
-   * skipped, so an update never diffs against an older baseline or none at
-   * all. Foreign files are always skipped.
-   */
-  failOnUnreadableEntry?: boolean;
-  /**
    * Maximum total size of the kept entries. Unbounded by default, so an
    * update always reaches its baseline.
    */
@@ -363,26 +357,12 @@ const unusableBaselineError = (
 };
 
 /**
- * Handles an entry file that could not be read: it is skipped with a warning,
- * unless it is a generated entry and the caller needs it as a baseline.
+ * Logs that an entry file is skipped.
  *
  * @param fileName - The entry file name
  * @param error - The read failure
- * @param options - The read options
- * @throws Error if `failOnUnreadableEntry` is set and the file is a generated
- *   entry
  */
-const handleReadError = (
-  fileName: string,
-  error: unknown,
-  options: ReadSnapshotFilesOptions,
-): void => {
-  if (
-    options.failOnUnreadableEntry === true &&
-    GENERATED_ENTRY_NAME.test(fileName)
-  ) {
-    throw unusableBaselineError(fileName, "read", error);
-  }
+const warnSkippedEntry = (fileName: string, error: unknown): void => {
   log(
     `The snapshot entry "${fileName}" could not be read (${errorMessage(error)}). It is skipped.`,
     LogLevel.warn,
@@ -416,17 +396,14 @@ const byteLimits = (options: ReadSnapshotFilesOptions): ByteLimits => {
  * @param fileName - The entry file name
  * @param includeSdl - Whether to retain the stored SDL
  * @param limits - The remaining byte limits, updated by the read
- * @param options - The read options
  * @returns A promise resolving to the entry, `undefined` when it is skipped,
  *   or `"bytes"` when it does not fit in the total limit
- * @throws See {@link handleReadError}
  */
 const readEntry = async (
   dir: string,
   fileName: string,
   includeSdl: boolean,
   limits: ByteLimits,
-  options: ReadSnapshotFilesOptions,
 ): Promise<SnapshotFile | "bytes" | undefined> => {
   let bytes = 0;
   try {
@@ -443,7 +420,7 @@ const readEntry = async (
       return "bytes";
     }
     limits.skipped -= bytes;
-    handleReadError(fileName, error, options);
+    warnSkippedEntry(fileName, error);
     return undefined;
   }
 };
@@ -466,8 +443,6 @@ const readEntry = async (
  * @param options - The read options (entry cap, SDL retention, byte limit)
  * @returns A promise resolving to the parsed entries and, when older entries
  *   were left unread, the limit reached
- * @throws Error if `failOnUnreadableEntry` is set and a generated entry newer
- *   than the kept entries cannot be read
  */
 const readSnapshotFiles = async (
   dir: string,
@@ -493,7 +468,7 @@ const readSnapshotFiles = async (
       truncated = "skipped";
       break;
     }
-    const file = await readEntry(dir, fileName, includeSdl, limits, options);
+    const file = await readEntry(dir, fileName, includeSdl, limits);
     if (file === "bytes") {
       truncated = "bytes";
       break;
@@ -573,6 +548,40 @@ const resolveCompare = (
   diffModule: DiffModule | null | undefined,
 ): CompareSchemasFn => {
   return diffModule?.compareSchemas ?? defaultCompareSchemas;
+};
+
+/**
+ * Finds the baseline of the next update: the newest generated entry by name.
+ * Hand-named files are used only when there is no generated one, the newest
+ * entry date winning.
+ *
+ * @param dir - The snapshot directory
+ * @returns A promise resolving to the baseline entry, when any
+ * @throws Error if the newest generated entry cannot be read, so an update
+ *   never diffs against an older baseline or none at all
+ */
+const findBaseline = async (dir: string): Promise<SnapshotFile | undefined> => {
+  const names = await listEntryNames(dir);
+  const fileName = names.find((name) => {
+    return GENERATED_ENTRY_NAME.test(name);
+  });
+  if (fileName === undefined) {
+    // No generated name: these are the newest entries by entry date.
+    const { files } = await readSnapshotFiles(dir, {
+      maxEntries: names.length,
+      includeSdl: true,
+    });
+    return files.at(0);
+  }
+  try {
+    const { content } = await readBoundedFile(
+      join(dir, fileName),
+      Number.POSITIVE_INFINITY,
+    );
+    return parseSnapshotFile(content, fileName, true);
+  } catch (error: unknown) {
+    throw unusableBaselineError(fileName, "read", error);
+  }
 };
 
 /**
@@ -712,14 +721,7 @@ const updateSnapshotLocked = async (
   options?: Record<string, unknown>,
 ): Promise<ChangelogEntry> => {
   const compare = resolveCompare(diffModule);
-  // Only the newest entry is the baseline of the next update, and it is the
-  // only file whose SDL is needed.
-  const { files } = await readSnapshotFiles(dir, {
-    maxEntries: 1,
-    includeSdl: true,
-    failOnUnreadableEntry: true,
-  });
-  const newest = files.at(0);
+  const newest = await findBaseline(dir);
 
   const initial = newest === undefined;
   const oldSchema = await loadBaseline(newest);
