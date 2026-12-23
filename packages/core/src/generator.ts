@@ -85,7 +85,7 @@ import {
   RenderFilesEvent,
   RenderFilesEvents,
 } from "./events/index.ts";
-import { registerMDXEventHandlers } from "./events/handlers.ts";
+import { registerFormatterHandlers } from "./events/handlers.ts";
 import { reportGeneration } from "./telemetry.ts";
 
 /**
@@ -481,9 +481,9 @@ const runGeneration = async (
   const mdxModule = await loadMDXModule(options.formatter);
   // Register MDX lifecycle event handlers if mdxModule loaded successfully
   // This must be called BEFORE getEvents() because it resets the singleton
-  registerMDXEventHandlers(mdxModule);
+  registerFormatterHandlers(mdxModule);
 
-  // Get events AFTER registration (registerMDXEventHandlers resets and recreates the singleton)
+  // Get events AFTER registration (registerFormatterHandlers can reset the singleton)
   const events = getEvents();
 
   // Emitted before destructuring `options` below, so a hook that mutates

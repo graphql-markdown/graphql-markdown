@@ -33,6 +33,98 @@ const getTransformRenderedPage = (
     : effectiveModule.transformRenderedPage;
 };
 
+/** A lifecycle hook exported by a module, with the event it listens to. */
+interface LifecycleHook {
+  eventName: string;
+  callbackName: string;
+  callback: (...args: unknown[]) => unknown;
+}
+
+/**
+ * Lists the lifecycle hooks exported by a module.
+ *
+ * @param module - The module that may contain event callback functions
+ * @returns The hooks to register
+ */
+const getLifecycleHooks = (
+  module: Record<string, unknown>,
+): LifecycleHook[] => {
+  // Get the actual module object, handling ESM default export wrapping
+  // When using dynamic import() on a CommonJS module, exports may be under .default
+  const effectiveModule =
+    module.default && typeof module.default === "object"
+      ? (module.default as Record<string, unknown>)
+      : module;
+
+  // Iterate through event callback mappings (lifecycle hooks only)
+  return Object.entries(EVENT_CALLBACK_MAP).flatMap(
+    ([eventName, callbackName]) => {
+      // Check if mdxModule has this callback function
+      if (
+        !(callbackName in effectiveModule) ||
+        typeof effectiveModule[callbackName] !== "function"
+      ) {
+        return [];
+      }
+
+      const callback = effectiveModule[callbackName] as ((
+        ...args: unknown[]
+      ) => unknown) & { [DEPRECATED_ALIAS_OF]?: unknown };
+
+      // A module exporting transformRenderedPage already rewrites its pages in
+      // the renderer: running a preset's deprecated alias too would rewrite
+      // them twice.
+      if (
+        callback[DEPRECATED_ALIAS_OF] !== undefined &&
+        typeof getTransformRenderedPage(module, effectiveModule) === "function"
+      ) {
+        return [];
+      }
+
+      return [{ eventName, callbackName, callback }];
+    },
+  );
+};
+
+/**
+ * Registers the lifecycle hooks of a module, on a reset event emitter.
+ *
+ * @param mdxModule - The module that may contain event callback functions
+ * @returns Removes the registered hooks
+ */
+const attachHandlers = (mdxModule: unknown): (() => void) => {
+  if (!mdxModule || typeof mdxModule !== "object") {
+    return (): void => {};
+  }
+
+  resetEvents(); // reset event to avoid duplicate registrations
+
+  const events = getEvents();
+  const hooks = getLifecycleHooks(mdxModule as Record<string, unknown>);
+
+  for (const { eventName, callback } of hooks) {
+    events.on(eventName, callback);
+  }
+
+  if (hooks.length > 0) {
+    const names = new Set(
+      hooks.map(({ callbackName }) => {
+        return callbackName;
+      }),
+    );
+    log(
+      `Registered MDX lifecycle handlers: ${[...names].join(", ")}`,
+      LogLevel.debug,
+    );
+  }
+
+  return (): void => {
+    for (const { eventName, callback } of hooks) {
+      events.off(eventName, callback);
+    }
+  };
+};
+
 /**
  * Registers MDX module lifecycle event handlers with the event emitter.
  *
@@ -54,53 +146,20 @@ const getTransformRenderedPage = (
  * ```
  */
 export const registerMDXEventHandlers = (mdxModule: unknown): void => {
-  if (!mdxModule || typeof mdxModule !== "object") {
-    return;
-  }
+  attachHandlers(mdxModule);
+};
 
-  resetEvents(); // reset event to avoid duplicate registrations
+/** Removes the hooks of the last {@link registerFormatterHandlers} call. */
+let detachFormatterHandlers = (): void => {};
 
-  const events = getEvents();
-  const registeredHandlers = new Set<string>();
-
-  // Get the actual module object, handling ESM default export wrapping
-  // When using dynamic import() on a CommonJS module, exports may be under .default
-  const module = mdxModule as Record<string, unknown>;
-  const effectiveModule =
-    module.default && typeof module.default === "object"
-      ? (module.default as Record<string, unknown>)
-      : module;
-
-  // Iterate through event callback mappings (lifecycle hooks only)
-  for (const [eventName, callbackName] of Object.entries(EVENT_CALLBACK_MAP)) {
-    // Check if mdxModule has this callback function
-    if (
-      callbackName in effectiveModule &&
-      typeof effectiveModule[callbackName] === "function"
-    ) {
-      const mdxFunction = effectiveModule[callbackName] as ((
-        ...args: unknown[]
-      ) => unknown) & { [DEPRECATED_ALIAS_OF]?: unknown };
-
-      // A module exporting transformRenderedPage already rewrites its pages in
-      // the renderer: running a preset's deprecated alias too would rewrite
-      // them twice.
-      if (
-        mdxFunction[DEPRECATED_ALIAS_OF] !== undefined &&
-        typeof getTransformRenderedPage(module, effectiveModule) === "function"
-      ) {
-        continue;
-      }
-
-      events.on(eventName, mdxFunction);
-      registeredHandlers.add(callbackName);
-    }
-  }
-
-  if (registeredHandlers.size > 0) {
-    log(
-      `Registered MDX lifecycle handlers: ${[...registeredHandlers].join(", ")}`,
-      LogLevel.debug,
-    );
-  }
+/**
+ * Registers the hooks of the formatter of a generation run, and removes the
+ * ones of the previous run, so a later run in the same process never runs them.
+ * Hooks registered any other way are not removed by the latter.
+ *
+ * @param mdxModule - The formatter module of this run, if any
+ */
+export const registerFormatterHandlers = (mdxModule: unknown): void => {
+  detachFormatterHandlers();
+  detachFormatterHandlers = attachHandlers(mdxModule);
 };
