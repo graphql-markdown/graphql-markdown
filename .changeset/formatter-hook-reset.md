@@ -2,4 +2,8 @@
 "@graphql-markdown/core": patch
 ---
 
-If you generate documentation several times in one process, a run without a formatter no longer runs the hooks of the formatter used by the previous run (for example DocFX writing its `toc.yml`). Hooks you register yourself are not affected by this change.
+Fix formatter hooks leaking between runs. When the generator runs several times in one process (scripts calling `generateDocFromSchema` or `runGraphQLMarkdown`), a run without a `formatter` no longer runs the hooks of the previous run's formatter. These hooks could write navigation and section index files (for example DocFX's `toc.yml` or Hugo's `_index.md`), and could change the pages: the YARD formatter forces the flat hierarchy, and hooks of a custom formatter ran too.
+
+Files already written by mistake are not removed. Run the affected instance once with `--force`, which empties its output folder. Files written outside that folder (mdBook's `SUMMARY.md`, Docsify's `_sidebar.md`) have to be restored or deleted by hand.
+
+The `gqlmd` CLI (one project per process) and the Docusaurus plugin (which always sets a formatter) are not concerned. This change does not affect hooks you register yourself.
