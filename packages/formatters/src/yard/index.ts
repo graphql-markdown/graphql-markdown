@@ -27,11 +27,11 @@ import type {
   AdmonitionType,
   Badge,
   CollapsibleOption,
+  ConfigBuildEvent,
   FrontMatterOptions,
   Maybe,
   MDXString,
   MetaInfo,
-  OutputAdapter,
   RenderFilesHook,
   RenderTypeEntitiesHook,
   TransformRenderedPageHook,
@@ -302,14 +302,8 @@ export const afterRenderTypeEntitiesHook: RenderTypeEntitiesHook =
  * other than a plain `api` is reported.
  * @param event - Config build event, whose `data.config` is the resolved configuration
  */
-export const afterConfigBuildHook = (event: unknown): void => {
-  const { config } = (
-    event as {
-      data: {
-        config: { printTypeOptions?: Record<string, unknown> };
-      };
-    }
-  ).data;
+export const afterConfigBuildHook = (event: ConfigBuildEvent): void => {
+  const { config } = event.data;
 
   const hierarchy = config.printTypeOptions?.hierarchy as
     Record<string, Maybe<Record<string, unknown>>> | undefined;
@@ -393,16 +387,7 @@ export const pageSection = (category: string, filePath: string): string => {
 export const afterRenderFilesHook: RenderFilesHook = async (
   event,
 ): Promise<void> => {
-  const { changelogPage, outputDir, pages, outputAdapter } = (
-    event as {
-      data: {
-        changelogPage?: string;
-        outputDir: string;
-        pages: unknown[];
-        outputAdapter?: OutputAdapter;
-      };
-    }
-  ).data;
+  const { changelogPage, outputDir, pages, outputAdapter } = event.data;
 
   const allPages = pages
     .flat()

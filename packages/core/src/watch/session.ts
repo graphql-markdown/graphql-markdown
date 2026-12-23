@@ -441,7 +441,7 @@ export const startWatchSession = async (
     // configuration changes.
     const hasherKey = safeSerialize(config.diffMethod);
     if (state.hasher === undefined || state.hasherKey !== hasherKey) {
-      // L7: pass the same core diff options `hasChanges` will use later in
+      // L7: pass the same core diff options `checkSchemaChanges` will use later in
       // the run, so the diff module's validation cache key matches and
       // `validateOptions` runs once per (module, method, options) tuple.
       // `buildConfig` always resolves `isDefaultTmpDir`, so it is passed
