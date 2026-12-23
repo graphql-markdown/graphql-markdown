@@ -4,7 +4,7 @@
 // others the range declared in `dependencies`/`peerDependencies`, with `catalog:`
 // resolved from the root package.json). The set of import keys, `exports` and
 // `publish` stay hand-written. Packages that mirror their version in a source
-// constant (core's `src/version.ts`) get that constant rewritten too.
+// constant (`src/version.ts`) get that constant rewritten too.
 //
 // Default mode writes the files that changed; `--check` only reports them and
 // exits 1 (used in CI). Run directly by Node (>= 22.18) through type stripping,
@@ -34,7 +34,10 @@ export const JSR_PACKAGES = [
 // Source files exporting `VERSION` as a literal, regenerated from package.json.
 export const VERSION_CONSTANTS: Partial<
   Record<(typeof JSR_PACKAGES)[number], string>
-> = { core: "src/version.ts" };
+> = {
+  core: "src/version.ts",
+  diff: "src/version.ts",
+};
 const VERSION_CONSTANT =
   /(export const VERSION\s*(?::\s*string\s*)?=\s*")([^"]*)(")/;
 
