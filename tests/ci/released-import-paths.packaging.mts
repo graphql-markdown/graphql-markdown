@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 
 import { describe, expect, test } from "vitest";
 
@@ -156,5 +156,73 @@ describe.each(Object.keys(released))("%s types targets", (name) => {
       return isMissingTarget(packageDir(name), target);
     });
     expect(missing).toEqual([]);
+  });
+});
+
+// Only the files listed in the exports map of core are public, so a new internal
+// file stays private. The map itself is checked: a key with `*` would expose
+// files nobody listed, and the three conditions of an entry must not diverge.
+describe("@graphql-markdown/core exposes only its listed files", () => {
+  const core = "@graphql-markdown/core";
+  const dir = packageDir(core);
+  const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as {
+    exports: Record<string, unknown>;
+  };
+  const entries = Object.entries(pkg.exports).filter(([key]) => {
+    return key !== "./package.json";
+  });
+
+  test("no exports key is a pattern", () => {
+    const patterns = Object.keys(pkg.exports).filter((key) => {
+      return key.includes("*");
+    });
+    expect(patterns).toEqual([]);
+  });
+
+  test.each(entries)(
+    "%s has the same types and file for every condition",
+    (_key, entry) => {
+      const file = (entry as { default?: { default?: string } }).default
+        ?.default;
+      const target = {
+        types: file?.replace(/\.js$/, ".d.ts"),
+        default: file,
+      };
+      expect(entry).toStrictEqual({
+        require: target,
+        import: target,
+        default: target,
+      });
+    },
+  );
+
+  // Sanity check of what Node does with the map: among the compiled files, the
+  // ones whose own subpath (the file path without `.js`) resolves are exactly the
+  // ones the map targets.
+  test("a compiled file resolves by its own subpath only when it is listed", () => {
+    const targets = new Set(
+      JSON.stringify(pkg.exports).match(/"\.\/dist\/[^"]+\.js"/g) ?? [],
+    );
+    const load = requireFrom(core);
+    const compiled = readdirSync(join(dir, "dist"), { recursive: true })
+      .map((entry) => {
+        return String(entry).split(sep).join("/");
+      })
+      .filter((file) => {
+        return file.endsWith(".js");
+      });
+
+    const isImportable = (file: string): boolean => {
+      try {
+        load.resolve(`${core}/${file.replace(/\.js$/, "")}`);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    const mismatches = compiled.filter((file) => {
+      return isImportable(file) !== targets.has(`"./dist/${file}"`);
+    });
+    expect(mismatches).toEqual([]);
   });
 });
