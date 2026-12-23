@@ -109,7 +109,7 @@ export const hasStrippableChars = (specifier: string): boolean => {
 export const runtimeModuleSpecifier = (
   name: string,
   range?: string,
-  cwd: string = process.cwd(),
+  cwd?: string,
 ): string => {
   // Guard first: characters the URL parser strips or removes would hide a
   // scheme from a caller's anchored regex while import() still executes it.
@@ -119,7 +119,7 @@ export const runtimeModuleSpecifier = (
     );
   }
   if (RELATIVE_PATH.test(name)) {
-    return pathToFileURL(resolve(cwd, name)).href;
+    return pathToFileURL(resolve(cwd ?? process.cwd(), name)).href;
   }
 
   if (!("Deno" in globalThis) || PASSTHROUGH.test(name)) {
