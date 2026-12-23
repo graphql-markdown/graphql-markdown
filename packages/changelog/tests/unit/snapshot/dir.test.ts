@@ -142,7 +142,7 @@ describe("resolveSnapshotDir with a link leading nowhere", () => {
     },
   );
 
-  test("accepts a directory below a file, left to the read to report", async () => {
+  test("accepts a directory below a file, which stays inside the project", async () => {
     writeFileSync(join(project, "file"), "");
 
     await expect(
