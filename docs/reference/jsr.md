@@ -14,7 +14,7 @@ import TabItem from "@theme/TabItem";
 
 # JSR
 
-The GraphQL-Markdown libraries are also published on [JSR](https://jsr.io/@graphql-markdown): `core`, `graphql`, `utils`, `formatters`, `printer-legacy`, `helpers`, `diff`, `logger`, `telemetry` and `types`. Use them to generate the documentation from your own code, as shown in [Use the API](/docs/get-started#use-the-api).
+The GraphQL-Markdown libraries are also published on [JSR](https://jsr.io/@graphql-markdown): `core`, `graphql`, `utils`, `formatters`, `printer-legacy`, `helpers`, `diff`, `diff-inspector`, `changelog`, `logger`, `telemetry` and `types`. Use them to generate the documentation from your own code, as shown in [Use the API](/docs/get-started#use-the-api).
 
 The CLI (`gqlmd`), the Docusaurus plugin, the scaffolder and the Nuxt theme are published on npm only. JSR has no executables, so use npm to get the `gqlmd` command.
 
@@ -58,16 +58,17 @@ If your project uses GraphQL.js 16, install from npm instead. Installing from JS
 
 Some features load their package only when they are used, so a JSR install does not include it:
 
-| Feature                                                             | Package                        |
-| ------------------------------------------------------------------- | ------------------------------ |
-| [Schema loaders](/docs/guides/schema-loading)                       | `@graphql-tools/*-loader`      |
-| [GraphQL Config](/docs/reference/configuration#graphql-config) file | `graphql-config`               |
-| [`pretty`](/docs/reference/settings#pretty)                         | `prettier`                     |
-| [`diffMethod`](/docs/reference/settings#diffmethod)                 | `@graphql-markdown/diff`       |
-| [`formatter`](/docs/reference/settings#formatter) presets           | `@graphql-markdown/formatters` |
+| Feature                                                             | Package                                                        |
+| ------------------------------------------------------------------- | -------------------------------------------------------------- |
+| [Schema loaders](/docs/guides/schema-loading)                       | `@graphql-tools/*-loader`                                      |
+| [GraphQL Config](/docs/reference/configuration#graphql-config) file | `graphql-config`                                               |
+| [`pretty`](/docs/reference/settings#pretty)                         | `prettier`                                                     |
+| [`diffMethod`](/docs/reference/settings#diffmethod)                 | `@graphql-markdown/diff` or `@graphql-markdown/diff-inspector` |
+| [Schema changelog](/docs/guides/schema-changelog)                   | `@graphql-markdown/changelog`                                  |
+| [`formatter`](/docs/reference/settings#formatter) presets           | `@graphql-markdown/formatters`                                 |
 
 - **Node.js and Bun**: install the packages for the features you use, for example `npm install graphql-config`.
 - **Deno**: the packages are fetched from JSR or npm the first time the feature runs. Allow it with `--allow-import` (or `-A`), see [Deno permissions for dynamic imports](https://docs.deno.com/runtime/fundamentals/modules/#dynamic-imports).
 - On Deno, a loader or other package named without a version is fetched at its latest version. Pin one with an `npm:` specifier, for example `GraphQLFileLoader: "npm:@graphql-tools/graphql-file-loader@^9.0.0"`.
 
-If a package cannot be loaded, the feature is skipped with a warning and the generation continues.
+If a schema loader, a `formatter` preset or a configured `diffMethod` module cannot be loaded, the generation stops with an error. If `prettier`, `graphql-config` or `@graphql-markdown/changelog` cannot be loaded, a message is logged and the generation continues without that feature: pages are not formatted, the GraphQL Config file is ignored, or the changelog page is not generated.
