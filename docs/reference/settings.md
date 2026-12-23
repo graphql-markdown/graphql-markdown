@@ -20,12 +20,16 @@ The CLI runs as `npx docusaurus graphql-to-doc` (Docusaurus plugin) or `npx gqlm
 
 The CLI rejects any setting not listed on this page. The error names each unsupported setting and suggests the closest supported one for a likely typo. If you are upgrading from an earlier version, see [Upgrade to 1.44](/docs/guides/upgrade-1-44).
 
+## Module paths
+
 :::caution Configuration files are code-equivalent
 
 Settings such as `loaders`, `formatter` and `diffMethod.module` name modules that are loaded with `import()`. Treat every configuration file as code: only use configuration files you trust, and review changes to them like code changes. To limit what a configuration file can load, module specifiers are restricted based on the source:
 
-- **JavaScript config files** (`docusaurus.config.js`, `graphql-markdown.config.js`) and **CLI flags** (`--formatter`, `--diff`) are trusted code: absolute paths are allowed, only URL schemes (`data:`, `http:`, `https:`, `file:`, `node:`, …) are rejected.
-- **Data config files** (`.graphqlrc.yml` / GraphQL Config) are untrusted data: module specifiers are restricted to bare package names and `./` relative paths. URL schemes, absolute paths and `..` path traversal are rejected. A data file can still reference repo-local JavaScript (`./x.js`) or an installed package, and that code runs, so review changes to it like code.
+- **The Docusaurus plugin options, options passed in code and CLI flags** have fewer restrictions: for example `docusaurus.config.js`, the Nuxt theme's `generate-docs.ts`, and the `--formatter` flag of the Docusaurus command. Absolute paths are allowed, only URL schemes (`data:`, `http:`, `https:`, `file:`, `node:`, …) are rejected.
+- **GraphQL Config files** are restricted in every format (`.graphqlrc`, `.graphqlrc.yml`, `graphql.config.js`, `.graphqlrc.ts`, etc.), even when they are JavaScript: module specifiers must be bare package names or `./` relative paths. URL schemes, absolute paths and `..` path traversal are rejected. A GraphQL Config file can still reference repo-local JavaScript (`./x.js`) or an installed package, and that code runs, so review changes to it like code. If a path is rejected, write it as a `./` path from the folder where you run the command. For a module outside that folder, install it as a package and use the package name.
+
+The rule depends on where the setting is written: in a Docusaurus site, an absolute path is allowed in the plugin options but not in a `.graphqlrc` file.
 
 :::
 
@@ -107,7 +111,7 @@ The GraphQL schema location: a path, a glob pattern or a URL. In a GraphQL Confi
 
 GraphQL schema loaders to use (see [schema loading](/docs/guides/schema-loading)). There is no default loader: at least one loader matching the schema source is required. The Nuxt theme's `createGenerateDocs` is the exception: it defaults to `@graphql-tools/graphql-file-loader`.
 
-Each loader is a bare package name or a path to a module (for example `./lib/my-loader.mjs`). Relative paths must start with `./` or `../`, and resolve from the current working directory, not from the configuration file's folder. A path without that prefix is read as a package name. URL schemes (`data:`, `http:`, `https:`, `file:`, `node:`, …) are always rejected. Absolute paths are allowed in JavaScript config files but rejected in data config files (`.graphqlrc.yml`): a data file must not be able to make `import()` load an arbitrary absolute path.
+Each loader is a bare package name or a path to a module (for example `./lib/my-loader.mjs`). Relative paths must start with `./` or `../` (`../` is rejected in a GraphQL Config file), and resolve from the current working directory, not from the configuration file's folder. A path without that prefix is read as a package name. Which paths are accepted depends on where the setting is written: see [module paths](#module-paths).
 
 | Setting   | CLI flag        | Default           |
 | --------- | --------------- | ----------------- |
@@ -413,7 +417,7 @@ How pages are formatted, written and decorated.
 
 Provide a custom module for formatting output content. You can also use built-in formatter presets from [`@graphql-markdown/formatters`](https://github.com/graphql-markdown/graphql-markdown/tree/main/packages/formatters). `@graphql-markdown/docusaurus` comes with `@graphql-markdown/formatters/docusaurus` by default.
 
-The value is a bare package name or a path to a module (for example `./lib/custom-mdx.cjs`). Relative paths must start with `./` or `../`, and resolve from the current working directory, not from the configuration file's folder. A path without that prefix is read as a package name. URL schemes (`data:`, `http:`, `https:`, `file:`, `node:`, …) are always rejected. Absolute paths are allowed when set from a JavaScript config file (e.g. `docusaurus.config.js`) or the `--formatter` CLI flag, but rejected when set from a data config file (`.graphqlrc.yml`), which also rejects `..` path traversal.
+The value is a bare package name or a path to a module (for example `./lib/custom-mdx.cjs`). Relative paths must start with `./` or `../` (`../` is rejected in a GraphQL Config file), and resolve from the current working directory, not from the configuration file's folder. A path without that prefix is read as a package name. Which paths are accepted depends on where the setting is written: see [module paths](#module-paths).
 
 | Setting     | CLI flag      | Default     |
 | ----------- | ------------- | ----------- |
@@ -572,9 +576,9 @@ diffMethod: {
 },
 ```
 
-- `module`: the diff module to load — a bare package name or a path to a module (for example `./lib/my-diff.mjs`). Relative paths must start with `./` or `../`, and resolve from the current working directory, not from the configuration file's folder. A path without that prefix is read as a package name. URL schemes (`data:`, `http:`, `https:`, `file:`, `node:`, …) are always rejected. Absolute paths are allowed when set from a JavaScript config file but rejected when set from a data config file (`.graphqlrc.yml`). The module is loaded lazily on the first check; a module that cannot be loaded, or that does not export a `checkSchemaChanges` function, stops the generation with an error.
+- `module`: the diff module to load — a bare package name or a path to a module (for example `./lib/my-diff.mjs`). Relative paths must start with `./` or `../` (`../` is rejected in a GraphQL Config file), and resolve from the current working directory, not from the configuration file's folder. A path without that prefix is read as a package name. Which paths are accepted depends on where the setting is written: see [module paths](#module-paths). The module is loaded lazily on the first check; a module that cannot be loaded, or that does not export a `checkSchemaChanges` function, stops the generation with an error.
 - `method`: the comparison method name, interpreted by the module. `NONE` and `FORCE` are rejected in the object form: they are core settings, not module methods. Omit `diffMethod` (or use the string `"NONE"`) to skip diffing, and use [`force`](#force) to always regenerate.
-- `options`: optional, passed to the module untouched. `method` and `options` set in a `.graphqlrc.yml` merge into the options of a module configured from a trusted source, so a third-party diff module must validate `options` in `validateOptions` and treat them as untrusted input.
+- `options`: optional, passed to the module untouched. `method` and `options` set in a GraphQL Config file merge into the options of a module set in the Docusaurus plugin options or in code, so a third-party diff module must validate `options` in `validateOptions` and treat them as untrusted input.
 
 Examples:
 
@@ -985,3 +989,5 @@ bunx gqlmd changelog update
 
 </TabItem>
 </Tabs>
+
+While it runs, the command holds a lock file, `.update.lock`, in the snapshot folder, and removes it at the end. Do not commit it: add `.update.lock*` to your `.gitignore`. If it was already committed, remove it with `git rm`: a fresh checkout makes it look recent, and the command fails in CI. When another update holds the lock, the command stops with "Another changelog update is running" and an error code: wait for that update to finish, then run the command again. If no other update is running, a previous one crashed: run the command again after 60 seconds and it takes over the lock. There is nothing to delete.
