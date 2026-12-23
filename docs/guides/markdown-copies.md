@@ -56,11 +56,7 @@ See [custom formatter](/docs/reference/formatter) for the functions a formatter 
 Add a `markdown` project next to your existing one, with the same schema and the same `baseURL`:
 
 ```js title="graphql.config.mjs"
-import { fileURLToPath } from "node:url";
-
-// Relative formatter paths resolve from the current working directory, not from this file: build an absolute path (not a file: URL, which is rejected) so the config works from any folder
-const local = (path) => fileURLToPath(new URL(path, import.meta.url));
-
+// Formatter paths in a GraphQL Config file must start with `./`: they resolve from the current working directory, so run `gqlmd` from the project root
 export default {
   projects: {
     default: {
@@ -80,7 +76,7 @@ export default {
         "graphql-markdown": {
           rootPath: "./.markdown-copies",
           baseURL: "schema",
-          formatter: local("./lib/markdown-copy.cjs"),
+          formatter: "./lib/markdown-copy.cjs",
           homepage: false,
           docOptions: { sectionHeaderId: false },
         },
@@ -166,7 +162,7 @@ Then make it the formatter of the main project, in `graphql.config.mjs`:
 
 ```js
 // highlight-next-line
-formatter: local("./lib/page-link.cjs"),
+formatter: "./lib/page-link.cjs",
 ```
 
 `COPIES_URL` is the full URL where the site serves your generated pages, for example `https://example.com/docs/schema`. Use an absolute URL with the origin: frameworks leave such links alone, whereas several of them rewrite or check links ending in `.md` as links to their own pages.
