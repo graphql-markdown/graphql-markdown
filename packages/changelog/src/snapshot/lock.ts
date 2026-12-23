@@ -9,15 +9,7 @@
  */
 
 import { randomUUID } from "node:crypto";
-import {
-  mkdir,
-  readFile,
-  rename,
-  rm,
-  stat,
-  utimes,
-  writeFile,
-} from "node:fs/promises";
+import { mkdir, readFile, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 /** Name of the lock file serializing {@link updateSnapshot} writers. */
@@ -28,6 +20,12 @@ const UPDATE_LOCK_FILE_NAME = ".update.lock";
  * (left by a crashed process) and is replaced.
  */
 const STALE_LOCK_MS: number = 60_000;
+
+/**
+ * Suffix, followed by an index, of the files claiming the takeover of a stale
+ * lock.
+ */
+const TAKEOVER_CLAIM_SUFFIX = ".takeover-";
 
 /**
  * Creates a unique lock token, so a holder can recognize its own lock file.
@@ -77,32 +75,57 @@ const isLockStale = async (lockPath: string): Promise<boolean> => {
 };
 
 /**
- * Takes over a stale lock by renaming it to a unique name: the rename
- * succeeds for only one contender, so a lock freshly created by another
- * updater is never removed by a slower one.
+ * Takes over a stale lock. Only the holder of a takeover claim may remove a
+ * lock, and it checks that the lock is still stale once it holds the claim, so
+ * a contender acting on an outdated check never removes a fresh lock.
+ *
+ * A claim is an exclusively created file `<lock>.takeover-<n>`. A claim left
+ * by a crashed process goes stale like the lock and is not removed to be
+ * reused (that would race the same way): the next index is claimed instead.
+ * The contender that gets the lock removes every claim up to its own.
  *
  * @param lockPath - The lock file path
- * @param token - The owner token, reused for the unique stale name
- * @returns A promise resolving once the stale lock is moved away and removed
+ * @param token - The owner token
+ * @returns A promise resolving to `true` when the lock is now held, `false`
+ *   when another updater holds the lock or is taking it over
  */
-const removeStaleLock = async (
+const takeOverStaleLock = async (
   lockPath: string,
   token: string,
-): Promise<void> => {
-  const stalePath = `${lockPath}.stale-${token}`;
-  try {
-    await rename(lockPath, stalePath);
-  } catch {
-    // Another contender already moved it away.
-    return;
+): Promise<boolean> => {
+  const claims = [`${lockPath}${TAKEOVER_CLAIM_SUFFIX}0`];
+  let claim = claims[0]!;
+  while (!(await tryCreateLock(claim, token))) {
+    if (!(await isLockStale(claim))) {
+      return false;
+    }
+    claim = `${lockPath}${TAKEOVER_CLAIM_SUFFIX}${claims.length}`;
+    claims.push(claim);
   }
-  await rm(stalePath, { force: true });
+  let isAcquired = false;
+  try {
+    if (await isLockStale(lockPath)) {
+      await rm(lockPath, { force: true });
+    }
+    isAcquired = await tryCreateLock(lockPath, token);
+    return isAcquired;
+  } finally {
+    const obsolete = isAcquired ? claims : [claim];
+    await Promise.all(
+      obsolete.map(async (path) => {
+        return rm(path, { force: true }).catch(() => {
+          // A leftover claim goes stale and is skipped.
+          return undefined;
+        });
+      }),
+    );
+  }
 };
 
 /**
  * Takes the update lock of a snapshot directory by creating
  * `<dir>/.update.lock` exclusively with a unique owner token. A lock older
- * than {@link STALE_LOCK_MS} is renamed away and the creation retried once.
+ * than {@link STALE_LOCK_MS} is taken over, see {@link takeOverStaleLock}.
  *
  * @param dir - The snapshot directory
  * @returns A promise resolving to the lock file path and the owner token
@@ -117,11 +140,11 @@ const acquireUpdateLock = async (
   if (await tryCreateLock(lockPath, token)) {
     return { lockPath, token };
   }
-  if (await isLockStale(lockPath)) {
-    await removeStaleLock(lockPath, token);
-  }
-  // Retry once: the lock was taken over, or it vanished between the calls.
-  if (await tryCreateLock(lockPath, token)) {
+  // Without a stale lock, retry once: it may have vanished between the calls.
+  const isAcquired = (await isLockStale(lockPath))
+    ? await takeOverStaleLock(lockPath, token)
+    : await tryCreateLock(lockPath, token);
+  if (isAcquired) {
     return { lockPath, token };
   }
   throw new Error(
