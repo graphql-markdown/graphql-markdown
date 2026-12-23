@@ -501,9 +501,25 @@ describe("snapshot", () => {
     const circular: Record<string, unknown> = {};
     circular.self = circular;
 
+    // Deep enough to overflow the larger stack of a test worker.
+    let nested: unknown[] = [];
+    for (let depth = 0; depth < 100_000; depth++) {
+      nested = [nested];
+    }
+
+    const throwing = (error: Error) => {
+      return {
+        toJSON: () => {
+          throw error;
+        },
+      };
+    };
+
     test.each([
       ["a circular value", circular],
       ["a BigInt", 1n],
+      ["a throwing toJSON", throwing(new Error("boom"))],
+      ["a value nested too deeply", nested],
     ])(
       "writes nothing when the diff module reports %s",
       async (_name, value) => {
@@ -518,6 +534,23 @@ describe("snapshot", () => {
         expect(await readdir(dir)).toEqual([]);
       },
     );
+
+    test("reports an entry too long for a string as over the size limit", async () => {
+      const diffModule = {
+        compareSchemas: async () => {
+          return [
+            {
+              ...change,
+              extra: throwing(new RangeError("Invalid string length")),
+            },
+          ];
+        },
+      } as unknown as DiffModule;
+      await expect(updateSnapshot(schema, dir, diffModule)).rejects.toThrow(
+        /far over the 67108864 bytes limit.*Nothing was written/,
+      );
+      expect(await readdir(dir)).toEqual([]);
+    });
 
     test("skips a broken hand-named only file and records the whole schema", async () => {
       await writeFile(join(dir, "old.json"), "{ nope");

@@ -66,6 +66,8 @@ interface SchemaChange {
 
 Leave an optional field out, or set it to `undefined`. `null` is rejected for `category` and `changePath`.
 
+Changes are saved as JSON: do not put circular references or `BigInt` values in them, as the command then fails. Functions are not saved, so a required field that holds one counts as missing.
+
 ### Change path and category
 
 Set `changePath` and `category` to let the [changelog badges](/docs/guides/schema-changelog#show-new-and-updated-badges) find the entities a change affects. Both are optional: leave them unset for a change you cannot place, and no badge is shown for it.

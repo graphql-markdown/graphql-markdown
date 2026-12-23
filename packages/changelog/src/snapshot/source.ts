@@ -644,22 +644,24 @@ const assertReadableEntry = async (
 };
 
 /**
- * Serializes an entry file.
+ * Serializes an entry file. Its other properties are plain strings and
+ * booleans, so only the changes of the diff module can make this fail.
  *
  * @param entryFile - The entry
  * @returns The file content
- * @throws Error if a change holds a value JSON cannot represent (circular
- *   reference, BigInt)
+ * @throws Error if the changes cannot be written as JSON, or if the entry is
+ *   too long to fit in a string
  */
 const serializeEntry = (entryFile: SnapshotEntryFile): string => {
   try {
     return JSON.stringify(entryFile, null, 2);
   } catch (error: unknown) {
-    if (!(error instanceof TypeError)) {
-      throw error;
-    }
+    const reason = errorMessage(error);
+    // V8's message for a string over its length limit, far above ours.
     throw new Error(
-      `The diff module (\`changelog.diff\`) reported changes that cannot be written as JSON (${error.message}). Nothing was written.`,
+      reason === "Invalid string length"
+        ? `The new snapshot entry is far over the ${MAX_SNAPSHOT_FILE_BYTES} bytes limit of a snapshot entry file. Nothing was written. Use the git changelog source instead: it needs the schema as an SDL file committed to the repository.`
+        : `The diff module (\`changelog.diff\`) reported changes that cannot be written as JSON (${reason}). Nothing was written.`,
       { cause: error },
     );
   }
