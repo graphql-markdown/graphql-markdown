@@ -553,6 +553,36 @@ const resolveCompare = (
 };
 
 /**
+ * Finds the entry with the newest date among the named files, reading them one
+ * at a time and keeping only the newest so far, so their SDLs do not add up in
+ * memory. Unreadable files are skipped with a warning.
+ *
+ * @param dir - The snapshot directory
+ * @param names - The entry file names
+ * @returns A promise resolving to the newest readable entry, when any
+ */
+const findNewestByDate = async (
+  dir: string,
+  names: string[],
+): Promise<SnapshotFile | undefined> => {
+  const unbounded: ByteLimits = {
+    total: Number.POSITIVE_INFINITY,
+    skipped: Number.POSITIVE_INFINITY,
+  };
+  let newest: SnapshotFile | undefined;
+  for (const fileName of names) {
+    const file = await readEntry(dir, fileName, true, unbounded);
+    if (
+      typeof file === "object" &&
+      (newest === undefined || compareSnapshotFiles(file, newest) < 0)
+    ) {
+      newest = file;
+    }
+  }
+  return newest;
+};
+
+/**
  * Finds the baseline of the next update: the newest generated entry by name.
  * Hand-named files are used only when there is no generated one, the newest
  * entry date winning.
@@ -568,12 +598,8 @@ const findBaseline = async (dir: string): Promise<SnapshotFile | undefined> => {
     return GENERATED_ENTRY_NAME.test(name);
   });
   if (fileName === undefined) {
-    // No generated name: these are the newest entries by entry date.
-    const { files } = await readSnapshotFiles(dir, {
-      maxEntries: names.length,
-      includeSdl: true,
-    });
-    return files.at(0);
+    // No generated name: the newest entry date decides.
+    return findNewestByDate(dir, names);
   }
   try {
     const { content } = await readBoundedFile(

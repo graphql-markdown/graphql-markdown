@@ -646,6 +646,24 @@ describe("snapshot", () => {
       expect(entry).toMatchObject({ ref: "a", changes: [] });
     });
 
+    test.each(["a", "b", "c"])(
+      'picks the newest of several hand-named entries when it is "%s"',
+      async (newest) => {
+        for (const name of ["a", "b", "c"]) {
+          await writeFile(
+            join(dir, `${name}.json`),
+            entryFile(
+              name === newest
+                ? { date: "2026-05-01" }
+                : { date: "2026-01-01", sdl: "type Query { z: Int }" },
+            ),
+          );
+        }
+        const entry = await updateSnapshot(schema, dir);
+        expect(entry).toMatchObject({ ref: newest, changes: [] });
+      },
+    );
+
     test("skips an oversized foreign file", async () => {
       await writeFile(join(dir, older), entryFile());
       await writeFile(join(dir, "introspection.json"), "");
