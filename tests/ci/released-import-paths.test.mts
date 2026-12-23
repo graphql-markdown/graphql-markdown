@@ -53,6 +53,30 @@ describe("listExportPaths()", () => {
   });
 });
 
+describe("listExportPaths() null keys and unsupported forms", () => {
+  const files = ["dist/a.js", "dist/internal/b.js", "dist/c.js"];
+
+  test("a null key hides its own path and the paths it covers", () => {
+    const exports = {
+      ".": { default: "./dist/a.js" },
+      "./*": { default: "./dist/*.js" },
+      "./internal/*": null,
+      "./c": null,
+    };
+    expect(listExportPaths(exports, files)).toEqual([".", "./a"]);
+  });
+
+  test.each([
+    ["a string", "./dist/index.js"],
+    ["an array", ["./dist/index.js"]],
+    ["top-level conditions", { import: "./dist/index.js" }],
+  ])("throws on %s", (_label, exports) => {
+    expect(() => {
+      return listExportPaths(exports, files);
+    }).toThrow("Unsupported exports form");
+  });
+});
+
 describe("mergePaths()", () => {
   test("keeps recorded paths that are no longer listed, sorted once", () => {
     expect(mergePaths(["./b", "."], [".", "./a"])).toEqual([".", "./a", "./b"]);

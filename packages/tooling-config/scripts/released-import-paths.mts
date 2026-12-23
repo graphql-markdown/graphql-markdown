@@ -105,14 +105,57 @@ export const expandPattern = (
   });
 };
 
-// Lists the import paths of an exports map, expanding its patterns.
-export const listExportPaths = (exports: Json, files: string[]): string[] => {
-  return Object.entries(exports).flatMap(([key, entry]) => {
+// Whether a subpath is covered by an exports key: the key itself, or a pattern
+// key whose `*` stands for any text.
+const isCoveredBy = (key: string, path: string): boolean => {
+  if (!key.includes(PATTERN_CHAR)) {
+    return key === path;
+  }
+  const [prefix, suffix] = key.split(PATTERN_CHAR) as [string, string];
+  return (
+    path.length >= prefix.length + suffix.length &&
+    path.startsWith(prefix) &&
+    path.endsWith(suffix)
+  );
+};
+
+// Lists the import paths of an exports map, expanding its patterns. A key set
+// to `null` hides its own path and the paths of any other key it covers. Forms
+// the script does not understand throw, rather than being recorded wrongly.
+export const listExportPaths = (
+  exports: unknown,
+  files: string[],
+): string[] => {
+  if (
+    exports === null ||
+    typeof exports !== "object" ||
+    Array.isArray(exports)
+  ) {
+    throw new Error(
+      "Unsupported exports form: expected an object of subpath keys, not a string or an array.",
+    );
+  }
+  const map = exports as Json;
+  const keys = Object.keys(map);
+  if (!keys.some((key) => key.startsWith("."))) {
+    throw new Error(
+      'Unsupported exports form: no subpath key starts with "." (top-level conditions are not handled).',
+    );
+  }
+  const hidden = keys.filter((key) => map[key] === null);
+  const listed = keys.flatMap((key) => {
+    const entry = map[key];
+    if (entry === null) {
+      return [];
+    }
     if (!key.includes(PATTERN_CHAR)) {
       return [key];
     }
     const target = pickTarget(entry);
     return target === undefined ? [] : expandPattern(key, target, files);
+  });
+  return listed.filter((path) => {
+    return !hidden.some((key) => isCoveredBy(key, path));
   });
 };
 
