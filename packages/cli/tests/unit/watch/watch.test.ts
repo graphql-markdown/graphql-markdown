@@ -202,6 +202,27 @@ describe("watch mode", () => {
       process.removeAllListeners("disconnect");
     });
 
+    test("tells the supervisor when a run is over", async () => {
+      process.env[supervisor.WATCH_CHILD_ENV] = "1";
+      const original = process.send;
+      const send = vi.fn().mockReturnValue(true);
+      process.send = send;
+      const command = getGraphQLMarkdownCli({ id: "docs" });
+
+      await command.parseAsync(["node", "graphql-to-doc:docs", "--watch"]);
+      vi.mocked(core.startWatchSession).mock.calls[0][0].onAfterRun?.(
+        {} as never,
+      );
+
+      expect(send).toHaveBeenCalledWith({ type: "watch-run-done" });
+
+      process.send = original;
+      for (const signal of ["SIGINT", "SIGTERM"] as const) {
+        process.removeAllListeners(signal);
+      }
+      process.removeAllListeners("disconnect");
+    });
+
     test("exits with the failure code when the first run fails", async () => {
       process.env[supervisor.WATCH_CHILD_ENV] = "1";
       vi.mocked(core.startWatchSession).mockRejectedValue(new Error("broken"));

@@ -33,6 +33,19 @@ process.send?.({ type: "watch-paths", paths: JSON.parse(process.env.CHILD_PATHS 
 if (mode === "restart-once" && !existsSync(log + ".restarted")) {
   writeFileSync(log + ".restarted", "");
   setTimeout(() => process.exit(${RESTART_EXIT_CODE}), 30);
+} else if (mode === "save-then-crash") {
+  // Saves a watched file once, after it was read, then fails.
+  if (!existsSync(log + ".saved")) {
+    writeFileSync(log + ".saved", "");
+    setTimeout(() => appendFileSync(JSON.parse(process.env.CHILD_PATHS)[0], "b"), 50);
+  }
+  setTimeout(() => process.exit(${FAILURE_EXIT_CODE}), 80);
+} else if (mode === "handled-then-crash") {
+  // Saves a watched file, reruns for it (which reports the paths), then fails.
+  process.send({ type: "watch-run-done" });
+  setTimeout(() => appendFileSync(JSON.parse(process.env.CHILD_PATHS)[0], "b"), 50);
+  setTimeout(() => process.send({ type: "watch-paths", paths: JSON.parse(process.env.CHILD_PATHS) }), 150);
+  setTimeout(() => process.exit(${FAILURE_EXIT_CODE}), 200);
 } else if (mode === "crash") {
   setTimeout(() => process.exit(${FAILURE_EXIT_CODE}), 30);
 } else if (mode === "exit") {
@@ -45,6 +58,13 @@ if (mode === "restart-once" && !existsSync(log + ".restarted")) {
   setInterval(() => {}, 1000);
 }
 `;
+
+/** Long enough for the child to exit and the supervisor to look for a missed save. */
+const SETTLED_MS = 1500;
+/** Starting a node child can take seconds on a loaded machine. */
+const CHILD_START_TIMEOUT_MS = 20_000;
+/** Longer than the waits, so that a failure names its wait. */
+const CHILD_TEST_TIMEOUT_MS = 30_000;
 
 let dir: string;
 let logFile: string;
@@ -166,6 +186,53 @@ describe("superviseWatch", () => {
     interrupt();
     await expect(done).resolves.toBe(0);
   });
+
+  test(
+    "starts again for a save made before the crashed child exited",
+    async () => {
+      const watched = join(dir, "config.yml");
+      writeFileSync(watched, "a");
+      const done = supervise("save-then-crash", [watched]);
+      await vi.waitFor(
+        () => {
+          expect(starts()).toBe(2);
+        },
+        { timeout: CHILD_START_TIMEOUT_MS },
+      );
+      // The second child saved nothing: the supervisor waits.
+      await new Promise((resolve) => {
+        return setTimeout(resolve, SETTLED_MS);
+      });
+      expect(starts()).toBe(2);
+
+      interrupt();
+      await expect(done).resolves.toBe(0);
+    },
+    CHILD_TEST_TIMEOUT_MS,
+  );
+
+  test(
+    "does not start again for a save the child handled itself",
+    async () => {
+      const watched = join(dir, "config.yml");
+      writeFileSync(watched, "a");
+      const done = supervise("handled-then-crash", [watched]);
+      await vi.waitFor(
+        () => {
+          expect(starts()).toBe(1);
+        },
+        { timeout: CHILD_START_TIMEOUT_MS },
+      );
+      await new Promise((resolve) => {
+        return setTimeout(resolve, SETTLED_MS);
+      });
+      expect(starts()).toBe(1);
+
+      interrupt();
+      await expect(done).resolves.toBe(0);
+    },
+    CHILD_TEST_TIMEOUT_MS,
+  );
 
   test("forwards the signal to the child and waits for it to exit", async () => {
     const done = supervise("stay");
