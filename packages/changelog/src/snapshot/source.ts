@@ -325,6 +325,35 @@ const listEntryNames = async (dir: string): Promise<string[]> => {
 };
 
 /**
+ * Gets the message of a caught value.
+ *
+ * @param error - The caught value
+ * @returns The message
+ */
+const errorMessage = (error: unknown): string => {
+  return error instanceof Error ? error.message : String(error);
+};
+
+/**
+ * Builds the error of an update whose newest entry cannot serve as baseline.
+ *
+ * @param fileName - The entry file name
+ * @param step - What failed on the entry
+ * @param error - The failure
+ * @returns The error, with the way to recover
+ */
+const unusableBaselineError = (
+  fileName: string,
+  step: "loaded" | "read",
+  error: unknown,
+): Error => {
+  return new Error(
+    `The newest snapshot entry "${fileName}" could not be ${step} (${errorMessage(error)}), so it cannot be used as the baseline of the update. Nothing was written. Restore the file from version control, or delete it so that the next update compares with the entry before it.`,
+    { cause: error },
+  );
+};
+
+/**
  * Handles an entry file that could not be read: it is skipped with a warning,
  * unless it is a generated entry and the caller needs it as a baseline.
  *
@@ -339,18 +368,14 @@ const handleReadError = (
   error: unknown,
   options: ReadSnapshotFilesOptions,
 ): void => {
-  const reason = error instanceof Error ? error.message : String(error);
   if (
     options.failOnUnreadableEntry === true &&
     GENERATED_ENTRY_NAME.test(fileName)
   ) {
-    throw new Error(
-      `The newest snapshot entry "${fileName}" could not be read (${reason}), so it cannot be used as the baseline of the update. Nothing was written. Restore the file from version control, or delete it so that the next update compares with the entry before it.`,
-      { cause: error },
-    );
+    throw unusableBaselineError(fileName, "read", error);
   }
   log(
-    `The snapshot entry "${fileName}" could not be read (${reason}). It is skipped.`,
+    `The snapshot entry "${fileName}" could not be read (${errorMessage(error)}). It is skipped.`,
     LogLevel.warn,
   );
 };
@@ -485,10 +510,11 @@ const resolveCompare = (
 
 /**
  * Loads the schema of the baseline entry, or an empty schema when there is no
- * entry or its SDL cannot be loaded.
+ * entry yet.
  *
  * @param newest - The newest entry, when any
  * @returns A promise resolving to the baseline schema
+ * @throws Error if the SDL of the entry cannot be loaded
  */
 const loadBaseline = async (
   newest: SnapshotFile | undefined,
@@ -497,23 +523,11 @@ const loadBaseline = async (
     return emptySchema();
   }
   try {
-    const sdl = newest.sdl;
-    if (sdl === undefined) {
-      // `includeSdl: true` guarantees the SDL is retained; a missing one
-      // is treated as unloadable, like any other loading failure.
-      throw new Error("the entry SDL was not read");
-    }
-    return await loadSchemaFromSdl(sdl);
+    // `includeSdl: true` guarantees the SDL is retained.
+    return await loadSchemaFromSdl(newest.sdl!);
   } catch (error: unknown) {
-    // Fail open toward an empty baseline: a poisoned stored SDL must never
-    // block all future updates (same pattern as the diff package's
-    // warnUnloadableReference). The file name is a basename already, so no
-    // absolute path is disclosed.
-    log(
-      `The newest snapshot entry "${newest.fileName}" could not be loaded (${error instanceof Error ? error.message : String(error)}). The update continues against an empty baseline, so all changes are reported as additions. Fix or remove the file to restore diffing against the previous schema.`,
-      LogLevel.warn,
-    );
-    return emptySchema();
+    // The file name is a basename, so no absolute path is disclosed.
+    throw unusableBaselineError(newest.fileName, "loaded", error);
   }
 };
 
@@ -571,18 +585,10 @@ const writeEntry = async (
  * Meant to be called by an explicit command (e.g. `gqlmd changelog update`),
  * never during a docs build, so CI builds stay read-only.
  *
- * Two failure-soft behaviors keep repeated updates working:
- *
- * - An unloadable newest entry (e.g. SDL with applied directives but no
- *   definitions, from programmatic schemas or transforms) does not block the
- *   update: a warning is logged and the baseline falls back to an empty
- *   schema, so all changes are reported as additions. This mirrors the
- *   `warnUnloadableReference` pattern of `@graphql-markdown/diff` for
- *   poisoned reference files.
- * - When the diff is empty and a baseline exists, no file is written (no
- *   "No changes." entries piling up) and a no-op result identifying the
- *   existing newest entry is returned. The first entry is always written,
- *   even when its diff against the empty schema is empty.
+ * When the diff is empty and a baseline exists, no file is written (no
+ * "No changes." entries piling up) and a no-op result identifying the
+ * existing newest entry is returned. The first entry is always written, even
+ * when its diff against the empty schema is empty.
  *
  * @param schema - The current schema
  * @param dir - The snapshot directory (`changelog.file`)
@@ -592,8 +598,9 @@ const writeEntry = async (
  *   module options)
  * @returns A promise resolving to the written entry, or to the no-op result
  *   when nothing changed since the newest entry
- * @throws Error if the newest generated entry cannot be read, or if the entry
- *   to write is larger than {@link MAX_SNAPSHOT_FILE_BYTES}
+ * @throws Error if the newest generated entry cannot be read, if the SDL of
+ *   the baseline entry cannot be loaded, or if the entry to write is larger
+ *   than {@link MAX_SNAPSHOT_FILE_BYTES}
  */
 const updateSnapshotLocked = async (
   schema: GraphQLSchema,
@@ -611,8 +618,6 @@ const updateSnapshotLocked = async (
   });
   const newest = files.at(0);
 
-  // Only a genuine first entry is marked: an unloadable baseline is not "the
-  // first schema revision ever".
   const initial = newest === undefined;
   const oldSchema = await loadBaseline(newest);
 
@@ -639,8 +644,8 @@ const updateSnapshotLocked = async (
  * @param diffModule - The configured diff module, when any
  * @param options - Options forwarded to the comparison
  * @returns A promise resolving to the written entry, or to the no-op result
- * @throws Error if another update is running, if the newest generated entry
- *   cannot be read, or if the entry to write is larger than
+ * @throws Error if another update is running, if the newest entry cannot be
+ *   used as baseline, or if the entry to write is larger than
  *   {@link MAX_SNAPSHOT_FILE_BYTES}
  */
 export const updateSnapshot = async (

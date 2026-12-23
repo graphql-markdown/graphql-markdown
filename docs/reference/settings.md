@@ -956,7 +956,7 @@ Record a new snapshot entry for a [`source: "snapshot"`](#changelog) changelog. 
 One entry file is at most 64 MiB. The limit is fixed, it is not a setting. The command fails without writing anything when:
 
 - **The new entry is larger than 64 MiB.** Use the [git source](#changelog) for a schema of this size.
-- **The newest entry (`<date>-<hash>.json`) cannot be read**, for example because it is not valid JSON or is larger than 64 MiB. Restore the file from version control, or delete it so that the next update compares with the entry before it.
+- **The newest entry (`<date>-<hash>.json`) cannot be used**, for example because it is not valid JSON, is larger than 64 MiB, or holds an SDL that cannot be loaded. Restore the file from version control, or delete it so that the next update compares with the entry before it.
 
 A docs build skips an entry it cannot read, with a warning. It reads at most 256 MiB of entry files in total, newest first, and leaves older entries out of the page.
 

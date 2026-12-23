@@ -1,7 +1,10 @@
 import { createHash } from "node:crypto";
+import type { Stats } from "node:fs";
+import type * as FsPromises from "node:fs/promises";
 import {
   mkdir,
   mkdtemp,
+  open,
   symlink,
   readFile,
   readdir,
@@ -15,6 +18,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { buildSchema } from "graphql";
+
+vi.mock("node:fs/promises", async (importOriginal) => {
+  const actual = await importOriginal<typeof FsPromises>();
+  return { ...actual, open: vi.fn(actual.open) };
+});
 
 vi.mock("@graphql-markdown/logger", () => {
   return {
@@ -234,6 +242,32 @@ describe("snapshot", () => {
       ).toEqual(["a"]);
       expect(logMock).toHaveBeenCalledWith(
         expect.stringContaining('"b.json" could not be read'),
+        "warn",
+      );
+    });
+
+    test.each([
+      ["grows", -1],
+      ["shrinks", 1],
+    ])("skips an entry file that %s while read", async (_name, offset) => {
+      const content = entryFile();
+      await writeFile(join(dir, "a.json"), content);
+      const actual =
+        await vi.importActual<typeof FsPromises>("node:fs/promises");
+      vi.mocked(open).mockImplementationOnce(async (...args) => {
+        const handle = await actual.open(...args);
+        // Report the size the file had before it changed.
+        vi.spyOn(handle, "stat").mockResolvedValue({
+          isFile: () => {
+            return true;
+          },
+          size: content.length + offset,
+        } as Stats);
+        return handle;
+      });
+      expect(await readSnapshotEntries(dir)).toEqual([]);
+      expect(logMock).toHaveBeenCalledWith(
+        'The snapshot entry "a.json" could not be read (file changed while being read). It is skipped.',
         "warn",
       );
     });
@@ -464,14 +498,10 @@ describe("snapshot", () => {
       expect(await readdir(dir)).toEqual(["a.json-b.json"]);
     });
 
-    test("marks only the first entry as initial, not an unloadable-baseline one", async () => {
+    test("marks only the first entry as initial", async () => {
       const first = await updateSnapshot(schema, dir);
       expect(first.initial).toBe(true);
       expect((await readSnapshotEntries(dir))[0]?.initial).toBe(true);
-      await writeFile(
-        join(dir, "zzz-old.json"),
-        entryFile({ sdl: "type Query {", date: "2999-01-01T00:00:00.000Z" }),
-      );
       const second = await updateSnapshot(
         buildSchema("type Query { z: Int }"),
         dir,
@@ -479,19 +509,15 @@ describe("snapshot", () => {
       expect(second.initial).toBeUndefined();
     });
 
-    test("falls back to an empty baseline with a warning for an unloadable SDL", async () => {
+    test("fails and writes nothing for an unloadable SDL", async () => {
       await writeFile(
         join(dir, "old.json"),
         entryFile({ sdl: "type Query {" }),
       );
-      const entry = await updateSnapshot(schema, dir);
-      expect(entry.changes.length).toBeGreaterThan(0);
-      expect(logMock).toHaveBeenCalledWith(
-        expect.stringMatching(
-          /^The newest snapshot entry "old\.json" could not be loaded \([\s\S]+\)\. The update continues against an empty baseline/,
-        ),
-        "warn",
+      await expect(updateSnapshot(schema, dir)).rejects.toThrow(
+        /^The newest snapshot entry "old\.json" could not be loaded \([\s\S]+\).*Nothing was written/,
       );
+      expect(await readdir(dir)).toEqual(["old.json"]);
     });
   });
 });
