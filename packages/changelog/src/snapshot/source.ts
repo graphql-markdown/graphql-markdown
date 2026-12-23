@@ -563,7 +563,7 @@ const writeEntry = async (
   const size = Buffer.byteLength(content, "utf8");
   if (size > MAX_SNAPSHOT_FILE_BYTES) {
     throw new Error(
-      `The new snapshot entry would be ${size} bytes (SDL: ${Buffer.byteLength(sdl, "utf8")} bytes, changes: ${changes.length}), over the ${MAX_SNAPSHOT_FILE_BYTES} bytes limit of a snapshot entry file. Nothing was written. Use the git changelog source for a schema of this size.`,
+      `The new snapshot entry would be ${size} bytes (SDL: ${Buffer.byteLength(sdl, "utf8")} bytes, changes: ${changes.length}), over the ${MAX_SNAPSHOT_FILE_BYTES} bytes limit of a snapshot entry file. Nothing was written. Use the git changelog source instead: it needs the schema as an SDL file committed to the repository.`,
     );
   }
   await writeFileAtomically(join(dir, fileName), content);

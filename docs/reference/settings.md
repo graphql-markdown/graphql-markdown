@@ -953,12 +953,12 @@ Show **new** and **updated** badges (lowercase, like the `deprecated` badge) on 
 
 Record a new snapshot entry for a [`source: "snapshot"`](#changelog) changelog. The current schema is diffed against the newest existing entry (the baseline), and one JSON file (`<date>-<hash>.json`) holding the changes and the full SDL of this schema version is written to the [`changelog.file`](#changelog) directory. Run it locally, or as a pull-request step, and commit the snapshot folder: a docs build never writes snapshot files. The command reads the `changelog` option from your configuration file; there is no matching setting.
 
-One entry file is at most 64 MiB. The limit is fixed, it is not a setting. The command fails without writing anything when:
+One entry file is at most 64 MiB. The limit is fixed, it is not a setting. The first entry is usually the largest, because it lists the whole schema as additions: a 1.4 MB schema gives a file of about 14 MB. The command fails without writing anything when:
 
-- **The new entry is larger than 64 MiB.** Use the [git source](#changelog) for a schema of this size.
-- **The newest entry (`<date>-<hash>.json`) cannot be used**, for example because it is not valid JSON, is larger than 64 MiB, or holds an SDL that cannot be loaded. Restore the file from version control, or delete it so that the next update compares with the entry before it.
+- **The new entry is larger than 64 MiB.** Use the [git source](#changelog) instead. It needs SDL files in the repository, so for a remote schema, first save the schema as an SDL file, commit it on each change, and set `schema` to that file.
+- **The newest entry (`<date>-<hash>.json`) cannot be used**, for example because it is not valid JSON, is larger than 64 MiB, or holds an SDL that cannot be loaded. Restore the file from version control, or delete it so that the next update compares with the entry before it. If there is no earlier entry, the next update records the whole schema as a first entry.
 
-A docs build skips an entry it cannot read, with a warning. It reads at most 256 MiB of entry files in total, newest first, and leaves older entries out of the page.
+A docs build skips an entry it cannot read, with a warning. It reads at most 256 MiB of entry files in total, newest first, and leaves older entries out of the page, with a log message.
 
 <Tabs groupId="package-manager" queryString>
 <TabItem value="npm" label="npm" default>

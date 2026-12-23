@@ -360,7 +360,7 @@ describe("snapshot", () => {
       const description = "x".repeat(MAX_SNAPSHOT_FILE_BYTES);
       const huge = buildSchema(`"""${description}""" type Query { a: Int }`);
       await expect(updateSnapshot(huge, dir)).rejects.toThrow(
-        /would be \d+ bytes \(SDL: \d+ bytes, changes: \d+\), over the 67108864 bytes limit.*Nothing was written.*git changelog source/,
+        /would be \d+ bytes \(SDL: \d+ bytes, changes: \d+\), over the 67108864 bytes limit.*Nothing was written.*git changelog source.*SDL file committed/,
       );
       expect(await readdir(dir)).toEqual([]);
     });
