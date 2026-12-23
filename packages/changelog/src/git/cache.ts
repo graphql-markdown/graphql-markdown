@@ -49,7 +49,7 @@ const CACHE_KEY_PREFIX_PATTERN: string = `[0-9a-f]{${CACHE_KEY_PREFIX_LENGTH}}`;
 
 /** Names of the history cache files (see {@link getCacheFilePath}). */
 const HISTORY_FILE_NAME: RegExp = new RegExp(
-  `^history-${CACHE_KEY_PREFIX_PATTERN}-${CACHE_KEY_PREFIX_PATTERN}-${CACHE_KEY_PREFIX_PATTERN}\\.json$`,
+  String.raw`^history-${CACHE_KEY_PREFIX_PATTERN}-${CACHE_KEY_PREFIX_PATTERN}-${CACHE_KEY_PREFIX_PATTERN}\.json$`,
 );
 
 /** Names of the scratch directories: the prefix plus the `mkdtemp` suffix. */
