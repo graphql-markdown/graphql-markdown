@@ -47,9 +47,10 @@ if (mode === "restart-once" && !existsSync(log + ".restarted")) {
 `;
 
 /**
- * The file watcher may not be listening yet when the test first writes, so the
- * write is repeated. The interval is longer than the watch debounce (200 ms),
- * which repeated writes would otherwise keep resetting.
+ * After a crash, the supervisor watches the files only once the child has
+ * exited. The test cannot see that exit, and a write made before it reaches no
+ * watcher, so the write is repeated. The interval is longer than the watch
+ * debounce (200 ms), which repeated writes would otherwise keep resetting.
  */
 const REWRITE_INTERVAL_MS = 1000;
 const REWRITE_TIMEOUT_MS = 5000;
@@ -168,11 +169,12 @@ describe("superviseWatch", () => {
         if (starts() < 2) {
           appendFileSync(watched, "b");
         }
-        expect(starts()).toBe(2);
+        expect(starts()).toBeGreaterThanOrEqual(2);
       },
       { interval: REWRITE_INTERVAL_MS, timeout: REWRITE_TIMEOUT_MS },
     );
-    expect(restartEnvs()).toEqual(["unset", "1"]);
+    // A repeated write may already have started a third child.
+    expect(restartEnvs().slice(0, 2)).toEqual(["unset", "1"]);
 
     await new Promise((resolve) => {
       return setTimeout(resolve, 300);

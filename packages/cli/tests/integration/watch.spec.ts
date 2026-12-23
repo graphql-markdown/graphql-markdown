@@ -38,9 +38,11 @@ const SETTLE_TURN_MS = 5;
 const POLL_STEP_MS = 2000;
 
 /**
- * The file system watcher may not be listening yet when a test first writes, so
- * the write is repeated until it is seen. The interval is longer than the
- * watch debounce (200 ms), which repeated writes would otherwise keep resetting.
+ * The file watcher returns before the operating system really delivers events,
+ * so a write within a few milliseconds of the "Watching for changes" message can
+ * be missed: the write is repeated until it is seen. The interval is longer than
+ * the watch debounce (200 ms), which repeated writes would otherwise keep
+ * resetting.
  */
 const REWRITE_INTERVAL_MS = 1000;
 const REWRITE_TIMEOUT_MS = 10_000;
