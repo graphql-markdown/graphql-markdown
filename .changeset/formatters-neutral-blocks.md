@@ -2,4 +2,4 @@
 "@graphql-markdown/formatters": patch
 ---
 
-Move the block formatters shared by the Hugo, Docsify and Zola presets to a neutral module, so no preset depends on another. Output and exports are unchanged.
+Internal: the Hugo, Docsify and Zola presets no longer depend on each other. Output and exports are unchanged, no action needed.
