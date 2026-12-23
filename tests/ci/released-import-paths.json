@@ -1,0 +1,173 @@
+{
+  "@graphql-markdown/cli": {
+    "version": "1.4.0",
+    "paths": ["."]
+  },
+  "@graphql-markdown/core": {
+    "version": "1.29.0",
+    "paths": [
+      ".",
+      "./config",
+      "./const/homepage",
+      "./const/patterns",
+      "./diff",
+      "./directives/validation",
+      "./event-emitter",
+      "./event-handlers",
+      "./event-map",
+      "./events/config-build",
+      "./events/config-build-events",
+      "./events/diff-check",
+      "./events/diff-events",
+      "./events/generate-index-metafile",
+      "./events/generate-index-metafile-events",
+      "./events/index",
+      "./events/print-type-events",
+      "./events/render-files",
+      "./events/render-files-events",
+      "./events/render-homepage",
+      "./events/render-homepage-events",
+      "./events/render-root-types",
+      "./events/render-root-types-events",
+      "./events/render-type-entities",
+      "./events/render-type-entities-events",
+      "./events/schema-events",
+      "./events/schema-load",
+      "./generator",
+      "./graphql-config",
+      "./index",
+      "./optional-dependencies",
+      "./options/builder",
+      "./printer",
+      "./renderer",
+      "./rendererHelpers",
+      "./telemetry",
+      "./version",
+      "./watch/file-watcher",
+      "./watch/fingerprint",
+      "./watch/inputs",
+      "./watch/mask",
+      "./watch/poll-messages",
+      "./watch/poller",
+      "./watch/poller-registry",
+      "./watch/scheduler",
+      "./watch/schema-hash",
+      "./watch/session"
+    ]
+  },
+  "@graphql-markdown/diff": {
+    "version": "1.2.0",
+    "paths": ["."]
+  },
+  "@graphql-markdown/docusaurus": {
+    "version": "1.40.0",
+    "paths": [".", "./mdx"]
+  },
+  "@graphql-markdown/formatters": {
+    "version": "1.5.0",
+    "paths": [
+      ".",
+      "./defaults",
+      "./docfx",
+      "./docsify",
+      "./docusaurus",
+      "./fumadocs",
+      "./honkit",
+      "./hugo",
+      "./mdbook",
+      "./mdx",
+      "./mkdocs",
+      "./starlight",
+      "./vocs",
+      "./yard",
+      "./zola"
+    ]
+  },
+  "@graphql-markdown/graphql": {
+    "version": "1.4.3",
+    "paths": [
+      ".",
+      "./formatter",
+      "./group",
+      "./guard",
+      "./index",
+      "./introspection",
+      "./loader",
+      "./predicate",
+      "./relation"
+    ]
+  },
+  "@graphql-markdown/helpers": {
+    "version": "1.2.10",
+    "paths": [
+      ".",
+      "./directives/descriptor",
+      "./directives/tag",
+      "./directives/with-directive"
+    ]
+  },
+  "@graphql-markdown/logger": {
+    "version": "1.1.9",
+    "paths": ["."]
+  },
+  "@graphql-markdown/nuxt-theme": {
+    "version": "0.4.0",
+    "paths": [".", "./formatter", "./generate"]
+  },
+  "@graphql-markdown/printer-legacy": {
+    "version": "1.21.4",
+    "paths": [
+      ".",
+      "./badge",
+      "./code",
+      "./common",
+      "./const/options",
+      "./const/strings",
+      "./decorator",
+      "./events",
+      "./example",
+      "./formatter",
+      "./frontmatter",
+      "./graphql/directive",
+      "./graphql/enum",
+      "./graphql/index",
+      "./graphql/input",
+      "./graphql/interface",
+      "./graphql/object",
+      "./graphql/operation",
+      "./graphql/scalar",
+      "./graphql/union",
+      "./group",
+      "./index",
+      "./link",
+      "./printer",
+      "./relation",
+      "./section"
+    ]
+  },
+  "@graphql-markdown/telemetry": {
+    "version": "0.3.0",
+    "paths": [".", "./schema"]
+  },
+  "@graphql-markdown/utils": {
+    "version": "1.15.0",
+    "paths": [
+      ".",
+      "./array",
+      "./cache-dir",
+      "./events",
+      "./frontmatter",
+      "./fs",
+      "./guards",
+      "./index",
+      "./markdown",
+      "./module",
+      "./object",
+      "./optional-dependencies",
+      "./prettier",
+      "./staging-adapter",
+      "./string",
+      "./url"
+    ]
+  }
+}

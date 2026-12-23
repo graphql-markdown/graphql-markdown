@@ -39,6 +39,146 @@
         "default": "./dist/index.js"
       }
     },
+    "./config": {
+      "require": {
+        "types": "./dist/config/index.d.ts",
+        "default": "./dist/config/index.js"
+      },
+      "import": {
+        "types": "./dist/config/index.d.ts",
+        "default": "./dist/config/index.js"
+      },
+      "default": {
+        "types": "./dist/config/index.d.ts",
+        "default": "./dist/config/index.js"
+      }
+    },
+    "./diff": {
+      "require": {
+        "types": "./dist/diff/index.d.ts",
+        "default": "./dist/diff/index.js"
+      },
+      "import": {
+        "types": "./dist/diff/index.d.ts",
+        "default": "./dist/diff/index.js"
+      },
+      "default": {
+        "types": "./dist/diff/index.d.ts",
+        "default": "./dist/diff/index.js"
+      }
+    },
+    "./event-emitter": {
+      "require": {
+        "types": "./dist/events/emitter.d.ts",
+        "default": "./dist/events/emitter.js"
+      },
+      "import": {
+        "types": "./dist/events/emitter.d.ts",
+        "default": "./dist/events/emitter.js"
+      },
+      "default": {
+        "types": "./dist/events/emitter.d.ts",
+        "default": "./dist/events/emitter.js"
+      }
+    },
+    "./event-handlers": {
+      "require": {
+        "types": "./dist/events/handlers.d.ts",
+        "default": "./dist/events/handlers.js"
+      },
+      "import": {
+        "types": "./dist/events/handlers.d.ts",
+        "default": "./dist/events/handlers.js"
+      },
+      "default": {
+        "types": "./dist/events/handlers.d.ts",
+        "default": "./dist/events/handlers.js"
+      }
+    },
+    "./event-map": {
+      "require": {
+        "types": "./dist/events/map.d.ts",
+        "default": "./dist/events/map.js"
+      },
+      "import": {
+        "types": "./dist/events/map.d.ts",
+        "default": "./dist/events/map.js"
+      },
+      "default": {
+        "types": "./dist/events/map.d.ts",
+        "default": "./dist/events/map.js"
+      }
+    },
+    "./graphql-config": {
+      "require": {
+        "types": "./dist/config/graphql-config.d.ts",
+        "default": "./dist/config/graphql-config.js"
+      },
+      "import": {
+        "types": "./dist/config/graphql-config.d.ts",
+        "default": "./dist/config/graphql-config.js"
+      },
+      "default": {
+        "types": "./dist/config/graphql-config.d.ts",
+        "default": "./dist/config/graphql-config.js"
+      }
+    },
+    "./options/builder": {
+      "require": {
+        "types": "./dist/config/builder.d.ts",
+        "default": "./dist/config/builder.js"
+      },
+      "import": {
+        "types": "./dist/config/builder.d.ts",
+        "default": "./dist/config/builder.js"
+      },
+      "default": {
+        "types": "./dist/config/builder.d.ts",
+        "default": "./dist/config/builder.js"
+      }
+    },
+    "./printer": {
+      "require": {
+        "types": "./dist/render/printer.d.ts",
+        "default": "./dist/render/printer.js"
+      },
+      "import": {
+        "types": "./dist/render/printer.d.ts",
+        "default": "./dist/render/printer.js"
+      },
+      "default": {
+        "types": "./dist/render/printer.d.ts",
+        "default": "./dist/render/printer.js"
+      }
+    },
+    "./renderer": {
+      "require": {
+        "types": "./dist/render/renderer.d.ts",
+        "default": "./dist/render/renderer.js"
+      },
+      "import": {
+        "types": "./dist/render/renderer.d.ts",
+        "default": "./dist/render/renderer.js"
+      },
+      "default": {
+        "types": "./dist/render/renderer.d.ts",
+        "default": "./dist/render/renderer.js"
+      }
+    },
+    "./rendererHelpers": {
+      "require": {
+        "types": "./dist/render/helpers.d.ts",
+        "default": "./dist/render/helpers.js"
+      },
+      "import": {
+        "types": "./dist/render/helpers.d.ts",
+        "default": "./dist/render/helpers.js"
+      },
+      "default": {
+        "types": "./dist/render/helpers.d.ts",
+        "default": "./dist/render/helpers.js"
+      }
+    },
     "./*": {
       "require": {
         "types": "./dist/*.d.ts",

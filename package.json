@@ -105,6 +105,7 @@
     "smoke": ".github/scripts/e2e/run-smoke.sh",
     "test": "turbo run test",
     "test:all": "vitest run --passWithNoTests",
+    "test:packaging": "vitest run --config tests/ci/vitest.packaging.config.mjs",
     "test:scripts": "vitest run --config tests/ci/vitest.config.mjs",
     "test:unit": "turbo run test:unit",
     "test:integration": "turbo run test:integration",
