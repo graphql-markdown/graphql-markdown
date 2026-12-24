@@ -638,7 +638,7 @@ describe("git source edge cases", () => {
       ).toEqual(["Object field 'Query.b' was added"]);
     });
 
-    test("does not count merge commits as touching the schema", async () => {
+    test("lists a merge commit in place of the commits of its branch", async () => {
       const dir = await track(initRepo());
       const base = await commitSchema(
         dir,
@@ -662,8 +662,8 @@ describe("git source edge cases", () => {
       const refs = entries.map((e) => {
         return e.ref;
       });
-      expect(refs).toContain(feature);
-      expect(refs).not.toContain(merge);
+      expect(refs).toContain(merge);
+      expect(refs).not.toContain(feature);
     });
 
     test("falls back to the commit date when no tag points at the commit", async () => {
