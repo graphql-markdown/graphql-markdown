@@ -16,7 +16,7 @@
 
 import { createHash } from "node:crypto";
 import { open, readdir, stat, type FileHandle } from "node:fs/promises";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 
 import {
   compareSchemas as defaultCompareSchemas,
@@ -312,13 +312,22 @@ const hasPlainFile = async (dir: string, names: string[]): Promise<boolean> => {
  * @param dir - The snapshot directory
  * @returns A promise resolving to the names, empty when the directory is
  *   missing (no history yet)
+ * @throws Error if the directory exists but cannot be listed: its history is
+ *   unknown, which is not the same as empty
  */
 const listEntryNames = async (dir: string): Promise<string[]> => {
   let names: string[];
   try {
     names = await readdir(dir);
-  } catch {
-    return [];
+  } catch (error: unknown) {
+    const { code } = error as NodeJS.ErrnoException;
+    if (code === "ENOENT") {
+      return [];
+    }
+    throw new Error(
+      `The snapshot directory ${JSON.stringify(relative(process.cwd(), dir))} cannot be read (${code}): check that it is a folder you can read, or set "changelog.file" to another one.`,
+      { cause: error },
+    );
   }
   return (
     names
@@ -835,7 +844,8 @@ const updateSnapshotLocked = async (
  * @param checkDir - Rejects when `dir` may not be used. Called before anything
  *   is read or created in it, and again just before the entry is written
  * @returns A promise resolving to the written entry, or to the no-op result
- * @throws Error if `checkDir` rejects, if another update is running, if the newest entry cannot be
+ * @throws Error if `checkDir` rejects, if the directory exists but cannot be
+ *   read, if another update is running, if the newest entry cannot be
  *   used as baseline, or if the entry to write is larger than
  *   {@link MAX_SNAPSHOT_FILE_BYTES}
  */
@@ -847,6 +857,8 @@ export const updateSnapshot = async (
   checkDir?: CheckSnapshotDir,
 ): Promise<ChangelogEntry> => {
   await checkDir?.();
+  // Before the lock, whose own failure on such a directory says nothing useful.
+  await listEntryNames(dir);
   return withSnapshotLock(dir, async () => {
     return updateSnapshotLocked(schema, dir, diffModule, options, checkDir);
   });

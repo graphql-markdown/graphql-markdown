@@ -28,7 +28,11 @@ import type { DiffModule } from "@graphql-markdown/types";
 
 vi.mock("node:fs/promises", async (importOriginal) => {
   const actual = await importOriginal<typeof FsPromises>();
-  return { ...actual, open: vi.fn(actual.open) };
+  return {
+    ...actual,
+    open: vi.fn(actual.open),
+    readdir: vi.fn(actual.readdir),
+  };
 });
 
 vi.mock("@graphql-markdown/logger", () => {
@@ -824,5 +828,78 @@ describe("updateSnapshot() with a directory check", () => {
     await expect(readdir(outside, { recursive: true })).resolves.toStrictEqual(
       [],
     );
+  });
+});
+
+describe("a snapshot directory which cannot be listed", () => {
+  const schema = buildSchema("type Query { a: Int }");
+  let root: string;
+  let dir: string;
+
+  beforeEach(async () => {
+    root = await mkdtemp(join(tmpdir(), "changelog-unreadable-"));
+    dir = join(root, "changelog");
+  });
+
+  afterEach(async () => {
+    vi.mocked(readdir).mockReset();
+    await rm(root, { recursive: true, force: true });
+  });
+
+  /** Makes every listing fail, also when the tests run as root. */
+  const denyListing = (): void => {
+    vi.mocked(readdir).mockRejectedValue(
+      Object.assign(new Error("EACCES: permission denied"), { code: "EACCES" }),
+    );
+  };
+
+  test("has no entries when it is missing", async () => {
+    await expect(readSnapshotEntries(dir)).resolves.toStrictEqual([]);
+    await expect(updateSnapshot(schema, dir)).resolves.toMatchObject({
+      initial: true,
+    });
+  });
+
+  test("is not read as an empty history without permission", async () => {
+    await mkdir(dir);
+    denyListing();
+
+    await expect(readSnapshotEntries(dir)).rejects.toMatchObject({
+      message: expect.stringMatching(
+        /snapshot directory ".*changelog" cannot be read \(EACCES\)/,
+      ),
+      cause: { code: "EACCES" },
+    });
+  });
+
+  test("gets no first entry without permission", async () => {
+    await mkdir(dir);
+    denyListing();
+
+    await expect(updateSnapshot(schema, dir)).rejects.toThrow(
+      "cannot be read (EACCES)",
+    );
+    vi.mocked(readdir).mockReset();
+    await expect(stat(join(dir, ".update.lock"))).rejects.toThrow("ENOENT");
+  });
+
+  test.each([
+    [
+      "read",
+      async (): Promise<unknown> => {
+        return readSnapshotEntries(dir);
+      },
+    ],
+    [
+      "updated",
+      async (): Promise<unknown> => {
+        return updateSnapshot(schema, dir);
+      },
+    ],
+  ])("is not %s when it is a file", async (_action, run) => {
+    await writeFile(dir, "");
+
+    await expect(run()).rejects.toThrow("cannot be read (ENOTDIR)");
+    await expect(readFile(dir, "utf8")).resolves.toBe("");
   });
 });
