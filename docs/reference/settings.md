@@ -940,7 +940,7 @@ Where the snapshot folder may be:
 
 The project is the folder where you run the command or the build. Inside it means without `..` traversal or symlinks leaving it. This prevents a linked folder or a `file` setting committed to the repository from making them use a snapshot folder elsewhere on your machine.
 
-If the folder is not allowed, is a broken link, or cannot be checked or read (missing permissions, or a file in its place), a docs build logs a warning and does not write the changelog page; a page from an earlier run stays, unless you use `--force`. If the default folder is a link to a folder outside, or a broken link, replace the link by the real folder, with its files, so that the history is kept. If `file` points outside the project, move the existing folder into the project and set `file` to it. `gqlmd changelog update` does not read the Docusaurus plugin options, so it cannot write snapshots outside the project.
+If the folder is not allowed, is a broken link, or cannot be checked or read (missing permissions, or a file in its place), a docs build logs a warning and does not write the changelog page; a page from an earlier run stays, unless you use `--force`. If the snapshot folder is a link that is not allowed, or a broken link, replace the link by the real folder, with its files, so that the history is kept. If `file` points outside the project, move the existing folder into the project and set `file` to it. `gqlmd changelog update` does not read the Docusaurus plugin options, so it cannot write snapshots outside the project.
 
 Entries are recorded only by [`gqlmd changelog update`](#gqlmd-changelog-update), never by a docs build, so CI builds stay read-only and reproducible.
 
