@@ -992,14 +992,20 @@ describe("a snapshot directory whose history cannot be opened", () => {
     },
   );
 
+  const advice =
+    " Restore the permissions, or put the folder back from version control, with its files.";
+
   test.each([
-    ["EIO", " (EIO)"],
-    [undefined, ""],
-  ])("shows the code %s", async (code, shown) => {
+    ["EACCES", ` (permission denied, EACCES).${advice}`],
+    ["ENOSPC", " (disk full, ENOSPC)."],
+    ["EIO", " (EIO)."],
+    [undefined, "."],
+  ])("advises on the code %s", async (code, end) => {
     vi.mocked(readdir).mockRejectedValue(failure(code));
 
-    await expect(readSnapshotEntries(process.cwd())).rejects.toThrow(
-      `The snapshot directory "." cannot be read${shown}.`,
+    await expect(readSnapshotEntries(process.cwd())).rejects.toHaveProperty(
+      "message",
+      `The snapshot directory "." cannot be read${end}`,
     );
   });
 

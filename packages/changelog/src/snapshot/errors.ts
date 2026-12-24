@@ -12,9 +12,19 @@ const PLAIN_REASONS: Readonly<Partial<Record<string, string>>> = {
   EACCES: "permission denied",
   ELOOP: "link loop",
   ENOENT: "missing, or a broken link",
+  ENOSPC: "disk full",
   ENOTDIR: "not a folder",
   EPERM: "permission denied",
 };
+
+/** Codes of a folder which restoring it, or its permissions, repairs. */
+const RESTORABLE_CODES: ReadonlySet<string> = new Set([
+  "EACCES",
+  "ELOOP",
+  "ENOENT",
+  "ENOTDIR",
+  "EPERM",
+]);
 
 /**
  * Describes a filesystem failure.
@@ -50,8 +60,12 @@ export const snapshotDirError = (
   const name = JSON.stringify(relative(cwd, dir) || ".");
   const failure = describeFailure(cause);
   const reason = failure === undefined ? "" : ` (${failure})`;
+  const { code } = cause as NodeJS.ErrnoException;
+  const advice = RESTORABLE_CODES.has(code!)
+    ? " Restore the permissions, or put the folder back from version control, with its files."
+    : "";
   return new Error(
-    `The snapshot directory ${name} cannot be ${access}${reason}. Restore the permissions, or put the folder back from version control, with its files.`,
+    `The snapshot directory ${name} cannot be ${access}${reason}.${advice}`,
     { cause },
   );
 };
@@ -76,7 +90,7 @@ export const unknownHistoryError = ({
   cause,
 }: UnopenedEntry): Error => {
   return new Error(
-    `The snapshot entry "${fileName}" cannot be read (${describeFailure(cause)}), and no other entry can be used, so the history is unknown. Restore the permissions of the entry files, or put them back from version control.`,
+    `The snapshot entry "${fileName}" cannot be read (${describeFailure(cause)}), and no other entry can be used, so the history is unknown. Restore the permissions of the snapshot folder and its entry files, or put them back from version control.`,
     { cause },
   );
 };
