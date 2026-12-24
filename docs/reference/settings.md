@@ -20,12 +20,16 @@ The CLI runs as `npx docusaurus graphql-to-doc` (Docusaurus plugin) or `npx gqlm
 
 The CLI rejects any setting not listed on this page. The error names each unsupported setting and suggests the closest supported one for a likely typo. If you are upgrading from an earlier version, see [Upgrade to 1.44](/docs/guides/upgrade-1-44).
 
+## Module paths
+
 :::caution Configuration files are code-equivalent
 
 Settings such as `loaders`, `formatter` and `diffMethod.module` name modules that are loaded with `import()`. Treat every configuration file as code: only use configuration files you trust, and review changes to them like code changes. To limit what a configuration file can load, module specifiers are restricted based on the source:
 
-- **JavaScript config files** (`docusaurus.config.js`, `graphql-markdown.config.js`) and **CLI flags** (`--formatter`, `--diff`) are trusted code: absolute paths are allowed, only URL schemes (`data:`, `http:`, `https:`, `file:`, `node:`, …) are rejected.
-- **Data config files** (`.graphqlrc.yml` / GraphQL Config) are untrusted data: module specifiers are restricted to bare package names and `./` relative paths. URL schemes, absolute paths and `..` path traversal are rejected. A data file can still reference repo-local JavaScript (`./x.js`) or an installed package, and that code runs, so review changes to it like code.
+- **The Docusaurus plugin options, options passed in code and CLI flags** have fewer restrictions: for example `docusaurus.config.js`, the Nuxt theme's `generate-docs.ts`, and the `--formatter` flag of the Docusaurus command. Absolute paths are allowed, only URL schemes (`data:`, `http:`, `https:`, `file:`, `node:`, …) are rejected.
+- **GraphQL Config files** are restricted in every format (`.graphqlrc`, `.graphqlrc.yml`, `graphql.config.js`, `.graphqlrc.ts`, etc.), even when they are JavaScript: module specifiers must be bare package names or `./` relative paths. URL schemes, absolute paths and `..` path traversal are rejected. A GraphQL Config file can still reference repo-local JavaScript (`./x.js`) or an installed package, and that code runs, so review changes to it like code. If a path is rejected, write it as a `./` path from the folder where you run the command. For a module outside that folder, install it as a package and use the package name.
+
+The rule depends on where the setting is written: in a Docusaurus site, an absolute path is allowed in the plugin options but not in a `.graphqlrc` file.
 
 :::
 
@@ -52,7 +56,7 @@ Settings such as `loaders`, `formatter` and `diffMethod.module` name modules tha
 | [`pretty`](#pretty)                     | `boolean`           | `false`             | Format generated files with Prettier                         |
 | [`force`](#force)                       | `boolean`           | `false`             | Force regeneration of all files                              |
 | [`diffMethod`](#diffmethod)             | `string \| object`  | `NONE`              | Change detection: diff module `{ module, method, options? }` |
-| [`tmpDir`](#tmpdir)                     | `string`            | _User cache folder_ | Folder for the schema copy and signature                     |
+| [`tmpDir`](#tmpdir)                     | `string`            | _User cache folder_ | Folder for the schema copy, signature and changelog cache    |
 | [`telemetry`](#telemetry)               | `boolean`           | _on_                | Anonymous usage telemetry                                    |
 | [`changelog`](#changelog)               | `object`            | _off_               | "Schema changes" page from git history or snapshots          |
 
@@ -107,7 +111,7 @@ The GraphQL schema location: a path, a glob pattern or a URL. In a GraphQL Confi
 
 GraphQL schema loaders to use (see [schema loading](/docs/guides/schema-loading)). There is no default loader: at least one loader matching the schema source is required. The Nuxt theme's `createGenerateDocs` is the exception: it defaults to `@graphql-tools/graphql-file-loader`.
 
-Each loader is a bare package name or a path to a module (for example `./lib/my-loader.mjs`). Relative paths must start with `./` or `../`, and resolve from the current working directory, not from the configuration file's folder. A path without that prefix is read as a package name. URL schemes (`data:`, `http:`, `https:`, `file:`, `node:`, …) are always rejected. Absolute paths are allowed in JavaScript config files but rejected in data config files (`.graphqlrc.yml`): a data file must not be able to make `import()` load an arbitrary absolute path.
+Each loader is a bare package name or a path to a module (for example `./lib/my-loader.mjs`). Relative paths must start with `./` or `../` (`../` is rejected in a GraphQL Config file), and resolve from the current working directory, not from the configuration file's folder. A path without that prefix is read as a package name. Which paths are accepted depends on where the setting is written: see [module paths](#module-paths).
 
 | Setting   | CLI flag        | Default           |
 | --------- | --------------- | ----------------- |
@@ -413,7 +417,7 @@ How pages are formatted, written and decorated.
 
 Provide a custom module for formatting output content. You can also use built-in formatter presets from [`@graphql-markdown/formatters`](https://github.com/graphql-markdown/graphql-markdown/tree/main/packages/formatters). `@graphql-markdown/docusaurus` comes with `@graphql-markdown/formatters/docusaurus` by default.
 
-The value is a bare package name or a path to a module (for example `./lib/custom-mdx.cjs`). Relative paths must start with `./` or `../`, and resolve from the current working directory, not from the configuration file's folder. A path without that prefix is read as a package name. URL schemes (`data:`, `http:`, `https:`, `file:`, `node:`, …) are always rejected. Absolute paths are allowed when set from a JavaScript config file (e.g. `docusaurus.config.js`) or the `--formatter` CLI flag, but rejected when set from a data config file (`.graphqlrc.yml`), which also rejects `..` path traversal.
+The value is a bare package name or a path to a module (for example `./lib/custom-mdx.cjs`). Relative paths must start with `./` or `../` (`../` is rejected in a GraphQL Config file), and resolve from the current working directory, not from the configuration file's folder. A path without that prefix is read as a package name. Which paths are accepted depends on where the setting is written: see [module paths](#module-paths).
 
 | Setting     | CLI flag      | Default     |
 | ----------- | ------------- | ----------- |
@@ -572,9 +576,9 @@ diffMethod: {
 },
 ```
 
-- `module`: the diff module to load — a bare package name or a path to a module (for example `./lib/my-diff.mjs`). Relative paths must start with `./` or `../`, and resolve from the current working directory, not from the configuration file's folder. A path without that prefix is read as a package name. URL schemes (`data:`, `http:`, `https:`, `file:`, `node:`, …) are always rejected. Absolute paths are allowed when set from a JavaScript config file but rejected when set from a data config file (`.graphqlrc.yml`). The module is loaded lazily on the first check; a module that cannot be loaded, or that does not export a `checkSchemaChanges` function, stops the generation with an error.
+- `module`: the diff module to load — a bare package name or a path to a module (for example `./lib/my-diff.mjs`). Relative paths must start with `./` or `../` (`../` is rejected in a GraphQL Config file), and resolve from the current working directory, not from the configuration file's folder. A path without that prefix is read as a package name. Which paths are accepted depends on where the setting is written: see [module paths](#module-paths). The module is loaded lazily on the first check; a module that cannot be loaded, or that does not export a `checkSchemaChanges` function, stops the generation with an error.
 - `method`: the comparison method name, interpreted by the module. `NONE` and `FORCE` are rejected in the object form: they are core settings, not module methods. Omit `diffMethod` (or use the string `"NONE"`) to skip diffing, and use [`force`](#force) to always regenerate.
-- `options`: optional, passed to the module untouched. `method` and `options` set in a `.graphqlrc.yml` merge into the options of a module configured from a trusted source, so a third-party diff module must validate `options` in `validateOptions` and treat them as untrusted input.
+- `options`: optional, passed to the module untouched. `method` and `options` set in a GraphQL Config file merge into the options of a module set in the Docusaurus plugin options or in code, so a third-party diff module must validate `options` in `validateOptions` and treat them as untrusted input.
 
 Examples:
 
@@ -611,8 +615,10 @@ The string form still works, but module method strings are deprecated. Any other
 
 With a diff module that stores a schema reference (such as `@graphql-markdown/diff`), the schema reference is saved in [`tmpDir`](#tmpdir) after each successful generation (never after a failed one). When the schema is unchanged and the output folder already contains files, generation is skipped and a message says so. The documentation is generated when the schema changed, when there is no reference yet, or when the output folder is empty or missing. A custom `outputAdapter` is never skipped.
 
+With an unchanged schema, the documentation is also generated once when [`changelog`](#changelog) is set, the changelog page does not exist yet, and a formatter or a custom module exports [`afterRenderFilesHook`](/docs/reference/hooks), where a navigation can be built (as the DocFX, mdBook, Docsify and YARD presets do). A hook that sets `event.output` to `false` still skips the generation.
+
 :::note Settings-only changes
-The comparison only looks at the schema. After changing a setting that affects the output (`formatter`, `hierarchy`, `groupByDirective`...) with an unchanged schema, run the generation with [`--force`](#force) to regenerate.
+The comparison only looks at the schema. After changing a setting that affects the output (`formatter`, `hierarchy`, `groupByDirective`...) with an unchanged schema, run the generation with [`--force`](#force) to regenerate. Enabling [`changelog`](#changelog) with a preset that builds a navigation needs no `--force`.
 :::
 
 | Setting      | CLI flag                  | Default |
@@ -664,7 +670,9 @@ bun add @graphql-markdown/diff-inspector
 
 ### `tmpDir`
 
-The folder used by the [`diffMethod`](#diffmethod) setting for storing the schema reference (schema copy for `SCHEMA-DIFF`, signature for `SCHEMA-HASH`). The reference is saved there after each successful generation, and an unchanged schema skips generation when the output already exists.
+The folder used by the [`diffMethod`](#diffmethod) setting for storing the schema reference (schema copy for `SCHEMA-DIFF`, signature for `SCHEMA-HASH`). The reference is saved there after each successful generation. See [`diffMethod`](#diffmethod) for when an unchanged schema skips generation.
+
+[`changelog`](#changelog) with the `git` source also caches the committed history there, in a `git-history-cache/` subfolder, whatever `diffMethod` is (`NONE` included). The schema reference and the `git-history-cache/` folder can be deleted safely: the next run recreates them. If `tmpDir` also contains your changelog snapshots (`changelog/` by default), keep those.
 
 | Setting  | CLI flag             | Default             |
 | -------- | -------------------- | ------------------- |
@@ -683,7 +691,7 @@ By default, each project gets its own private folder, named after the resolved o
 The default folder is checked before use: it must be a real folder (not a symbolic link), owned by the current user, and not writable by the group or by others. Its two parent folders are checked the same way. A folder of yours that is writable by others is set to `0700` first. If a check fails, a warning is logged, the schema is treated as changed, and nothing is read or written there. A folder you set with `tmpDir` or `--tmp` is used as is, without these checks.
 
 :::tip Caching in CI
-To skip regeneration in CI, cache the default folder, or set `tmpDir` to a folder inside the workspace and cache that one. Jobs that cached the former default `/tmp/@graphql-markdown/docusaurus` must switch to the new location.
+To skip regeneration and reuse the changelog history in CI, cache the default folder, or set `tmpDir` to a folder inside the workspace and cache that one. Jobs that cached the former default `/tmp/@graphql-markdown/docusaurus` must switch to the new location.
 :::
 
 ### `telemetry`
@@ -918,7 +926,7 @@ plugins: [
   ],
 ```
 
-With `source: "git"` (default), the schema must be SDL files committed to the git repository: a URL, introspection or code-first schema is rejected with an error pointing to `source: "snapshot"` (logged as a warning, as described below). The commits touching the schema files are listed newest first (at most 100 entries, bounded by `since`), the schema is loaded at each revision and consecutive revisions are diffed. Uncommitted working-tree changes appear as an **Unreleased** entry, computed on every run and never cached; the committed history is cached in [`tmpDir`](#tmpdir), keyed by HEAD sha and configuration. A shallow clone is detected and logged once with the `fetch-depth: 0` fix.
+With `source: "git"` (default), the schema must be SDL files committed to the git repository: a URL, introspection or code-first schema is rejected with an error pointing to `source: "snapshot"` (logged as a warning, as described below). The commits touching the schema files are listed newest first (at most 100 entries, bounded by `since`), the schema is loaded at each revision and consecutive revisions are diffed. Uncommitted working-tree changes appear as an **Unreleased** entry, computed on every run and never cached; the committed history is cached in [`tmpDir`](#tmpdir), keyed by HEAD sha, configuration and package versions (changelog, diff, a package `diff.module` and its `@graphql-inspector/core`), so an upgrade of these rebuilds the history. On Deno and with JSR packages, the diff module and `@graphql-inspector/core` versions are only read when the diff package (`@graphql-markdown/diff` by default) is a direct dependency installed in the project's `node_modules` folder. Otherwise, upgrading another diff module or `@graphql-inspector/core` does not rebuild the history: delete the `git-history-cache/` folder in `tmpDir` to do so. The same applies with Yarn PnP to a diff package that does not export its `package.json`. Editing a local diff module (a file path in `diff.module`) also rebuilds the history, but editing a file it imports does not. A shallow clone is detected and logged once with the `fetch-depth: 0` fix.
 
 With `source: "snapshot"`, entries are read from the `file` directory: one JSON file per entry (`<date>-<hash>.json`), each holding the changes and the full SDL of that schema version. The newest entry is the baseline of the next update. Entries are recorded only by [`gqlmd changelog update`](#gqlmd-changelog-update), never by a docs build, so CI builds stay read-only and reproducible.
 
@@ -953,6 +961,16 @@ Show **new** and **updated** badges (lowercase, like the `deprecated` badge) on 
 
 Record a new snapshot entry for a [`source: "snapshot"`](#changelog) changelog. The current schema is diffed against the newest existing entry (the baseline), and one JSON file (`<date>-<hash>.json`) holding the changes and the full SDL of this schema version is written to the [`changelog.file`](#changelog) directory. Run it locally, or as a pull-request step, and commit the snapshot folder: a docs build never writes snapshot files. The command reads the `changelog` option from your configuration file; there is no matching setting.
 
+The baseline is the newest `<date>-<hash>.json` entry. Entry files with another name are used only when there is no such file; the one with the most recent date inside is then the baseline. If such a file cannot be read, it is skipped with a warning, and when no other one is left, the whole schema is recorded as a first entry. A hand-named baseline that is well formed but whose SDL cannot be loaded is not skipped: the update fails.
+
+One entry file is at most 64 MiB. The limit is fixed, it is not a setting. The first entry is usually the largest, because it lists the whole schema as additions: the file is usually 10 to 30 times the size of the schema, and more for a schema with many short fields, arguments or enum values. A schema under 1 MB normally fits. The command fails without writing anything when:
+
+- **The new entry is larger than 64 MiB.** Use the [git source](#changelog) instead. It needs SDL files in the repository, so for a remote schema, first save the schema as an SDL file, commit it on each change, and set `schema` to that file.
+- **The new entry could not be read back**, because the [`changelog.diff`](#changelogdiff) module returns changes in an unexpected shape, or because the schema cannot be loaded again from its SDL. The error names the cause. For a custom module, see [the shape of a change](/docs/customize/custom-diff-module#shape-of-a-change).
+- **The newest entry (`<date>-<hash>.json`) cannot be used**, for example because it is not valid JSON, is larger than 64 MiB, or holds an SDL that cannot be loaded. Restore the file from version control if it was damaged. Otherwise, delete it so that the next update compares with the entry before it. If there is no earlier entry, the next update records the whole schema as a first entry.
+
+A docs build skips an entry it cannot read, with a warning. It keeps at most 256 MiB of entry files in total, newest first, and stops after skipping 256 MiB of files it cannot read. Older entries are then left out of the page, with a log message.
+
 <Tabs groupId="package-manager" queryString>
 <TabItem value="npm" label="npm" default>
 
@@ -983,3 +1001,5 @@ bunx gqlmd changelog update
 
 </TabItem>
 </Tabs>
+
+While it runs, the command holds a lock file, `.update.lock`, in the snapshot folder, and removes it at the end. Do not commit it: add `.update.lock*` to your `.gitignore`. If it was already committed, remove it with `git rm`: a fresh checkout makes it look recent, and the command fails in CI. When another update holds the lock, the command stops with "Another changelog update is running" and an error code: wait for that update to finish, then run the command again. If no other update is running, a previous one crashed: run the command again after 60 seconds and it takes over the lock. There is nothing to delete.

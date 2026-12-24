@@ -242,6 +242,38 @@ describe("afterRenderFilesHook", () => {
   const page = (category: string, name: string, path: string) => {
     return { category, name, filePath: join(outputDir, path) };
   };
+  test("links the changelog page after the type sections", async () => {
+    const { adapter, files } = createAdapter();
+    await afterRenderFilesHook({
+      data: {
+        outputDir,
+        outputAdapter: adapter,
+        changelogPage: "changelog.md",
+        pages: [[page("Objects", "Alpha", "objects-alpha.md")]],
+      },
+    } as never);
+
+    expect(files[join(outputDir, "index.md")]).toContain(
+      [
+        "## Objects",
+        "",
+        "- [`Alpha`](file.objects-alpha.html)",
+        "",
+        "[Changelog](file.changelog.html)",
+        "",
+      ].join("\n"),
+    );
+  });
+
+  test("lists no changelog when no changelog page was written", async () => {
+    const { adapter, files } = createAdapter();
+    await afterRenderFilesHook({
+      data: { outputDir, outputAdapter: adapter, pages: [] },
+    } as never);
+
+    expect(files[join(outputDir, "index.md")]).not.toContain("Changelog");
+  });
+
   test("writes index.md with ordered, sorted sections", async () => {
     const { adapter, files } = createAdapter();
     await afterRenderFilesHook({

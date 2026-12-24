@@ -20,7 +20,12 @@ vi.mock("@graphql-markdown/diff", () => {
   return { compareSchemas: vi.fn() };
 });
 
-/** Real, unmocked package used as a diff module WITHOUT `compareSchemas`. */
+// Loading the real package is slow enough to make the test fail at random.
+vi.mock("@graphql-markdown/helpers", () => {
+  return { compareSchemas: undefined };
+});
+
+/** Virtually mocked package used as a diff module WITHOUT `compareSchemas`. */
 const MODULE_WITHOUT_COMPARE_SCHEMAS = "@graphql-markdown/helpers" as const;
 
 const diffConfig: DiffMethodConfig = {

@@ -457,6 +457,44 @@ export class Renderer {
   }
 
   /**
+   * Resolves the folder name of a category requested by the printer when
+   * building links, honouring the registered position prefixes. Also used for
+   * the links of pages printed outside the renderer, such as the changelog
+   * page: call {@link Renderer.preCollectCategories} first.
+   *
+   * @param categoryName - The raw or slugified category name
+   * @returns The formatted category folder name
+   */
+  resolvePrintedCategoryFolder(categoryName: string): string {
+    // Resolve root-level category names first. Group names can be stored in
+    // their original case in pre-collected categories, while link generation
+    // may provide slugified lowercase variants.
+    const rootCategory = this.rootLevelPositionManager.isRegistered(
+      categoryName,
+    )
+      ? categoryName
+      : startCase(categoryName);
+
+    if (this.rootLevelPositionManager.isRegistered(rootCategory)) {
+      return this.formatCategoryFolderName(rootCategory, true);
+    }
+
+    // Nested categories can also be registered in either raw or start-cased
+    // forms depending on hierarchy inputs.
+    if (this.categoryPositionManager.isRegistered(categoryName)) {
+      return this.formatCategoryFolderName(categoryName, false);
+    }
+
+    const nestedCategory = startCase(categoryName);
+    if (this.categoryPositionManager.isRegistered(nestedCategory)) {
+      return this.formatCategoryFolderName(nestedCategory, false);
+    }
+
+    // Unknown categories should not receive synthetic numeric prefixes.
+    return slugify(categoryName);
+  }
+
+  /**
    * Generates the directory path and metafiles for a specific schema entity type.
    * Creates the appropriate directory structure based on configuration options.
    *
@@ -841,42 +879,6 @@ export class Renderer {
       styleClass: CATEGORY_STYLE_CLASS.API,
     });
     return apiDirPath;
-  }
-
-  /**
-   * Resolves the folder name of a category requested by the printer when
-   * building links, honouring the registered position prefixes.
-   *
-   * @param categoryName - The raw or slugified category name
-   * @returns The formatted category folder name
-   */
-  private resolvePrintedCategoryFolder(categoryName: string): string {
-    // Resolve root-level category names first. Group names can be stored in
-    // their original case in pre-collected categories, while link generation
-    // may provide slugified lowercase variants.
-    const rootCategory = this.rootLevelPositionManager.isRegistered(
-      categoryName,
-    )
-      ? categoryName
-      : startCase(categoryName);
-
-    if (this.rootLevelPositionManager.isRegistered(rootCategory)) {
-      return this.formatCategoryFolderName(rootCategory, true);
-    }
-
-    // Nested categories can also be registered in either raw or start-cased
-    // forms depending on hierarchy inputs.
-    if (this.categoryPositionManager.isRegistered(categoryName)) {
-      return this.formatCategoryFolderName(categoryName, false);
-    }
-
-    const nestedCategory = startCase(categoryName);
-    if (this.categoryPositionManager.isRegistered(nestedCategory)) {
-      return this.formatCategoryFolderName(nestedCategory, false);
-    }
-
-    // Unknown categories should not receive synthetic numeric prefixes.
-    return slugify(categoryName);
   }
 
   /**

@@ -81,19 +81,28 @@ export const loadSchemaFromDir = async (
  * file pointers, not raw SDL). Used to reload the SDL stored in a snapshot
  * entry.
  *
+ * The SDL is our own print of a valid schema, so it is not validated again: a
+ * code-first or transformed schema may apply directives it does not define.
+ *
  * @param sdl - The schema SDL (e.g. produced by `printSchemaReference`)
  * @returns A promise resolving to the loaded schema
- * @throws Error when the SDL cannot be loaded (e.g. applied directives
- *   without definitions)
+ * @throws Error when the SDL cannot be loaded (syntax error, unknown type)
  */
 export const loadSchemaFromSdl = async (
   sdl: string,
 ): Promise<GraphQLSchema> => {
+  // A schema without types prints as an empty string, which loaders reject.
+  if (sdl.trim() === "") {
+    return emptySchema();
+  }
   const tmp = await mkdtemp(join(tmpdir(), "graphql-markdown-changelog-"));
   try {
     const file = join(tmp, SCHEMA_REF);
     await writeFile(file, sdl);
-    return await loadSchema(file, { loaders: [new GraphQLFileLoader()] });
+    return await loadSchema(file, {
+      loaders: [new GraphQLFileLoader()],
+      assumeValidSDL: true,
+    });
   } finally {
     await rm(tmp, { recursive: true, force: true });
   }

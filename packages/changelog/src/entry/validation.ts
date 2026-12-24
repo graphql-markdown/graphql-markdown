@@ -120,6 +120,51 @@ export const isSchemaChange = (value: unknown): value is SchemaChange => {
 };
 
 /**
+ * Copies the listed string properties of a record, skipping the others.
+ *
+ * @param record - The source record
+ * @param keys - The property names
+ * @returns The copied properties
+ */
+const pickStrings = (
+  record: object,
+  keys: readonly string[],
+): Record<string, string> => {
+  const source = record as Record<string, unknown>;
+  return Object.fromEntries(
+    keys.flatMap((key) => {
+      const value = source[key];
+      return typeof value === "string" ? [[key, value]] : [];
+    }),
+  );
+};
+
+/**
+ * Rebuilds a validated change from its known properties only, so unknown
+ * properties of stored data are not kept in memory.
+ *
+ * @param change - A change accepted by {@link isSchemaChange}
+ * @returns The change without unknown properties
+ */
+export const pickSchemaChange = (change: SchemaChange): SchemaChange => {
+  const { changePath, category } = change;
+  return {
+    ...pickStrings(change, ["type", "message", "path"]),
+    ...(changePath === undefined
+      ? {}
+      : {
+          changePath: pickStrings(changePath, [
+            "kind",
+            ...PATH_KEY_TABLE[changePath.kind],
+            ...(changePath.kind === "directive" ? ["argument"] : []),
+          ]),
+        }),
+    ...(category === undefined ? {} : { category }),
+    criticality: pickStrings(change.criticality, ["level", "reason"]),
+  } as SchemaChange;
+};
+
+/**
  * Type guard for a {@link ChangelogEntry} read back from untrusted storage
  * (the git history cache). Entries with a missing ref/date or malformed
  * changes are skipped with a warning instead of crashing the render.

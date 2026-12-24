@@ -56,11 +56,7 @@ See [custom formatter](/docs/reference/formatter) for the functions a formatter 
 Add a `markdown` project next to your existing one, with the same schema and the same `baseURL`:
 
 ```js title="graphql.config.mjs"
-import { fileURLToPath } from "node:url";
-
-// Relative formatter paths resolve from the current working directory, not from this file: build an absolute path (not a file: URL, which is rejected) so the config works from any folder
-const local = (path) => fileURLToPath(new URL(path, import.meta.url));
-
+// In a GraphQL Config file, a formatter is a package name or a `./` path. The path resolves from the folder where you run `gqlmd`: run it from the folder that contains `lib/`
 export default {
   projects: {
     default: {
@@ -70,6 +66,7 @@ export default {
           // your existing settings, for example:
           rootPath: "./docs",
           baseURL: "schema",
+          loaders: { GraphQLFileLoader: "@graphql-tools/graphql-file-loader" },
         },
       },
     },
@@ -80,9 +77,10 @@ export default {
         "graphql-markdown": {
           rootPath: "./.markdown-copies",
           baseURL: "schema",
-          formatter: local("./lib/markdown-copy.cjs"),
+          formatter: "./lib/markdown-copy.cjs",
           homepage: false,
           docOptions: { sectionHeaderId: false },
+          loaders: { GraphQLFileLoader: "@graphql-tools/graphql-file-loader" },
         },
       },
     },
@@ -95,6 +93,12 @@ export default {
 - **`baseURL`**: the same as the main project, so a copy has the same path as its page.
 - **`homepage: false`**: the homepage is a page of your site, not a schema entity.
 - **`docOptions.sectionHeaderId: false`**: no `{#id}` heading IDs, which plain Markdown doesn't support.
+
+Both projects need the same [`loaders`](/docs/reference/settings#loaders), and the loader package must be installed:
+
+```shell
+npm install @graphql-tools/graphql-file-loader
+```
 
 Keep the settings that change the content, such as `printTypeOptions`, the same in both projects. Add `.markdown-copies/` to `.gitignore` if you don't commit the generated docs.
 
@@ -166,7 +170,7 @@ Then make it the formatter of the main project, in `graphql.config.mjs`:
 
 ```js
 // highlight-next-line
-formatter: local("./lib/page-link.cjs"),
+formatter: "./lib/page-link.cjs",
 ```
 
 `COPIES_URL` is the full URL where the site serves your generated pages, for example `https://example.com/docs/schema`. Use an absolute URL with the origin: frameworks leave such links alone, whereas several of them rewrite or check links ending in `.md` as links to their own pages.
