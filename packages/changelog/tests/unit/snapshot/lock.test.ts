@@ -149,7 +149,7 @@ describe("withSnapshotLock", () => {
 
     await expect(withSnapshotLock(dir, async () => {})).rejects.toMatchObject({
       message: expect.stringMatching(
-        /^The lock file "\.update\.lock" left by an interrupted changelog update could not be removed: delete it and retry\. Cause: EPERM/,
+        /^The lock file "\.update\.lock" left by an interrupted changelog update could not be removed: delete it and retry\. Cause: permission denied, EPERM/,
       ),
       cause,
     });

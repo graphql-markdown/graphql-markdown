@@ -15,8 +15,8 @@
  */
 
 import { createHash } from "node:crypto";
-import { open, readdir, stat, type FileHandle } from "node:fs/promises";
-import { join } from "node:path";
+import { lstat, open, readdir, stat, type FileHandle } from "node:fs/promises";
+import { dirname, join } from "node:path";
 
 import {
   compareSchemas as defaultCompareSchemas,
@@ -31,6 +31,13 @@ import { writeFileAtomically } from "@graphql-markdown/utils";
 
 import { compareCodeUnits } from "../compare.ts";
 import { emptySchema, loadSchemaFromSdl } from "../schema/loader.ts";
+import {
+  describeFailure,
+  nothingWritten,
+  snapshotDirError,
+  unknownHistoryError,
+  type UnopenedEntry,
+} from "./errors.ts";
 import { withSnapshotLock } from "./lock.ts";
 import {
   compareEntryDates,
@@ -307,18 +314,52 @@ const hasPlainFile = async (dir: string, names: string[]): Promise<boolean> => {
 };
 
 /**
+ * Tells whether a path which does not exist goes through a link leading
+ * nowhere, which is not a folder still to be created.
+ *
+ * @param path - The path
+ * @returns A promise resolving to `true` when a part of the path is such a link
+ */
+const hasBrokenLink = async (path: string): Promise<boolean> => {
+  try {
+    // The first part which exists, from the path up: anything but a link
+    // leaves the rest to be created.
+    return (
+      (await lstat(path)).isSymbolicLink() &&
+      (await stat(path).then(
+        () => {
+          return false;
+        },
+        () => {
+          return true;
+        },
+      ))
+    );
+  } catch {
+    const parent = dirname(path);
+    return parent !== path && hasBrokenLink(parent);
+  }
+};
+
+/**
  * Lists the entry file names of a snapshot directory, newest name first.
  *
  * @param dir - The snapshot directory
  * @returns A promise resolving to the names, empty when the directory is
  *   missing (no history yet)
+ * @throws Error if the directory exists, or is behind a broken link, but cannot
+ *   be listed: its history is unknown, which is not the same as empty
  */
 const listEntryNames = async (dir: string): Promise<string[]> => {
   let names: string[];
   try {
     names = await readdir(dir);
-  } catch {
-    return [];
+  } catch (error: unknown) {
+    const { code } = error as NodeJS.ErrnoException;
+    if (code === "ENOENT" && !(await hasBrokenLink(dir))) {
+      return [];
+    }
+    throw snapshotDirError(dir, "read", error);
   }
   return (
     names
@@ -355,8 +396,14 @@ const unusableBaselineError = (
   step: "loaded" | "read",
   error: unknown,
 ): Error => {
+  const { code } = error as NodeJS.ErrnoException;
+  // A file which cannot be opened may be fine: deleting it would lose it.
+  const advice =
+    code === "EACCES" || code === "EPERM"
+      ? "Restore the permissions of the file, then run the command again."
+      : "Restore the file from version control, or delete it so that the next update compares with the entry before it.";
   return new Error(
-    `The newest snapshot entry "${fileName}" could not be ${step} (${errorMessage(error)}), so it cannot be used as the baseline of the update. Nothing was written. Restore the file from version control, or delete it so that the next update compares with the entry before it.`,
+    `The newest snapshot entry "${fileName}" could not be ${step} (${describeFailure(error) ?? errorMessage(error)}), so it cannot be used as the baseline of the update. Nothing was written. ${advice}`,
     { cause: error },
   );
 };
@@ -369,7 +416,7 @@ const unusableBaselineError = (
  */
 const warnSkippedEntry = (fileName: string, error: unknown): void => {
   log(
-    `The snapshot entry "${fileName}" could not be read (${errorMessage(error)}). It is skipped.`,
+    `The snapshot entry "${fileName}" could not be read (${describeFailure(error) ?? errorMessage(error)}). It is skipped.`,
     LogLevel.warn,
   );
 };
@@ -401,15 +448,16 @@ const byteLimits = (options: ReadSnapshotFilesOptions): ByteLimits => {
  * @param fileName - The entry file name
  * @param includeSdl - Whether to retain the stored SDL
  * @param limits - The remaining byte limits, updated by the read
- * @returns A promise resolving to the entry, `undefined` when it is skipped,
- *   or `"bytes"` when it does not fit in the total limit
+ * @returns A promise resolving to the entry, `"bytes"` when it does not fit in
+ *   the total limit, or when it is skipped: the filesystem error if it could
+ *   not be opened or read, `undefined` if its content is unusable
  */
 const readEntry = async (
   dir: string,
   fileName: string,
   includeSdl: boolean,
   limits: ByteLimits,
-): Promise<SnapshotFile | "bytes" | undefined> => {
+): Promise<NodeJS.ErrnoException | SnapshotFile | "bytes" | undefined> => {
   let bytes = 0;
   try {
     const { content, size } = await readBoundedFile(
@@ -426,13 +474,55 @@ const readEntry = async (
     }
     limits.skipped -= bytes;
     warnSkippedEntry(fileName, error);
-    return undefined;
+    return describeFailure(error) === undefined
+      ? undefined
+      : (error as NodeJS.ErrnoException);
   }
 };
 
 /**
+ * Rejects a history of which no entry is usable and one could not be opened:
+ * it is unknown, not empty.
+ *
+ * @param usable - The number of entries which could be used
+ * @param unopened - An entry which could not be opened, when any
+ * @throws Error if the history is unknown
+ */
+const assertHistoryOpened = (
+  usable: number,
+  unopened: UnopenedEntry | undefined,
+): void => {
+  if (usable === 0 && unopened !== undefined) {
+    throw unknownHistoryError(unopened);
+  }
+};
+
+/**
+ * Adds the result of an entry read to the kept entries.
+ *
+ * @param files - The kept entries, updated
+ * @param fileName - The entry file name
+ * @param file - The entry, its filesystem error, or nothing when it is unusable
+ * @returns The entry which could not be opened, when it is the case
+ */
+const keepEntry = (
+  files: SnapshotFile[],
+  fileName: string,
+  file: NodeJS.ErrnoException | SnapshotFile | undefined,
+): UnopenedEntry | undefined => {
+  if (file instanceof Error) {
+    return { fileName, cause: file };
+  }
+  if (file !== undefined) {
+    files.push(file);
+  }
+  return undefined;
+};
+
+/**
  * Reads and parses the newest snapshot entry files of a directory, newest
- * first. Unreadable or malformed files are skipped with a warning.
+ * first. Unreadable or malformed files are skipped with a warning, unless no
+ * entry is left and one could not be opened: the history is then unknown.
  *
  * Only the newest `maxEntries` valid entry files are kept: {@link updateSnapshot}
  * names files `<iso-date>-<hash>.json` with a fixed-width UTC date, so file
@@ -448,6 +538,8 @@ const readEntry = async (
  * @param options - The read options (entry cap, SDL retention, byte limit)
  * @returns A promise resolving to the parsed entries and, when older entries
  *   were left unread, the limit reached
+ * @throws Error if the directory cannot be read, or none of its entries
+ *   because of a filesystem error
  */
 const readSnapshotFiles = async (
   dir: string,
@@ -459,6 +551,7 @@ const readSnapshotFiles = async (
   const names = await listEntryNames(dir);
   const files: SnapshotFile[] = [];
   let truncated: Truncation | undefined;
+  let unopened: UnopenedEntry | undefined;
   // The cap is applied after validation so skipped (malformed or foreign)
   // files never consume a slot. Once it is reached the remaining files are
   // not parsed: `truncated` is set when any remaining name is a plain file.
@@ -478,10 +571,9 @@ const readSnapshotFiles = async (
       truncated = "bytes";
       break;
     }
-    if (file !== undefined) {
-      files.push(file);
-    }
+    unopened = keepEntry(files, fileName, file) ?? unopened;
   }
+  assertHistoryOpened(files.length, unopened);
   return { files: files.toSorted(compareSnapshotFiles), truncated };
 };
 
@@ -563,6 +655,7 @@ const resolveCompare = (
  * @param dir - The snapshot directory
  * @param names - The entry file names
  * @returns A promise resolving to the newest readable entry, when any
+ * @throws Error if no entry is readable and one could not be opened
  */
 const findNewestByDate = async (
   dir: string,
@@ -573,14 +666,22 @@ const findNewestByDate = async (
     skipped: Number.POSITIVE_INFINITY,
   };
   let newest: SnapshotFile | undefined;
+  let unopened: UnopenedEntry | undefined;
   for (const fileName of names) {
     const file = await readEntry(dir, fileName, true, unbounded);
-    if (
+    if (file instanceof Error) {
+      unopened = { fileName, cause: file };
+    } else if (
       typeof file === "object" &&
       (newest === undefined || compareSnapshotFiles(file, newest) < 0)
     ) {
       newest = file;
     }
+  }
+  try {
+    assertHistoryOpened(newest === undefined ? 0 : 1, unopened);
+  } catch (error: unknown) {
+    throw nothingWritten(error as Error);
   }
   return newest;
 };
@@ -737,7 +838,12 @@ const writeEntry = async (
   await assertReadableEntry(content, sdl);
   // Last step before the write: the diff module has run since the first check.
   await checkDir?.();
-  await writeFileAtomically(join(dir, fileName), content);
+  await writeFileAtomically(join(dir, fileName), content).catch(
+    (error: unknown) => {
+      // Atomic: a failed write leaves no entry.
+      throw nothingWritten(snapshotDirError(dir, "written", error));
+    },
+  );
   return {
     ref: fileName.replace(/\.json$/, ""),
     date,
@@ -835,7 +941,8 @@ const updateSnapshotLocked = async (
  * @param checkDir - Rejects when `dir` may not be used. Called before anything
  *   is read or created in it, and again just before the entry is written
  * @returns A promise resolving to the written entry, or to the no-op result
- * @throws Error if `checkDir` rejects, if another update is running, if the newest entry cannot be
+ * @throws Error if `checkDir` rejects, if the directory exists but cannot be
+ *   read, if another update is running, if the newest entry cannot be
  *   used as baseline, or if the entry to write is larger than
  *   {@link MAX_SNAPSHOT_FILE_BYTES}
  */
@@ -847,6 +954,10 @@ export const updateSnapshot = async (
   checkDir?: CheckSnapshotDir,
 ): Promise<ChangelogEntry> => {
   await checkDir?.();
+  // Before the lock, whose own failure on such a directory says nothing useful.
+  await listEntryNames(dir).catch((error: unknown) => {
+    throw nothingWritten(error as Error);
+  });
   return withSnapshotLock(dir, async () => {
     return updateSnapshotLocked(schema, dir, diffModule, options, checkDir);
   });

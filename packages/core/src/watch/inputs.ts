@@ -4,7 +4,7 @@
  * @module watch/inputs
  */
 import { existsSync, statSync } from "node:fs";
-import { extname, isAbsolute, resolve } from "node:path";
+import { dirname, extname, isAbsolute, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export interface WatchedFile {
@@ -210,7 +210,11 @@ export const resolveWatchInputs = (
 
   const homepage = config.homepageLocation;
   if (typeof homepage === "string" && classifyRemote(homepage) === undefined) {
-    classifyLocal(toAbsolute(homepage), inputs);
+    // Watched even while missing: an editor or a tool may write it back. Not
+    // without its folder, which cannot be watched: the file joins the list once
+    // the folder exists, and that change makes the watcher bind again.
+    const path = toAbsolute(homepage);
+    if (existsSync(dirname(path))) inputs.files.push({ path });
   }
 
   if (options.configFilepath) addConfigFile(options.configFilepath, inputs);
