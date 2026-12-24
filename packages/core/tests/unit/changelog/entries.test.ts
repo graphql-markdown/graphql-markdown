@@ -207,7 +207,7 @@ describe("warnChangelogFailure()", () => {
       warnChangelogFailure(new Error(message));
 
       expect(logSpy).toHaveBeenCalledWith(
-        "An error occurred while generating the changelog: disk full. The documentation is generated without the changelog page.",
+        "An error occurred while generating the changelog: disk full. The documentation is generated, but the changelog page is not written.",
         "warn",
       );
     },

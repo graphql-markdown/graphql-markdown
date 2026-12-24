@@ -92,7 +92,7 @@ export const warnChangelogFailure = (error: unknown): void => {
     ? errorMessage.slice(0, -1)
     : errorMessage;
   log(
-    `An error occurred while generating the changelog: ${reason}. The documentation is generated without the changelog page.`,
+    `An error occurred while generating the changelog: ${reason}. The documentation is generated, but the changelog page is not written.`,
     LogLevel.warn,
   );
 };
