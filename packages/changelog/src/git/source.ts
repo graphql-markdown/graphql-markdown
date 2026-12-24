@@ -191,27 +191,60 @@ const resolveRepoPaths = (
   });
 };
 
+/** Length of the abbreviated commit sha shown in messages. */
+const SHORT_SHA_LENGTH: number = 7;
+
+/**
+ * Warns that a commit gets no entry because no schema can be compared with it.
+ *
+ * @param sha - The commit sha
+ */
+const warnNoBaseline = (sha: string): void => {
+  log(
+    `The changelog lists no entry for the revision ${sha.slice(0, SHORT_SHA_LENGTH)}: no valid schema was found in the commits before it to compare it with.`,
+    LogLevel.warn,
+  );
+};
+
+/** What the oldest entry is compared with. */
+interface Baseline {
+  /** The schema, unset when the oldest valid revision is the baseline. */
+  schema?: GraphQLSchema;
+  /** Whether the oldest entry holds the first schema of the history. */
+  initial: boolean;
+  /** Whether no valid schema was found although older commits exist. */
+  missing?: boolean;
+}
+
 /**
  * Loads the schema the oldest entry is compared with. When the entry cap or
- * the walk bound stopped at an invalid revision, an older one is looked for,
- * so the oldest entry is not lost. An invalid `since` revision is left as is.
+ * the walk bound stopped at an invalid revision, an older one is looked for.
+ * An invalid `since` revision is left as is.
  *
  * @param ctx - The git context
  * @param history - The listed commits, with their baseline
- * @returns A promise resolving to the schema, empty when the walk reached the
- *   start of the history, or `undefined` when the baseline cannot be loaded
+ * @returns A promise resolving to the {@link Baseline}
  */
 const loadBaseline = async (
   ctx: GitContext,
   { baselineSha, truncated }: SchemaCommits,
-): Promise<GraphQLSchema | undefined> => {
+): Promise<Baseline> => {
   if (baselineSha === undefined) {
-    return emptySchema();
+    return { schema: emptySchema(), initial: true };
   }
   const schema = await loadRevision(ctx, baselineSha);
-  return schema === undefined && truncated
-    ? findValidSchema(ctx, baselineSha)
-    : schema;
+  if (schema !== undefined || !truncated) {
+    return { schema, initial: false };
+  }
+  const older = await findValidSchema(ctx, baselineSha, baselineSha);
+  if (older.reachedStart) {
+    return { schema: emptySchema(), initial: true };
+  }
+  return {
+    schema: older.schema,
+    initial: false,
+    missing: older.schema === undefined,
+  };
 };
 
 /**
@@ -258,8 +291,9 @@ const computeCommittedEntries = async (
   const entries: ChangelogEntry[] = [];
   // Without a baseline, the oldest entry is compared against an empty
   // schema and is marked as the initial one.
-  let previousSchema = await loadBaseline(ctx, history);
-  let initial = baselineSha === undefined;
+  const baseline = await loadBaseline(ctx, history);
+  let previousSchema = baseline.schema;
+  let initial = baseline.initial;
   for (let index = entryCommits.length - 1; index >= 0; index--) {
     const commit = entryCommits[index] as GitCommit;
     // The newest commit holds the schema of HEAD, which has its own warning.
@@ -268,6 +302,9 @@ const computeCommittedEntries = async (
       continue;
     }
     if (previousSchema === undefined) {
+      if (baseline.missing) {
+        warnNoBaseline(commit.sha);
+      }
       previousSchema = currentSchema;
       continue;
     }
