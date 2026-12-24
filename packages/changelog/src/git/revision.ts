@@ -13,7 +13,7 @@ import type { GraphQLSchema } from "@graphql-markdown/types";
 import { loadSchemaAtRef } from "./extract.ts";
 import { describeLoadError, isInvalidSchemaError } from "./load-error.ts";
 import { listSchemaCommits, WALK_BOUND } from "./log.ts";
-import type { GitContext } from "../types.ts";
+import type { GitCommit, GitContext } from "../types.ts";
 
 /**
  * Maximum number of commits changing the schema that are loaded to find a
@@ -110,21 +110,26 @@ export const findValidSchema = async (
   ctx: GitContext,
   fromSha?: string,
 ): Promise<GraphQLSchema | undefined> => {
-  const { commits } = await listSchemaCommits(
+  let schema: GraphQLSchema | undefined;
+  let loaded = 0;
+  const stop = async ({ sha }: GitCommit): Promise<boolean> => {
+    loaded += 1;
+    const result = await tryLoadRevision(ctx, sha);
+    if ("schema" in result) {
+      schema = result.schema;
+    }
+    return schema !== undefined || loaded >= MAX_BASELINE_LOOKBACK;
+  };
+  await listSchemaCommits(
     ctx.repoRoot,
     ctx.schemaPaths,
-    MAX_BASELINE_LOOKBACK,
+    Number.POSITIVE_INFINITY,
     undefined,
     WALK_BOUND,
     fromSha,
+    stop,
   );
-  for (const { sha } of commits) {
-    const result = await tryLoadRevision(ctx, sha);
-    if ("schema" in result) {
-      return result.schema;
-    }
-  }
-  return undefined;
+  return schema;
 };
 
 /**

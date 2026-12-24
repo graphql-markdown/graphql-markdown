@@ -170,6 +170,8 @@ const listExcluded = async (
  * @param sinceSha - The exclusive lower bound commit sha, when set
  * @param walkBound - The walk bound (defaults to {@link WALK_BOUND})
  * @param fromSha - The commit the walk starts at (defaults to `HEAD`)
+ * @param stop - Called with each commit found; ends the walk, as truncated,
+ *   when it resolves to `true`
  * @returns A promise resolving to the {@link SchemaCommits}
  */
 export const listSchemaCommits = async (
@@ -179,6 +181,7 @@ export const listSchemaCommits = async (
   sinceSha: string | undefined,
   walkBound: number = WALK_BOUND,
   fromSha?: string,
+  stop?: (commit: GitCommit) => Promise<boolean>,
 ): Promise<SchemaCommits> => {
   const excluded = await listExcluded(repoRoot, sinceSha);
   const cache = {};
@@ -208,7 +211,11 @@ export const listSchemaCommits = async (
       if (commits.length >= maxEntries) {
         return { commits, truncated: true, baselineSha: entry.oid };
       }
-      commits.push(toGitCommit(entry));
+      const commit = toGitCommit(entry);
+      commits.push(commit);
+      if (await stop?.(commit)) {
+        return { commits, truncated: true, baselineSha: entry.oid };
+      }
     }
     entry = parent;
   }
