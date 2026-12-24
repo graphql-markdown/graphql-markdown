@@ -104,6 +104,8 @@ describe("createSchemaMatcher()", () => {
     [["s/**/*.graphql", "!s/**/!(public).graphql"]],
     [["s", "a-missing-file.graphql", "!s/(grp)"]],
     [["s/.*.graphql", "s/a.graphql", "!s/internal/**"]],
+    // Once a file is selected, the loader reads "!(" as the start of a pattern.
+    [["s/a.graphql", "!(t)/*.graphql"]],
   ])("selects the files the loader reads for %j", async (locations) => {
     const expected = await loaded(locations);
 

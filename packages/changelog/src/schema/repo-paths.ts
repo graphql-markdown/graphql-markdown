@@ -16,7 +16,7 @@ import {
 } from "node:path";
 
 import { isUpwardRelative } from "../paths.ts";
-import { NEGATION_PREFIX, type SchemaPath } from "./matcher.ts";
+import { isExclusion, NEGATION_PREFIX, type SchemaPath } from "./matcher.ts";
 
 /** The literal folder and the pattern of a location. */
 type SplitLocation = Pick<SchemaPath, "folder" | "pattern">;
@@ -137,7 +137,7 @@ export const resolveRepoPaths = (
     );
   }
   return schemaPaths.flatMap((schemaPath) => {
-    const excluded = schemaPath.startsWith(NEGATION_PREFIX);
+    const excluded = isExclusion(schemaPath);
     const location = excluded
       ? schemaPath.slice(NEGATION_PREFIX.length)
       : schemaPath;

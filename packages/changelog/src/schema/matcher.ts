@@ -18,6 +18,16 @@ import { minimatch } from "minimatch";
 /** Prefix of an exclusion pattern. */
 export const NEGATION_PREFIX: string = "!";
 
+/**
+ * Tells whether a location is a `!` exclusion: `!(` starts an extglob pattern.
+ *
+ * @param location - The location, as configured
+ * @returns `true` for an exclusion
+ */
+export const isExclusion = (location: string): boolean => {
+  return location.startsWith(NEGATION_PREFIX) && location.charAt(1) !== "(";
+};
+
 /** Characters the loader reads a pattern, rather than a literal path, from. */
 const LOADER_GLOB_CHARACTERS: RegExp = /[*?[{\\]/;
 
