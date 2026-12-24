@@ -99,7 +99,6 @@ const cacheAccessOf = (
  * fix when it is: a shallow history produces an incomplete changelog.
  *
  * @param repoRoot - The repository root
- * @returns A promise resolving once the check (and optional warning) ran
  * @returns A promise resolving to `true` for a shallow clone
  */
 const warnIfShallowClone = async (repoRoot: string): Promise<boolean> => {
