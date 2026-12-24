@@ -151,7 +151,7 @@ export const loadLastValidSchema = async (
   const schema = await findValidSchema(ctx);
   log(
     schema === undefined
-      ? `The schema committed at HEAD cannot be loaded, and none of the last ${MAX_BASELINE_LOOKBACK} commits changing the schema holds a valid one, so uncommitted changes are not listed: ${reason}`
+      ? `The schema committed at HEAD cannot be loaded, and no valid schema was found in the commits before it, so uncommitted changes are not listed: ${reason}`
       : `The schema committed at HEAD cannot be loaded, so uncommitted changes are compared with the last valid revision: ${reason}`,
     LogLevel.warn,
   );

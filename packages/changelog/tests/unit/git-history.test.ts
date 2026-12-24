@@ -393,6 +393,7 @@ describe("git source history", () => {
         return String(message);
       });
       expect(warnings).toHaveLength(1);
+      expect(warnings[0]).toContain("no valid schema was found");
       expect(warnings[0]).toContain("uncommitted changes are not listed");
     });
 
