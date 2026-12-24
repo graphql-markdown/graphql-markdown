@@ -11,6 +11,17 @@ export const GRAPHQL_FILE_PATTERN: RegExp = /\.(graphql|gql|graphqls)$/i;
 /** Maximum number of schema files extracted for a single revision. */
 export const MAX_SCHEMA_FILES: number = 1000;
 
+/** A revision holds more schema files than the git source extracts. */
+export class SchemaFileLimitError extends Error {
+  override readonly name: string = "SchemaFileLimitError";
+
+  constructor() {
+    super(
+      `The schema paths match more than ${MAX_SCHEMA_FILES} GraphQL files at one revision: narrow "schema" to the schema directory.`,
+    );
+  }
+}
+
 /** Maximum size, in bytes, of a single extracted schema file (10 MiB). */
 export const MAX_SCHEMA_FILE_BYTES: number = 10_485_760;
 

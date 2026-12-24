@@ -110,7 +110,19 @@ The changelog follows the main line of the branch you build from: the commits sh
 - A squash merge is one entry.
 - A rebase or fast-forward merge is one entry per commit that changes the schema.
 
-Each run lists the main-line commits changing your schema files (newest first, at most 100 entries) and loads the schema at each of them: each entry is compared with the previous schema on the main line. Uncommitted working-tree changes appear as an **Unreleased** entry, computed on every run and never cached; the committed history is cached in [`tmpDir`](/docs/reference/settings#tmpdir), so an unchanged repository costs nothing. The result is deterministic: the same git history and configuration produce the same page.
+Each run lists the main-line commits changing your schema files (newest first, at most 100 entries) and loads the schema at each of them: each entry is compared with the previous valid schema on the main line. Uncommitted working-tree changes appear as an **Unreleased** entry, computed on every run and never cached; the committed history is cached in [`tmpDir`](/docs/reference/settings#tmpdir), so an unchanged repository costs nothing. The result is deterministic: the same git history and configuration produce the same page.
+
+### When an old commit has an invalid schema
+
+A commit whose schema is invalid (its SDL cannot be parsed or built, or an `#import` is missing) is skipped with a warning such as `The changelog skips the revision 1a2b3c4, whose schema cannot be loaded: ...`. There is nothing to fix for an old commit: the next entry is compared with the last valid schema, so it also lists the changes of the skipped commit.
+
+- To stop the warning, set `since` to a later valid commit. Earlier entries are then no longer listed.
+- To find the cause, run `git show <commit>:<path to your schema>`.
+- If `HEAD` is invalid, fix the schema. Until then, uncommitted changes are compared with the last valid schema.
+- If a skipped commit has a release tag, no entry has that title. Its changes count for the next release, and the valid commits before it still belong to the tagged release.
+- If the commit `since` points at is invalid, the first valid commit after it becomes the starting point and its changes are not listed.
+
+A git or system error is different: the changelog page is not written.
 
 ### Bound the history
 

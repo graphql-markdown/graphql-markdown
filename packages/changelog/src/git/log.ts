@@ -159,6 +159,28 @@ const listExcluded = async (
 };
 
 /**
+ * Adds a commit to the list, unless the list is full.
+ *
+ * @param commits - The commits found so far
+ * @param commit - The commit to add
+ * @param maxEntries - The maximum number of commits
+ * @param stop - Tells whether to end the walk once the commit is added
+ * @returns A promise resolving to `true` when the walk ends here
+ */
+const endsWalk = async (
+  commits: GitCommit[],
+  commit: GitCommit,
+  maxEntries: number,
+  stop: ((commit: GitCommit) => Promise<boolean>) | undefined,
+): Promise<boolean> => {
+  if (commits.length >= maxEntries) {
+    return true;
+  }
+  commits.push(commit);
+  return (await stop?.(commit)) === true;
+};
+
+/**
  * Lists the first-parent commits of `sinceSha..HEAD` changing any of the
  * schema paths, newest first, similar to
  * `git log --first-parent --diff-merges=first-parent [sinceSha..HEAD] -- <paths>`.
@@ -169,6 +191,9 @@ const listExcluded = async (
  * @param maxEntries - The maximum number of entries wanted
  * @param sinceSha - The exclusive lower bound commit sha, when set
  * @param walkBound - The walk bound (defaults to {@link WALK_BOUND})
+ * @param fromSha - The commit the walk starts at (defaults to `HEAD`)
+ * @param stop - Called with each commit found; ends the walk, as truncated,
+ *   when it resolves to `true`
  * @returns A promise resolving to the {@link SchemaCommits}
  */
 export const listSchemaCommits = async (
@@ -177,12 +202,15 @@ export const listSchemaCommits = async (
   maxEntries: number,
   sinceSha: string | undefined,
   walkBound: number = WALK_BOUND,
+  fromSha?: string,
+  stop?: (commit: GitCommit) => Promise<boolean>,
 ): Promise<SchemaCommits> => {
   const excluded = await listExcluded(repoRoot, sinceSha);
   const cache = {};
   const commits: GitCommit[] = [];
-  const headSha = await git.resolveRef({ fs, dir: repoRoot, ref: "HEAD" });
-  let entry = await readCommitIfPresent(repoRoot, headSha, cache);
+  const startSha =
+    fromSha ?? (await git.resolveRef({ fs, dir: repoRoot, ref: "HEAD" }));
+  let entry = await readCommitIfPresent(repoRoot, startSha, cache);
   let walked = 0;
   while (entry !== undefined) {
     if (excluded.has(entry.oid)) {
@@ -202,11 +230,11 @@ export const listSchemaCommits = async (
       schemaPaths,
       cache,
     );
-    if (changed) {
-      if (commits.length >= maxEntries) {
-        return { commits, truncated: true, baselineSha: entry.oid };
-      }
-      commits.push(toGitCommit(entry));
+    if (
+      changed &&
+      (await endsWalk(commits, toGitCommit(entry), maxEntries, stop))
+    ) {
+      return { commits, truncated: true, baselineSha: entry.oid };
     }
     entry = parent;
     walked += 1;

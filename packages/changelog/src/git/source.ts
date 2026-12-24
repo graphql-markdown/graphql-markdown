@@ -40,9 +40,14 @@ import {
   resolveCommitRef,
   resolveHead,
 } from "./adapter.ts";
-import { assertSchemaFilesAtHead, loadSchemaAtRef } from "./extract.ts";
+import { assertSchemaFilesAtHead } from "./extract.ts";
 import { listSchemaCommits, type SchemaCommits } from "./log.ts";
 import { computeReleaseInfo } from "./releases.ts";
+import {
+  findValidSchema,
+  loadLastValidSchema,
+  loadRevision,
+} from "./revision.ts";
 import { computeLabel, hashTagRefs, listTagsByCommit } from "./tags.ts";
 import { emptySchema } from "../schema/loader.ts";
 import { isUpwardRelative } from "../paths.ts";
@@ -186,6 +191,62 @@ const resolveRepoPaths = (
   });
 };
 
+/** Length of the abbreviated commit sha shown in messages. */
+const SHORT_SHA_LENGTH: number = 7;
+
+/**
+ * Warns that a commit gets no entry because no schema can be compared with it.
+ *
+ * @param sha - The commit sha
+ */
+const warnNoBaseline = (sha: string): void => {
+  log(
+    `The changelog lists no entry for the revision ${sha.slice(0, SHORT_SHA_LENGTH)}: no valid schema was found in the commits before it to compare it with.`,
+    LogLevel.warn,
+  );
+};
+
+/** What the oldest entry is compared with. */
+interface Baseline {
+  /** The schema, unset when the oldest valid revision is the baseline. */
+  schema?: GraphQLSchema;
+  /** Whether the oldest entry holds the first schema of the history. */
+  initial: boolean;
+  /** Whether no valid schema was found although older commits exist. */
+  missing?: boolean;
+}
+
+/**
+ * Loads the schema the oldest entry is compared with. When the entry cap or
+ * the walk bound stopped at an invalid revision, an older one is looked for.
+ * An invalid `since` revision is left as is.
+ *
+ * @param ctx - The git context
+ * @param history - The listed commits, with their baseline
+ * @returns A promise resolving to the {@link Baseline}
+ */
+const loadBaseline = async (
+  ctx: GitContext,
+  { baselineSha, truncated }: SchemaCommits,
+): Promise<Baseline> => {
+  if (baselineSha === undefined) {
+    return { schema: emptySchema(), initial: true };
+  }
+  const schema = await loadRevision(ctx, baselineSha);
+  if (schema !== undefined || !truncated) {
+    return { schema, initial: false };
+  }
+  const older = await findValidSchema(ctx, baselineSha);
+  if (older.reachedStart) {
+    return { schema: emptySchema(), initial: true };
+  }
+  return {
+    schema: older.schema,
+    initial: false,
+    missing: older.schema === undefined,
+  };
+};
+
 /**
  * Diffs every listed commit against the previous schema revision and builds
  * the committed history entries, newest first.
@@ -199,6 +260,10 @@ const resolveRepoPaths = (
  * schemas at peak instead of one per revision). Entries are collected oldest
  * first and reversed once at the end.
  *
+ * A revision that cannot be loaded gets no entry: the next one is compared
+ * with the last revision that loaded. When the baseline itself cannot be
+ * loaded, the oldest loadable revision becomes the baseline.
+ *
  * @param ctx - The git context
  * @param history - The commits to build entries from, with their baseline
  * @param releaseByCommit - The release (tag name) of each commit, when tagged
@@ -209,7 +274,7 @@ const computeCommittedEntries = async (
   history: SchemaCommits,
   releaseByCommit: Map<string, string>,
 ): Promise<ChangelogEntry[]> => {
-  const { commits: entryCommits, baselineSha } = history;
+  const { commits: entryCommits } = history;
   if (entryCommits.length === 0) {
     return [];
   }
@@ -226,14 +291,23 @@ const computeCommittedEntries = async (
   const entries: ChangelogEntry[] = [];
   // Without a baseline, the oldest entry is compared against an empty
   // schema and is marked as the initial one.
-  let previousSchema: GraphQLSchema =
-    baselineSha !== undefined
-      ? await loadSchemaAtRef(ctx, baselineSha)
-      : emptySchema();
-  let initial = baselineSha === undefined;
+  const baseline = await loadBaseline(ctx, history);
+  let previousSchema = baseline.schema;
+  let initial = baseline.initial;
   for (let index = entryCommits.length - 1; index >= 0; index--) {
     const commit = entryCommits[index] as GitCommit;
-    const currentSchema = await loadSchemaAtRef(ctx, commit.sha);
+    // The newest commit holds the schema of HEAD, which has its own warning.
+    const currentSchema = await loadRevision(ctx, commit.sha, index > 0);
+    if (currentSchema === undefined) {
+      continue;
+    }
+    if (previousSchema === undefined) {
+      if (baseline.missing) {
+        warnNoBaseline(commit.sha);
+      }
+      previousSchema = currentSchema;
+      continue;
+    }
     const changes = await ctx.compare(
       previousSchema,
       currentSchema,
@@ -443,8 +517,11 @@ export const getGitSource = async (
     // GraphQLFileLoader while the working schema comes from the caller's
     // configured loaders, so custom loaders or transforms can produce
     // spurious changes here (see the @remarks of getGitSourceEntries).
-    const headSchema = await loadSchemaAtRef(ctx, "HEAD");
-    const unreleasedChanges = await compare(headSchema, schema, compareOptions);
+    const headSchema = await loadLastValidSchema(ctx);
+    const unreleasedChanges =
+      headSchema === undefined
+        ? []
+        : await compare(headSchema, schema, compareOptions);
     if (unreleasedChanges.length > 0) {
       entries = [
         {

@@ -21,11 +21,34 @@ vi.mock("@graphql-markdown/logger", () => {
 });
 
 import { compareSchemas } from "@graphql-markdown/diff";
+import { log } from "@graphql-markdown/logger";
+
+import type * as GitLog from "../../src/git/log";
+
+/** Walk bound of the listing of the entries, when a test lowers it. */
+const lowered = vi.hoisted(() => {
+  return { walkBound: undefined as number | undefined };
+});
+
+vi.mock("../../src/git/log", async (importOriginal) => {
+  const actual = await importOriginal<typeof GitLog>();
+  return {
+    ...actual,
+    listSchemaCommits: async (
+      ...args: Parameters<typeof actual.listSchemaCommits>
+    ) => {
+      args[4] ??= lowered.walkBound;
+      return actual.listSchemaCommits(...args);
+    },
+  };
+});
 
 import { selectBadgedEntries } from "../../src/badges";
 import { getGitSource } from "../../src/git/source";
 import { generateChangelog } from "../../src/index";
 import type { ChangelogEntry } from "../../src/index";
+
+const logMock = vi.mocked(log);
 
 /** Length of the object directory name of a loose git object. */
 const OBJECT_DIR_LENGTH = 2;
@@ -60,6 +83,38 @@ const commit = async (
   git(dir, "add", ".");
   gitAt(dir, day, "commit", "-qm", `day ${day}`);
   return git(dir, "rev-parse", "HEAD");
+};
+
+/**
+ * Commits each content of a file in turn on the current branch, on the given
+ * day. One `git fast-import` keeps long histories quick to create.
+ */
+const importCommits = (
+  dir: string,
+  day: number,
+  file: string,
+  contents: string[],
+): void => {
+  const branch = git(dir, "symbolic-ref", "HEAD");
+  const date = Date.UTC(2024, 0, day, 12) / 1000;
+  const stream = contents.map((content, index) => {
+    return [
+      `commit ${branch}`,
+      `committer Test <test@example.com> ${date} +0000`,
+      "data 0",
+      // The first commit continues the branch.
+      ...(index === 0 ? [`from ${branch}^0`] : []),
+      `M 100644 inline ${file}`,
+      `data ${Buffer.byteLength(content)}`,
+      content,
+    ].join("\n");
+  });
+  execFileSync("git", ["fast-import", "--quiet"], {
+    cwd: dir,
+    input: `${stream.join("\n")}\n`,
+  });
+  // fast-import leaves the index and the working tree behind.
+  git(dir, "read-tree", "--reset", "-u", "HEAD");
 };
 
 const merge = (dir: string, day: number, branch: string): string => {
@@ -116,6 +171,7 @@ describe("git source history", () => {
 
   afterEach(async () => {
     vi.clearAllMocks();
+    lowered.walkBound = undefined;
     await rm(dir, { recursive: true, force: true });
     await rm(tmpDir, { recursive: true, force: true });
   });
@@ -282,6 +338,274 @@ describe("git source history", () => {
       expect(
         selectBadgedEntries(entries, { latest: "release", latestRelease }),
       ).toStrictEqual([]);
+    });
+  });
+
+  describe("unparsable revisions", () => {
+    test("skips the revision with one warning, keeping the previous baseline", async () => {
+      const first = await commit(dir, 1, { "schema.graphql": query("a") });
+      const broken = await commit(dir, 2, {
+        "schema.graphql": "type Query {\n",
+      });
+      const last = await commit(dir, 3, {
+        "schema.graphql": query("a", "b"),
+      });
+
+      const entries = summary(await run());
+
+      expect(
+        entries.map(([ref]) => {
+          return ref;
+        }),
+      ).toStrictEqual([last, first]);
+      expect(entries[0]?.[1]).toStrictEqual([added("b")]);
+      const warnings = logMock.mock.calls.filter(([, level]) => {
+        return level === "warn";
+      });
+      expect(warnings).toHaveLength(1);
+      expect(String(warnings[0]?.[0])).toContain(broken.slice(0, 7));
+      expect(String(warnings[0]?.[0])).not.toContain(tmpDir);
+    });
+
+    test("uses the next revision as baseline when the baseline fails", async () => {
+      await commit(dir, 1, { "schema.graphql": "type Query {\n" });
+      const since = git(dir, "rev-parse", "HEAD");
+      await commit(dir, 2, { "schema.graphql": query("a") });
+      const last = await commit(dir, 3, {
+        "schema.graphql": query("a", "b"),
+      });
+
+      expect(summary(await run({ since }))).toStrictEqual([
+        [last, [added("b")]],
+      ]);
+    });
+
+    test("compares uncommitted changes with the last valid schema", async () => {
+      await commit(dir, 1, { "schema.graphql": query("a") });
+      await commit(dir, 2, { "schema.graphql": "type Query {\n" });
+      await writeFile(join(dir, "schema.graphql"), query("a", "b"));
+
+      const entries = await run();
+
+      expect(entries[0]?.ref).toBe("HEAD");
+      expect(
+        entries[0]?.changes.map((change) => {
+          return change.message;
+        }),
+      ).toStrictEqual([added("b")]);
+      // One warning for the invalid commit: the one about HEAD.
+      expect(logMock).toHaveBeenCalledExactlyOnceWith(
+        expect.stringContaining("committed at HEAD"),
+        "warn",
+      );
+    });
+
+    test("keeps the oldest entry when the revision beyond the cap is invalid", async () => {
+      await commit(dir, 1, { "schema.graphql": query("a") });
+      await commit(dir, 2, { "schema.graphql": "type Query {\n" });
+      const third = await commit(dir, 3, {
+        "schema.graphql": query("a", "b"),
+      });
+      const fourth = await commit(dir, 4, {
+        "schema.graphql": query("a", "b", "c"),
+      });
+
+      expect(summary(await run({ maxEntries: 2 }))).toStrictEqual([
+        [fourth, [added("c")]],
+        [third, [added("b")]],
+      ]);
+    });
+
+    /** Commits `count` different invalid schemas after the first commit. */
+    const commitInvalid = (count: number): void => {
+      importCommits(
+        dir,
+        1,
+        "schema.graphql",
+        Array.from({ length: count }, (_value, index) => {
+          return `type Query {\n# ${index}\n`;
+        }),
+      );
+    };
+
+    test("lists the first valid commit as initial when the cap lookup reaches the start", async () => {
+      await commit(dir, 1, { "schema.graphql": "type Query {\n" });
+      commitInvalid(1);
+      const third = await commit(dir, 2, { "schema.graphql": query("a") });
+      const fourth = await commit(dir, 3, {
+        "schema.graphql": query("a", "b"),
+      });
+
+      const entries = await run({ maxEntries: 2 });
+
+      expect(
+        entries.map(({ ref, initial }) => {
+          return [ref, initial];
+        }),
+      ).toStrictEqual([
+        [fourth, undefined],
+        [third, true],
+      ]);
+    });
+
+    test("does not count the invalid commit at the cap in the lookup", async () => {
+      await commit(dir, 1, { "schema.graphql": query("a") });
+      commitInvalid(100);
+      const third = await commit(dir, 2, {
+        "schema.graphql": query("a", "b"),
+      });
+      const fourth = await commit(dir, 3, {
+        "schema.graphql": query("a", "b", "c"),
+      });
+
+      expect(summary(await run({ maxEntries: 2 }))).toStrictEqual([
+        [fourth, [added("c")]],
+        [third, [added("b")]],
+      ]);
+    });
+
+    test("does not count an invalid HEAD twice in the lookup", async () => {
+      await commit(dir, 1, { "schema.graphql": query("a") });
+      commitInvalid(100);
+      await writeFile(join(dir, "schema.graphql"), query("a", "b"));
+
+      const entries = await run({ maxEntries: 1 });
+
+      expect(entries[0]?.ref).toBe("HEAD");
+      expect(
+        entries[0]?.changes.map((change) => {
+          return change.message;
+        }),
+      ).toStrictEqual([added("b")]);
+    });
+
+    /** The changes of the entry of the uncommitted or committed revision. */
+    const messages = (entry: ChangelogEntry | undefined): string[] => {
+      return (entry?.changes ?? []).map((change) => {
+        return change.message;
+      });
+    };
+
+    test("does not count the commit behind an invalid HEAD twice", async () => {
+      await commit(dir, 1, { "schema.graphql": query("a") });
+      commitInvalid(100);
+      await commit(dir, 2, { "other.txt": "unrelated" });
+      await writeFile(join(dir, "schema.graphql"), query("a", "b"));
+
+      const entries = await run({ maxEntries: 1 });
+
+      expect(entries[0]?.ref).toBe("HEAD");
+      expect(messages(entries[0])).toStrictEqual([added("b")]);
+    });
+
+    test("does not count the commit behind the walk bound twice", async () => {
+      await commit(dir, 1, { "schema.graphql": query("a") });
+      commitInvalid(100);
+      await commit(dir, 2, { "other.txt": "unrelated" });
+      const head = await commit(dir, 3, {
+        "schema.graphql": query("a", "b"),
+      });
+      // The entries stop at a commit which did not change the schema.
+      lowered.walkBound = 1;
+
+      expect(summary(await run())).toStrictEqual([[head, [added("b")]]]);
+    });
+
+    test("warns about the commit without an entry when the lookup stops", async () => {
+      await commit(dir, 1, { "schema.graphql": query("a") });
+      commitInvalid(101);
+      const third = await commit(dir, 2, {
+        "schema.graphql": query("a", "b"),
+      });
+      const fourth = await commit(dir, 3, {
+        "schema.graphql": query("a", "b", "c"),
+      });
+
+      expect(summary(await run({ maxEntries: 2 }))).toStrictEqual([
+        [fourth, [added("c")]],
+      ]);
+      const named = logMock.mock.calls.filter(([message]) => {
+        return String(message).includes("lists no entry");
+      });
+      expect(named).toHaveLength(1);
+      expect(String(named[0]?.[0])).toContain(third.slice(0, 7));
+    });
+
+    test("compares uncommitted changes with a revision before since", async () => {
+      await commit(dir, 1, { "schema.graphql": query("a") });
+      await commit(dir, 2, { "schema.graphql": "type Query {\n" });
+      const since = git(dir, "rev-parse", "HEAD");
+      await commit(dir, 3, { "schema.graphql": "type Query {{\n" });
+      await writeFile(join(dir, "schema.graphql"), query("a", "b"));
+
+      const entries = await run({ since });
+
+      expect(
+        entries.map(({ ref, changes }) => {
+          return [
+            ref,
+            changes.map((change) => {
+              return change.message;
+            }),
+          ];
+        }),
+      ).toStrictEqual([["HEAD", [added("b")]]]);
+    });
+
+    test("says uncommitted changes are not listed without a valid revision", async () => {
+      await commit(dir, 1, { "schema.graphql": "type Query {\n" });
+      await writeFile(join(dir, "schema.graphql"), query("a"));
+
+      await expect(run()).resolves.toStrictEqual([]);
+      const warnings = logMock.mock.calls.map(([message]) => {
+        return String(message);
+      });
+      expect(warnings).toHaveLength(1);
+      expect(warnings[0]).toContain("no valid schema was found");
+      expect(warnings[0]).toContain("uncommitted changes are not listed");
+    });
+
+    test("skips a revision with too many schema files, naming the limit", async () => {
+      const first = await commit(dir, 1, { "s/a.graphql": query("a") });
+      const many = Object.fromEntries(
+        Array.from({ length: 1000 }, (_value, index) => {
+          return [`s/t${index}.graphql`, `type T${index} { a: Int }\n`];
+        }),
+      );
+      await commit(dir, 2, many);
+      git(dir, "rm", "-rq", ...Object.keys(many));
+      const last = await commit(dir, 3, { "s/a.graphql": query("a", "b") });
+
+      const entries = await run({ location: "s/*.graphql" });
+
+      expect(
+        summary(entries).map(([ref]) => {
+          return ref;
+        }),
+      ).toStrictEqual([last, first]);
+      expect(logMock).toHaveBeenCalledWith(
+        expect.stringContaining("more than 1000 GraphQL files"),
+        "warn",
+      );
+    });
+
+    test("shows the inner reason without any path", async () => {
+      const spaced = "Client Acme Corp/schema.graphql";
+      await commit(dir, 1, { [spaced]: query("a") });
+      await commit(dir, 2, {
+        [spaced]:
+          '#import "./Secret Folder/x.graphql"\ntype Query { a: Int }\n',
+      });
+      await commit(dir, 3, { [spaced]: query("a", "b") });
+
+      await run({ location: spaced });
+
+      const warnings = logMock.mock.calls.map(([message]) => {
+        return String(message);
+      });
+      expect(warnings).toHaveLength(1);
+      expect(warnings[0]).toContain("Cannot find module <path>");
+      expect(warnings[0]).not.toMatch(/Secret|Client|gqlmd-history/);
     });
   });
 

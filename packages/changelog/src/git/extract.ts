@@ -13,6 +13,7 @@ import { log, LogLevel } from "@graphql-markdown/logger";
 import type { GraphQLSchema } from "@graphql-markdown/types";
 
 import { listSchemaBlobsAtRef, readBlobContent } from "./adapter.ts";
+import { InvalidRevisionError, isInvalidSchemaError } from "./load-error.ts";
 import { MAX_SCHEMA_FILE_BYTES } from "../schema/files.ts";
 import { loadSchemaFromDir } from "../schema/loader.ts";
 import { isUpwardRelative } from "../paths.ts";
@@ -45,6 +46,24 @@ export const assertSchemaFilesAtHead = async (
 };
 
 /**
+ * Builds the schema of the extracted files of a revision.
+ *
+ * @param dir - The folder holding the files
+ * @returns A promise resolving to the schema
+ * @throws InvalidRevisionError when the files do not make a schema
+ */
+const buildRevisionSchema = async (dir: string): Promise<GraphQLSchema> => {
+  try {
+    return await loadSchemaFromDir(dir);
+  } catch (error: unknown) {
+    if (isInvalidSchemaError(error)) {
+      throw new InvalidRevisionError(error);
+    }
+    throw error;
+  }
+};
+
+/**
  * Loads the schema at a git revision: the schema files are enumerated by
  * walking the tree at the revision and each blob is read into a per-revision
  * scratch directory, then loaded with `GraphQLFileLoader`.
@@ -61,6 +80,7 @@ export const assertSchemaFilesAtHead = async (
  * @param ctx - The git context
  * @param ref - The revision to load (commit sha, tag, or `HEAD`)
  * @returns A promise resolving to the schema at that revision
+ * @throws InvalidRevisionError when its files do not make a schema
  */
 export const loadSchemaAtRef = async (
   ctx: GitContext,
@@ -97,7 +117,7 @@ export const loadSchemaAtRef = async (
       await mkdir(dirname(destination), { recursive: true });
       await writeFile(destination, content);
     }
-    return await loadSchemaFromDir(extractDir);
+    return await buildRevisionSchema(extractDir);
   } finally {
     await rm(extractDir, { recursive: true, force: true });
   }
