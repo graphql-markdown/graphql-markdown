@@ -65,6 +65,38 @@ const commit = async (
   return git(dir, "rev-parse", "HEAD");
 };
 
+/**
+ * Commits each content of a file in turn on the current branch, on the given
+ * day. One `git fast-import` keeps long histories quick to create.
+ */
+const importCommits = (
+  dir: string,
+  day: number,
+  file: string,
+  contents: string[],
+): void => {
+  const branch = git(dir, "symbolic-ref", "HEAD");
+  const date = Date.UTC(2024, 0, day, 12) / 1000;
+  const stream = contents.map((content, index) => {
+    return [
+      `commit ${branch}`,
+      `committer Test <test@example.com> ${date} +0000`,
+      "data 0",
+      // The first commit continues the branch.
+      ...(index === 0 ? [`from ${branch}^0`] : []),
+      `M 100644 inline ${file}`,
+      `data ${Buffer.byteLength(content)}`,
+      content,
+    ].join("\n");
+  });
+  execFileSync("git", ["fast-import", "--quiet"], {
+    cwd: dir,
+    input: `${stream.join("\n")}\n`,
+  });
+  // fast-import leaves the index and the working tree behind.
+  git(dir, "read-tree", "--reset", "-u", "HEAD");
+};
+
 const merge = (dir: string, day: number, branch: string): string => {
   gitAt(dir, day, "merge", "-q", "--no-ff", "-m", "merge", branch);
   return git(dir, "rev-parse", "HEAD");
@@ -363,17 +395,21 @@ describe("git source history", () => {
       ]);
     });
 
-    /** Commits `count` different invalid schemas, one per commit. */
-    const commitInvalid = async (count: number): Promise<void> => {
-      for (let index = 0; index < count; index++) {
-        await commit(dir, 1, {
-          "schema.graphql": `type Query {\n# ${index}\n`,
-        });
-      }
+    /** Commits `count` different invalid schemas after the first commit. */
+    const commitInvalid = (count: number): void => {
+      importCommits(
+        dir,
+        1,
+        "schema.graphql",
+        Array.from({ length: count }, (_value, index) => {
+          return `type Query {\n# ${index}\n`;
+        }),
+      );
     };
 
     test("lists the first valid commit as initial when the cap lookup reaches the start", async () => {
-      await commitInvalid(2);
+      await commit(dir, 1, { "schema.graphql": "type Query {\n" });
+      commitInvalid(1);
       const third = await commit(dir, 2, { "schema.graphql": query("a") });
       const fourth = await commit(dir, 3, {
         "schema.graphql": query("a", "b"),
@@ -393,7 +429,7 @@ describe("git source history", () => {
 
     test("does not count the invalid commit at the cap in the lookup", async () => {
       await commit(dir, 1, { "schema.graphql": query("a") });
-      await commitInvalid(100);
+      commitInvalid(100);
       const third = await commit(dir, 2, {
         "schema.graphql": query("a", "b"),
       });
@@ -409,7 +445,7 @@ describe("git source history", () => {
 
     test("warns about the commit without an entry when the lookup stops", async () => {
       await commit(dir, 1, { "schema.graphql": query("a") });
-      await commitInvalid(101);
+      commitInvalid(101);
       const third = await commit(dir, 2, {
         "schema.graphql": query("a", "b"),
       });
