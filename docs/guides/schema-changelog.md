@@ -109,7 +109,7 @@ plugins: [
     fetch-depth: 0
 ```
 
-A shallow clone is detected and logged once as a warning. The page is then built from the commits of the clone only: older entries are missing, the oldest available commit appears as the first one, and a `since` ref or release tag outside the clone cannot be used. Set `fetch-depth: 0` and build again.
+A shallow clone is detected and logged once as a warning. The page is then built from the commits of the clone only: older entries are missing and the oldest available commit appears as the first one. A `since` ref outside the clone stops the changelog, so the page is not written; a release tag outside the clone is ignored. Set `fetch-depth: 0` and build again.
 
 ### Which commits get an entry
 
@@ -121,9 +121,17 @@ The changelog follows the main line of the branch you build from: the commits sh
 
 Each run lists the main-line commits changing your schema files (newest first, at most 100 entries) and loads the schema at each of them: each entry is compared with the previous valid schema on the main line. Uncommitted working-tree changes appear as an **Unreleased** entry, computed on every run and never cached; the committed history is cached in [`tmpDir`](/docs/reference/settings#tmpdir), so an unchanged repository costs nothing. The result is deterministic: the same git history and configuration produce the same page on the same operating system.
 
-A commit whose schema is invalid is skipped with a warning naming the commit. The next entry is compared with the last valid schema, so its changes are not lost. If the oldest commit is invalid, the history starts at the first valid one. If the commit `since` points at is invalid, the first valid commit after it has no entry: the next ones are compared with it. If `HEAD` is invalid, uncommitted changes are compared with the last valid schema.
+A schema is invalid when its SDL cannot be parsed or built, an `#import` is missing, a schema file is a symbolic link, or the commit holds more than 1,000 schema files (at `HEAD`, a symbolic link and this limit stop the changelog). A git or system error is not: it stops the changelog.
 
-A release tag on a skipped commit titles no entry: the changes of that commit are listed with the next valid entry, in the release of that entry. The earlier commits since the previous tag stay in the release of the tag.
+A commit whose schema is invalid is skipped with a warning such as `The changelog skips the revision 1a2b3c4, whose schema cannot be loaded: …`. For an old commit there is nothing to fix: its changes are listed in the next entry. To stop the warning, set `since` to a later valid commit; the history then starts there. If the reason in the warning is not enough, read the file at that commit with `git show <commit>:<path to your schema>`.
+
+The next entry is compared with the last valid schema, so the changes are not lost, with one exception: if the commit `since` points at is invalid, the first valid commit after it has no entry and its changes are not listed. If the oldest commit is invalid, the history starts at the first valid one.
+
+If `HEAD` is invalid, fix the schema: the warning then starts with `The schema committed at HEAD cannot be loaded`. Uncommitted changes are compared with the last valid schema, looked for in the last 100 commits that change the schema. When none of them is valid, uncommitted changes are not listed. If no commit has a valid schema, the page says "No schema changes recorded."
+
+The warnings about skipped commits are logged when the history is computed, not when it is read from the cache. The `HEAD` warning is logged on every run.
+
+If the tagged commit itself is skipped, no entry has the tag as its title. Its changes appear in the next valid entry and count for the next release. The valid commits before it still belong to the tagged release.
 
 A commit that edits schema files without changing the schema (comments, formatting) has no entry. Exceptions: the oldest commit of the history, and a tagged commit, which is listed with "No changes" so that the release is visible. A tagged commit that does not touch the schema files has no entry.
 
@@ -140,9 +148,9 @@ changelog: {
 },
 ```
 
-`since: "v1.0.0"` lists what changed after `v1.0.0`. The tagged commit has no entry; the first entry is compared with the schema at `v1.0.0`. If `since` is a commit of a branch that was merged, the history starts after the last main-line commit that `since` already contains, so the merge of that branch is listed.
+`since: "v1.0.0"` lists what changed after `v1.0.0`. The tagged commit has no entry; the first entry is compared with the schema at `v1.0.0`. If `since` is a commit of a branch that was merged, the history starts after the last main-line commit that `since` already contains, so the merge of that branch is listed, with changes that `since` already contains.
 
-Only tags on the main line can title an entry.
+Only tags on the main line can title an entry. A tag that the branch you build from does not contain, such as one set on `main` when you build from `develop`, is ignored.
 
 ## Snapshot source (remote schemas)
 
@@ -247,7 +255,7 @@ changelog: {
 
 With `latest: "release"`, the window is the entries released in the latest tag: those after the previous tag, up to and including the latest tag. Entries after the latest tag are covered only with `includeUnreleased`. In tag mode the badges change only when you tag a release, not on every schema commit. Setting `labels: "dates"` does not change which tag defines the release.
 
-Tag the merge commit or a later commit on the main line, not a commit of the feature branch. If the latest tag is on a feature-branch commit that was merged with a merge commit, no entry belongs to that release and nothing gets a badge. With `includeUnreleased`, the merge is badged as unreleased work.
+Tag the merge commit or a later commit on the main line, not a commit of the feature branch. If the latest tag is on a feature-branch commit that was merged with a merge commit, the merge is not part of that release: only the main-line entries made after the previous tag and before the branch was created are, and they get the badges. With `includeUnreleased`, the merge is badged as unreleased work.
 
 ### Example
 

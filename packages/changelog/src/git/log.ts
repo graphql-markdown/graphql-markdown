@@ -167,6 +167,7 @@ const listExcluded = async (
  * @param matcher - The compiled schema paths
  * @param sinceSha - The exclusive lower bound commit sha, when set
  * @param walkBound - The walk bound (defaults to {@link WALK_BOUND})
+ * @param fromSha - The commit the walk starts at (defaults to `HEAD`)
  * @returns A generator of the commits, returning where the walk stopped
  */
 export const walkSchemaCommits = async function* (
@@ -174,11 +175,13 @@ export const walkSchemaCommits = async function* (
   matcher: SchemaMatcher,
   sinceSha: string | undefined,
   walkBound: number = WALK_BOUND,
+  fromSha?: string,
 ): AsyncGenerator<GitCommit, WalkEnd> {
   const excluded = await listExcluded(repoRoot, sinceSha);
   const cache = {};
-  const headSha = await git.resolveRef({ fs, dir: repoRoot, ref: "HEAD" });
-  let entry = await readCommitIfPresent(repoRoot, headSha, cache);
+  const startSha =
+    fromSha ?? (await git.resolveRef({ fs, dir: repoRoot, ref: "HEAD" }));
+  let entry = await readCommitIfPresent(repoRoot, startSha, cache);
   for (let walked = 0; entry !== undefined; walked++) {
     if (excluded.has(entry.oid)) {
       return { baselineSha: entry.oid, bounded: false };

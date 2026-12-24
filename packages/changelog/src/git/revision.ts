@@ -12,7 +12,14 @@ import type { GraphQLSchema } from "@graphql-markdown/types";
 
 import { loadSchemaAtRef } from "./extract.ts";
 import { describeLoadError, isInvalidSchemaError } from "./load-error.ts";
+import { walkSchemaCommits, WALK_BOUND } from "./log.ts";
 import type { GitContext } from "../types.ts";
+
+/**
+ * Maximum number of commits changing the schema that are loaded to find a
+ * valid one to compare with: it bounds the cost of a long invalid history.
+ */
+const MAX_BASELINE_LOOKBACK: number = 100;
 
 /** Length of the abbreviated commit sha shown in messages. */
 const SHORT_SHA_LENGTH: number = 7;
@@ -65,15 +72,21 @@ const tryLoadRevision = async (
  *
  * @param ctx - The git context
  * @param sha - The commit sha
+ * @param announce - Whether to warn when skipped; unset for a revision
+ *   another warning already covers
  * @returns A promise resolving to the schema, or `undefined` when skipped
  */
 export const loadRevision = async (
   ctx: GitContext,
   sha: string,
+  announce: boolean = true,
 ): Promise<GraphQLSchema | undefined> => {
   const result = await tryLoadRevision(ctx, sha);
   if ("schema" in result) {
     return result.schema;
+  }
+  if (!announce) {
+    return undefined;
   }
   const reason = describeLoadError(result.error, await hiddenFolders(ctx));
   log(
@@ -84,33 +97,62 @@ export const loadRevision = async (
 };
 
 /**
+ * Looks for the newest valid schema at or before a commit of the main line,
+ * ignoring `since`: such a revision is only compared with, never listed. At
+ * most {@link MAX_BASELINE_LOOKBACK} commits changing the schema are loaded.
+ *
+ * @param ctx - The git context
+ * @param fromSha - The commit to look back from; `HEAD` when unset
+ * @returns A promise resolving to the schema, or `undefined` when none of
+ *   these revisions can be loaded
+ */
+export const findValidSchema = async (
+  ctx: GitContext,
+  fromSha?: string,
+): Promise<GraphQLSchema | undefined> => {
+  const revisions = walkSchemaCommits(
+    ctx.repoRoot,
+    ctx.matcher,
+    undefined,
+    WALK_BOUND,
+    fromSha,
+  );
+  let loaded = 0;
+  for await (const { sha } of revisions) {
+    const result = await tryLoadRevision(ctx, sha);
+    if ("schema" in result) {
+      return result.schema;
+    }
+    loaded += 1;
+    if (loaded >= MAX_BASELINE_LOOKBACK) {
+      break;
+    }
+  }
+  return undefined;
+};
+
+/**
  * Loads the schema the uncommitted changes are compared with: the one of
  * `HEAD`, or of the last valid revision when `HEAD` is invalid.
  *
  * @param ctx - The git context
- * @param revisions - The revisions of the history, newest first; only read
- *   when `HEAD` is invalid
  * @returns A promise resolving to the schema, or `undefined` when no revision
- *   can be loaded
+ *   looked at can be loaded
  */
 export const loadLastValidSchema = async (
   ctx: GitContext,
-  revisions: AsyncIterable<string>,
 ): Promise<GraphQLSchema | undefined> => {
   const head = await tryLoadRevision(ctx, "HEAD");
   if ("schema" in head) {
     return head.schema;
   }
   const reason = describeLoadError(head.error, await hiddenFolders(ctx));
+  const schema = await findValidSchema(ctx);
   log(
-    `The schema committed at HEAD cannot be loaded, so uncommitted changes are compared with the last valid revision: ${reason}`,
+    schema === undefined
+      ? `The schema committed at HEAD cannot be loaded, and none of the last ${MAX_BASELINE_LOOKBACK} commits changing the schema holds a valid one, so uncommitted changes are not listed: ${reason}`
+      : `The schema committed at HEAD cannot be loaded, so uncommitted changes are compared with the last valid revision: ${reason}`,
     LogLevel.warn,
   );
-  for await (const sha of revisions) {
-    const result = await tryLoadRevision(ctx, sha);
-    if ("schema" in result) {
-      return result.schema;
-    }
-  }
-  return undefined;
+  return schema;
 };

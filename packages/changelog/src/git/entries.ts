@@ -6,8 +6,8 @@
 
 import type { GraphQLSchema } from "@graphql-markdown/types";
 
-import { walkSchemaCommits } from "./log.ts";
-import { loadRevision } from "./revision.ts";
+import { walkSchemaCommits, type WalkEnd } from "./log.ts";
+import { findValidSchema, loadRevision } from "./revision.ts";
 import { computeLabel, listTagsByCommit } from "./tags.ts";
 import { emptySchema } from "../schema/loader.ts";
 import type { ChangelogEntry, GitCommit, GitContext } from "../types.ts";
@@ -67,25 +67,29 @@ const buildEntry = async (
 /**
  * Builds the entry of the oldest valid revision: it is compared with the
  * schema where the walk stopped, or with an empty schema at the start of the
- * history. When the schema where the walk stopped is invalid, the oldest
- * valid revision is the baseline and gets no entry.
+ * history. When the walk bound stopped at an invalid revision, an older one is
+ * looked for. When the `since` revision is invalid, the oldest valid revision
+ * is the baseline and gets no entry.
  *
  * @param ctx - The git context
  * @param oldest - The oldest valid revision
- * @param baselineSha - Where the walk stopped, if before the history start
+ * @param end - Where the walk stopped
  * @param info - The tags
  * @returns A promise resolving to the entry, or `undefined` when not listed
  */
 const buildOldestEntry = async (
   ctx: GitContext,
   oldest: Revision,
-  baselineSha: string | undefined,
+  { baselineSha, bounded }: WalkEnd,
   info: TagInfo,
 ): Promise<ChangelogEntry | undefined> => {
   if (baselineSha === undefined) {
     return buildEntry(ctx, oldest, emptySchema(), { ...info, initial: true });
   }
-  const baseline = await loadRevision(ctx, baselineSha);
+  let baseline = await loadRevision(ctx, baselineSha);
+  if (baseline === undefined && bounded) {
+    baseline = await findValidSchema(ctx, baselineSha);
+  }
   return baseline === undefined
     ? undefined
     : buildEntry(ctx, oldest, baseline, { ...info, initial: false });
@@ -126,9 +130,12 @@ export const computeCommittedEntries = async (
     };
   };
   let newer: Revision | undefined;
+  // The newest commit holds the schema of HEAD, which has its own warning.
+  let announce = false;
   let step = await walk.next();
   while (step.done !== true) {
-    const schema = await loadRevision(ctx, step.value.sha);
+    const schema = await loadRevision(ctx, step.value.sha, announce);
+    announce = true;
     if (schema !== undefined) {
       if (newer !== undefined) {
         keep(await buildEntry(ctx, newer, schema, { ...info, initial: false }));
@@ -140,12 +147,12 @@ export const computeCommittedEntries = async (
     }
     step = await walk.next();
   }
-  const { baselineSha, bounded } = step.value;
+  const end = step.value;
   if (newer !== undefined) {
-    keep(await buildOldestEntry(ctx, newer, baselineSha, info));
+    keep(await buildOldestEntry(ctx, newer, end, info));
   }
   if (entries.length > ctx.maxEntries) {
     return capped();
   }
-  return { entries, truncatedBy: bounded ? "commits" : undefined };
+  return { entries, truncatedBy: end.bounded ? "commits" : undefined };
 };
