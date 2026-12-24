@@ -32,23 +32,34 @@ import type { GitContext } from "../types.ts";
 /** Length of the abbreviated revision shown in log messages. */
 const SHORT_REF_LENGTH: number = 7;
 
+/** Why each entry is not followed: the path is appended to the message. */
+const UNFOLLOWED_MESSAGES: Record<
+  Exclude<SchemaBlob["kind"], "file">,
+  string
+> = {
+  "linked-file":
+    'A schema file is a symbolic link, which the "git" changelog source does not follow. List the target file in "schema" instead of',
+  "linked-folder":
+    'A schema folder is a symbolic link, which the "git" changelog source does not follow. List the target folder in "schema" instead of',
+  submodule:
+    'A schema folder is a submodule, which the "git" changelog source does not read. Leave it out of "schema", with a "!" location if needed:',
+};
+
 /**
- * Gets the error of a schema file that is a symbolic link: the link is not
- * followed, so its content is not a schema.
+ * Gets the error of the first link or submodule the schema goes through: it is
+ * not followed, so the schema would be incomplete.
  *
- * @param blobs - The schema files of a revision
- * @returns The error naming the first symbolic link, when there is one
+ * @param blobs - The schema entries of a revision
+ * @returns The error, when there is one
  */
-const findLinkError = (blobs: SchemaBlob[]): Error | undefined => {
-  const link = blobs.find((blob) => {
-    return blob.isSymlink;
-  });
-  // The path comes last: warnings cut the message at the first path.
-  return link === undefined
-    ? undefined
-    : new Error(
-        `A schema file is a symbolic link, which the "git" changelog source does not follow. List the target file in "schema" instead of ${link.path}`,
-      );
+const findUnfollowedError = (blobs: SchemaBlob[]): Error | undefined => {
+  for (const { kind, path } of blobs) {
+    if (kind !== "file") {
+      // The path comes last: warnings cut the message at the first path.
+      return new Error(`${UNFOLLOWED_MESSAGES[kind]} ${path}`);
+    }
+  }
+  return undefined;
 };
 
 /**
@@ -73,9 +84,9 @@ export const assertSchemaFilesAtHead = async (
       `The "git" changelog source found no .gql, .gqls, .graphql or .graphqls file committed under ${shown}. Other schema formats are not supported: use "source: snapshot" instead.`,
     );
   }
-  const linkError = findLinkError(blobs);
-  if (linkError !== undefined) {
-    throw linkError;
+  const unfollowed = findUnfollowedError(blobs);
+  if (unfollowed !== undefined) {
+    throw unfollowed;
   }
 };
 
@@ -173,9 +184,9 @@ export const loadSchemaAtRef = async (
   await mkdir(extractDir, { recursive: true });
   try {
     const blobs = await listSchemaBlobsAtRef(ctx.repoRoot, ref, ctx.matcher);
-    const linkError = findLinkError(blobs);
-    if (linkError !== undefined) {
-      throw new InvalidRevisionError(linkError);
+    const unfollowed = findUnfollowedError(blobs);
+    if (unfollowed !== undefined) {
+      throw new InvalidRevisionError(unfollowed);
     }
     const files = await readSchemaFiles(ctx, ref, blobs);
     checkImports(files);

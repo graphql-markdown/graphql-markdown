@@ -13,7 +13,7 @@
 
 import { posix } from "node:path";
 
-import { minimatch } from "minimatch";
+import { braceExpand, minimatch } from "minimatch";
 
 /** Prefix of an exclusion pattern. */
 export const NEGATION_PREFIX: string = "!";
@@ -67,6 +67,11 @@ export interface SchemaMatcher {
   matchesFile: (path: string) => boolean;
   /** Whether the folder may hold selected files. */
   mayContain: (folder: string) => boolean;
+  /**
+   * Whether a location selects files through the folder: unlike
+   * {@link SchemaMatcher.mayContain}, its pattern is taken into account.
+   */
+  mayReach: (folder: string) => boolean;
 }
 
 /**
@@ -189,6 +194,72 @@ const excludes = ({ folder, pattern }: SchemaPath, file: string): boolean => {
 };
 
 /**
+ * Tells whether no segment is hidden.
+ *
+ * @param path - A relative path
+ * @returns `true` when no name starts with a dot
+ */
+const isVisible = (path: string): boolean => {
+  return !path.split("/").some((segment) => {
+    return segment.startsWith(".");
+  });
+};
+
+/**
+ * Tells whether a glob can select a file below a folder: each folder name
+ * matches its part of the pattern, and a part is left for the file.
+ *
+ * @param segments - The folder names
+ * @param parts - The segments of the pattern
+ * @returns `true` when the folder is on the way of the pattern
+ */
+const isOnTheWay = (segments: string[], parts: string[]): boolean => {
+  return segments.every((segment, index) => {
+    const globstar = parts.indexOf("**");
+    if (globstar !== -1 && index >= globstar) {
+      return !segment.startsWith(".");
+    }
+    return (
+      index < parts.length - 1 &&
+      matchesPattern(segment, parts[index] ?? "", false)
+    );
+  });
+};
+
+/**
+ * Tells whether a location selects files through a folder.
+ *
+ * @param path - The location
+ * @param folder - A repository-relative folder
+ * @returns `true` when files below the folder can be selected
+ */
+const reaches = (
+  { folder: base, pattern }: SchemaPath,
+  folder: string,
+): boolean => {
+  // The location starts inside the folder.
+  if (base === folder || isUnder(base, folder)) {
+    return true;
+  }
+  const rest = below(folder, base);
+  if (rest === undefined) {
+    return false;
+  }
+  if (rest === pattern || isUnder(pattern, rest)) {
+    return true;
+  }
+  if (!LOADER_GLOB_CHARACTERS.test(pattern)) {
+    const inside = pattern === "" ? rest : below(rest, pattern);
+    if (inside !== undefined && isVisible(inside)) {
+      return true;
+    }
+  }
+  return braceExpand(pattern).some((expanded) => {
+    return isOnTheWay(rest.split("/"), expanded.split("/"));
+  });
+};
+
+/**
  * Gets the static part of a location: every file it selects is under it.
  *
  * @param path - The location
@@ -231,6 +302,16 @@ export const createSchemaMatcher = (
         }) &&
         !exclusions.some((exclusion) => {
           return excludes(exclusion, file);
+        })
+      );
+    },
+    mayReach: (folder: string): boolean => {
+      return (
+        locations.some((location) => {
+          return reaches(location, folder);
+        }) &&
+        !exclusions.some((exclusion) => {
+          return excludes(exclusion, folder);
         })
       );
     },

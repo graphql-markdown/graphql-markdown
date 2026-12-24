@@ -727,6 +727,96 @@ describe("git source history", () => {
   });
 
   describe("unsupported schema files", () => {
+    /** Commits `real/D.graphql` and the link `schema/dl` to that folder. */
+    const linkFolder = async (): Promise<void> => {
+      await mkdir(join(dir, "schema"), { recursive: true });
+      await symlink("../real", join(dir, "schema/dl"));
+      await commit(dir, 2, {
+        "schema/a.graphql": query("a"),
+        "real/D.graphql": "type D { a: Int }\n",
+      });
+    };
+
+    test.each([["schema"], ["schema/**/*.graphql"]])(
+      "fails on a linked folder inside %s",
+      async (location) => {
+        await linkFolder();
+
+        await expect(run({ location })).rejects.toThrow(
+          /folder is a symbolic link.* schema\/dl$/,
+        );
+      },
+    );
+
+    test("fails when the schema folder itself is a link", async () => {
+      await symlink("real", join(dir, "schema"));
+      await commit(dir, 1, { "real/a.graphql": query("a") });
+
+      await expect(run({ location: "schema" })).rejects.toThrow(
+        /folder is a symbolic link.* schema$/,
+      );
+    });
+
+    test("fails on a submodule inside the schema folder", async () => {
+      const first = await commit(dir, 1, { "schema/a.graphql": query("a") });
+      git(
+        dir,
+        "update-index",
+        "--add",
+        "--cacheinfo",
+        `160000,${first},schema/sub`,
+      );
+      gitAt(dir, 2, "commit", "-qm", "submodule");
+
+      await expect(run({ location: "schema" })).rejects.toThrow(
+        /is a submodule.* schema\/sub$/,
+      );
+    });
+
+    test.each([["schema/*.graphql"], ["other/**/*.graphql"]])(
+      "ignores a linked folder %s does not go through",
+      async (location) => {
+        await commit(dir, 1, { "other/a.graphql": query("a") });
+        await linkFolder();
+
+        await expect(run({ location })).resolves.toHaveLength(1);
+      },
+    );
+
+    test("ignores a link to a file that is not a schema file", async () => {
+      await mkdir(join(dir, "schema"), { recursive: true });
+      await symlink("../NOTES.md", join(dir, "schema/README.md"));
+      await commit(dir, 1, {
+        "schema/a.graphql": query("a"),
+        "NOTES.md": "notes\n",
+      });
+
+      await expect(run({ location: "schema" })).resolves.toHaveLength(1);
+    });
+
+    test("skips an old commit with a linked folder, with a warning", async () => {
+      await linkFolder();
+      const linked = git(dir, "rev-parse", "HEAD");
+      git(dir, "rm", "-q", "schema/dl");
+      const fixed = await commit(dir, 3, {
+        "schema/a.graphql": query("a", "b"),
+      });
+
+      const entries = await run({ location: "schema" });
+
+      expect(
+        entries.map(({ ref }) => {
+          return ref;
+        }),
+      ).toStrictEqual([fixed]);
+      expect(logMock).toHaveBeenCalledWith(
+        expect.stringMatching(
+          new RegExp(`${linked.slice(0, 7)}.*symbolic link`),
+        ),
+        "warn",
+      );
+    });
+
     test("fails on a symbolic link with a clear message", async () => {
       await commit(dir, 1, {
         "s/a.graphql": query("a"),
