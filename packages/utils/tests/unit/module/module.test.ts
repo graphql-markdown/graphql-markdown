@@ -115,3 +115,26 @@ describe("runtimeModuleSpecifier", () => {
     });
   });
 });
+
+describe("runtimeModuleSpecifier with a cwd", () => {
+  test("resolves a relative path from the given directory", () => {
+    expect(runtimeModuleSpecifier("./lib/mod.mjs", undefined, "/project")).toBe(
+      pathToFileURL(resolve("/project", "lib/mod.mjs")).href,
+    );
+  });
+
+  test("leaves a package name untouched", () => {
+    expect(runtimeModuleSpecifier("prettier", undefined, "/project")).toBe(
+      "prettier",
+    );
+  });
+
+  test("does not read the working directory for a package name", () => {
+    const cwd = vi.spyOn(process, "cwd");
+
+    runtimeModuleSpecifier("prettier");
+
+    expect(cwd).not.toHaveBeenCalled();
+    cwd.mockRestore();
+  });
+});

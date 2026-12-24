@@ -8,6 +8,7 @@
  * @packageDocumentation
  */
 import type {
+  ChangelogEntry,
   ChangeBadgeLookup,
   DiffMethodConfig,
   DiffModule,
@@ -72,7 +73,6 @@ import {
   writeChangelogPage,
 } from "./changelog/index.ts";
 import { createEntityLinkResolver } from "./changelog/links.ts";
-import type { ChangelogEntryLike } from "./changelog/loader.ts";
 import { getPrinter } from "./render/printer.ts";
 import {
   getRenderer,
@@ -667,7 +667,7 @@ const runGeneration = async (
   // Loads the changelog entries once per run, before the printer is
   // initialized, so the page writer (and any later consumer) reuses them.
   let releaseInfo: ChangelogReleaseInfo | undefined;
-  const readEntries = async (): Promise<ChangelogEntryLike[] | undefined> => {
+  const readEntries = async (): Promise<ChangelogEntry[] | undefined> => {
     if (changelog === undefined || changelog === null) {
       return undefined;
     }
@@ -724,7 +724,7 @@ const runGeneration = async (
   // front matter, prettify, the transformRenderedPage hook, then the adapter
   // write (see writePageOutput, also used by Renderer.writeOutput).
   const writeChangelog = async (
-    entries: ChangelogEntryLike[] | undefined,
+    entries: ChangelogEntry[] | undefined,
     resolveLink?: EntityLinkResolver,
     badgesShown = false,
   ): Promise<boolean> => {

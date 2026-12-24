@@ -134,6 +134,11 @@ The default folder is per project instance: the default instance uses `.graphql-
 
 **2. Record an entry locally** each time the schema changes:
 
+:::info
+The command reads the `changelog` option from your GraphQL Config file, not from the Docusaurus plugin options. If you use Docusaurus, set `changelog` in the GraphQL Config file, so that the command and the site use the same folder. Remove it from the plugin options, so that it is set in one place only. That folder must then be inside the project. The GraphQL Config file must also provide `schema` and `loaders`. For a plugin instance with an `id`, declare a GraphQL Config project of that name and run `gqlmd changelog:<id> update`.
+
+:::
+
 <Tabs groupId="package-manager" queryString>
 <TabItem value="npm" label="npm" default>
 

@@ -5,16 +5,17 @@
  * @packageDocumentation
  */
 import type {
-  EntityLinkResolver,
+  ChangelogEntry,
+  ChangelogPageOptions,
   Formatter,
-  FrontMatterOptions,
 } from "@graphql-markdown/types";
 
 import { formatFrontMatterObject, MARKDOWN_EOP } from "@graphql-markdown/utils";
 
-import { selectBadgedEntries, type BadgeWindowOptions } from "./badges.ts";
+import { selectBadgedEntries } from "./badges.ts";
 import { renderChangelog } from "./render.ts";
-import type { ChangelogEntry } from "./types.ts";
+
+export type { ChangelogPageOptions } from "@graphql-markdown/types";
 
 /** Front matter title and sidebar label of the changelog page. */
 const CHANGELOG_PAGE_TITLE = "Changelog";
@@ -41,22 +42,6 @@ const FRONT_MATTER_FENCE = "\n---";
 
 /** The first heading of the rendered page, and the blank lines after it. */
 const LEADING_HEADING = /^# [^\n]*\n+/;
-
-/** Options of {@link renderChangelogPage}. */
-export interface ChangelogPageOptions {
-  /** The active formatter, when any */
-  formatter?: Partial<Formatter>;
-  /** The `docOptions.frontMatter` setting (`false` disables the front matter) */
-  frontMatter?: FrontMatterOptions | null;
-  /** Links the types and directives named in change messages to their page */
-  resolveLink?: EntityLinkResolver;
-  /**
-   * The change badge settings and latest release, when the badges are on: the
-   * entries the badges cover are then marked on the page (same selection as
-   * the badge index, see {@link selectBadgedEntries}).
-   */
-  badges?: BadgeWindowOptions;
-}
 
 /**
  * The part of the formatter's block that renders on the page: everything

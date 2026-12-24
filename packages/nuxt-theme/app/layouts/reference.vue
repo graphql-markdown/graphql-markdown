@@ -42,7 +42,9 @@
         }"
         class="[--sidebar-width:var(--gqlmd-sidebar-width)]"
       >
-        <template #header>
+        <!-- A custom header replaces Nuxt UI's own, close button included, and
+             on phones the slide-over covers the whole page. -->
+        <template #header="{ close }">
           <!-- The base route is where the schema homepage renders as the intro.
                Already on it (the single-page view, scrolled down an entry), the
                router sees no route change and wouldn't move, so scroll back up. -->
@@ -53,6 +55,14 @@
           >
             GraphQL API
           </NuxtLink>
+          <UButton
+            icon="i-lucide-x"
+            color="neutral"
+            variant="ghost"
+            class="ms-auto lg:hidden"
+            aria-label="Close navigation"
+            @click="close"
+          />
         </template>
 
         <!-- `default-open` opens only branches holding a leaf whose `path`
@@ -64,6 +74,7 @@
           :navigation="navigationSections as unknown as ContentNavigationItem[]"
           :default-open="isFlat ? undefined : true"
           :ui="{ link: 'text-sm', trigger: 'font-normal' }"
+          @click="onSidebarClick"
         />
       </USidebar>
 
@@ -99,6 +110,7 @@ import {
   withSearchGroupIds,
 } from "~/utils/search-sections";
 import { scrollToIntro } from "~/utils/scroll-to-intro";
+import { shouldCloseSidebar } from "~/utils/sidebar-links";
 import { isSinglePageRoute } from "~/utils/single-page-route";
 
 const config = useAppConfig();
@@ -106,8 +118,21 @@ const baseURLPath = useApiBaseURL();
 const isSidebarOpen = ref(true);
 const route = useRoute();
 
-const onHeaderClick = (): void => {
+/** The width from which `USidebar` is a column instead of a slide-over. */
+const SIDEBAR_COLUMN_QUERY = "(min-width: 64rem)";
+
+// The slide-over covers the page, so following one of its links closes it. The
+// desktop column must stay open.
+const onSidebarClick = (event: MouseEvent): void => {
+  const isColumn = window.matchMedia(SIDEBAR_COLUMN_QUERY).matches;
+  if (shouldCloseSidebar(event, isColumn)) {
+    isSidebarOpen.value = false;
+  }
+};
+
+const onHeaderClick = (event: MouseEvent): void => {
   scrollToIntro(route.path, baseURLPath.value);
+  onSidebarClick(event);
 };
 
 // @nuxt/content's ContentNavigationItem requires a `path` on every node,

@@ -1,3 +1,7 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
 import type {
   ChangelogConfig,
   DiffMethodConfig,
@@ -123,6 +127,27 @@ describe("loadChangelogDiffModule()", () => {
     expect(typeof mod.compareSchemas).toBe("function");
   });
 
+  test("resolves a relative module from the given directory", async () => {
+    expect.assertions(1);
+
+    const cwd = mkdtempSync(join(tmpdir(), "changelog-diff-"));
+    try {
+      writeFileSync(
+        join(cwd, "diff.mjs"),
+        "export const compareSchemas = async () => [];\n",
+      );
+
+      const mod = await loadChangelogDiffModule(
+        { module: "./diff.mjs", method: "SCHEMA-DIFF" },
+        cwd,
+      );
+
+      expect(typeof mod.compareSchemas).toBe("function");
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
+    }
+  });
+
   test("rejects a module without a compareSchemas export", async () => {
     expect.assertions(1);
 
@@ -132,7 +157,7 @@ describe("loadChangelogDiffModule()", () => {
         method: "SCHEMA-DIFF",
       }),
     ).rejects.toThrow(
-      `Module '${MODULE_WITHOUT_COMPARE_SCHEMAS}' does not export a 'compareSchemas' function: it is not a valid changelog diff module.`,
+      `Module '${MODULE_WITHOUT_COMPARE_SCHEMAS}' configured in "changelog.diff" does not export a 'compareSchemas' function: it is not a valid changelog diff module.`,
     );
   });
 
@@ -153,7 +178,9 @@ describe("loadChangelogDiffModule()", () => {
     );
 
     expect(error).toBeInstanceOf(DiffModuleLoadError);
-    expect(error).toBeDefined();
+    expect((error as Error).message).toContain(
+      `Cannot find module '@graphql-markdown/does-not-exist' configured in "changelog.diff"`,
+    );
   });
 
   test("rejects a URL scheme specifier", async () => {

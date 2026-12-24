@@ -96,6 +96,7 @@
   },
   "files": [
     "dist",
-    "!dist/**/*.map"
+    "!dist/**/*.map",
+    "!dist/contract.*"
   ]
 }
