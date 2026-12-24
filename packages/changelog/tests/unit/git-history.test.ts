@@ -370,6 +370,66 @@ describe("git source history", () => {
       ]);
     });
 
+    /** Commits `count` different invalid schemas, one per commit. */
+    const commitInvalid = async (count: number): Promise<void> => {
+      for (let index = 0; index < count; index++) {
+        await commit(dir, 1, {
+          "schema.graphql": `type Query {\n# ${index}\n`,
+        });
+      }
+    };
+
+    test("lists the first valid commit as initial when the cap lookup reaches the start", async () => {
+      await commitInvalid(2);
+      const third = await commit(dir, 2, { "schema.graphql": query("a") });
+      const fourth = await commit(dir, 3, {
+        "schema.graphql": query("a", "b"),
+      });
+
+      const entries = await run({ maxEntries: 2 });
+
+      expect(
+        entries.map(({ ref, initial }) => {
+          return [ref, initial];
+        }),
+      ).toStrictEqual([
+        [fourth, undefined],
+        [third, true],
+      ]);
+    });
+
+    test("does not count the invalid commit at the cap in the lookup", async () => {
+      await commit(dir, 1, { "schema.graphql": query("a") });
+      await commitInvalid(100);
+      const third = await commit(dir, 2, {
+        "schema.graphql": query("a", "b"),
+      });
+      const fourth = await commit(dir, 3, {
+        "schema.graphql": query("a", "b", "c"),
+      });
+
+      expect(summary(await run({ maxEntries: 2 }))).toStrictEqual([
+        [fourth, [added("c")]],
+        [third, [added("b")]],
+      ]);
+    });
+
+    test("walks past more than 100 invalid commits to the entry before the cap", async () => {
+      await commit(dir, 1, { "schema.graphql": query("a") });
+      await commitInvalid(101);
+      const third = await commit(dir, 2, {
+        "schema.graphql": query("a", "b"),
+      });
+      const fourth = await commit(dir, 3, {
+        "schema.graphql": query("a", "b", "c"),
+      });
+
+      expect(summary(await run({ maxEntries: 2 }))).toStrictEqual([
+        [fourth, [added("c")]],
+        [third, [added("b")]],
+      ]);
+    });
+
     test("compares uncommitted changes with a revision before since", async () => {
       await commit(dir, 1, { "schema.graphql": query("a") });
       await commit(dir, 2, { "schema.graphql": "type Query {\n" });
@@ -400,6 +460,7 @@ describe("git source history", () => {
         return String(message);
       });
       expect(warnings).toHaveLength(1);
+      expect(warnings[0]).toContain("no valid schema was found");
       expect(warnings[0]).toContain("uncommitted changes are not listed");
     });
 
