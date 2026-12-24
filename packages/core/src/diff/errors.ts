@@ -1,7 +1,7 @@
 /**
  * Error thrown when the configured diff module cannot be imported, as opposed
  * to a module that loads but does not honor the {@link DiffModule} contract.
- * {@link hasChanges} tells the two apart to preserve the legacy string form's
+ * {@link checkSchemaChanges} tells the two apart to preserve the legacy string form's
  * warn-and-regenerate fallback for its implicit module only, and
  * `resolveSchemaHasher` classifies the load failure on the error type and the
  * cause's code rather than on the message (the message always starts with
