@@ -885,7 +885,7 @@ Publish a "what changed in the API" page next to the generated documentation, bu
 
 ### `changelog`
 
-Opt-in setting, off by default: the changelog page is generated only when this option is set. It requires the optional `@graphql-markdown/changelog` package; when the package is not installed, a warning is logged and the documentation is generated without the changelog page. There is no CLI flag: set it in your configuration file.
+Opt-in setting, off by default: the changelog page is generated only when this option is set. It requires the optional `@graphql-markdown/changelog` package; when the package is not installed, a warning is logged and the changelog page is not written; a page from an earlier run stays, unless you use `--force`. There is no CLI flag: set it in your configuration file.
 
 | Setting     | CLI flag        | Default |
 | ----------- | --------------- | ------- |
@@ -940,7 +940,7 @@ Where the snapshot folder may be:
 
 The project is the folder where you run the command or the build. Inside it means without `..` traversal or symlinks leaving it. This prevents a linked folder or a `file` setting committed to the repository from making them use a snapshot folder elsewhere on your machine.
 
-If the folder is not allowed, is a broken link, or cannot be checked or read (missing permissions, or a file in its place), a docs build logs a warning and does not write the changelog page; a page from an earlier run stays, unless you use `--force`. If the default folder is a link to a folder outside, or a broken link, replace the link by a real folder, or set `file` to another folder inside the project. `gqlmd changelog update` does not read the Docusaurus plugin options, so it cannot write snapshots outside the project.
+If the folder is not allowed, is a broken link, or cannot be checked or read (missing permissions, or a file in its place), a docs build logs a warning and does not write the changelog page; a page from an earlier run stays, unless you use `--force`. If the default folder is a link to a folder outside, or a broken link, replace the link by the real folder, with its files, so that the history is kept. If `file` points outside the project, move the existing folder into the project and set `file` to it. `gqlmd changelog update` does not read the Docusaurus plugin options, so it cannot write snapshots outside the project.
 
 Entries are recorded only by [`gqlmd changelog update`](#gqlmd-changelog-update), never by a docs build, so CI builds stay read-only and reproducible.
 
@@ -948,7 +948,7 @@ The generated page is written at the output root, after the homepage, through th
 
 #### `changelog.diff`
 
-The diff module used to compare two schema revisions. It takes the same object form as [`diffMethod`](#diffmethod) — `{ module, method, options? }`, the string form is not accepted — with the same module specifier rules. It defaults to the plain `@graphql-markdown/diff` comparison (no rules), **independently of `diffMethod`**: the rules chosen to skip regeneration (for example `ignoreDescriptionChanges`) are often not what a changelog should hide. If the module cannot be loaded, the documentation is generated without the changelog page and a warning names `changelog.diff`; `gqlmd changelog update` stops with an error and records nothing.
+The diff module used to compare two schema revisions. It takes the same object form as [`diffMethod`](#diffmethod) — `{ module, method, options? }`, the string form is not accepted — with the same module specifier rules. It defaults to the plain `@graphql-markdown/diff` comparison (no rules), **independently of `diffMethod`**: the rules chosen to skip regeneration (for example `ignoreDescriptionChanges`) are often not what a changelog should hide. If the module cannot be loaded, the changelog page is not written (a page from an earlier run stays, unless you use `--force`) and a warning names `changelog.diff`; `gqlmd changelog update` stops with an error and records nothing.
 
 ```js
 changelog: {
