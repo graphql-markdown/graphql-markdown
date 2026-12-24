@@ -20,7 +20,7 @@
   "homepage": "https://github.com/graphql-markdown/graphql-markdown#readme",
   "types": "dist/index.d.ts",
   "scripts": {
-    "build": "tsgo --build",
+    "build": "tsgo -p tsconfig.json",
     "lint": "eslint --config ../../packages/tooling-config/eslint/config.ts \"src/**/*.ts\"",
     "lint:fix": "eslint --config ../../packages/tooling-config/eslint/config.ts \"src/**/*.ts\" --fix",
     "prettier": "prettier README.md --check",
