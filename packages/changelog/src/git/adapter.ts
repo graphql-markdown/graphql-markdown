@@ -550,6 +550,31 @@ const isFileItem = (item: TreeItem | undefined): boolean => {
 };
 
 /**
+ * Tells whether a tree entry is a link or a submodule, which are not followed.
+ *
+ * @param item - The tree entry, when present
+ * @returns True for a symbolic link or a submodule
+ */
+const isUnfollowedItem = (item: TreeItem | undefined): boolean => {
+  return item?.type === "commit" || item?.mode === SYMLINK_MODE;
+};
+
+/**
+ * Tells whether a tree entry is unchanged: the same content as a file or as a
+ * link is not the same entry.
+ *
+ * @param previous - The entry before, when present
+ * @param next - The entry after, when present
+ * @returns True when neither the content nor the mode differs
+ */
+const isSameItem = (
+  previous: TreeItem | undefined,
+  next: TreeItem | undefined,
+): boolean => {
+  return previous?.oid === next?.oid && previous?.mode === next?.mode;
+};
+
+/**
  * Classifies the difference of one tree entry between two revisions.
  *
  * @param previous - The entry before, when present
@@ -565,14 +590,10 @@ const classifyChange = (
   entryPath: string,
   matcher: SchemaMatcher,
 ): "descend" | "none" | "schema" => {
-  // The same content as a file or as a link is not the same entry.
-  if (previous?.oid === next?.oid && previous?.mode === next?.mode) {
+  if (isSameItem(previous, next)) {
     return "none";
   }
-  const unfollowed = [previous, next].some((item) => {
-    return item?.type === "commit" || item?.mode === SYMLINK_MODE;
-  });
-  if (unfollowed && matcher.mayReach(entryPath)) {
+  if ([previous, next].some(isUnfollowedItem) && matcher.mayReach(entryPath)) {
     return "schema";
   }
   const isFile = isFileItem(previous) || isFileItem(next);
