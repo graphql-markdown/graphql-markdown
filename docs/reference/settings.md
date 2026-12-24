@@ -893,14 +893,14 @@ Opt-in setting, off by default: the changelog page is generated only when this o
 
 The value is an object. Unknown keys throw an error that names each unsupported key and suggests the closest supported one for a likely typo.
 
-| Key      | Type                  | Default                        | Purpose                                                                                                                                                                |
-| -------- | --------------------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `source` | `"git" \| "snapshot"` | `"git"`                        | History source: commits touching the schema files, or snapshot files                                                                                                   |
-| `since`  | `string`              | _none_                         | Git ref (tag or commit sha): only `since..HEAD` is listed; a date throws; also cuts the [badge window](/docs/guides/schema-changelog#fallbacks-and-messages)           |
-| `labels` | `"tags" \| "dates"`   | `"tags"`                       | Entry label: the tag pointing at the commit (else the commit date), or the date                                                                                        |
-| `diff`   | `object`              | plain `@graphql-markdown/diff` | Diff module comparing schema revisions, see [`changelog.diff`](#changelogdiff)                                                                                         |
-| `file`   | `string`              | `.graphql-markdown/changelog/` | Snapshot directory, for `source: "snapshot"`; non-default instance `id`: `.graphql-markdown/changelog-<id>/`; [where it may be](#changelog) depends on where it is set |
-| `badges` | `boolean \| object`   | `false`                        | Show new / updated badges for the latest changes, see [`changelog.badges`](#changelogbadges)                                                                           |
+| Key      | Type                  | Default                        | Purpose                                                                                                                                                                                |
+| -------- | --------------------- | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `source` | `"git" \| "snapshot"` | `"git"`                        | History source: commits touching the schema files, or snapshot files                                                                                                                   |
+| `since`  | `string`              | _none_                         | Git ref (tag or commit sha): only the main-line commits of `since..HEAD` are listed; a date throws; also cuts the [badge window](/docs/guides/schema-changelog#fallbacks-and-messages) |
+| `labels` | `"tags" \| "dates"`   | `"tags"`                       | Entry label: the tag pointing at the commit (else the commit date), or the date                                                                                                        |
+| `diff`   | `object`              | plain `@graphql-markdown/diff` | Diff module comparing schema revisions, see [`changelog.diff`](#changelogdiff)                                                                                                         |
+| `file`   | `string`              | `.graphql-markdown/changelog/` | Snapshot directory, for `source: "snapshot"`; non-default instance `id`: `.graphql-markdown/changelog-<id>/`; [where it may be](#changelog) depends on where it is set                 |
+| `badges` | `boolean \| object`   | `false`                        | Show new / updated badges for the latest changes, see [`changelog.badges`](#changelogbadges)                                                                                           |
 
 ```js title="docusaurus.config.js"
 plugins: [

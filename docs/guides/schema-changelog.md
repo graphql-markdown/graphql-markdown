@@ -119,7 +119,7 @@ Use `since` to start the history at a tag or a commit sha, and `labels` to choos
 ```js
 changelog: {
   source: "git",
-  since: "v1.0.0", // list the commits of v1.0.0..HEAD (a tag or commit sha; a date throws)
+  since: "v1.0.0", // only the main-line commits of v1.0.0..HEAD (a tag or commit sha; a date throws)
   labels: "tags", // default: the tag pointing at the commit, else the commit date
   // labels: "dates", // title every entry with its commit date instead
 },
@@ -127,7 +127,7 @@ changelog: {
 
 `since: "v1.0.0"` lists what changed after `v1.0.0`. The tagged commit has no entry; the first entry is compared with the schema at `v1.0.0`. If `since` is a commit of a branch that was merged, the history starts after the last main-line commit that `since` already contains, so the merge of that branch is listed, with changes that `since` already contains.
 
-Only tags on the main line can title an entry. A tag that the branch you build from does not contain, such as one set on `main` when you build from `develop`, is ignored.
+Only tags on the main line can title an entry. A tag that the branch you build from does not contain, such as one set on `main` when you build from `develop`, is ignored. Build from the branch that has the release tags to get release titles and badges.
 
 ## Snapshot source (remote schemas)
 
