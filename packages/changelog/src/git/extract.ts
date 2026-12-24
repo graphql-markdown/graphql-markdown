@@ -49,6 +49,35 @@ const assertNoSymlink = (blobs: SchemaBlob[]): void => {
   }
 };
 
+/** An `#import` line, as `@graphql-tools/import` reads it, and its path. */
+const IMPORT_LINE: RegExp = /^#\s*import\s+(?:.*\s+from\s+)?["'](.*)["'];?$/;
+
+/** Prefix of an import resolved like a module, which can name any file. */
+const MODULE_IMPORT_PREFIX: string = "require:";
+
+/**
+ * Fails on a schema file importing an absolute path: the loader would read
+ * today's file on disk, not the one of the revision.
+ *
+ * @param content - The schema file
+ * @throws Error on an import path that is not relative
+ */
+const assertRelativeImports = (content: Uint8Array): void => {
+  const absolute = new TextDecoder()
+    .decode(content)
+    .split("\n")
+    .some((line) => {
+      const path = IMPORT_LINE.exec(line.trim())?.[1];
+      return (
+        path !== undefined &&
+        (isAbsolute(path) || path.startsWith(MODULE_IMPORT_PREFIX))
+      );
+    });
+  if (absolute) {
+    throw new Error("An import path must be relative to the importing file.");
+  }
+};
+
 /**
  * Fails when HEAD holds no GraphQL SDL file under the schema paths: the "git"
  * source can only diff `.gql`, `.gqls`, `.graphql` and `.graphqls` files, so other
@@ -121,6 +150,7 @@ export const loadSchemaAtRef = async (
       ) {
         continue;
       }
+      assertRelativeImports(content);
       await mkdir(dirname(destination), { recursive: true });
       await writeFile(destination, content);
     }
