@@ -19,6 +19,7 @@ import {
   SchemaFileLimitError,
   MAX_TREE_DEPTH,
 } from "../schema/files.ts";
+import { leadsToFolder, SYMLINK_MODE } from "./links.ts";
 import type { SchemaMatcher } from "../schema/matcher.ts";
 
 /** Prefix of a symbolic ref, as written in a `HEAD` file. */
@@ -311,16 +312,45 @@ const isSchemaBlobPath = (
   return GRAPHQL_FILE_PATTERN.test(entryPath) && matcher.matchesFile(entryPath);
 };
 
-/** Git tree entry mode of a symbolic link. */
-const SYMLINK_MODE: string = "120000";
-
-/** A schema file of a revision. */
+/**
+ * What a schema location meets and the git source does not follow, or a
+ * schema file.
+ */
 export interface SchemaBlob {
   path: string;
   oid: string;
-  /** Whether the file is a symbolic link: its content is the target path. */
-  isSymlink: boolean;
+  kind: "file" | "linked-file" | "linked-folder" | "submodule";
 }
+
+/**
+ * Tells how a tree entry is part of the schema.
+ *
+ * @param repoRoot - The repository root
+ * @param rootOid - The root tree of the revision
+ * @param entry - The entry, with its repository-relative path
+ * @param matcher - The compiled schema paths
+ * @returns A promise resolving to the kind, or `undefined` when it is not part
+ *   of the schema
+ */
+const classifyEntry = async (
+  repoRoot: string,
+  rootOid: string,
+  entry: { type: string; mode: string; path: string; oid: string },
+  matcher: SchemaMatcher,
+): Promise<SchemaBlob["kind"] | undefined> => {
+  if (entry.type === "commit") {
+    return matcher.mayReach(entry.path) ? "submodule" : undefined;
+  }
+  const isLink = entry.mode === SYMLINK_MODE;
+  if (isSchemaBlobPath(entry.path, matcher)) {
+    return isLink ? "linked-file" : "file";
+  }
+  return isLink &&
+    matcher.mayReach(entry.path) &&
+    (await leadsToFolder(repoRoot, rootOid, entry))
+    ? "linked-folder"
+    : undefined;
+};
 
 /**
  * Appends a schema blob to the result, enforcing the file cap.
@@ -338,14 +368,41 @@ const collectSchemaBlob = (result: SchemaBlob[], blob: SchemaBlob): void => {
 };
 
 /**
+ * Tells whether a tree holds a file.
+ *
+ * @param repoRoot - The repository root
+ * @param oid - The root tree sha
+ * @param filepath - The repository-relative path
+ * @returns A promise resolving to `true` for an existing file
+ */
+const hasBlob = async (
+  repoRoot: string,
+  oid: string,
+  filepath: string,
+): Promise<boolean> => {
+  try {
+    await git.readBlob({ fs, dir: repoRoot, oid, filepath });
+    return true;
+  } catch (error: unknown) {
+    if (
+      error instanceof git.Errors.NotFoundError ||
+      error instanceof git.Errors.ObjectTypeError
+    ) {
+      return false;
+    }
+    throw error;
+  }
+};
+
+/**
  * Lists the blob entries of the schema paths at a revision by walking the
- * tree, equivalent to `git ls-tree -r -z <ref> -- <paths>`. Returns
- * `{ path, oid }` pairs for blobs only (submodule commits are skipped).
+ * tree, equivalent to `git ls-tree -r -z <ref> -- <paths>`. Also returns the
+ * linked folders and submodules a location selects files through.
  *
  * @param repoRoot - The repository root
  * @param ref - The revision (commit sha or "HEAD")
  * @param matcher - The compiled schema paths
- * @returns A promise resolving to blob `{ path, oid }` pairs
+ * @returns A promise resolving to the {@link SchemaBlob} list
  */
 export const listSchemaBlobsAtRef = async (
   repoRoot: string,
@@ -357,6 +414,9 @@ export const listSchemaBlobsAtRef = async (
   const commitOid = await resolveRevision(repoRoot, ref);
   const commit = await git.readCommit({ ...repository, oid: commitOid });
   const result: SchemaBlob[] = [];
+  const revisionMatcher = await matcher.atRevision(async (path) => {
+    return hasBlob(repoRoot, commit.commit.tree, path);
+  });
 
   const walkTree = async (
     treeOid: string,
@@ -370,20 +430,21 @@ export const listSchemaBlobsAtRef = async (
     for (const entry of tree) {
       const entryPath = prefix === "" ? entry.path : `${prefix}/${entry.path}`;
       if (entry.type === "tree") {
-        if (matcher.mayContain(entryPath)) {
+        if (revisionMatcher.mayContain(entryPath)) {
           await walkTree(entry.oid, entryPath, depth + 1);
         }
-      } else if (
-        entry.type === "blob" &&
-        isSchemaBlobPath(entryPath, matcher)
-      ) {
-        collectSchemaBlob(result, {
-          path: entryPath,
-          oid: entry.oid,
-          isSymlink: entry.mode === SYMLINK_MODE,
-        });
+      } else {
+        const found = { ...entry, path: entryPath };
+        const kind = await classifyEntry(
+          repoRoot,
+          commit.commit.tree,
+          found,
+          revisionMatcher,
+        );
+        if (kind !== undefined) {
+          collectSchemaBlob(result, { path: entryPath, oid: entry.oid, kind });
+        }
       }
-      // "commit" entries (submodules) are skipped.
     }
   };
 
@@ -409,9 +470,10 @@ export const readBlobContent = async (
   return blob;
 };
 
-/** The type and sha of a tree entry. */
+/** The type, mode and sha of a tree entry. */
 interface TreeItem {
   type: string;
+  mode: string;
   oid: string;
 }
 
@@ -438,7 +500,8 @@ const readTreeEntries = async (
   });
   return new Map(
     tree.map((entry) => {
-      return [entry.path, { type: entry.type, oid: entry.oid }] as const;
+      const { type, mode, oid: entryOid } = entry;
+      return [entry.path, { type, mode, oid: entryOid }] as const;
     }),
   );
 };
@@ -479,8 +542,15 @@ const classifyChange = (
   entryPath: string,
   matcher: SchemaMatcher,
 ): "descend" | "none" | "schema" => {
-  if (previous?.oid === next?.oid) {
+  // The same content as a file or as a link is not the same entry.
+  if (previous?.oid === next?.oid && previous?.mode === next?.mode) {
     return "none";
+  }
+  const unfollowed = [previous, next].some((item) => {
+    return item?.type === "commit" || item?.mode === SYMLINK_MODE;
+  });
+  if (unfollowed && matcher.mayReach(entryPath)) {
+    return "schema";
   }
   const isFile = isFileItem(previous) || isFileItem(next);
   if (isFile && isSchemaBlobPath(entryPath, matcher)) {

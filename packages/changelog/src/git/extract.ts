@@ -7,7 +7,7 @@
  */
 
 import { mkdir, rm, writeFile } from "node:fs/promises";
-import { dirname, isAbsolute, join, relative } from "node:path";
+import { dirname, isAbsolute, join, posix } from "node:path";
 
 import { log, LogLevel } from "@graphql-markdown/logger";
 import type { GraphQLSchema } from "@graphql-markdown/types";
@@ -17,6 +17,8 @@ import {
   readBlobContent,
   type SchemaBlob,
 } from "./adapter.ts";
+import { assertLocalImports } from "./imports.ts";
+import { InvalidRevisionError, isInvalidSchemaError } from "./load-error.ts";
 import { MAX_SCHEMA_FILE_BYTES } from "../schema/files.ts";
 import { loadSchemaFromDir } from "../schema/loader.ts";
 import {
@@ -30,23 +32,34 @@ import type { GitContext } from "../types.ts";
 /** Length of the abbreviated revision shown in log messages. */
 const SHORT_REF_LENGTH: number = 7;
 
+/** Why each entry is not followed: the path is appended to the message. */
+const UNFOLLOWED_MESSAGES: Record<
+  Exclude<SchemaBlob["kind"], "file">,
+  string
+> = {
+  "linked-file":
+    'A schema file is a symbolic link, which the "git" changelog source does not follow. List the target file in "schema" instead of',
+  "linked-folder":
+    'A schema folder is a symbolic link, which the "git" changelog source does not follow. List the target folder in "schema" instead of',
+  submodule:
+    'A schema folder is a submodule, which the "git" changelog source does not read. Leave it out of "schema", with a "!" location if needed:',
+};
+
 /**
- * Fails on a schema file that is a symbolic link: the link is not followed,
- * so its content is not a schema.
+ * Gets the error of the first link or submodule the schema goes through: it is
+ * not followed, so the schema would be incomplete.
  *
- * @param blobs - The schema files of a revision
- * @throws Error naming the first symbolic link
+ * @param blobs - The schema entries of a revision
+ * @returns The error, when there is one
  */
-const assertNoSymlink = (blobs: SchemaBlob[]): void => {
-  const link = blobs.find((blob) => {
-    return blob.isSymlink;
-  });
-  if (link !== undefined) {
-    // The path comes last: warnings cut the message at the first path.
-    throw new Error(
-      `A schema file is a symbolic link, which the "git" changelog source does not follow. List the target file in "schema" instead of ${link.path}`,
-    );
+const findUnfollowedError = (blobs: SchemaBlob[]): Error | undefined => {
+  for (const { kind, path } of blobs) {
+    if (kind !== "file") {
+      // The path comes last: warnings cut the message at the first path.
+      return new Error(`${UNFOLLOWED_MESSAGES[kind]} ${path}`);
+    }
   }
+  return undefined;
 };
 
 /**
@@ -71,7 +84,77 @@ export const assertSchemaFilesAtHead = async (
       `The "git" changelog source found no .gql, .gqls, .graphql or .graphqls file committed under ${shown}. Other schema formats are not supported: use "source: snapshot" instead.`,
     );
   }
-  assertNoSymlink(blobs);
+  const unfollowed = findUnfollowedError(blobs);
+  if (unfollowed !== undefined) {
+    throw unfollowed;
+  }
+};
+
+/**
+ * Builds the schema of the extracted files of a revision.
+ *
+ * @param dir - The folder holding the files
+ * @returns A promise resolving to the schema
+ * @throws InvalidRevisionError when the files do not make a schema
+ */
+const buildRevisionSchema = async (dir: string): Promise<GraphQLSchema> => {
+  try {
+    return await loadSchemaFromDir(dir);
+  } catch (error: unknown) {
+    if (isInvalidSchemaError(error)) {
+      throw new InvalidRevisionError(error);
+    }
+    throw error;
+  }
+};
+
+/**
+ * Reads the schema files of a revision, leaving out the ones too large to load
+ * and the ones that would be written outside the extraction folder.
+ *
+ * @param ctx - The git context
+ * @param ref - The revision
+ * @param blobs - The schema files of the revision
+ * @returns A promise resolving to the content of each file, by repository path
+ */
+const readSchemaFiles = async (
+  ctx: GitContext,
+  ref: string,
+  blobs: SchemaBlob[],
+): Promise<Map<string, Uint8Array>> => {
+  const files = new Map<string, Uint8Array>();
+  for (const { path, oid } of blobs) {
+    // Defense in depth: git tree entries are repository-relative, but a
+    // crafted tree object can hold `..` segments; never write outside the
+    // scratch directory.
+    if (isUpwardRelative(posix.normalize(path)) || isAbsolute(path)) {
+      continue;
+    }
+    const content = await readBlobContent(ctx.repoRoot, oid);
+    if (content.byteLength > MAX_SCHEMA_FILE_BYTES) {
+      log(
+        `The schema file "${path}" is larger than ${MAX_SCHEMA_FILE_BYTES} bytes at revision ${ref.slice(0, SHORT_REF_LENGTH)} and is skipped by the changelog.`,
+        LogLevel.warn,
+      );
+      continue;
+    }
+    files.set(path, content);
+  }
+  return files;
+};
+
+/**
+ * Refuses the imports of a revision that lead anywhere else than its files.
+ *
+ * @param files - The files of the revision
+ * @throws InvalidRevisionError on such an import
+ */
+const checkImports = (files: ReadonlyMap<string, Uint8Array>): void => {
+  try {
+    assertLocalImports(files);
+  } catch (error: unknown) {
+    throw new InvalidRevisionError(error);
+  }
 };
 
 /**
@@ -91,6 +174,7 @@ export const assertSchemaFilesAtHead = async (
  * @param ctx - The git context
  * @param ref - The revision to load (commit sha, tag, or `HEAD`)
  * @returns A promise resolving to the schema at that revision
+ * @throws InvalidRevisionError when its files do not make a schema
  */
 export const loadSchemaAtRef = async (
   ctx: GitContext,
@@ -100,31 +184,18 @@ export const loadSchemaAtRef = async (
   await mkdir(extractDir, { recursive: true });
   try {
     const blobs = await listSchemaBlobsAtRef(ctx.repoRoot, ref, ctx.matcher);
-    assertNoSymlink(blobs);
-    for (const { path, oid } of blobs) {
-      const content = await readBlobContent(ctx.repoRoot, oid);
-      if (content.byteLength > MAX_SCHEMA_FILE_BYTES) {
-        log(
-          `The schema file "${path}" is larger than ${MAX_SCHEMA_FILE_BYTES} bytes at revision ${ref.slice(0, SHORT_REF_LENGTH)} and is skipped by the changelog.`,
-          LogLevel.warn,
-        );
-        continue;
-      }
+    const unfollowed = findUnfollowedError(blobs);
+    if (unfollowed !== undefined) {
+      throw new InvalidRevisionError(unfollowed);
+    }
+    const files = await readSchemaFiles(ctx, ref, blobs);
+    checkImports(files);
+    for (const [path, content] of files) {
       const destination = join(extractDir, path);
-      // Defense in depth: git tree entries are repository-relative, but a
-      // crafted tree object can hold `..` segments; never write outside the
-      // scratch directory.
-      const relativeToExtract = relative(extractDir, destination);
-      if (
-        isUpwardRelative(relativeToExtract) ||
-        isAbsolute(relativeToExtract)
-      ) {
-        continue;
-      }
       await mkdir(dirname(destination), { recursive: true });
       await writeFile(destination, content);
     }
-    return await loadSchemaFromDir(extractDir);
+    return await buildRevisionSchema(extractDir);
   } finally {
     await rm(extractDir, { recursive: true, force: true });
   }

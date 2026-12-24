@@ -10,9 +10,11 @@ import { realpath } from "node:fs/promises";
 import { log, LogLevel } from "@graphql-markdown/logger";
 import type { GraphQLSchema } from "@graphql-markdown/types";
 
+import { listSchemaBlobsAtRef } from "./adapter.ts";
 import { loadSchemaAtRef } from "./extract.ts";
-import { describeLoadError, isInvalidSchemaError } from "./load-error.ts";
+import { describeLoadError, InvalidRevisionError } from "./load-error.ts";
 import { walkSchemaCommits, WALK_BOUND } from "./log.ts";
+import { SchemaFileLimitError } from "../schema/files.ts";
 import type { GitContext } from "../types.ts";
 
 /**
@@ -59,10 +61,14 @@ const tryLoadRevision = async (
   try {
     return { schema: await loadSchemaAtRef(ctx, ref) };
   } catch (error: unknown) {
-    if (!isInvalidSchemaError(error)) {
-      throw error;
+    if (error instanceof InvalidRevisionError) {
+      return { error: error.cause };
     }
-    return { error };
+    // Raised while listing the files, yet a property of the revision.
+    if (error instanceof SchemaFileLimitError) {
+      return { error };
+    }
+    throw error;
   }
 };
 
@@ -96,6 +102,46 @@ export const loadRevision = async (
   return undefined;
 };
 
+/**
+ * Describes the schema files of a revision.
+ *
+ * @param ctx - The git context
+ * @param ref - The revision
+ * @returns A promise resolving to the paths and contents of the files, or
+ *   `undefined` when there are too many of them
+ */
+const describeFiles = async (
+  ctx: GitContext,
+  ref: string,
+): Promise<string | undefined> => {
+  try {
+    const files = await listSchemaBlobsAtRef(ctx.repoRoot, ref, ctx.matcher);
+    return JSON.stringify(files);
+  } catch (error: unknown) {
+    if (error instanceof SchemaFileLimitError) {
+      return undefined;
+    }
+    throw error;
+  }
+};
+
+/**
+ * Tells whether two revisions have the same schema files.
+ *
+ * @param ctx - The git context
+ * @param ref - A revision
+ * @param other - Another revision
+ * @returns A promise resolving to `true` when their files are the same, or
+ *   both too many
+ */
+const hasSameFiles = async (
+  ctx: GitContext,
+  ref: string,
+  other: string,
+): Promise<boolean> => {
+  return (await describeFiles(ctx, ref)) === (await describeFiles(ctx, other));
+};
+
 /** The result of a lookup of a valid schema. */
 export interface SchemaLookup {
   /** The newest valid schema, when one was found. */
@@ -110,16 +156,18 @@ export interface SchemaLookup {
  * Revisions are loaded as the walk finds them, at most
  * {@link MAX_BASELINE_LOOKBACK} of them.
  *
+ * The caller has already found the schema at the starting commit invalid. The
+ * first commit the walk lists is neither loaded nor counted when it has the
+ * same schema files: it usually does, being the starting commit or only
+ * followed by commits leaving them unchanged.
+ *
  * @param ctx - The git context
  * @param fromSha - The commit to look back from; `HEAD` when unset
- * @param knownInvalid - A commit already known invalid, neither loaded nor
- *   counted
  * @returns A promise resolving to the {@link SchemaLookup}
  */
 export const findValidSchema = async (
   ctx: GitContext,
   fromSha?: string,
-  knownInvalid?: string,
 ): Promise<SchemaLookup> => {
   const revisions = walkSchemaCommits(
     ctx.repoRoot,
@@ -129,10 +177,14 @@ export const findValidSchema = async (
     fromSha,
   );
   let loaded = 0;
+  let isFirst = true;
   let step = await revisions.next();
   while (step.done !== true) {
     const { sha } = step.value;
-    if (sha !== knownInvalid) {
+    const isStart =
+      isFirst && (await hasSameFiles(ctx, fromSha ?? "HEAD", sha));
+    isFirst = false;
+    if (!isStart) {
       // One commit more than may be loaded: the start was not reached.
       if (loaded >= MAX_BASELINE_LOOKBACK) {
         return { reachedStart: false };

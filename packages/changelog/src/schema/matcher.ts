@@ -13,13 +13,26 @@
 
 import { posix } from "node:path";
 
-import { minimatch } from "minimatch";
+import { braceExpand, minimatch } from "minimatch";
 
 /** Prefix of an exclusion pattern. */
 export const NEGATION_PREFIX: string = "!";
 
+/**
+ * Tells whether a location is a `!` exclusion: `!(` starts an extglob pattern.
+ *
+ * @param location - The location, as configured
+ * @returns `true` for an exclusion
+ */
+export const isExclusion = (location: string): boolean => {
+  return location.startsWith(NEGATION_PREFIX) && location.charAt(1) !== "(";
+};
+
 /** Characters the loader reads a pattern, rather than a literal path, from. */
 const LOADER_GLOB_CHARACTERS: RegExp = /[*?[{\\]/;
+
+/** A character class, which a literal file name may hold too. */
+const CHARACTER_CLASS: RegExp = /\[[^/]*\]/;
 
 /** Characters that make a path segment something else than a literal name. */
 const DYNAMIC_SEGMENT: RegExp = /[*?[\]{}()\\]/;
@@ -54,6 +67,19 @@ export interface SchemaMatcher {
   matchesFile: (path: string) => boolean;
   /** Whether the folder may hold selected files. */
   mayContain: (folder: string) => boolean;
+  /**
+   * Whether a location selects files through the folder: unlike
+   * {@link SchemaMatcher.mayContain}, its pattern is taken into account.
+   */
+  mayReach: (folder: string) => boolean;
+  /**
+   * Gets the matcher of one revision: without any `!` location, a location
+   * naming one of its files is that file only, even when it could be read as a
+   * pattern, as in the loader.
+   */
+  atRevision: (
+    hasFile: (path: string) => Promise<boolean>,
+  ) => Promise<SchemaMatcher>;
 }
 
 /**
@@ -98,15 +124,21 @@ const below = (path: string, folder: string): string | undefined => {
 
 /**
  * Matches a path against a pattern. The glob engine is only asked for
- * patterns, never for literal names.
+ * patterns, never for literal names. With any `!` location, the loader reads a
+ * path holding a character class as a pattern only.
  *
  * @param path - A path relative to the folder of the location
  * @param pattern - The pattern written by the user
+ * @param globbed - Whether any location starts with `!`
  * @returns `true` when they match
  */
-const matchesPattern = (path: string, pattern: string): boolean => {
+const matchesPattern = (
+  path: string,
+  pattern: string,
+  globbed: boolean,
+): boolean => {
   return (
-    path === pattern ||
+    (path === pattern && !(globbed && CHARACTER_CLASS.test(pattern))) ||
     (DYNAMIC_SEGMENT.test(pattern) && minimatch(path, pattern, GLOB_OPTIONS))
   );
 };
@@ -117,14 +149,19 @@ const matchesPattern = (path: string, pattern: string): boolean => {
  *
  * @param path - The location
  * @param file - A repository-relative file
+ * @param globbed - Whether any location starts with `!`
  * @returns `true` when the file is selected
  */
-const selects = ({ folder, pattern }: SchemaPath, file: string): boolean => {
+const selects = (
+  { folder, pattern }: SchemaPath,
+  file: string,
+  globbed: boolean,
+): boolean => {
   const rest = below(file, folder);
   if (rest === undefined) {
     return false;
   }
-  if (matchesPattern(rest, pattern)) {
+  if (matchesPattern(rest, pattern, globbed)) {
     return true;
   }
   const inside = LOADER_GLOB_CHARACTERS.test(pattern)
@@ -165,6 +202,72 @@ const excludes = ({ folder, pattern }: SchemaPath, file: string): boolean => {
 };
 
 /**
+ * Tells whether no segment is hidden.
+ *
+ * @param path - A relative path
+ * @returns `true` when no name starts with a dot
+ */
+const isVisible = (path: string): boolean => {
+  return !path.split("/").some((segment) => {
+    return segment.startsWith(".");
+  });
+};
+
+/**
+ * Tells whether a glob can select a file below a folder: each folder name
+ * matches its part of the pattern, and a part is left for the file.
+ *
+ * @param segments - The folder names
+ * @param parts - The segments of the pattern
+ * @returns `true` when the folder is on the way of the pattern
+ */
+const isOnTheWay = (segments: string[], parts: string[]): boolean => {
+  return segments.every((segment, index) => {
+    const globstar = parts.indexOf("**");
+    if (globstar !== -1 && index >= globstar) {
+      return !segment.startsWith(".");
+    }
+    return (
+      index < parts.length - 1 &&
+      matchesPattern(segment, parts[index] ?? "", false)
+    );
+  });
+};
+
+/**
+ * Tells whether a location selects files through a folder.
+ *
+ * @param path - The location
+ * @param folder - A repository-relative folder
+ * @returns `true` when files below the folder can be selected
+ */
+const reaches = (
+  { folder: base, pattern }: SchemaPath,
+  folder: string,
+): boolean => {
+  // The location starts inside the folder.
+  if (base === folder || isUnder(base, folder)) {
+    return true;
+  }
+  const rest = below(folder, base);
+  if (rest === undefined) {
+    return false;
+  }
+  if (rest === pattern || isUnder(pattern, rest)) {
+    return true;
+  }
+  if (!LOADER_GLOB_CHARACTERS.test(pattern)) {
+    const inside = pattern === "" ? rest : below(rest, pattern);
+    if (inside !== undefined && isVisible(inside)) {
+      return true;
+    }
+  }
+  return braceExpand(pattern).some((expanded) => {
+    return isOnTheWay(rest.split("/"), expanded.split("/"));
+  });
+};
+
+/**
  * Gets the static part of a location: every file it selects is under it.
  *
  * @param path - The location
@@ -188,6 +291,7 @@ const staticBase = ({ folder, pattern }: SchemaPath): string => {
  */
 export const createSchemaMatcher = (
   schemaPaths: SchemaPath[],
+  literalFiles: ReadonlySet<SchemaPath> = new Set(),
 ): SchemaMatcher => {
   const locations = schemaPaths.filter((path) => {
     return !path.excluded;
@@ -196,14 +300,44 @@ export const createSchemaMatcher = (
     return path.excluded;
   });
   const bases = locations.map(staticBase);
+  const globbed = schemaPaths.some(({ excluded, pattern }) => {
+    return excluded || pattern.startsWith(NEGATION_PREFIX);
+  });
   return {
     matchesFile: (file: string): boolean => {
       return (
         locations.some((location) => {
-          return selects(location, file);
+          return literalFiles.has(location)
+            ? file === posix.join(location.folder, location.pattern)
+            : selects(location, file, globbed);
         }) &&
         !exclusions.some((exclusion) => {
           return excludes(exclusion, file);
+        })
+      );
+    },
+    atRevision: async (hasFile): Promise<SchemaMatcher> => {
+      const found = new Set<SchemaPath>();
+      for (const location of globbed ? [] : locations) {
+        const { folder, pattern } = location;
+        // The loader always globs a "*", and a plain name matches only itself.
+        if (
+          DYNAMIC_SEGMENT.test(pattern) &&
+          !pattern.includes("*") &&
+          (await hasFile(posix.join(folder, pattern)))
+        ) {
+          found.add(location);
+        }
+      }
+      return createSchemaMatcher(schemaPaths, found);
+    },
+    mayReach: (folder: string): boolean => {
+      return (
+        locations.some((location) => {
+          return reaches(location, folder);
+        }) &&
+        !exclusions.some((exclusion) => {
+          return excludes(exclusion, folder);
         })
       );
     },

@@ -30,10 +30,34 @@ vi.mock("@graphql-markdown/logger", () => {
 import { compareSchemas } from "@graphql-markdown/diff";
 import { log } from "@graphql-markdown/logger";
 
+import type * as GitLog from "../../src/git/log";
+
+/** Walk bound of the listing of the entries, when a test lowers it. */
+const lowered = vi.hoisted(() => {
+  return { walkBound: undefined as number | undefined };
+});
+
+vi.mock("../../src/git/log", async (importOriginal) => {
+  const actual = await importOriginal<typeof GitLog>();
+  return {
+    ...actual,
+    walkSchemaCommits: (
+      ...args: Parameters<typeof actual.walkSchemaCommits>
+    ) => {
+      args[3] ??= lowered.walkBound;
+      return actual.walkSchemaCommits(...args);
+    },
+  };
+});
+
 import { selectBadgedEntries } from "../../src/badges";
+import { findValidSchema } from "../../src/git/revision";
 import { getGitSource } from "../../src/git/source";
+import { createSchemaMatcher } from "../../src/schema/matcher";
+import { resolveRepoPaths } from "../../src/schema/repo-paths";
 import { generateChangelog } from "../../src/index";
 import type { ChangelogEntry } from "../../src/index";
+import type { GitContext } from "../../src/types";
 
 const logMock = vi.mocked(log);
 
@@ -70,6 +94,38 @@ const commit = async (
   git(dir, "add", ".");
   gitAt(dir, day, "commit", "-qm", `day ${day}`);
   return git(dir, "rev-parse", "HEAD");
+};
+
+/**
+ * Commits each content of a file in turn on the current branch, on the given
+ * day. One `git fast-import` keeps long histories quick to create.
+ */
+const importCommits = (
+  dir: string,
+  day: number,
+  file: string,
+  contents: string[],
+): void => {
+  const branch = git(dir, "symbolic-ref", "HEAD");
+  const date = Date.UTC(2024, 0, day, 12) / 1000;
+  const stream = contents.map((content, index) => {
+    return [
+      `commit ${branch}`,
+      `committer Test <test@example.com> ${date} +0000`,
+      "data 0",
+      // The first commit continues the branch.
+      ...(index === 0 ? [`from ${branch}^0`] : []),
+      `M 100644 inline ${file}`,
+      `data ${Buffer.byteLength(content)}`,
+      content,
+    ].join("\n");
+  });
+  execFileSync("git", ["fast-import", "--quiet"], {
+    cwd: dir,
+    input: `${stream.join("\n")}\n`,
+  });
+  // fast-import leaves the index and the working tree behind.
+  git(dir, "read-tree", "--reset", "-u", "HEAD");
 };
 
 const merge = (dir: string, day: number, branch: string): string => {
@@ -126,6 +182,7 @@ describe("git source history", () => {
 
   afterEach(async () => {
     vi.clearAllMocks();
+    lowered.walkBound = undefined;
     await rm(dir, { recursive: true, force: true });
     await rm(tmpDir, { recursive: true, force: true });
   });
@@ -370,17 +427,21 @@ describe("git source history", () => {
       ]);
     });
 
-    /** Commits `count` different invalid schemas, one per commit. */
-    const commitInvalid = async (count: number): Promise<void> => {
-      for (let index = 0; index < count; index++) {
-        await commit(dir, 1, {
-          "schema.graphql": `type Query {\n# ${index}\n`,
-        });
-      }
+    /** Commits `count` different invalid schemas after the first commit. */
+    const commitInvalid = (count: number): void => {
+      importCommits(
+        dir,
+        1,
+        "schema.graphql",
+        Array.from({ length: count }, (_value, index) => {
+          return `type Query {\n# ${index}\n`;
+        }),
+      );
     };
 
     test("lists the first valid commit as initial when the cap lookup reaches the start", async () => {
-      await commitInvalid(2);
+      await commit(dir, 1, { "schema.graphql": "type Query {\n" });
+      commitInvalid(1);
       const third = await commit(dir, 2, { "schema.graphql": query("a") });
       const fourth = await commit(dir, 3, {
         "schema.graphql": query("a", "b"),
@@ -400,7 +461,7 @@ describe("git source history", () => {
 
     test("does not count the invalid commit at the cap in the lookup", async () => {
       await commit(dir, 1, { "schema.graphql": query("a") });
-      await commitInvalid(100);
+      commitInvalid(100);
       const third = await commit(dir, 2, {
         "schema.graphql": query("a", "b"),
       });
@@ -414,9 +475,56 @@ describe("git source history", () => {
       ]);
     });
 
+    test("does not count an invalid HEAD twice in the lookup", async () => {
+      await commit(dir, 1, { "schema.graphql": query("a") });
+      commitInvalid(100);
+      await writeFile(join(dir, "schema.graphql"), query("a", "b"));
+
+      const entries = await run({ maxEntries: 1 });
+
+      expect(entries[0]?.ref).toBe("HEAD");
+      expect(
+        entries[0]?.changes.map((change) => {
+          return change.message;
+        }),
+      ).toStrictEqual([added("b")]);
+    });
+
+    /** The changes of the entry of the uncommitted or committed revision. */
+    const messages = (entry: ChangelogEntry | undefined): string[] => {
+      return (entry?.changes ?? []).map((change) => {
+        return change.message;
+      });
+    };
+
+    test("does not count the commit behind an invalid HEAD twice", async () => {
+      await commit(dir, 1, { "schema.graphql": query("a") });
+      commitInvalid(100);
+      await commit(dir, 2, { "other.txt": "unrelated" });
+      await writeFile(join(dir, "schema.graphql"), query("a", "b"));
+
+      const entries = await run({ maxEntries: 1 });
+
+      expect(entries[0]?.ref).toBe("HEAD");
+      expect(messages(entries[0])).toStrictEqual([added("b")]);
+    });
+
+    test("does not count the commit behind the walk bound twice", async () => {
+      await commit(dir, 1, { "schema.graphql": query("a") });
+      commitInvalid(100);
+      await commit(dir, 2, { "other.txt": "unrelated" });
+      const head = await commit(dir, 3, {
+        "schema.graphql": query("a", "b"),
+      });
+      // The entries stop at a commit which did not change the schema.
+      lowered.walkBound = 1;
+
+      expect(summary(await run())).toStrictEqual([[head, [added("b")]]]);
+    });
+
     test("walks past more than 100 invalid commits to the entry before the cap", async () => {
       await commit(dir, 1, { "schema.graphql": query("a") });
-      await commitInvalid(101);
+      commitInvalid(101);
       const third = await commit(dir, 2, {
         "schema.graphql": query("a", "b"),
       });
@@ -503,7 +611,7 @@ describe("git source history", () => {
         return String(message);
       });
       expect(warnings).toHaveLength(1);
-      expect(warnings[0]).toContain("Cannot find module <path>");
+      expect(warnings[0]).toContain("An #import must be a relative path");
       expect(warnings[0]).not.toMatch(/Secret|Client|gqlmd-history/);
     });
   });
@@ -676,6 +784,117 @@ describe("git source history", () => {
   });
 
   describe("unsupported schema files", () => {
+    test("loads the commit behind HEAD when its link target appeared since", async () => {
+      await commit(dir, 1, { "schema/a.graphql": query("a") });
+      await symlink("../real", join(dir, "schema/dl"));
+      await commit(dir, 2, { "schema/a.graphql": query("a", "b") });
+      // The folder the link points to is not a schema change on its own.
+      await commit(dir, 3, { "real/D.graphql": "type D { a: Int }\n" });
+      const matcher = createSchemaMatcher(
+        resolveRepoPaths(dir, dir, ["schema"]),
+      );
+
+      const { schema } = await findValidSchema({
+        repoRoot: dir,
+        workDir: tmpDir,
+        matcher,
+      } as GitContext);
+
+      expect(
+        Object.keys(schema?.getQueryType()?.getFields() ?? {}),
+      ).toStrictEqual(["a", "b"]);
+    });
+
+    /** Commits `real/D.graphql` and the link `schema/dl` to that folder. */
+    const linkFolder = async (): Promise<void> => {
+      await mkdir(join(dir, "schema"), { recursive: true });
+      await symlink("../real", join(dir, "schema/dl"));
+      await commit(dir, 2, {
+        "schema/a.graphql": query("a"),
+        "real/D.graphql": "type D { a: Int }\n",
+      });
+    };
+
+    test.each([["schema"], ["schema/**/*.graphql"]])(
+      "fails on a linked folder inside %s",
+      async (location) => {
+        await linkFolder();
+
+        await expect(run({ location })).rejects.toThrow(
+          /folder is a symbolic link.* schema\/dl$/,
+        );
+      },
+    );
+
+    test("fails when the schema folder itself is a link", async () => {
+      await symlink("real", join(dir, "schema"));
+      await commit(dir, 1, { "real/a.graphql": query("a") });
+
+      await expect(run({ location: "schema" })).rejects.toThrow(
+        /folder is a symbolic link.* schema$/,
+      );
+    });
+
+    test("fails on a submodule inside the schema folder", async () => {
+      const first = await commit(dir, 1, { "schema/a.graphql": query("a") });
+      git(
+        dir,
+        "update-index",
+        "--add",
+        "--cacheinfo",
+        `160000,${first},schema/sub`,
+      );
+      gitAt(dir, 2, "commit", "-qm", "submodule");
+
+      await expect(run({ location: "schema" })).rejects.toThrow(
+        /is a submodule.* schema\/sub$/,
+      );
+    });
+
+    test.each([["schema/*.graphql"], ["other/**/*.graphql"]])(
+      "ignores a linked folder %s does not go through",
+      async (location) => {
+        await commit(dir, 1, { "other/a.graphql": query("a") });
+        await linkFolder();
+
+        await expect(run({ location })).resolves.toHaveLength(1);
+      },
+    );
+
+    test("ignores a link to a file that is not a schema file", async () => {
+      await mkdir(join(dir, "schema"), { recursive: true });
+      await symlink("../NOTES.md", join(dir, "schema/README.md"));
+      await commit(dir, 1, {
+        "schema/a.graphql": query("a"),
+        "NOTES.md": "notes\n",
+      });
+
+      await expect(run({ location: "schema" })).resolves.toHaveLength(1);
+    });
+
+    test("skips an old commit with a linked folder, with a warning", async () => {
+      await linkFolder();
+      const linked = git(dir, "rev-parse", "HEAD");
+      git(dir, "rm", "-q", "schema/dl");
+      const fixed = await commit(dir, 3, {
+        "schema/a.graphql": query("a", "b"),
+      });
+
+      const entries = await run({ location: "schema" });
+
+      expect(
+        entries.map(({ ref }) => {
+          return ref;
+        }),
+      ).toStrictEqual([fixed]);
+      expect(logMock).toHaveBeenCalledWith(
+        expect.stringMatching(
+          new RegExp(`${linked.slice(0, 7)}.*symbolic link`),
+        ),
+        "warn",
+      );
+    });
+
     test("fails on a symbolic link with a clear message", async () => {
       await commit(dir, 1, {
         "s/a.graphql": query("a"),

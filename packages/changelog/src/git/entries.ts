@@ -7,6 +7,7 @@
 import { log, LogLevel } from "@graphql-markdown/logger";
 import type { GraphQLSchema } from "@graphql-markdown/types";
 
+import { MAX_LOADED_REVISIONS } from "./limits.ts";
 import { walkSchemaCommits, type WalkEnd } from "./log.ts";
 import { findValidSchema, loadRevision } from "./revision.ts";
 import { computeLabel, listTagsByCommit } from "./tags.ts";
@@ -32,8 +33,11 @@ interface TagInfo {
 export interface CommittedEntries {
   /** The entries, newest first, at most `maxEntries`. */
   entries: ChangelogEntry[];
-  /** `"entries"` for the entry cap, `"commits"` for the walk bound. */
-  truncatedBy: "commits" | "entries" | undefined;
+  /**
+   * `"entries"` for the entry cap, `"commits"` for the walk bound, `"loads"`
+   * for the bound on loaded revisions.
+   */
+  truncatedBy: "commits" | "entries" | "loads" | undefined;
 }
 
 /**
@@ -110,7 +114,7 @@ const buildOldestEntry = async (
   if (!bounded) {
     return undefined;
   }
-  const older = await findValidSchema(ctx, baselineSha, baselineSha);
+  const older = await findValidSchema(ctx, baselineSha);
   if (older.reachedStart) {
     return buildEntry(ctx, oldest, emptySchema(), { ...info, initial: true });
   }
@@ -124,7 +128,9 @@ const buildOldestEntry = async (
 /**
  * Walks the history newest first and builds an entry for each revision,
  * compared with the previous valid one, until `maxEntries` entries are built
- * and an older one exists. Only two schemas are held in memory at a time.
+ * and an older one exists, or {@link MAX_LOADED_REVISIONS} revisions are
+ * loaded and older commits remain. Only two schemas are held in memory at a
+ * time.
  *
  * A revision that cannot be loaded gets no entry: the next one is compared
  * with the last revision that loaded.
@@ -158,8 +164,14 @@ export const computeCommittedEntries = async (
   let newer: Revision | undefined;
   // The newest commit holds the schema of HEAD, which has its own warning.
   let announce = false;
+  let loaded = 0;
   let step = await walk.next();
   while (step.done !== true) {
+    // The oldest loaded revision only serves as the baseline of the next one.
+    if (loaded >= MAX_LOADED_REVISIONS) {
+      return { entries, truncatedBy: "loads" };
+    }
+    loaded += 1;
     const schema = await loadRevision(ctx, step.value.sha, announce);
     announce = true;
     if (schema !== undefined) {
