@@ -34,7 +34,7 @@ A save is debounced (200 ms), so one save gives one run. A run that finds the sc
 
 Each run writes to memory first, and reaches the output folder only when it succeeded:
 
-- When a run fails (a syntax error in the schema, a broken config), the error is logged, the last good pages stay, and watching continues. Fix the file and save.
+- When a run fails (a syntax error in the schema, for example), the error is logged, the last good pages stay, and watching continues. Fix the file and save. The first run is different, see [Restarts](#restarts).
 - Pages of types that no longer exist are removed, and navigation files such as DocFX `toc.yml` are rebuilt, not patched.
 - Nothing is removed when the schema cannot be loaded or when a run produces no page.
 - With a custom [`outputAdapter`](/docs/reference/output-adapter) that has no `removeFile`, stale pages are not removed. The run lists them in a warning instead.
@@ -75,19 +75,21 @@ Failures are logged once, when the endpoint goes down, and once when it is back.
 | 404               | Check the URL or path.                                                                     |
 | 404 on a git host | Also: for a private repository, check the token can read it (GitHub answers 404, not 403). |
 
-If the remote schema is down at start but other pointers are local files, the session starts with the local ones and picks up the rest at the first successful poll. Otherwise the command fails with the normal error.
+If the remote schema is down at the first run but other pointers are local files, the command starts with the local ones and picks up the rest at the first successful poll. Otherwise the first run fails and the endpoint is not polled: the command waits until you save one of the files it depends on (the configuration file, for example), then tries again. With no file to wait for, it exits with code 1. See [Restarts](#restarts).
 
 When a schema mixes local and remote pointers, any trigger reloads the whole pointer set.
 
 ## Restarts
 
-Some inputs cannot be reloaded without a new process. When one changes, the command finishes the run in progress and starts again by itself, with the same arguments. The pages on disk are kept until the new process regenerates them.
+Some inputs cannot be reloaded without a new process. When one changes, the command finishes the run in progress and starts again by itself, with the same arguments. The pages on disk are kept until the restarted command regenerates them.
 
-A failed run usually leaves the command watching, as described in [Pages stay consistent](#pages-stay-consistent). The watch process ends only when its first run fails: the first run of the command, or the first one after a restart (a broken config, for example). The command then waits for the next change of the files it depends on and starts again, instead of looping on the error.
+When the first run fails, at the start of the command or after a restart, the command stays open: it waits until you save one of the files it depends on, then starts again. Fix the file and save. If there is no file to wait for (only a remote schema and no configuration file, for example), it exits with code 1: fix the problem and run it again.
 
-When the very first run fails, the command waits in the same way. If there is no file to wait for (no configuration file and no local file, only a remote schema for example), it exits with code 1.
+With Docusaurus, the site configuration is one of these files, so the command waits. The exception is a `docusaurus.config.*` that cannot be loaded when you start the command: Docusaurus then stops before the command runs.
 
-`--watch` always runs under this supervisor. When you call `watchGraphQLMarkdown` from your own code, pass `onRestartRequired(paths)` to decide what to do. Without it, a "restart to apply" message is logged.
+When a later run fails, the command keeps watching, as described in [Pages stay consistent](#pages-stay-consistent).
+
+When you call `watchGraphQLMarkdown` from your own code, nothing restarts by itself: pass `onRestartRequired(paths)` to decide what to do. Without it, a "restart to apply" message is logged.
 
 ## Use it from code
 
@@ -117,7 +119,8 @@ await watcher.close();
 ## Limits
 
 - Development only. Run a normal generation in CI.
-- When the command fails to start and the schema is a glob pattern, saving a schema file does not start it again. Save the configuration file, or stop the command and run it again.
+- When the first run fails and the schema is a glob pattern, saving a schema file does not start the command again. Save the configuration file, or stop the command and run it again. With no file to wait for (no configuration file, for example), the command exits with code 1: run it again.
+- A JavaScript or TypeScript configuration file, including `docusaurus.config.*`, that is saved while the command is loading it is not detected. Save it again once the command is watching.
 - `--watch` cannot be set in a configuration file and cannot be combined with `--print-config`. `--watch-interval` and `--watch-clean` require `--watch`.
 - A pages directory you edited by hand is overwritten by the run that regenerates it.
 - Telemetry sends one `config` event and one `generate` event for the first run of a session; reruns, polls and restarts send none. See [telemetry](/docs/reference/telemetry#watch-mode).
