@@ -58,6 +58,11 @@ import {
   hasChanges,
   refreshSchemaReference,
 } from "./diff/index.ts";
+import {
+  hashHomepage,
+  hasHomepageChanged,
+  saveHomepageHash,
+} from "./homepage-state.ts";
 import { Printer } from "@graphql-markdown/printer-legacy";
 
 import {
@@ -847,6 +852,13 @@ const runGeneration = async (
     );
   };
 
+  // Read before rendering: a save made meanwhile is seen by the next run. Only
+  // a diff module can skip a run, so nothing is recorded without one.
+  const homepageHash =
+    differences.diffConfig === undefined
+      ? undefined
+      : await hashHomepage(homepageLocation);
+
   let skipTypePages = false;
   if (!schemaHasChanges) {
     const schemaName = formatSchemaLocation(location);
@@ -863,6 +875,16 @@ const runGeneration = async (
     } else if (!(await hasExistingOutput(outputDir, outputAdapter))) {
       log(
         `No changes detected in schema "${schemaName}", but "${outputDir}" has no documentation yet: generating it.`,
+      );
+    } else if (
+      await hasHomepageChanged(homepageHash, {
+        outputDir,
+        tmpDir,
+        isDefaultTmpDir,
+      })
+    ) {
+      log(
+        `No changes detected in schema "${schemaName}", but the homepage changed: generating the documentation.`,
       );
     } else if (await isNewChangelogPage()) {
       log(
@@ -992,7 +1014,7 @@ const runGeneration = async (
     beforeRenderHomepageEvent,
   );
 
-  await renderer.renderHomepage(homepageLocation);
+  const homepageWritten = await renderer.renderHomepage(homepageLocation);
 
   const afterRenderHomepageEvent = new RenderHomepageEvent({
     outputDir,
@@ -1057,6 +1079,14 @@ const runGeneration = async (
       isDefaultTmpDir,
       // the check above already warned about an unusable folder
       quiet: true,
+    });
+  }
+
+  if (homepageWritten && renderFilesErrors.length === 0) {
+    await saveHomepageHash(homepageHash, {
+      outputDir,
+      tmpDir,
+      isDefaultTmpDir,
     });
   }
 

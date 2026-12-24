@@ -132,6 +132,9 @@ const runWatchChild = async (
     onWatchPaths: (paths) => {
       process.send?.({ type: "watch-paths", paths });
     },
+    onAfterRun: () => {
+      process.send?.({ type: "watch-run-done" });
+    },
     onRestartRequired: (paths) => {
       log(
         `${paths.join(", ")} changed: restarting to apply the change.`,
