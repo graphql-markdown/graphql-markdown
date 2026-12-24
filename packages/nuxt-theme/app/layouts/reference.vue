@@ -69,16 +69,13 @@
              equals the route path. Single-page leaves are `#anchor` links that
              never match, so there it would collapse every bucket and hide the
              active entry; leaving it unset opens every bucket instead. -->
-        <div @click="onSidebarClick">
-          <UContentNavigation
-            class="gqlmd-api-nav"
-            :navigation="
-              navigationSections as unknown as ContentNavigationItem[]
-            "
-            :default-open="isFlat ? undefined : true"
-            :ui="{ link: 'text-sm', trigger: 'font-normal' }"
-          />
-        </div>
+        <UContentNavigation
+          class="gqlmd-api-nav"
+          :navigation="navigationSections as unknown as ContentNavigationItem[]"
+          :default-open="isFlat ? undefined : true"
+          :ui="{ link: 'text-sm', trigger: 'font-normal' }"
+          @click="onSidebarClick"
+        />
       </USidebar>
 
       <slot />
