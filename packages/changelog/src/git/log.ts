@@ -211,7 +211,8 @@ export const listSchemaCommits = async (
   const startSha =
     fromSha ?? (await git.resolveRef({ fs, dir: repoRoot, ref: "HEAD" }));
   let entry = await readCommitIfPresent(repoRoot, startSha, cache);
-  for (let walked = 0; entry !== undefined; walked++) {
+  let walked = 0;
+  while (entry !== undefined) {
     if (excluded.has(entry.oid)) {
       return { commits, truncated: false, baselineSha: entry.oid };
     }
@@ -236,6 +237,7 @@ export const listSchemaCommits = async (
       return { commits, truncated: true, baselineSha: entry.oid };
     }
     entry = parent;
+    walked += 1;
   }
   return { commits, truncated: false, baselineSha: undefined };
 };
