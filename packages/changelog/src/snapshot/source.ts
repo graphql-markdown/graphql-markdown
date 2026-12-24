@@ -16,7 +16,7 @@
 
 import { createHash } from "node:crypto";
 import { open, readdir, stat, type FileHandle } from "node:fs/promises";
-import { join, relative } from "node:path";
+import { join } from "node:path";
 
 import {
   compareSchemas as defaultCompareSchemas,
@@ -31,6 +31,7 @@ import { writeFileAtomically } from "@graphql-markdown/utils";
 
 import { compareCodeUnits } from "../compare.ts";
 import { emptySchema, loadSchemaFromSdl } from "../schema/loader.ts";
+import { describeFailure, nothingWritten, snapshotDirError } from "./errors.ts";
 import { withSnapshotLock } from "./lock.ts";
 import {
   compareEntryDates,
@@ -324,10 +325,7 @@ const listEntryNames = async (dir: string): Promise<string[]> => {
     if (code === "ENOENT") {
       return [];
     }
-    throw new Error(
-      `The snapshot directory ${JSON.stringify(relative(process.cwd(), dir))} cannot be read (${code}): check that it is a folder you can read, or set "changelog.file" to another one.`,
-      { cause: error },
-    );
+    throw snapshotDirError(dir, "read", error);
   }
   return (
     names
@@ -365,7 +363,7 @@ const unusableBaselineError = (
   error: unknown,
 ): Error => {
   return new Error(
-    `The newest snapshot entry "${fileName}" could not be ${step} (${errorMessage(error)}), so it cannot be used as the baseline of the update. Nothing was written. Restore the file from version control, or delete it so that the next update compares with the entry before it.`,
+    `The newest snapshot entry "${fileName}" could not be ${step} (${describeFailure(error) ?? errorMessage(error)}), so it cannot be used as the baseline of the update. Nothing was written. Restore the file from version control, or delete it so that the next update compares with the entry before it.`,
     { cause: error },
   );
 };
@@ -378,7 +376,7 @@ const unusableBaselineError = (
  */
 const warnSkippedEntry = (fileName: string, error: unknown): void => {
   log(
-    `The snapshot entry "${fileName}" could not be read (${errorMessage(error)}). It is skipped.`,
+    `The snapshot entry "${fileName}" could not be read (${describeFailure(error) ?? errorMessage(error)}). It is skipped.`,
     LogLevel.warn,
   );
 };
@@ -858,7 +856,9 @@ export const updateSnapshot = async (
 ): Promise<ChangelogEntry> => {
   await checkDir?.();
   // Before the lock, whose own failure on such a directory says nothing useful.
-  await listEntryNames(dir);
+  await listEntryNames(dir).catch((error: unknown) => {
+    throw nothingWritten(error as Error);
+  });
   return withSnapshotLock(dir, async () => {
     return updateSnapshotLocked(schema, dir, diffModule, options, checkDir);
   });

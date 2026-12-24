@@ -32,6 +32,7 @@ vi.mock("node:fs/promises", async (importOriginal) => {
     ...actual,
     open: vi.fn(actual.open),
     readdir: vi.fn(actual.readdir),
+    writeFile: vi.fn(actual.writeFile),
   };
 });
 
@@ -868,7 +869,7 @@ describe("a snapshot directory which cannot be listed", () => {
 
     await expect(readSnapshotEntries(dir)).rejects.toMatchObject({
       message: expect.stringMatching(
-        /snapshot directory ".*changelog" cannot be read \(EACCES\)/,
+        /snapshot directory ".*changelog" cannot be read \(permission denied, EACCES\): check that .* correct "changelog\.file"\./,
       ),
       cause: { code: "EACCES" },
     });
@@ -879,7 +880,7 @@ describe("a snapshot directory which cannot be listed", () => {
     denyListing();
 
     await expect(updateSnapshot(schema, dir)).rejects.toThrow(
-      "cannot be read (EACCES)",
+      /cannot be read \(permission denied, EACCES\).*Nothing was written\.$/,
     );
     vi.mocked(readdir).mockReset();
     await expect(stat(join(dir, ".update.lock"))).rejects.toThrow("ENOENT");
@@ -901,7 +902,71 @@ describe("a snapshot directory which cannot be listed", () => {
   ])("is not %s when it is a file", async (_action, run) => {
     await writeFile(dir, "");
 
-    await expect(run()).rejects.toThrow("cannot be read (ENOTDIR)");
+    await expect(run()).rejects.toThrow(
+      "cannot be read (not a folder, ENOTDIR)",
+    );
     await expect(readFile(dir, "utf8")).resolves.toBe("");
+  });
+});
+
+describe("a snapshot directory whose history cannot be opened", () => {
+  const schema = buildSchema("type Query { a: Int }");
+  let root: string;
+  let dir: string;
+
+  /** A filesystem error as Node.js builds it, with the absolute path. */
+  const failure = (code?: string): Error => {
+    return Object.assign(new Error(`${code}: open '${dir}/x'`), { code });
+  };
+
+  beforeEach(async () => {
+    root = await mkdtemp(join(tmpdir(), "changelog-closed-"));
+    dir = join(root, "changelog");
+  });
+
+  afterEach(async () => {
+    vi.mocked(open).mockReset();
+    vi.mocked(readdir).mockReset();
+    logMock.mockClear();
+    await rm(root, { recursive: true, force: true });
+  });
+
+  test("keeps the entries it can open", async () => {
+    await mkdir(dir);
+    await writeFile(join(dir, "a.json"), entryFile());
+    await writeFile(join(dir, "b.json"), entryFile());
+    vi.mocked(open).mockRejectedValueOnce(failure("EACCES"));
+
+    await expect(readSnapshotEntries(dir)).resolves.toHaveLength(1);
+    expect(logMock).toHaveBeenCalledWith(
+      expect.stringContaining("(permission denied, EACCES). It is skipped."),
+      "warn",
+    );
+  });
+
+  test.each([
+    ["EIO", " (EIO)"],
+    [undefined, ""],
+  ])("shows the code %s", async (code, shown) => {
+    vi.mocked(readdir).mockRejectedValue(failure(code));
+
+    await expect(readSnapshotEntries(process.cwd())).rejects.toThrow(
+      `The snapshot directory "." cannot be read${shown}:`,
+    );
+  });
+
+  test("says why it cannot be written, without absolute path", async () => {
+    await mkdir(dir);
+    vi.mocked(writeFile).mockRejectedValueOnce(failure("EACCES"));
+
+    const error = await updateSnapshot(schema, dir).catch((e: Error) => {
+      return e;
+    });
+
+    expect((error as Error).message).toMatch(
+      /cannot be written \(permission denied, EACCES\).*Nothing was written\.$/,
+    );
+    expect((error as Error).message).not.toContain("open '");
+    await expect(readdir(dir)).resolves.toStrictEqual([]);
   });
 });
