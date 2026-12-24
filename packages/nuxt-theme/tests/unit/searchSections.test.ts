@@ -80,20 +80,52 @@ describe("toSinglePageSearchSections", () => {
 });
 
 describe("withSearchGroupIds", () => {
-  it("gives pathless branches a slug-based path", () => {
+  it("gives pathless branches a path", () => {
     const [group] = withSearchGroupIds([
       { title: "Queries & Mutations", children: [{ title: "a", path: "/a" }] },
     ]);
-    expect(group!.path).toBe("search-group-queries-mutations");
+    expect(group!.path).toBe("search-group-0");
   });
 
-  it("falls back to the index when the title slug is empty", () => {
+  it("gives two groups with equal titles different paths", () => {
     const [first, second] = withSearchGroupIds([
-      { title: "", children: [] },
-      { title: "", children: [] },
+      { title: "Guide", children: [{ title: "a", path: "/a" }] },
+      { title: "Guide", children: [{ title: "b", path: "/b" }] },
     ]);
     expect(first!.path).toBe("search-group-0");
     expect(second!.path).toBe("search-group-1");
+  });
+
+  it("keeps a page titled like a category in its own group", () => {
+    const page = { title: "Types", path: "/api-reference/types-page" };
+    const [category, group] = withSearchGroupIds([
+      { title: "Types", children: [{ title: "User", path: "/user" }] },
+      page,
+    ]);
+    expect(group!.path).not.toBe(category!.path);
+    expect(group).toMatchObject({ children: [page] });
+  });
+
+  it("gives each of several top-level pages its own group", () => {
+    const guide = { title: "Guide", path: "/api-reference/guide" };
+    const changelog = { title: "Changelog", path: "/api-reference/changelog" };
+    const groups = withSearchGroupIds([
+      { title: "Types", children: [{ title: "User", path: "/user" }] },
+      guide,
+      changelog,
+    ]);
+    expect(groups.slice(1)).toEqual([
+      { title: "Guide", path: "search-group-1", children: [guide] },
+      { title: "Changelog", path: "search-group-2", children: [changelog] },
+    ]);
+  });
+
+  it("leaves top-level pages unwrapped when there is no branch", () => {
+    const pages = [
+      { title: "Guide", path: "/guide" },
+      { title: "Changelog", path: "/changelog" },
+    ];
+    expect(withSearchGroupIds(pages)).toEqual(pages);
   });
 
   it("leaves leaves and nodes with a path untouched", () => {
@@ -115,7 +147,7 @@ describe("withSearchGroupIds", () => {
     ]);
     expect(group).toEqual({
       title: "Changelog",
-      path: "search-group-changelog",
+      path: "search-group-1",
       children: [changelog],
     });
   });
@@ -125,7 +157,7 @@ describe("withSearchGroupIds", () => {
     const out = withSearchGroupIds(input);
     expect(input[0]).not.toHaveProperty("path");
     expect(out[0]).not.toBe(input[0]);
-    expect(out[0]!.path).toBe("search-group-group");
+    expect(out[0]!.path).toBe("search-group-0");
   });
 });
 
