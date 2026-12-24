@@ -877,7 +877,11 @@ const runGeneration = async (
         `No changes detected in schema "${schemaName}", but "${outputDir}" has no documentation yet: generating it.`,
       );
     } else if (
-      await hasHomepageChanged(homepageHash, tmpDir, isDefaultTmpDir)
+      await hasHomepageChanged(homepageHash, {
+        outputDir,
+        tmpDir,
+        isDefaultTmpDir,
+      })
     ) {
       log(
         `No changes detected in schema "${schemaName}", but the homepage changed: generating the documentation.`,
@@ -1010,7 +1014,7 @@ const runGeneration = async (
     beforeRenderHomepageEvent,
   );
 
-  await renderer.renderHomepage(homepageLocation);
+  const homepageWritten = await renderer.renderHomepage(homepageLocation);
 
   const afterRenderHomepageEvent = new RenderHomepageEvent({
     outputDir,
@@ -1078,8 +1082,12 @@ const runGeneration = async (
     });
   }
 
-  if (renderFilesErrors.length === 0) {
-    await saveHomepageHash(homepageHash, tmpDir, isDefaultTmpDir);
+  if (homepageWritten && renderFilesErrors.length === 0) {
+    await saveHomepageHash(homepageHash, {
+      outputDir,
+      tmpDir,
+      isDefaultTmpDir,
+    });
   }
 
   const duration = (

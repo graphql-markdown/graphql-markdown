@@ -109,6 +109,11 @@ interface Snapshot {
   hash: string;
   fingerprint: string;
   /**
+   * Hash of the custom homepage, which the schema hash does not see; absent
+   * when there is none to read.
+   */
+  homepageHash?: string;
+  /**
    * Serialized `diffMethod` of the run that produced this snapshot: the hash
    * is only comparable against hashes produced by the same hasher (L10).
    */
@@ -157,11 +162,9 @@ const safeSerialize = (value: unknown): string => {
 };
 
 // `force` and `diffMethod` only matter to the first run; neither changes the pages.
-// The homepage counts by its content: the schema hash does not see it.
-const fingerprintOf = async (config: Options): Promise<string> => {
+const fingerprintOf = (config: Options): string => {
   return fingerprintConfig({
     ...config,
-    homepageHash: await hashHomepage(config.homepageLocation),
     force: undefined,
     diffMethod: undefined,
   });
@@ -266,8 +269,14 @@ const resolveSchema = async ({
   };
 };
 
+// A homepage that cannot be read is no change by itself, so its page is kept. A
+// run made meanwhile records none, and the file coming back then regenerates.
 const isUnchanged = (last: Snapshot | undefined, next: Snapshot): boolean => {
-  return last?.hash === next.hash && last.fingerprint === next.fingerprint;
+  return (
+    last?.hash === next.hash &&
+    last.fingerprint === next.fingerprint &&
+    (next.homepageHash === undefined || next.homepageHash === last.homepageHash)
+  );
 };
 
 const readConfigFilepath = async (
@@ -453,7 +462,8 @@ export const startWatchSession = async (
 
     const snapshot: Snapshot = {
       hash: degraded ? DEGRADED_HASH : hasher(schema),
-      fingerprint: await fingerprintOf(config),
+      fingerprint: fingerprintOf(config),
+      homepageHash: await hashHomepage(config.homepageLocation),
       hasherKey,
     };
     if (!first && isUnchanged(state.last, snapshot)) {

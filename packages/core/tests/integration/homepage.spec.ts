@@ -2,7 +2,14 @@
  * A change of the custom homepage regenerates, with a diff module and an
  * unchanged schema.
  */
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -11,7 +18,6 @@ import type { GeneratorOptions, PackageName } from "@graphql-markdown/types";
 import { generateDocFromSchema } from "../../src/generator";
 import { DEFAULT_OPTIONS } from "../../src/config";
 import { resetEvents } from "../../src/events/emitter";
-import { HOMEPAGE_HASH_FILE } from "../../src/homepage-state";
 
 describe("generation with a changed homepage", () => {
   let dir: string;
@@ -32,12 +38,13 @@ describe("generation with a changed homepage", () => {
 
   const generate = async (
     homepageLocation: GeneratorOptions["homepageLocation"] = homepage,
+    output: string = "docs",
   ): ReturnType<typeof generateDocFromSchema> => {
     resetEvents();
     return generateDocFromSchema({
       baseURL: "api",
       schemaLocation: join(dir, "schema.graphql"),
-      outputDir: join(dir, "docs"),
+      outputDir: join(dir, output),
       tmpDir: join(dir, "tmp"),
       linkRoot: "/",
       homepageLocation,
@@ -73,10 +80,35 @@ describe("generation with a changed homepage", () => {
 
   test("generates once from a reference saved without the homepage", async () => {
     await generate();
-    rmSync(join(dir, "tmp", HOMEPAGE_HASH_FILE));
+    for (const file of readdirSync(join(dir, "tmp"))) {
+      if (file.startsWith(".homepage-")) rmSync(join(dir, "tmp", file));
+    }
 
     await expect(generate()).resolves.toMatchObject({ skipped: false });
     await expect(generate()).resolves.toMatchObject({ skipped: true });
+  });
+
+  test("keeps one record per output folder in a shared tmpDir", async () => {
+    const other = join(dir, "other.md");
+    writeFileSync(other, "other");
+    await generate();
+    await generate(other, "other-docs");
+
+    await expect(generate()).resolves.toMatchObject({ skipped: true });
+    await expect(generate(other, "other-docs")).resolves.toMatchObject({
+      skipped: true,
+    });
+  });
+
+  test("generates again while the homepage page could not be written", async () => {
+    await generate();
+    writeFileSync(homepage, "second");
+    // A folder where the page goes makes its write fail.
+    rmSync(join(dir, "docs", "home.md"));
+    mkdirSync(join(dir, "docs", "home.md"));
+    await generate();
+
+    await expect(generate()).resolves.toMatchObject({ skipped: false });
   });
 
   test("still skips when the homepage file is gone", async () => {

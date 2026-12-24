@@ -210,7 +210,8 @@ export const resolveWatchInputs = (
 
   const homepage = config.homepageLocation;
   if (typeof homepage === "string" && classifyRemote(homepage) === undefined) {
-    classifyLocal(toAbsolute(homepage), inputs);
+    // Watched even while missing: an editor or a tool may write it back.
+    inputs.files.push({ path: toAbsolute(homepage) });
   }
 
   if (options.configFilepath) addConfigFile(options.configFilepath, inputs);

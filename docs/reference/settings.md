@@ -617,8 +617,8 @@ With a diff module that stores a schema reference (such as `@graphql-markdown/di
 
 With an unchanged schema, the documentation is also generated once when [`changelog`](#changelog) is set, the changelog page does not exist yet, and a formatter or a custom module exports [`afterRenderFilesHook`](/docs/reference/hooks), where a navigation can be built (as the DocFX, mdBook, Docsify and YARD presets do). A hook that sets `event.output` to `false` still skips the generation.
 
-:::note Settings-only changes
-The comparison only looks at the schema and the content of the `homepage` file. After changing a setting that affects the output (`formatter`, `hierarchy`, `groupByDirective`...) with an unchanged schema, run the generation with [`--force`](#force) to regenerate. Enabling [`changelog`](#changelog) with a preset that builds a navigation needs no `--force`.
+:::note Changes that need `--force`
+The comparison only looks at the schema and the content of the `homepage` file. After changing a setting that affects the output (`formatter`, `hierarchy`, `groupByDirective`...), or editing a local file that a setting points to, such as a custom formatter, run the generation with [`--force`](#force) to regenerate. [Watch mode](/docs/guides/watch-mode) restarts by itself when you edit a local formatter. Changing the `homepage` setting itself regenerates when the new file has other content. With the same content, with `false`, or back to the default page, use `--force`. Enabling [`changelog`](#changelog) with a preset that builds a navigation needs no `--force`.
 :::
 
 | Setting      | CLI flag                  | Default |
@@ -670,7 +670,7 @@ bun add @graphql-markdown/diff-inspector
 
 ### `tmpDir`
 
-The folder used by the [`diffMethod`](#diffmethod) setting for storing the schema reference (schema copy for `SCHEMA-DIFF`, signature for `SCHEMA-HASH`). The reference is saved there after each successful generation. See [`diffMethod`](#diffmethod) for when an unchanged schema skips generation.
+The folder used by the [`diffMethod`](#diffmethod) setting for storing the schema reference (schema copy for `SCHEMA-DIFF`, signature for `SCHEMA-HASH`). The reference is saved there after each successful generation. See [`diffMethod`](#diffmethod) for when an unchanged schema skips generation. With a diff module and a custom [`homepage`](#homepage), a hash of that file is stored there too.
 
 [`changelog`](#changelog) with the `git` source also caches the committed history there, in a `git-history-cache/` subfolder, whatever `diffMethod` is (`NONE` included). The schema reference and the `git-history-cache/` folder can be deleted safely: the next run recreates them. If `tmpDir` also contains your changelog snapshots (`changelog/` by default), keep those.
 

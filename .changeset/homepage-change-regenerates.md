@@ -2,4 +2,4 @@
 "@graphql-markdown/core": patch
 ---
 
-Regenerate the documentation when only the custom `homepage` file changed. Watch mode (`--watch`) reported "nothing to regenerate", and so did a normal run with a `diffMethod` diff module. With a diff module and a custom homepage, the first run after upgrading regenerates once.
+Regenerate the documentation when only the custom `homepage` file changed. Since 1.46.0, watch mode (`--watch`) ignored such a change, and so did a normal run whose `diffMethod` compares schemas. If you use a custom homepage and the object form of `diffMethod`, the first run after upgrading regenerates once.

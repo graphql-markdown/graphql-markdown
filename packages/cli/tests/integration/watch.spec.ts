@@ -49,6 +49,9 @@ const REWRITE_TIMEOUT_MS = 10_000;
 /** Longer than the waits, so that a failure reports what was waited for. */
 const FILE_TEST_TIMEOUT_MS = 15_000;
 
+/** Longer than the successive waits of the homepage test. */
+const HOMEPAGE_TEST_TIMEOUT_MS = 45_000;
+
 const LOADER = {
   GraphQLFileLoader: "@graphql-tools/graphql-file-loader",
 } as const;
@@ -194,38 +197,97 @@ describe("watch mode on the file system", () => {
     expect(runs[1].skipped).toBe(true);
   });
 
-  test("regenerates when only the homepage is saved", async () => {
-    const schema = join(dir, "schema.graphql");
-    const homepage = join(dir, "home.md");
-    writeFileSync(schema, SDL(["Alpha"]));
-    writeFileSync(homepage, "first");
-    const page = join(dir, "docs", "api", "home.md");
+  test(
+    "follows a homepage that is saved, deleted and written back",
+    {
+      timeout: HOMEPAGE_TEST_TIMEOUT_MS,
+    },
+    async () => {
+      const schema = join(dir, "schema.graphql");
+      const homepage = join(dir, "home.md");
+      writeFileSync(schema, SDL(["Alpha"]));
+      writeFileSync(homepage, "first");
+      const page = join(dir, "docs", "api", "home.md");
 
-    handle = await watchGraphQLMarkdown(
-      {
-        id: "default",
-        schema,
-        rootPath: join(dir, "docs"),
-        baseURL: "api",
-        homepage,
-        loaders: LOADER,
-        tmpDir: join(dir, ".tmp"),
-        telemetry: false,
-      } as never,
-      { telemetry: false },
-    );
-    expect(readFileSync(page, "utf8")).toContain("first");
+      handle = await watchGraphQLMarkdown(
+        {
+          id: "default",
+          schema,
+          rootPath: join(dir, "docs"),
+          baseURL: "api",
+          homepage,
+          loaders: LOADER,
+          tmpDir: join(dir, ".tmp"),
+          telemetry: false,
+        } as never,
+        { telemetry: false },
+        undefined,
+        undefined,
+        {
+          onAfterRun: (info) => {
+            runs.push(info);
+          },
+        },
+      );
+      expect(readFileSync(page, "utf8")).toContain("first");
+      const read = (): string => {
+        return existsSync(page) ? readFileSync(page, "utf8") : "";
+      };
+      // Repeats `change` until `done`: the watcher may not be listening yet.
+      const until = async (
+        change: () => void,
+        done: () => boolean,
+      ): Promise<void> => {
+        await vi.waitFor(
+          () => {
+            if (!done()) change();
+            expect(done()).toBe(true);
+          },
+          { interval: REWRITE_INTERVAL_MS, timeout: REWRITE_TIMEOUT_MS },
+        );
+      };
+      const save = (content: string) => {
+        return (): void => {
+          writeFileSync(homepage, content);
+        };
+      };
+      const remove = async (): Promise<void> => {
+        const before = runs.length;
+        await until(
+          () => {
+            rmSync(homepage, { force: true });
+          },
+          () => {
+            return runs.length > before;
+          },
+        );
+      };
 
-    await vi.waitFor(
-      () => {
-        if (!readFileSync(page, "utf8").includes("second")) {
-          writeFileSync(homepage, "second");
-        }
-        expect(readFileSync(page, "utf8")).toContain("second");
-      },
-      { interval: REWRITE_INTERVAL_MS, timeout: REWRITE_TIMEOUT_MS },
-    );
-  });
+      await until(save("second"), () => {
+        return read().includes("second");
+      });
+
+      await remove();
+      expect(read()).toContain("second");
+      await until(save("third"), () => {
+        return read().includes("third");
+      });
+
+      // A run made while the file is missing drops the page, which comes back.
+      await remove();
+      await until(
+        () => {
+          writeFileSync(schema, SDL(["Alpha", "Beta"]));
+        },
+        () => {
+          return !existsSync(page);
+        },
+      );
+      await until(save("third"), () => {
+        return read().includes("third");
+      });
+    },
+  );
 });
 
 // `@graphql-tools/url-loader` is not a dependency of this repository, so a

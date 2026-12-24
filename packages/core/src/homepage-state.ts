@@ -11,16 +11,27 @@ import { log, LogLevel } from "@graphql-markdown/logger";
 import type { Maybe } from "@graphql-markdown/types";
 import {
   ensureSafeDir,
+  getOutputDirId,
   readFile,
   writeFileAtomically,
 } from "@graphql-markdown/utils";
 
-/**
- * File of `tmpDir` holding the hash of the homepage of the last generation.
- *
- * @internal
- */
-export const HOMEPAGE_HASH_FILE = ".homepage" as const;
+/** Start of the name of the files of `tmpDir` holding a homepage hash. */
+const HOMEPAGE_HASH_PREFIX = ".homepage-" as const;
+
+/** Where the homepage hash of an output folder is recorded. */
+export interface HomepageRecord {
+  /** Output folder: each one has its own record, `tmpDir` may be shared. */
+  outputDir: string;
+  /** Folder of the record. */
+  tmpDir: string;
+  /** Whether `tmpDir` is the default folder. */
+  isDefaultTmpDir?: boolean;
+}
+
+const recordName = (outputDir: string): string => {
+  return `${HOMEPAGE_HASH_PREFIX}${getOutputDirId(outputDir)}`;
+};
 
 /**
  * Hashes the content of the homepage file.
@@ -43,12 +54,13 @@ export const hashHomepage = async (
   }
 };
 
-const isUsableDir = async (
-  tmpDir: string,
-  isDefaultTmpDir: boolean,
-): Promise<boolean> => {
+const isUsableDir = async ({
+  outputDir,
+  tmpDir,
+  isDefaultTmpDir = false,
+}: HomepageRecord): Promise<boolean> => {
   const { safety } = await ensureSafeDir(tmpDir, isDefaultTmpDir, {
-    referenceFiles: [HOMEPAGE_HASH_FILE],
+    referenceFiles: [recordName(outputDir)],
   });
   return safety !== "unsafe";
 };
@@ -58,22 +70,20 @@ const isUsableDir = async (
  * missing record, as left by earlier releases, counts as a difference.
  *
  * @param hash - Hash of the current homepage, see {@link hashHomepage}.
- * @param tmpDir - Folder of the record.
- * @param isDefaultTmpDir - Whether `tmpDir` is the default folder.
+ * @param record - Where the last one was recorded.
  * @returns `false` without a hash.
  *
  * @internal
  */
 export const hasHomepageChanged = async (
   hash: string | undefined,
-  tmpDir: string,
-  isDefaultTmpDir: boolean = false,
+  record: HomepageRecord,
 ): Promise<boolean> => {
   if (hash === undefined) return false;
-  if (!(await isUsableDir(tmpDir, isDefaultTmpDir))) return true;
+  if (!(await isUsableDir(record))) return true;
   try {
-    const stored = await readFile(join(tmpDir, HOMEPAGE_HASH_FILE), "utf8");
-    return stored !== hash;
+    const file = join(record.tmpDir, recordName(record.outputDir));
+    return (await readFile(file, "utf8")) !== hash;
   } catch {
     return true;
   }
@@ -84,20 +94,19 @@ export const hasHomepageChanged = async (
  * next run then generates again.
  *
  * @param hash - Hash of the generated homepage; nothing is recorded without it.
- * @param tmpDir - Folder of the record.
- * @param isDefaultTmpDir - Whether `tmpDir` is the default folder.
+ * @param record - Where to record it.
  *
  * @internal
  */
 export const saveHomepageHash = async (
   hash: string | undefined,
-  tmpDir: string,
-  isDefaultTmpDir: boolean = false,
+  record: HomepageRecord,
 ): Promise<void> => {
   if (hash === undefined) return;
   try {
-    if (!(await isUsableDir(tmpDir, isDefaultTmpDir))) return;
-    await writeFileAtomically(join(tmpDir, HOMEPAGE_HASH_FILE), hash);
+    if (!(await isUsableDir(record))) return;
+    const file = join(record.tmpDir, recordName(record.outputDir));
+    await writeFileAtomically(file, hash);
   } catch (error: unknown) {
     const reason = error instanceof Error ? error.message : String(error);
     log(`The homepage hash was not saved: ${reason}`, LogLevel.warn);
