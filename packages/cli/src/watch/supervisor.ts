@@ -11,6 +11,8 @@
  * @module supervisor
  */
 import { spawn as nodeSpawn, type ChildProcess } from "node:child_process";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 
 import { log, LogLevel } from "@graphql-markdown/logger";
 import { createFileWatcher, createScheduler } from "@graphql-markdown/core";
@@ -37,10 +39,31 @@ export const RESTART_EXIT_CODE = 75;
  */
 export const FAILURE_EXIT_CODE = 1;
 
+/**
+ * Delay, after a crash, before looking for a save the new file watcher cannot
+ * report: one made before the child exited, or while the watcher was starting.
+ */
+const MISSED_SAVE_CHECK_MS = 500;
+
+/**
+ * Restarts for a missed save allowed in a row, that is with no event from the
+ * file watcher and no successful run between them. It stops a configuration
+ * writing new content at each load from restarting the command through this
+ * check without end.
+ *
+ * @internal
+ */
+export const MAX_MISSED_SAVE_RESTARTS = 3;
+
 /** Message the child sends with the local paths a restart depends on. */
 interface WatchPathsMessage {
   type: "watch-paths";
   paths: string[];
+}
+
+/** Message the child sends after each of its runs. */
+interface RunDoneMessage {
+  type: "watch-run-done";
 }
 
 /** Options of {@link superviseWatch}; the defaults re-run the current process. */
@@ -56,6 +79,20 @@ export interface SupervisorOptions {
 const isWatchPaths = (message: unknown): message is WatchPathsMessage => {
   const candidate = message as Partial<WatchPathsMessage> | null;
   return candidate?.type === "watch-paths" && Array.isArray(candidate.paths);
+};
+
+const isRunDone = (message: unknown): message is RunDoneMessage => {
+  return (message as Partial<RunDoneMessage> | null)?.type === "watch-run-done";
+};
+
+// Contents, not file times: a file can be dated in the future, or be rewritten
+// as it was by the configuration that reads it.
+const contentHash = (path: string): string | undefined => {
+  try {
+    return createHash("sha256").update(readFileSync(path)).digest("hex");
+  } catch {
+    return undefined;
+  }
 };
 
 /**
@@ -83,6 +120,12 @@ export const superviseWatch = async (
     let waiting = false;
     let waiter: { close: () => void } | undefined;
     let hasSpawned = false;
+    // Content of each path before the child read it.
+    let unread = new Map<string, string | undefined>();
+    // Restarts for a missed save in a row, see MAX_MISSED_SAVE_RESTARTS.
+    let missedSaveRestarts = 0;
+    let runDone = false;
+    let missedSaveCheck: NodeJS.Timeout | undefined;
     // Assigned below: they refer to each other.
     let start: () => void = () => {
       return undefined;
@@ -97,8 +140,15 @@ export const superviseWatch = async (
       },
     });
 
-    const finish = (code: number): void => {
+    const stopWaiting = (): void => {
+      clearTimeout(missedSaveCheck);
       waiter?.close();
+      waiter = undefined;
+      waiting = false;
+    };
+
+    const finish = (code: number): void => {
+      stopWaiting();
       void scheduler.close();
       process.off("SIGINT", onSignal);
       process.off("SIGTERM", onSignal);
@@ -122,9 +172,19 @@ export const superviseWatch = async (
         globs: [],
         exclude: [],
         onChange: () => {
+          missedSaveRestarts = 0;
           scheduler.trigger("change");
         },
       });
+      missedSaveCheck = setTimeout(() => {
+        const missed = paths.some((path) => {
+          return contentHash(path) !== unread.get(path);
+        });
+        if (missed && missedSaveRestarts < MAX_MISSED_SAVE_RESTARTS) {
+          missedSaveRestarts += 1;
+          scheduler.trigger("change");
+        }
+      }, MISSED_SAVE_CHECK_MS);
     };
 
     const onExit = (code: number | null): void => {
@@ -139,9 +199,13 @@ export const superviseWatch = async (
     };
 
     start = (): void => {
-      waiter?.close();
-      waiter = undefined;
-      waiting = false;
+      stopWaiting();
+      unread = new Map(
+        paths.map((path) => {
+          return [path, contentHash(path)];
+        }),
+      );
+      runDone = false;
       const restarted = hasSpawned;
       hasSpawned = true;
       const spawned = spawn(execPath, [...execArgv, ...argv.slice(1)], {
@@ -154,7 +218,18 @@ export const superviseWatch = async (
       });
       child = spawned;
       spawned.on("message", (message: unknown) => {
-        if (isWatchPaths(message)) paths = message.paths;
+        // Sent only once the first run succeeded.
+        if (isRunDone(message)) {
+          runDone = true;
+          missedSaveRestarts = 0;
+        }
+        if (!isWatchPaths(message)) return;
+        paths = message.paths;
+        // Paths are reported before they are loaded. A rerun reads any earlier
+        // save, so it replaces what was recorded.
+        for (const path of paths) {
+          if (runDone || !unread.has(path)) unread.set(path, contentHash(path));
+        }
       });
       spawned.on("error", (error) => {
         log(`Cannot start the watch process: ${error.message}`, "error");

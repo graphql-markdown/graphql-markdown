@@ -7,10 +7,11 @@
  *
  * @module watch/file-watcher
  */
-import { type FSWatcher, readdirSync, statSync, watch } from "node:fs";
-import { basename, dirname, isAbsolute, join, resolve } from "node:path";
+import { type FSWatcher, watch } from "node:fs";
+import { basename, dirname, join } from "node:path";
 
 import type { WatchedFile, WatchedGlob } from "./inputs.ts";
+import { isDirectory, isExcluded, matchesGlob, walk } from "./walk.ts";
 
 export interface FileWatcherOptions {
   files: WatchedFile[];
@@ -24,47 +25,6 @@ export interface FileWatcherOptions {
 export interface FileWatcher {
   close: () => void;
 }
-
-const isExcluded = (dir: string, exclude: string[]): boolean => {
-  return exclude.some((entry) => {
-    return isAbsolute(entry) ? resolve(dir) === entry : basename(dir) === entry;
-  });
-};
-
-const listDirs = (dir: string, exclude: string[]): string[] => {
-  try {
-    return readdirSync(dir, { withFileTypes: true })
-      .filter((entry) => {
-        return entry.isDirectory();
-      })
-      .map((entry) => {
-        return join(dir, entry.name);
-      })
-      .filter((path) => {
-        return !isExcluded(path, exclude);
-      });
-  } catch {
-    return [];
-  }
-};
-
-const isDirectory = (path: string): boolean => {
-  try {
-    return statSync(path).isDirectory();
-  } catch {
-    return false;
-  }
-};
-
-const walk = (dir: string, exclude: string[]): string[] => {
-  if (isExcluded(dir, exclude)) return [];
-  return [
-    dir,
-    ...listDirs(dir, exclude).flatMap((d) => {
-      return walk(d, exclude);
-    }),
-  ];
-};
 
 /**
  * Starts watching files and glob trees.
@@ -138,11 +98,11 @@ export const createFileWatcher = ({
     const names = fileNames.get(dir);
     const matchesFile = names?.has(name) ?? false;
     const matchingGlobs = globDirs.get(dir) ?? [];
-    const matchesGlob = matchingGlobs.some((glob) => {
-      return glob.extension === undefined || name.endsWith(glob.extension);
+    const inGlob = matchingGlobs.some((glob) => {
+      return matchesGlob(name, glob);
     });
     watchNewDirectory(path, matchingGlobs);
-    if (matchesFile || matchesGlob) onChange([path]);
+    if (matchesFile || inGlob) onChange([path]);
   };
 
   for (const { path } of files) {
