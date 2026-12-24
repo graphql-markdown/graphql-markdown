@@ -159,6 +159,28 @@ const listExcluded = async (
 };
 
 /**
+ * Adds a commit to the list, unless the list is full.
+ *
+ * @param commits - The commits found so far
+ * @param commit - The commit to add
+ * @param maxEntries - The maximum number of commits
+ * @param stop - Tells whether to end the walk once the commit is added
+ * @returns A promise resolving to `true` when the walk ends here
+ */
+const endsWalk = async (
+  commits: GitCommit[],
+  commit: GitCommit,
+  maxEntries: number,
+  stop: ((commit: GitCommit) => Promise<boolean>) | undefined,
+): Promise<boolean> => {
+  if (commits.length >= maxEntries) {
+    return true;
+  }
+  commits.push(commit);
+  return (await stop?.(commit)) === true;
+};
+
+/**
  * Lists the first-parent commits of `sinceSha..HEAD` changing any of the
  * schema paths, newest first, similar to
  * `git log --first-parent --diff-merges=first-parent [sinceSha..HEAD] -- <paths>`.
@@ -207,15 +229,11 @@ export const listSchemaCommits = async (
       schemaPaths,
       cache,
     );
-    if (changed) {
-      if (commits.length >= maxEntries) {
-        return { commits, truncated: true, baselineSha: entry.oid };
-      }
-      const commit = toGitCommit(entry);
-      commits.push(commit);
-      if (await stop?.(commit)) {
-        return { commits, truncated: true, baselineSha: entry.oid };
-      }
+    if (
+      changed &&
+      (await endsWalk(commits, toGitCommit(entry), maxEntries, stop))
+    ) {
+      return { commits, truncated: true, baselineSha: entry.oid };
     }
     entry = parent;
   }

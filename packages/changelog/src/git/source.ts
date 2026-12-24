@@ -274,7 +274,7 @@ const computeCommittedEntries = async (
   history: SchemaCommits,
   releaseByCommit: Map<string, string>,
 ): Promise<ChangelogEntry[]> => {
-  const { commits: entryCommits, baselineSha } = history;
+  const { commits: entryCommits } = history;
   if (entryCommits.length === 0) {
     return [];
   }
