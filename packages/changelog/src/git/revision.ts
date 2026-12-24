@@ -11,8 +11,9 @@ import { log, LogLevel } from "@graphql-markdown/logger";
 import type { GraphQLSchema } from "@graphql-markdown/types";
 
 import { loadSchemaAtRef } from "./extract.ts";
-import { describeLoadError, isInvalidSchemaError } from "./load-error.ts";
+import { describeLoadError, InvalidRevisionError } from "./load-error.ts";
 import { listSchemaCommits, WALK_BOUND } from "./log.ts";
+import { SchemaFileLimitError } from "../schema/files.ts";
 import type { GitCommit, GitContext } from "../types.ts";
 
 /**
@@ -59,10 +60,14 @@ const tryLoadRevision = async (
   try {
     return { schema: await loadSchemaAtRef(ctx, ref) };
   } catch (error: unknown) {
-    if (!isInvalidSchemaError(error)) {
-      throw error;
+    if (error instanceof InvalidRevisionError) {
+      return { error: error.cause };
     }
-    return { error };
+    // Raised while listing the files, yet a property of the revision.
+    if (error instanceof SchemaFileLimitError) {
+      return { error };
+    }
+    throw error;
   }
 };
 
