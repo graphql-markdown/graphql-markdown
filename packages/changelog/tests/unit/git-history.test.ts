@@ -443,6 +443,21 @@ describe("git source history", () => {
       ]);
     });
 
+    test("does not count an invalid HEAD twice in the lookup", async () => {
+      await commit(dir, 1, { "schema.graphql": query("a") });
+      commitInvalid(100);
+      await writeFile(join(dir, "schema.graphql"), query("a", "b"));
+
+      const entries = await run({ maxEntries: 1 });
+
+      expect(entries[0]?.ref).toBe("HEAD");
+      expect(
+        entries[0]?.changes.map((change) => {
+          return change.message;
+        }),
+      ).toStrictEqual([added("b")]);
+    });
+
     test("warns about the commit without an entry when the lookup stops", async () => {
       await commit(dir, 1, { "schema.graphql": query("a") });
       commitInvalid(101);

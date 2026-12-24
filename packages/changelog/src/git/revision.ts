@@ -10,6 +10,7 @@ import { realpath } from "node:fs/promises";
 import { log, LogLevel } from "@graphql-markdown/logger";
 import type { GraphQLSchema } from "@graphql-markdown/types";
 
+import { resolveHead } from "./adapter.ts";
 import { loadSchemaAtRef } from "./extract.ts";
 import { describeLoadError, InvalidRevisionError } from "./load-error.ts";
 import { listSchemaCommits, WALK_BOUND } from "./log.ts";
@@ -173,7 +174,11 @@ export const loadLastValidSchema = async (
     return head.schema;
   }
   const reason = describeLoadError(head.error, await hiddenFolders(ctx));
-  const { schema } = await findValidSchema(ctx);
+  const { schema } = await findValidSchema(
+    ctx,
+    undefined,
+    await resolveHead(ctx.repoRoot),
+  );
   log(
     schema === undefined
       ? `The schema committed at HEAD cannot be loaded, and no valid schema was found in the commits before it, so uncommitted changes are not listed: ${reason}`
