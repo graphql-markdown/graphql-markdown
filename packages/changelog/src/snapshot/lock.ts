@@ -20,6 +20,8 @@ import {
 } from "node:fs/promises";
 import { join } from "node:path";
 
+import { describeFailure, nothingWritten, snapshotDirError } from "./errors.ts";
+
 /** Name of the lock file serializing {@link updateSnapshot} writers. */
 const UPDATE_LOCK_FILE_NAME = ".update.lock";
 
@@ -99,7 +101,7 @@ const isLockStale = async (lockPath: string): Promise<boolean> => {
  */
 const createLockedError = (cause?: Error): Error => {
   const message = cause
-    ? `The lock file "${UPDATE_LOCK_FILE_NAME}" left by an interrupted changelog update could not be removed: delete it and retry. Cause: ${cause.message}`
+    ? `The lock file "${UPDATE_LOCK_FILE_NAME}" left by an interrupted changelog update could not be removed: delete it and retry. Cause: ${describeFailure(cause) ?? cause.message}`
     : `Another changelog update is running (lock file "${UPDATE_LOCK_FILE_NAME}" in the snapshot directory). If no update is running, a previous one was interrupted: retry in ${STALE_LOCK_MS / MS_PER_SECOND} seconds.`;
   return new Error(message, { cause });
 };
@@ -201,14 +203,20 @@ const removeStaleClaims = async (dir: string): Promise<void> => {
 const acquireUpdateLock = async (
   dir: string,
 ): Promise<{ lockPath: string; token: string }> => {
-  await mkdir(dir, { recursive: true });
+  const unwritable = (error: unknown): never => {
+    // Errors without a code are the ones of the lock itself.
+    throw describeFailure(error) === undefined
+      ? error
+      : nothingWritten(snapshotDirError(dir, "written", error));
+  };
+  await mkdir(dir, { recursive: true }).catch(unwritable);
   const lockPath = join(dir, UPDATE_LOCK_FILE_NAME);
   const token = createLockToken();
-  if (!(await tryCreateLock(lockPath, token))) {
+  if (!(await tryCreateLock(lockPath, token).catch(unwritable))) {
     // Without a stale lock, retry once: it may have vanished between the calls.
     const isAcquired = (await isLockStale(lockPath))
-      ? await takeOverStaleLock(lockPath, token)
-      : await tryCreateLock(lockPath, token);
+      ? await takeOverStaleLock(lockPath, token).catch(unwritable)
+      : await tryCreateLock(lockPath, token).catch(unwritable);
     if (!isAcquired) {
       throw createLockedError();
     }

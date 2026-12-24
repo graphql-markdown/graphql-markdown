@@ -285,7 +285,7 @@ describe("changelog update command", () => {
               return { resolveSnapshotDir, updateSnapshot };
             },
           }),
-        ).rejects.toThrow("Replace the link by a folder");
+        ).rejects.toThrow("Replace the link by the real folder");
         expect(updateSnapshot).not.toHaveBeenCalled();
       } finally {
         rmSync(project, { recursive: true, force: true });
@@ -335,7 +335,7 @@ describe("changelog update command", () => {
             };
           },
         }),
-      ).rejects.toThrow("Replace the link by a folder");
+      ).rejects.toThrow("Replace the link by the real folder");
       expect(readdirSync(outside, { recursive: true })).toStrictEqual([]);
     } finally {
       rmSync(root, { recursive: true, force: true });

@@ -51,7 +51,7 @@ bun add @graphql-markdown/changelog
 </Tabs>
 
 :::caution
-Setting `changelog` without the package installed logs a warning, and the documentation is generated without the changelog page.
+Setting `changelog` without the package installed logs a warning, and the changelog page is not written. A page from an earlier run stays, unless you use `--force`.
 
 :::
 

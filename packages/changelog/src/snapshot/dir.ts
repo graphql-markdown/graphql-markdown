@@ -11,6 +11,7 @@ import { dirname, isAbsolute, relative, resolve } from "node:path";
 import type { ChangelogConfig } from "@graphql-markdown/types";
 
 import { isUpwardRelative } from "../paths.ts";
+import { snapshotDirError } from "./errors.ts";
 import { DEFAULT_SNAPSHOT_DIR } from "./source.ts";
 
 /** Instance id of the default project, which keeps the unsuffixed directory. */
@@ -164,6 +165,33 @@ const staysInside = async (cwd: string, dir: string): Promise<boolean> => {
 };
 
 /**
+ * Builds the error of a snapshot directory which is not inside the project.
+ * The advice keeps the existing history: the folder moves with its files.
+ *
+ * @param cwd - The project directory (absolute)
+ * @param dir - The resolved snapshot directory (absolute)
+ * @param file - The configured `changelog.file`, or `undefined` for the
+ *   default directory
+ * @returns The error
+ */
+const outsideError = (cwd: string, dir: string, file?: string): Error => {
+  const replaceLink =
+    "Replace the link by the real folder, with its files, so that the history is kept.";
+  if (file === undefined) {
+    return new Error(
+      `Invalid snapshot directory ${JSON.stringify(relative(cwd, dir))}: the default snapshot directory must stay inside the project directory, but a link leads outside it or nowhere. ${replaceLink}`,
+    );
+  }
+  // A path inside the project is only refused because of a link.
+  const advice = isWithinDirectory(cwd, dir)
+    ? `but a link leads outside it or nowhere. ${replaceLink}`
+    : 'but the path leads outside it. Move the existing snapshot folder into the project, and set "changelog.file" to it.';
+  return new Error(
+    `Invalid "changelog.file" ${JSON.stringify(file)}: the snapshot directory must stay inside the project directory, ${advice} Absolute paths outside the project are only allowed from a trusted configuration source.`,
+  );
+};
+
+/**
  * Asserts that a snapshot directory stays inside the project: it must not
  * escape lexically (`..` traversal, absolute path) nor through a symlink (its
  * real path, or that of its nearest existing ancestor, must be inside the real
@@ -181,18 +209,10 @@ export const assertSnapshotDirInside = async (
   file?: string,
 ): Promise<void> => {
   const inside = await staysInside(cwd, dir).catch((error: unknown) => {
-    const { code } = error as NodeJS.ErrnoException;
-    throw new Error(
-      `The snapshot directory ${JSON.stringify(relative(cwd, dir))} cannot be used (${code}): check its permissions, or set "changelog.file".`,
-      { cause: error },
-    );
+    throw snapshotDirError(dir, "read", error, cwd);
   });
   if (!inside) {
-    throw new Error(
-      file === undefined
-        ? `Invalid snapshot directory ${JSON.stringify(relative(cwd, dir))}: the default snapshot directory must stay inside the project directory, but a link leads outside it. Replace the link by a folder, or set "changelog.file" to a folder inside the project.`
-        : `Invalid "changelog.file" ${JSON.stringify(file)}: the snapshot directory must stay inside the project directory (use a relative path without ".." traversal, and no symlink leaving the project). Absolute paths outside the project are only allowed from a trusted configuration source.`,
-    );
+    throw outsideError(cwd, dir, file);
   }
 };
 

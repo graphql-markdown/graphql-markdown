@@ -67,7 +67,7 @@ describe("resolveSnapshotDir", () => {
     "rejects a default directory linking out of the project (trusted: %s)",
     async (trusted) => {
       await expect(resolveSnapshotDir({}, project, trusted)).rejects.toThrow(
-        'Replace the link by a folder, or set "changelog.file"',
+        "Replace the link by the real folder, with its files",
       );
     },
   );
@@ -116,7 +116,7 @@ describe("resolveSnapshotDir with a link leading nowhere", () => {
           null,
           { cwd: project, trusted: true },
         ),
-      ).rejects.toThrow("Replace the link by a folder");
+      ).rejects.toThrow("Replace the link by the real folder");
     },
   );
 
@@ -133,7 +133,7 @@ describe("resolveSnapshotDir with a link leading nowhere", () => {
           resolveSnapshotDir({}, project, true),
         ).rejects.toMatchObject({
           message:
-            'The snapshot directory ".graphql-markdown/changelog" cannot be used (EACCES): check its permissions, or set "changelog.file".',
+            'The snapshot directory ".graphql-markdown/changelog" cannot be read (permission denied, EACCES). Restore the permissions, or put the folder back from version control, with its files.',
           cause: { code: "EACCES" },
         });
       } finally {
@@ -148,6 +148,20 @@ describe("resolveSnapshotDir with a link leading nowhere", () => {
     await expect(
       resolveSnapshotDir({ file: "file/sub" }, project, false),
     ).resolves.toBe(join(project, "file", "sub"));
+  });
+
+  test("advises to move the folder of a file outside the project", async () => {
+    await expect(
+      resolveSnapshotDir({ file: "../history" }, project, false),
+    ).rejects.toThrow("Move the existing snapshot folder into the project");
+  });
+
+  test("advises to replace the link of a file inside the project", async () => {
+    link("../nowhere", "s");
+
+    await expect(
+      resolveSnapshotDir({ file: "s" }, project, false),
+    ).rejects.toThrow("Replace the link by the real folder, with its files");
   });
 
   test("rejects an untrusted file below a dangling link", async () => {
