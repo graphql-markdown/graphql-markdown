@@ -51,9 +51,13 @@ vi.mock("../../src/git/log", async (importOriginal) => {
 });
 
 import { selectBadgedEntries } from "../../src/badges";
+import { findValidSchema } from "../../src/git/revision";
 import { getGitSource } from "../../src/git/source";
+import { createSchemaMatcher } from "../../src/schema/matcher";
+import { resolveRepoPaths } from "../../src/schema/repo-paths";
 import { generateChangelog } from "../../src/index";
 import type { ChangelogEntry } from "../../src/index";
+import type { GitContext } from "../../src/types";
 
 const logMock = vi.mocked(log);
 
@@ -780,6 +784,27 @@ describe("git source history", () => {
   });
 
   describe("unsupported schema files", () => {
+    test("loads the commit behind HEAD when its link target appeared since", async () => {
+      await commit(dir, 1, { "schema/a.graphql": query("a") });
+      await symlink("../real", join(dir, "schema/dl"));
+      await commit(dir, 2, { "schema/a.graphql": query("a", "b") });
+      // The folder the link points to is not a schema change on its own.
+      await commit(dir, 3, { "real/D.graphql": "type D { a: Int }\n" });
+      const matcher = createSchemaMatcher(
+        resolveRepoPaths(dir, dir, ["schema"]),
+      );
+
+      const { schema } = await findValidSchema({
+        repoRoot: dir,
+        workDir: tmpDir,
+        matcher,
+      } as GitContext);
+
+      expect(
+        Object.keys(schema?.getQueryType()?.getFields() ?? {}),
+      ).toStrictEqual(["a", "b"]);
+    });
+
     /** Commits `real/D.graphql` and the link `schema/dl` to that folder. */
     const linkFolder = async (): Promise<void> => {
       await mkdir(join(dir, "schema"), { recursive: true });
