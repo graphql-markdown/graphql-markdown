@@ -22,6 +22,7 @@ import {
   getConfigFilepath,
   loadConfiguration,
 } from "../config/graphql-config.ts";
+import { hashHomepage } from "../homepage-state.ts";
 import type { BuildConfigContext } from "../telemetry.ts";
 import { createFileWatcher, type FileWatcher } from "./file-watcher.ts";
 import { fingerprintConfig } from "./fingerprint.ts";
@@ -156,9 +157,11 @@ const safeSerialize = (value: unknown): string => {
 };
 
 // `force` and `diffMethod` only matter to the first run; neither changes the pages.
-const fingerprintOf = (config: Options): string => {
+// The homepage counts by its content: the schema hash does not see it.
+const fingerprintOf = async (config: Options): Promise<string> => {
   return fingerprintConfig({
     ...config,
+    homepageHash: await hashHomepage(config.homepageLocation),
     force: undefined,
     diffMethod: undefined,
   });
@@ -450,7 +453,7 @@ export const startWatchSession = async (
 
     const snapshot: Snapshot = {
       hash: degraded ? DEGRADED_HASH : hasher(schema),
-      fingerprint: fingerprintOf(config),
+      fingerprint: await fingerprintOf(config),
       hasherKey,
     };
     if (!first && isUnchanged(state.last, snapshot)) {

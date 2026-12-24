@@ -193,6 +193,39 @@ describe("watch mode on the file system", () => {
 
     expect(runs[1].skipped).toBe(true);
   });
+
+  test("regenerates when only the homepage is saved", async () => {
+    const schema = join(dir, "schema.graphql");
+    const homepage = join(dir, "home.md");
+    writeFileSync(schema, SDL(["Alpha"]));
+    writeFileSync(homepage, "first");
+    const page = join(dir, "docs", "api", "home.md");
+
+    handle = await watchGraphQLMarkdown(
+      {
+        id: "default",
+        schema,
+        rootPath: join(dir, "docs"),
+        baseURL: "api",
+        homepage,
+        loaders: LOADER,
+        tmpDir: join(dir, ".tmp"),
+        telemetry: false,
+      } as never,
+      { telemetry: false },
+    );
+    expect(readFileSync(page, "utf8")).toContain("first");
+
+    await vi.waitFor(
+      () => {
+        if (!readFileSync(page, "utf8").includes("second")) {
+          writeFileSync(homepage, "second");
+        }
+        expect(readFileSync(page, "utf8")).toContain("second");
+      },
+      { interval: REWRITE_INTERVAL_MS, timeout: REWRITE_TIMEOUT_MS },
+    );
+  });
 });
 
 // `@graphql-tools/url-loader` is not a dependency of this repository, so a
