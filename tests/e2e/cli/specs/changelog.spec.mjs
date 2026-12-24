@@ -292,13 +292,15 @@ extensions:
 
     const update = await cli({ cmd: "changelog", args: ["update"], cwd: dir });
     expect(update.code).toBe(1);
-    expect(update.stderr).toContain("Replace the link by a folder");
+    expect(update.stderr).toContain(
+      "Replace the link by the real folder, with its files",
+    );
     await expect(fs.readdir(outside)).resolves.toStrictEqual([]);
 
     const build = await cli({ args: ["--force"], cwd: dir });
     expect(build.code).toBe(0);
     expect(`${build.stdout}${build.stderr}`).toContain(
-      "Replace the link by a folder",
+      "Replace the link by the real folder, with its files",
     );
     const pages = await fs.readdir(path.join(dir, DOCS_DIR), {
       recursive: true,

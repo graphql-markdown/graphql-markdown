@@ -879,7 +879,7 @@ describe("a snapshot directory which cannot be listed", () => {
 
     await expect(readSnapshotEntries(dir)).rejects.toMatchObject({
       message: expect.stringMatching(
-        /snapshot directory ".*changelog" cannot be read \(permission denied, EACCES\): check that .* correct "changelog\.file"\./,
+        /snapshot directory ".*changelog" cannot be read \(permission denied, EACCES\)\. Restore the permissions, or put the folder back/,
       ),
       cause: { code: "EACCES" },
     });
@@ -948,11 +948,16 @@ describe("a snapshot directory whose history cannot be opened", () => {
       await writeFile(join(dir, name), entryFile());
       vi.mocked(open).mockRejectedValue(failure("EACCES"));
 
-      await expect(readSnapshotEntries(dir)).rejects.toThrow(
-        "cannot be read (permission denied, EACCES)",
+      const read = `The snapshot entry "${name}" cannot be read (permission denied, EACCES), and no other entry can be used`;
+      await expect(readSnapshotEntries(dir)).rejects.toThrow(read);
+      await expect(readSnapshotEntries(dir)).rejects.not.toThrow(
+        "Nothing was written.",
       );
+      // A generated name is the baseline, reported as such.
       await expect(updateSnapshot(schema, dir)).rejects.toThrow(
-        "permission denied, EACCES",
+        name === "a.json"
+          ? /cannot be read .*put them back from version control\. Nothing was written\.$/
+          : "Restore the permissions of the file",
       );
       await expect(readdir(dir)).resolves.toStrictEqual([name]);
       expect(JSON.stringify(logMock.mock.calls)).not.toContain(root);
@@ -994,7 +999,7 @@ describe("a snapshot directory whose history cannot be opened", () => {
     vi.mocked(readdir).mockRejectedValue(failure(code));
 
     await expect(readSnapshotEntries(process.cwd())).rejects.toThrow(
-      `The snapshot directory "." cannot be read${shown}:`,
+      `The snapshot directory "." cannot be read${shown}.`,
     );
   });
 

@@ -50,9 +50,33 @@ export const snapshotDirError = (
   const name = JSON.stringify(relative(cwd, dir) || ".");
   const failure = describeFailure(cause);
   const reason = failure === undefined ? "" : ` (${failure})`;
-  const verb = access === "read" ? "read it" : "write to it";
   return new Error(
-    `The snapshot directory ${name} cannot be ${access}${reason}: check that it is a folder and that you have permission to ${verb}. If this is not your snapshot folder, correct "changelog.file".`,
+    `The snapshot directory ${name} cannot be ${access}${reason}. Restore the permissions, or put the folder back from version control, with its files.`,
+    { cause },
+  );
+};
+
+/** An entry file which could not be opened or read. */
+export interface UnopenedEntry {
+  /** The file name, without directory. */
+  fileName: string;
+  /** The filesystem error. */
+  cause: Error;
+}
+
+/**
+ * Builds the error of a history of which no entry can be used and one could
+ * not be opened, so what it holds is unknown.
+ *
+ * @param entry - The entry which could not be opened
+ * @returns The error, naming the entry file
+ */
+export const unknownHistoryError = ({
+  fileName,
+  cause,
+}: UnopenedEntry): Error => {
+  return new Error(
+    `The snapshot entry "${fileName}" cannot be read (${describeFailure(cause)}), and no other entry can be used, so the history is unknown. Restore the permissions of the entry files, or put them back from version control.`,
     { cause },
   );
 };

@@ -31,7 +31,13 @@ import { writeFileAtomically } from "@graphql-markdown/utils";
 
 import { compareCodeUnits } from "../compare.ts";
 import { emptySchema, loadSchemaFromSdl } from "../schema/loader.ts";
-import { describeFailure, nothingWritten, snapshotDirError } from "./errors.ts";
+import {
+  describeFailure,
+  nothingWritten,
+  snapshotDirError,
+  unknownHistoryError,
+  type UnopenedEntry,
+} from "./errors.ts";
 import { withSnapshotLock } from "./lock.ts";
 import {
   compareEntryDates,
@@ -478,18 +484,16 @@ const readEntry = async (
  * Rejects a history of which no entry is usable and one could not be opened:
  * it is unknown, not empty.
  *
- * @param dir - The snapshot directory
  * @param usable - The number of entries which could be used
- * @param failure - The filesystem error of an entry, when any
+ * @param unopened - An entry which could not be opened, when any
  * @throws Error if the history is unknown
  */
 const assertHistoryOpened = (
-  dir: string,
   usable: number,
-  failure: Error | undefined,
+  unopened: UnopenedEntry | undefined,
 ): void => {
-  if (usable === 0 && failure !== undefined) {
-    throw snapshotDirError(dir, "read", failure);
+  if (usable === 0 && unopened !== undefined) {
+    throw unknownHistoryError(unopened);
   }
 };
 
@@ -497,15 +501,17 @@ const assertHistoryOpened = (
  * Adds the result of an entry read to the kept entries.
  *
  * @param files - The kept entries, updated
+ * @param fileName - The entry file name
  * @param file - The entry, its filesystem error, or nothing when it is unusable
- * @returns The filesystem error, when any
+ * @returns The entry which could not be opened, when it is the case
  */
 const keepEntry = (
   files: SnapshotFile[],
+  fileName: string,
   file: NodeJS.ErrnoException | SnapshotFile | undefined,
-): Error | undefined => {
+): UnopenedEntry | undefined => {
   if (file instanceof Error) {
-    return file;
+    return { fileName, cause: file };
   }
   if (file !== undefined) {
     files.push(file);
@@ -545,7 +551,7 @@ const readSnapshotFiles = async (
   const names = await listEntryNames(dir);
   const files: SnapshotFile[] = [];
   let truncated: Truncation | undefined;
-  let failure: Error | undefined;
+  let unopened: UnopenedEntry | undefined;
   // The cap is applied after validation so skipped (malformed or foreign)
   // files never consume a slot. Once it is reached the remaining files are
   // not parsed: `truncated` is set when any remaining name is a plain file.
@@ -565,9 +571,9 @@ const readSnapshotFiles = async (
       truncated = "bytes";
       break;
     }
-    failure = keepEntry(files, file) ?? failure;
+    unopened = keepEntry(files, fileName, file) ?? unopened;
   }
-  assertHistoryOpened(dir, files.length, failure);
+  assertHistoryOpened(files.length, unopened);
   return { files: files.toSorted(compareSnapshotFiles), truncated };
 };
 
@@ -660,11 +666,11 @@ const findNewestByDate = async (
     skipped: Number.POSITIVE_INFINITY,
   };
   let newest: SnapshotFile | undefined;
-  let failure: Error | undefined;
+  let unopened: UnopenedEntry | undefined;
   for (const fileName of names) {
     const file = await readEntry(dir, fileName, true, unbounded);
     if (file instanceof Error) {
-      failure = file;
+      unopened = { fileName, cause: file };
     } else if (
       typeof file === "object" &&
       (newest === undefined || compareSnapshotFiles(file, newest) < 0)
@@ -673,7 +679,7 @@ const findNewestByDate = async (
     }
   }
   try {
-    assertHistoryOpened(dir, newest === undefined ? 0 : 1, failure);
+    assertHistoryOpened(newest === undefined ? 0 : 1, unopened);
   } catch (error: unknown) {
     throw nothingWritten(error as Error);
   }

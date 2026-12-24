@@ -133,7 +133,7 @@ describe("resolveSnapshotDir with a link leading nowhere", () => {
           resolveSnapshotDir({}, project, true),
         ).rejects.toMatchObject({
           message:
-            'The snapshot directory ".graphql-markdown/changelog" cannot be read (permission denied, EACCES): check that it is a folder and that you have permission to read it. If this is not your snapshot folder, correct "changelog.file".',
+            'The snapshot directory ".graphql-markdown/changelog" cannot be read (permission denied, EACCES). Restore the permissions, or put the folder back from version control, with its files.',
           cause: { code: "EACCES" },
         });
       } finally {
