@@ -72,6 +72,14 @@ export interface SchemaMatcher {
    * {@link SchemaMatcher.mayContain}, its pattern is taken into account.
    */
   mayReach: (folder: string) => boolean;
+  /**
+   * Gets the matcher of one revision: without any `!` location, a location
+   * naming one of its files is that file only, even when it could be read as a
+   * pattern, as in the loader.
+   */
+  atRevision: (
+    hasFile: (path: string) => Promise<boolean>,
+  ) => Promise<SchemaMatcher>;
 }
 
 /**
@@ -283,6 +291,7 @@ const staticBase = ({ folder, pattern }: SchemaPath): string => {
  */
 export const createSchemaMatcher = (
   schemaPaths: SchemaPath[],
+  literalFiles: ReadonlySet<SchemaPath> = new Set(),
 ): SchemaMatcher => {
   const locations = schemaPaths.filter((path) => {
     return !path.excluded;
@@ -298,12 +307,29 @@ export const createSchemaMatcher = (
     matchesFile: (file: string): boolean => {
       return (
         locations.some((location) => {
-          return selects(location, file, globbed);
+          return literalFiles.has(location)
+            ? file === posix.join(location.folder, location.pattern)
+            : selects(location, file, globbed);
         }) &&
         !exclusions.some((exclusion) => {
           return excludes(exclusion, file);
         })
       );
+    },
+    atRevision: async (hasFile): Promise<SchemaMatcher> => {
+      const found = new Set<SchemaPath>();
+      for (const location of globbed ? [] : locations) {
+        const { folder, pattern } = location;
+        // The loader always globs a "*", and a plain name matches only itself.
+        if (
+          DYNAMIC_SEGMENT.test(pattern) &&
+          !pattern.includes("*") &&
+          (await hasFile(posix.join(folder, pattern)))
+        ) {
+          found.add(location);
+        }
+      }
+      return createSchemaMatcher(schemaPaths, found);
     },
     mayReach: (folder: string): boolean => {
       return (

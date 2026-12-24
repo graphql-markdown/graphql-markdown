@@ -156,6 +156,33 @@ describe("createSchemaMatcher()", () => {
     },
   );
 
+  test.each([["s/p[1].graphql"], ["s/p1.graphql"]])(
+    "selects the files the loader reads for %s, present in the revision",
+    async (location) => {
+      const matcher = await matcherOf([location]).atRevision(async (path) => {
+        return Object.values(FILES).includes(path);
+      });
+
+      const selected = Object.entries(FILES)
+        .filter(([, file]) => {
+          return matcher.matchesFile(file);
+        })
+        .map(([type]) => {
+          return type;
+        });
+
+      await expect(loaded([location])).resolves.toStrictEqual(selected);
+    },
+  );
+
+  test("reads a bracketed path as a pattern in a revision without that file", async () => {
+    const matcher = await matcherOf(["s/p[1].graphql"]).atRevision(async () => {
+      return false;
+    });
+
+    expect(matcher.matchesFile("s/p1.graphql")).toBe(true);
+  });
+
   test("matches a literal folder holding glob characters", () => {
     const matcher = matcherOf(["app/[id]/schema.graphql"]);
 

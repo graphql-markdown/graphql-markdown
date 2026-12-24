@@ -297,6 +297,33 @@ const collectSchemaBlob = (result: SchemaBlob[], blob: SchemaBlob): void => {
 };
 
 /**
+ * Tells whether a tree holds a file.
+ *
+ * @param repoRoot - The repository root
+ * @param oid - The root tree sha
+ * @param filepath - The repository-relative path
+ * @returns A promise resolving to `true` for an existing file
+ */
+const hasBlob = async (
+  repoRoot: string,
+  oid: string,
+  filepath: string,
+): Promise<boolean> => {
+  try {
+    await git.readBlob({ fs, dir: repoRoot, oid, filepath });
+    return true;
+  } catch (error: unknown) {
+    if (
+      error instanceof git.Errors.NotFoundError ||
+      error instanceof git.Errors.ObjectTypeError
+    ) {
+      return false;
+    }
+    throw error;
+  }
+};
+
+/**
  * Lists the blob entries of the schema paths at a revision by walking the
  * tree, equivalent to `git ls-tree -r -z <ref> -- <paths>`. Also returns the
  * linked folders and submodules a location selects files through.
@@ -320,6 +347,9 @@ export const listSchemaBlobsAtRef = async (
   });
   const commit = await git.readCommit({ fs, dir: repoRoot, oid: commitOid });
   const result: SchemaBlob[] = [];
+  const revisionMatcher = await matcher.atRevision(async (path) => {
+    return hasBlob(repoRoot, commit.commit.tree, path);
+  });
 
   const walkTree = async (
     treeOid: string,
@@ -333,7 +363,7 @@ export const listSchemaBlobsAtRef = async (
     for (const entry of tree) {
       const entryPath = prefix === "" ? entry.path : `${prefix}/${entry.path}`;
       if (entry.type === "tree") {
-        if (matcher.mayContain(entryPath)) {
+        if (revisionMatcher.mayContain(entryPath)) {
           await walkTree(entry.oid, entryPath, depth + 1);
         }
       } else {
@@ -342,7 +372,7 @@ export const listSchemaBlobsAtRef = async (
           repoRoot,
           commit.commit.tree,
           found,
-          matcher,
+          revisionMatcher,
         );
         if (kind !== undefined) {
           collectSchemaBlob(result, { path: entryPath, oid: entry.oid, kind });
