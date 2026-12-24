@@ -294,25 +294,6 @@ const computeCommittedEntries = async (
 };
 
 /**
- * Lists the revisions of the history, newest first, with its baseline.
- *
- * @param ctx - The git context
- * @returns A promise resolving to the commit shas
- */
-const listRevisions = async (ctx: GitContext): Promise<string[]> => {
-  const { commits, baselineSha } = await listSchemaCommits(
-    ctx.repoRoot,
-    ctx.schemaPaths,
-    ctx.maxEntries,
-    ctx.sinceSha,
-  );
-  const shas = commits.map((commit) => {
-    return commit.sha;
-  });
-  return baselineSha === undefined ? shas : [...shas, baselineSha];
-};
-
-/**
  * Options for {@link getGitSourceEntries}.
  */
 export interface GitSourceOptions {
@@ -499,9 +480,7 @@ export const getGitSource = async (
     // GraphQLFileLoader while the working schema comes from the caller's
     // configured loaders, so custom loaders or transforms can produce
     // spurious changes here (see the @remarks of getGitSourceEntries).
-    const headSchema = await loadLastValidSchema(ctx, async () => {
-      return listRevisions(ctx);
-    });
+    const headSchema = await loadLastValidSchema(ctx);
     const unreleasedChanges =
       headSchema === undefined
         ? []

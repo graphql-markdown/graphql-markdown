@@ -347,6 +347,55 @@ describe("git source history", () => {
       );
     });
 
+    test("keeps the oldest entry when the revision beyond the cap is invalid", async () => {
+      await commit(dir, 1, { "schema.graphql": query("a") });
+      await commit(dir, 2, { "schema.graphql": "type Query {\n" });
+      const third = await commit(dir, 3, {
+        "schema.graphql": query("a", "b"),
+      });
+      const fourth = await commit(dir, 4, {
+        "schema.graphql": query("a", "b", "c"),
+      });
+
+      expect(summary(await run({ maxEntries: 2 }))).toStrictEqual([
+        [fourth, [added("c")]],
+        [third, [added("b")]],
+      ]);
+    });
+
+    test("compares uncommitted changes with a revision before since", async () => {
+      await commit(dir, 1, { "schema.graphql": query("a") });
+      await commit(dir, 2, { "schema.graphql": "type Query {\n" });
+      const since = git(dir, "rev-parse", "HEAD");
+      await commit(dir, 3, { "schema.graphql": "type Query {{\n" });
+      await writeFile(join(dir, "schema.graphql"), query("a", "b"));
+
+      const entries = await run({ since });
+
+      expect(
+        entries.map(({ ref, changes }) => {
+          return [
+            ref,
+            changes.map((change) => {
+              return change.message;
+            }),
+          ];
+        }),
+      ).toStrictEqual([["HEAD", [added("b")]]]);
+    });
+
+    test("says uncommitted changes are not listed without a valid revision", async () => {
+      await commit(dir, 1, { "schema.graphql": "type Query {\n" });
+      await writeFile(join(dir, "schema.graphql"), query("a"));
+
+      await expect(run()).resolves.toStrictEqual([]);
+      const warnings = logMock.mock.calls.map(([message]) => {
+        return String(message);
+      });
+      expect(warnings).toHaveLength(1);
+      expect(warnings[0]).toContain("uncommitted changes are not listed");
+    });
+
     test("skips a revision with too many schema files, naming the limit", async () => {
       const first = await commit(dir, 1, { "s/a.graphql": query("a") });
       const many = Object.fromEntries(
@@ -369,22 +418,6 @@ describe("git source history", () => {
         expect.stringContaining("more than 1000 GraphQL files"),
         "warn",
       );
-    });
-
-    test("keeps the oldest entry when the revision beyond the cap is invalid", async () => {
-      await commit(dir, 1, { "schema.graphql": query("a") });
-      await commit(dir, 2, { "schema.graphql": "type Query {\n" });
-      const third = await commit(dir, 3, {
-        "schema.graphql": query("a", "b"),
-      });
-      const fourth = await commit(dir, 4, {
-        "schema.graphql": query("a", "b", "c"),
-      });
-
-      expect(summary(await run({ maxEntries: 2 }))).toStrictEqual([
-        [fourth, [added("c")]],
-        [third, [added("b")]],
-      ]);
     });
 
     test("shows the inner reason without any path", async () => {
