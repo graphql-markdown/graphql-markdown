@@ -181,8 +181,6 @@ const sectionClasses = computed(() => ({
   padding: 0 0 0.75rem;
   border-bottom: 1px solid var(--ui-border-muted);
   border-radius: 0;
-  /* Anchor jumps land the heading below the sticky header, not under it. */
-  scroll-margin-top: calc(var(--ui-header-height) + 1.5rem);
 }
 
 .section-trigger:hover {
