@@ -10,7 +10,6 @@ import { realpath } from "node:fs/promises";
 import { log, LogLevel } from "@graphql-markdown/logger";
 import type { GraphQLSchema } from "@graphql-markdown/types";
 
-import { resolveHead } from "./adapter.ts";
 import { loadSchemaAtRef } from "./extract.ts";
 import { describeLoadError, InvalidRevisionError } from "./load-error.ts";
 import { walkSchemaCommits, WALK_BOUND } from "./log.ts";
@@ -116,16 +115,18 @@ export interface SchemaLookup {
  * Revisions are loaded as the walk finds them, at most
  * {@link MAX_BASELINE_LOOKBACK} of them.
  *
+ * The caller has already found the schema at the starting commit invalid. The
+ * first commit the walk lists has the same schema files (it is the starting
+ * commit, or the walk passed only commits leaving them unchanged), so it is
+ * neither loaded nor counted.
+ *
  * @param ctx - The git context
  * @param fromSha - The commit to look back from; `HEAD` when unset
- * @param knownInvalid - A commit already known invalid, neither loaded nor
- *   counted
  * @returns A promise resolving to the {@link SchemaLookup}
  */
 export const findValidSchema = async (
   ctx: GitContext,
   fromSha?: string,
-  knownInvalid?: string,
 ): Promise<SchemaLookup> => {
   const revisions = walkSchemaCommits(
     ctx.repoRoot,
@@ -135,10 +136,13 @@ export const findValidSchema = async (
     fromSha,
   );
   let loaded = 0;
+  let isFirst = true;
   let step = await revisions.next();
   while (step.done !== true) {
     const { sha } = step.value;
-    if (sha !== knownInvalid) {
+    const isStart = isFirst;
+    isFirst = false;
+    if (!isStart) {
       // One commit more than may be loaded: the start was not reached.
       if (loaded >= MAX_BASELINE_LOOKBACK) {
         return { reachedStart: false };
@@ -170,11 +174,7 @@ export const loadLastValidSchema = async (
     return head.schema;
   }
   const reason = describeLoadError(head.error, await hiddenFolders(ctx));
-  const { schema } = await findValidSchema(
-    ctx,
-    undefined,
-    await resolveHead(ctx.repoRoot),
-  );
+  const { schema } = await findValidSchema(ctx);
   log(
     schema === undefined
       ? `The schema committed at HEAD cannot be loaded, and no valid schema was found in the commits before it, so uncommitted changes are not listed: ${reason}`

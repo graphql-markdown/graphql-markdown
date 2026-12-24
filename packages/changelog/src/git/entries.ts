@@ -114,7 +114,7 @@ const buildOldestEntry = async (
   if (!bounded) {
     return undefined;
   }
-  const older = await findValidSchema(ctx, baselineSha, baselineSha);
+  const older = await findValidSchema(ctx, baselineSha);
   if (older.reachedStart) {
     return buildEntry(ctx, oldest, emptySchema(), { ...info, initial: true });
   }
