@@ -24,6 +24,9 @@ const FILES: Record<string, string> = {
   HiddenInside: "s/internal/.dot2.graphql",
 };
 
+// minimatch stays on 10: 11 does not match "internal/" against "internal/!(sub)",
+// so excluded files get through.
+
 describe("createSchemaMatcher()", () => {
   let dir: string;
 
