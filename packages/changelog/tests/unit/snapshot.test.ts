@@ -962,6 +962,21 @@ describe("a snapshot directory whose history cannot be opened", () => {
     );
   });
 
+  test.each(["", "below"])(
+    "is not missing behind a broken link %s",
+    async (below) => {
+      await symlink(join(root, "nowhere"), dir);
+      const target = join(dir, below);
+
+      await expect(readSnapshotEntries(target)).rejects.toThrow(
+        "cannot be read (ENOENT)",
+      );
+      await expect(updateSnapshot(schema, target)).rejects.toThrow(
+        /cannot be read \(ENOENT\).*Nothing was written\./,
+      );
+    },
+  );
+
   test.each([
     ["EIO", " (EIO)"],
     [undefined, ""],

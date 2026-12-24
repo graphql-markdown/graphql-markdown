@@ -15,8 +15,8 @@
  */
 
 import { createHash } from "node:crypto";
-import { open, readdir, stat, type FileHandle } from "node:fs/promises";
-import { join } from "node:path";
+import { lstat, open, readdir, stat, type FileHandle } from "node:fs/promises";
+import { dirname, join } from "node:path";
 
 import {
   compareSchemas as defaultCompareSchemas,
@@ -308,13 +308,41 @@ const hasPlainFile = async (dir: string, names: string[]): Promise<boolean> => {
 };
 
 /**
+ * Tells whether a path which does not exist goes through a link leading
+ * nowhere, which is not a folder still to be created.
+ *
+ * @param path - The path
+ * @returns A promise resolving to `true` when a part of the path is such a link
+ */
+const hasBrokenLink = async (path: string): Promise<boolean> => {
+  try {
+    // The first part which exists, from the path up: anything but a link
+    // leaves the rest to be created.
+    return (
+      (await lstat(path)).isSymbolicLink() &&
+      (await stat(path).then(
+        () => {
+          return false;
+        },
+        () => {
+          return true;
+        },
+      ))
+    );
+  } catch {
+    const parent = dirname(path);
+    return parent !== path && hasBrokenLink(parent);
+  }
+};
+
+/**
  * Lists the entry file names of a snapshot directory, newest name first.
  *
  * @param dir - The snapshot directory
  * @returns A promise resolving to the names, empty when the directory is
  *   missing (no history yet)
- * @throws Error if the directory exists but cannot be listed: its history is
- *   unknown, which is not the same as empty
+ * @throws Error if the directory exists, or is behind a broken link, but cannot
+ *   be listed: its history is unknown, which is not the same as empty
  */
 const listEntryNames = async (dir: string): Promise<string[]> => {
   let names: string[];
@@ -322,7 +350,7 @@ const listEntryNames = async (dir: string): Promise<string[]> => {
     names = await readdir(dir);
   } catch (error: unknown) {
     const { code } = error as NodeJS.ErrnoException;
-    if (code === "ENOENT") {
+    if (code === "ENOENT" && !(await hasBrokenLink(dir))) {
       return [];
     }
     throw snapshotDirError(dir, "read", error);
