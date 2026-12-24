@@ -42,6 +42,7 @@ import {
 } from "./adapter.ts";
 import { assertSchemaFilesAtHead } from "./extract.ts";
 import { computeCommittedEntries, type CommittedEntries } from "./entries.ts";
+import { MAX_LOADED_REVISIONS } from "./limits.ts";
 import { WALK_BOUND } from "./log.ts";
 import { computeReleaseInfo } from "./releases.ts";
 import { loadLastValidSchema } from "./revision.ts";
@@ -186,7 +187,7 @@ const UNSAFE_CACHE_DIR_WARNING: string =
 /**
  * Logs what left older history out of the entries.
  *
- * @param truncatedBy - The entry cap or the walk bound, when either did
+ * @param truncatedBy - The entry cap or a cost bound, when one did
  * @param maxEntries - The entry cap
  */
 const logTruncation = (
@@ -197,6 +198,12 @@ const logTruncation = (
     log(
       `The changelog history is truncated to the newest ${maxEntries} entries.`,
       LogLevel.info,
+    );
+  }
+  if (truncatedBy === "loads") {
+    log(
+      `The changelog history is truncated: only the newest ${MAX_LOADED_REVISIONS} commits changing the schema files are loaded.`,
+      LogLevel.warn,
     );
   }
   if (truncatedBy === "commits") {
