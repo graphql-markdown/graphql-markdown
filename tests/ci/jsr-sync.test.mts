@@ -1,3 +1,6 @@
+import { existsSync, readdirSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 
 import {
@@ -5,6 +8,7 @@ import {
   expectedImports,
   importCoverage,
   importKey,
+  JSR_PACKAGES,
   resolveOptionalRange,
   resolveRange,
   rewriteOptionalRanges,
@@ -249,5 +253,22 @@ describe("importCoverage()", () => {
       'diff: unused import "old"',
       'diff: unused import "old/"',
     ]);
+  });
+});
+
+describe("JSR_PACKAGES", () => {
+  test("covers exactly the packages that have a jsr.json", () => {
+    const packagesDir = join(
+      dirname(fileURLToPath(import.meta.url)),
+      "..",
+      "..",
+      "packages",
+    );
+    const withJsr = readdirSync(packagesDir)
+      .filter((dir) => {
+        return existsSync(join(packagesDir, dir, "jsr.json"));
+      })
+      .sort();
+    expect([...JSR_PACKAGES].sort()).toEqual(withJsr);
   });
 });

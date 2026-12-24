@@ -25,6 +25,8 @@ export const JSR_PACKAGES = [
   "formatters",
   "printer-legacy",
   "diff",
+  "diff-inspector",
+  "changelog",
   "telemetry",
   "core",
 ] as const;

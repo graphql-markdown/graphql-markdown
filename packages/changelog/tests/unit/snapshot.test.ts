@@ -1,18 +1,35 @@
 import { createHash } from "node:crypto";
+import type { Stats } from "node:fs";
+import type * as FsPromises from "node:fs/promises";
 import {
   mkdir,
   mkdtemp,
+  open,
   symlink,
   readFile,
   readdir,
   rm,
+  stat,
+  truncate,
   utimes,
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { buildSchema } from "graphql";
+import {
+  buildSchema,
+  GraphQLObjectType,
+  GraphQLSchema,
+  GraphQLString,
+} from "graphql";
+
+import type { DiffModule } from "@graphql-markdown/types";
+
+vi.mock("node:fs/promises", async (importOriginal) => {
+  const actual = await importOriginal<typeof FsPromises>();
+  return { ...actual, open: vi.fn(actual.open) };
+});
 
 vi.mock("@graphql-markdown/logger", () => {
   return {
@@ -32,14 +49,20 @@ import { log } from "@graphql-markdown/logger";
 
 import {
   MAX_SNAPSHOT_FILE_BYTES,
+  MAX_SNAPSHOT_SKIPPED_BYTES,
+  MAX_SNAPSHOT_TOTAL_BYTES,
   readSnapshotEntries,
   updateSnapshot,
 } from "../../src/snapshot/source";
+import * as loaderModule from "../../src/schema/loader";
 
 const logMock = vi.mocked(log);
 
 /** Length of the hash part of a snapshot file name. */
 const HASH_LENGTH = 12;
+
+/** Timeout of the tests handling large data, slow on a loaded machine. */
+const LARGE_DATA_TIMEOUT_MS = 30_000;
 
 const change = {
   type: "FIELD_ADDED",
@@ -150,6 +173,31 @@ describe("snapshot", () => {
       );
     });
 
+    test("keeps only the known properties of a change", async () => {
+      const known = {
+        ...change,
+        path: "Query.a",
+        category: "added",
+        changePath: { kind: "member", type: "Query", member: "a" },
+        criticality: { level: "SAFE", reason: "why" },
+      };
+      await writeFile(
+        join(dir, "a.json"),
+        entryFile({
+          changes: [
+            {
+              ...known,
+              junk: [[]],
+              changePath: { ...known.changePath, junk: [[]] },
+              criticality: { ...known.criticality, junk: [[]] },
+            },
+          ],
+        }),
+      );
+      const [entry] = await readSnapshotEntries(dir);
+      expect(entry.changes).toStrictEqual([known]);
+    });
+
     test("accepts a date-only entry date", async () => {
       await writeFile(join(dir, "a.json"), entryFile({ date: "2026-05-06" }));
       const [entry] = await readSnapshotEntries(dir);
@@ -196,10 +244,8 @@ describe("snapshot", () => {
   describe("snapshot read limits", () => {
     test("skips an entry file larger than the cap with a warning", async () => {
       await writeFile(join(dir, "a.json"), entryFile());
-      await writeFile(
-        join(dir, "b.json"),
-        entryFile({ sdl: "x".repeat(MAX_SNAPSHOT_FILE_BYTES) }),
-      );
+      await writeFile(join(dir, "b.json"), "");
+      await truncate(join(dir, "b.json"), MAX_SNAPSHOT_FILE_BYTES + 1);
       const entries = await readSnapshotEntries(dir);
       expect(
         entries.map((entry) => {
@@ -210,6 +256,124 @@ describe("snapshot", () => {
         expect.stringContaining('"b.json" could not be read'),
         "warn",
       );
+    });
+
+    test.each([
+      ["grows", -1],
+      ["shrinks", 1],
+    ])("skips an entry file that %s while read", async (_name, offset) => {
+      const content = entryFile();
+      await writeFile(join(dir, "a.json"), content);
+      const actual =
+        await vi.importActual<typeof FsPromises>("node:fs/promises");
+      vi.mocked(open).mockImplementationOnce(async (...args) => {
+        const handle = await actual.open(...args);
+        // Report the size the file had before it changed.
+        vi.spyOn(handle, "stat").mockResolvedValue({
+          isFile: () => {
+            return true;
+          },
+          size: content.length + offset,
+        } as Stats);
+        return handle;
+      });
+      expect(await readSnapshotEntries(dir)).toEqual([]);
+      expect(logMock).toHaveBeenCalledWith(
+        'The snapshot entry "a.json" could not be read (file changed while being read). It is skipped.',
+        "warn",
+      );
+    });
+
+    test(
+      "reads an entry of exactly the size limit",
+      async () => {
+        await writeFile(
+          join(dir, "a.json"),
+          entryFile().padEnd(MAX_SNAPSHOT_FILE_BYTES, " "),
+        );
+        expect(await readSnapshotEntries(dir)).toHaveLength(1);
+      },
+      LARGE_DATA_TIMEOUT_MS,
+    );
+
+    const sixtyMebibytes = 60 * 1_048_576;
+
+    /** Writes files that are read, then skipped because they do not parse. */
+    const writeUnparseable = async (names: string[]) => {
+      for (const name of names) {
+        await writeFile(join(dir, `${name}.json`), "");
+        await truncate(join(dir, `${name}.json`), sixtyMebibytes);
+      }
+    };
+
+    const refs = async () => {
+      return (await readSnapshotEntries(dir)).map((entry) => {
+        return entry.ref;
+      });
+    };
+
+    test(
+      "stops at the total read limit, keeping the newest entries",
+      async () => {
+        const large = entryFile().padEnd(sixtyMebibytes, " ");
+        for (const name of ["a", "b", "c", "d", "e"]) {
+          await writeFile(join(dir, `${name}.json`), large);
+        }
+        expect(await refs()).toEqual(["b", "c", "d", "e"]);
+        expect(logMock).toHaveBeenCalledWith(
+          `The changelog history is truncated to the newest 4 entries: reading older ones would exceed the ${MAX_SNAPSHOT_TOTAL_BYTES} bytes read limit.`,
+          "info",
+        );
+      },
+      LARGE_DATA_TIMEOUT_MS,
+    );
+
+    test(
+      "does not count skipped files toward the total read limit",
+      async () => {
+        await writeFile(
+          join(dir, "a.json"),
+          entryFile().padEnd(sixtyMebibytes, " "),
+        );
+        await writeUnparseable(["b", "c", "d", "e"]);
+        expect(await refs()).toEqual(["a"]);
+      },
+      LARGE_DATA_TIMEOUT_MS,
+    );
+
+    test(
+      "stops once too many bytes of files were skipped",
+      async () => {
+        await writeFile(join(dir, "a.json"), entryFile());
+        await writeUnparseable(["b", "c", "d", "e", "f"]);
+        expect(await refs()).toEqual([]);
+        expect(logMock).toHaveBeenCalledWith(
+          `The changelog history is truncated to the newest 0 entries: more than ${MAX_SNAPSHOT_SKIPPED_BYTES} bytes of unreadable files were skipped.`,
+          "info",
+        );
+      },
+      LARGE_DATA_TIMEOUT_MS,
+    );
+
+    test("reads a whole entry returned a few bytes at a time", async () => {
+      await writeFile(join(dir, "a.json"), entryFile());
+      const actual =
+        await vi.importActual<typeof FsPromises>("node:fs/promises");
+      vi.mocked(open).mockImplementationOnce(async (...args) => {
+        const handle = await actual.open(...args);
+        const read = handle.read.bind(handle);
+        vi.spyOn(handle, "read").mockImplementation((async (
+          buffer: Buffer,
+          offset: number,
+          length: number,
+          position: number,
+        ) => {
+          return read(buffer, offset, Math.min(length, 10), position);
+        }) as never);
+        return handle;
+      });
+      const [entry] = await readSnapshotEntries(dir);
+      expect(entry.changes).toEqual([change]);
     });
 
     test("skips an entry that is a symlink to a non-regular file", async () => {
@@ -245,6 +409,270 @@ describe("snapshot", () => {
 
   describe("updateSnapshot", () => {
     const schema = buildSchema("type Query { a: Int }");
+
+    test(
+      "round-trips a schema larger than 1 MiB",
+      async () => {
+        // About 1.2 MiB of SDL, more than the former 1 MiB read limit.
+        const description = "x".repeat(1_200_000);
+        const large = (fields: string) => {
+          return buildSchema(`"""${description}""" type Query { ${fields} }`);
+        };
+        await updateSnapshot(large("a: Int"), dir);
+
+        const unchanged = await updateSnapshot(large("a: Int"), dir);
+        expect(unchanged.changes).toEqual([]);
+        expect(await readdir(dir)).toHaveLength(1);
+
+        const changed = await updateSnapshot(large("a: Int b: Int"), dir);
+        expect(changed.initial).toBeUndefined();
+        expect(
+          changed.changes.map((entry) => {
+            return entry.message;
+          }),
+        ).toEqual([expect.stringContaining("'Query.b'")]);
+        expect(await readSnapshotEntries(dir)).toHaveLength(2);
+      },
+      LARGE_DATA_TIMEOUT_MS,
+    );
+
+    test("reloads a schema without types", async () => {
+      await updateSnapshot(new GraphQLSchema({}), dir);
+      expect(
+        (await updateSnapshot(new GraphQLSchema({}), dir)).changes,
+      ).toEqual([]);
+      expect(await readdir(dir)).toHaveLength(1);
+    });
+
+    test("reloads a schema that applies undefined directives", async () => {
+      const applied = { directives: { auth: { role: "x" } } };
+      const programmatic = new GraphQLSchema({
+        query: new GraphQLObjectType({
+          name: "Query",
+          fields: { a: { type: GraphQLString, extensions: applied } },
+        }),
+      });
+      await updateSnapshot(programmatic, dir);
+      expect((await updateSnapshot(programmatic, dir)).changes).toEqual([]);
+      expect(await readdir(dir)).toHaveLength(1);
+    });
+
+    test.each([
+      ["a null category", { category: null }],
+      ["a null changePath", { changePath: null }],
+      ["an unknown category", { category: "renamed" }],
+      ["no criticality", { criticality: undefined }],
+      ["a member path without member", { changePath: { kind: "member" } }],
+    ])(
+      "writes nothing when the diff module reports %s",
+      async (_name, invalid) => {
+        const diffModule = {
+          compareSchemas: async () => {
+            return [{ ...change, ...invalid }];
+          },
+        } as unknown as DiffModule;
+        for (let run = 0; run < 2; run++) {
+          await expect(updateSnapshot(schema, dir, diffModule)).rejects.toThrow(
+            /diff module \(`changelog\.diff`\).*change 1.*Nothing was written/,
+          );
+        }
+        expect(await readdir(dir)).toEqual([]);
+      },
+    );
+
+    test.each([
+      ["undefined", undefined],
+      ["an object", {}],
+    ])(
+      "writes nothing when the diff module returns %s",
+      async (_name, result) => {
+        const diffModule = {
+          compareSchemas: async () => {
+            return result;
+          },
+        } as unknown as DiffModule;
+        await expect(updateSnapshot(schema, dir, diffModule)).rejects.toThrow(
+          /diff module \(`changelog\.diff`\).*not a list.*Nothing was written/,
+        );
+        expect(await readdir(dir)).toEqual([]);
+      },
+    );
+
+    const circular: Record<string, unknown> = {};
+    circular.self = circular;
+
+    // Deep enough to overflow the larger stack of a test worker.
+    let nested: unknown[] = [];
+    for (let depth = 0; depth < 100_000; depth++) {
+      nested = [nested];
+    }
+
+    const throwing = (error: Error) => {
+      return {
+        toJSON: () => {
+          throw error;
+        },
+      };
+    };
+
+    test.each([
+      ["a circular value", circular],
+      ["a BigInt", 1n],
+      ["a throwing toJSON", throwing(new Error("boom"))],
+      ["a value nested too deeply", nested],
+    ])(
+      "writes nothing when the diff module reports %s",
+      async (_name, value) => {
+        const diffModule = {
+          compareSchemas: async () => {
+            return [{ ...change, extra: value }];
+          },
+        } as unknown as DiffModule;
+        await expect(updateSnapshot(schema, dir, diffModule)).rejects.toThrow(
+          /diff module \(`changelog\.diff`\).*cannot be written as JSON.*Nothing was written/s,
+        );
+        expect(await readdir(dir)).toEqual([]);
+      },
+    );
+
+    test("reports an entry too long for a string as over the size limit", async () => {
+      const diffModule = {
+        compareSchemas: async () => {
+          return [
+            {
+              ...change,
+              extra: throwing(new RangeError("Invalid string length")),
+            },
+          ];
+        },
+      } as unknown as DiffModule;
+      await expect(updateSnapshot(schema, dir, diffModule)).rejects.toThrow(
+        /far over the 67108864 bytes limit.*Nothing was written/,
+      );
+      expect(await readdir(dir)).toEqual([]);
+    });
+
+    test("skips a broken hand-named only file and records the whole schema", async () => {
+      await writeFile(join(dir, "old.json"), "{ nope");
+      const entry = await updateSnapshot(schema, dir);
+      expect(entry.initial).toBe(true);
+      expect(entry.changes.length).toBeGreaterThan(0);
+      expect(logMock).toHaveBeenCalledWith(
+        expect.stringContaining('"old.json" could not be read'),
+        "warn",
+      );
+      expect(await readdir(dir)).toHaveLength(2);
+    });
+
+    test("writes nothing when the SDL cannot be loaded again", async () => {
+      const loader = vi
+        .spyOn(loaderModule, "loadSchemaFromSdl")
+        .mockRejectedValueOnce(new Error('Unknown type: "Nope".'));
+      await expect(updateSnapshot(schema, dir)).rejects.toThrow(
+        /SDL.*cannot be loaded again \(Unknown type: "Nope"\.\).*Nothing was written/,
+      );
+      expect(await readdir(dir)).toEqual([]);
+      loader.mockRestore();
+    });
+
+    test(
+      "rejects an entry over the size limit and writes no file",
+      async () => {
+        const description = "x".repeat(MAX_SNAPSHOT_FILE_BYTES);
+        const huge = buildSchema(`"""${description}""" type Query { a: Int }`);
+        await expect(updateSnapshot(huge, dir)).rejects.toThrow(
+          /would be \d+ bytes \(SDL: \d+ bytes, changes: \d+\), over the 67108864 bytes limit.*Nothing was written.*git changelog source.*SDL file committed/,
+        );
+        expect(await readdir(dir)).toEqual([]);
+      },
+      LARGE_DATA_TIMEOUT_MS,
+    );
+
+    test(
+      "writes and reads back an entry of many changes over 16 MiB",
+      async () => {
+        const fields = Array.from({ length: 9000 }, (_, index) => {
+          return `"""${"x".repeat(1000)}""" f${index}: Int`;
+        });
+        const many = buildSchema(`type Query { ${fields.join(" ")} }`);
+        const written = await updateSnapshot(many, dir);
+        const [name] = await readdir(dir);
+        expect((await stat(join(dir, name))).size).toBeGreaterThan(16_777_216);
+        expect((await updateSnapshot(many, dir)).changes).toEqual([]);
+        const [entry] = await readSnapshotEntries(dir);
+        expect(entry.changes).toHaveLength(written.changes.length);
+      },
+      LARGE_DATA_TIMEOUT_MS,
+    );
+
+    const older = "2026-01-01T00-00-00.000Z-000000000000.json";
+    const newer = "2026-02-01T00-00-00.000Z-000000000000.json";
+
+    test.each([
+      ["invalid JSON", "{ nope", undefined],
+      ["a wrong shape", "[]", undefined],
+      ["over the size limit", "", MAX_SNAPSHOT_FILE_BYTES + 1],
+    ])(
+      "fails when the newest generated entry is %s",
+      async (_name, content, size) => {
+        await writeFile(join(dir, older), entryFile());
+        await writeFile(join(dir, newer), content);
+        if (size !== undefined) {
+          await truncate(join(dir, newer), size);
+        }
+        await expect(updateSnapshot(schema, dir)).rejects.toThrow(
+          /"2026-02-01[^"]+\.json" could not be read.*Nothing was written.*version control/,
+        );
+        expect((await readdir(dir)).toSorted()).toEqual([older, newer]);
+      },
+    );
+
+    test("prefers a generated entry over a hand-named one", async () => {
+      await writeFile(join(dir, older), entryFile());
+      await writeFile(
+        join(dir, "old.json"),
+        entryFile({ sdl: "type Query { z: Int }", date: "2999-01-01" }),
+      );
+      expect((await updateSnapshot(schema, dir)).changes).toEqual([]);
+    });
+
+    test("uses the hand-named entry with the newest date when there is no other", async () => {
+      await writeFile(join(dir, "a.json"), entryFile({ date: "2026-05-01" }));
+      await writeFile(
+        join(dir, "b.json"),
+        entryFile({ sdl: "type Query { z: Int }", date: "2026-01-01" }),
+      );
+      const entry = await updateSnapshot(schema, dir);
+      expect(entry).toMatchObject({ ref: "a", changes: [] });
+    });
+
+    test.each(["a", "b", "c"])(
+      'picks the newest of several hand-named entries when it is "%s"',
+      async (newest) => {
+        for (const name of ["a", "b", "c"]) {
+          await writeFile(
+            join(dir, `${name}.json`),
+            entryFile(
+              name === newest
+                ? { date: "2026-05-01" }
+                : { date: "2026-01-01", sdl: "type Query { z: Int }" },
+            ),
+          );
+        }
+        const entry = await updateSnapshot(schema, dir);
+        expect(entry).toMatchObject({ ref: newest, changes: [] });
+      },
+    );
+
+    test("skips an oversized foreign file", async () => {
+      await writeFile(join(dir, older), entryFile());
+      await writeFile(join(dir, "introspection.json"), "");
+      await truncate(
+        join(dir, "introspection.json"),
+        MAX_SNAPSHOT_FILE_BYTES + 1,
+      );
+      expect((await updateSnapshot(schema, dir)).changes).toEqual([]);
+    });
 
     test("rejects when a fresh update lock exists", async () => {
       await writeFile(join(dir, ".update.lock"), "1");
@@ -330,14 +758,10 @@ describe("snapshot", () => {
       expect(await readdir(dir)).toEqual(["a.json-b.json"]);
     });
 
-    test("marks only the first entry as initial, not an unloadable-baseline one", async () => {
+    test("marks only the first entry as initial", async () => {
       const first = await updateSnapshot(schema, dir);
       expect(first.initial).toBe(true);
       expect((await readSnapshotEntries(dir))[0]?.initial).toBe(true);
-      await writeFile(
-        join(dir, "zzz-old.json"),
-        entryFile({ sdl: "type Query {", date: "2999-01-01T00:00:00.000Z" }),
-      );
       const second = await updateSnapshot(
         buildSchema("type Query { z: Int }"),
         dir,
@@ -345,19 +769,15 @@ describe("snapshot", () => {
       expect(second.initial).toBeUndefined();
     });
 
-    test("falls back to an empty baseline with a warning for an unloadable SDL", async () => {
+    test("fails and writes nothing for an unloadable SDL", async () => {
       await writeFile(
         join(dir, "old.json"),
         entryFile({ sdl: "type Query {" }),
       );
-      const entry = await updateSnapshot(schema, dir);
-      expect(entry.changes.length).toBeGreaterThan(0);
-      expect(logMock).toHaveBeenCalledWith(
-        expect.stringMatching(
-          /^The newest snapshot entry "old\.json" could not be loaded \([\s\S]+\)\. The update continues against an empty baseline/,
-        ),
-        "warn",
+      await expect(updateSnapshot(schema, dir)).rejects.toThrow(
+        /^The newest snapshot entry "old\.json" could not be loaded \([\s\S]+\).*Nothing was written/,
       );
+      expect(await readdir(dir)).toEqual(["old.json"]);
     });
   });
 });

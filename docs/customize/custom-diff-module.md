@@ -15,11 +15,11 @@ The [`diffMethod`](/docs/reference/settings#diffmethod) object form delegates sc
 
 ## How core loads your module
 
-- `module` is a bare package name or a path relative to the current working directory (for example `./lib/my-diff.mjs`). Relative paths must start with `./` or `../`, and resolve from the current working directory, not from the configuration file's folder. A path without that prefix is read as a package name. URL schemes (`data:`, `http:`, `https:`, `file:`, `node:`, …) are always rejected. A data config file (`.graphqlrc.yml`) is further limited to bare package names and `./` paths: it cannot use absolute paths or `..` traversal, so it cannot load a module from outside the project and its installed packages.
+- `module` is a bare package name or a path relative to the current working directory (for example `./lib/my-diff.mjs`). Relative paths must start with `./` or `../` (`../` is rejected in a GraphQL Config file), and resolve from the current working directory, not from the configuration file's folder. A path without that prefix is read as a package name. Which paths are accepted depends on where the setting is written: see [module paths](/docs/reference/settings#module-paths).
 - The module is loaded lazily, on the first diff check, and once per module: later checks reuse the loaded module.
 - The module must export a `checkSchemaChanges` function. `@graphql-markdown/diff` is loaded only when you name it here: the legacy strings `"SCHEMA-DIFF"` and `"SCHEMA-HASH"` do not load it. A module that cannot be loaded, or that does not export it, stops the generation with an error — there is no silent fallback.
 - When the module exports `validateOptions`, core calls it once per (`module`, `method`, `options`) combination, before the first comparison, and again whenever that combination changes. Throw from it to reject an unsupported method or invalid options.
-- Every export receives `(schema, dir, method, options?)`. `dir` is the [`tmpDir`](/docs/reference/settings#tmpdir) folder where the module keeps its reference, `method` is the configured method name, and `options` is your `diffMethod.options` merged with the core-level diff options. Core adds `isDefaultTmpDir: true` when `dir` is the default folder (see the note below). Because `method` and `options` from a `.graphqlrc.yml` merge into the options of a module configured from a trusted source, your module must validate `options` in `validateOptions` and treat them as untrusted input.
+- Every export receives `(schema, dir, method, options?)`. `dir` is the [`tmpDir`](/docs/reference/settings#tmpdir) folder where the module keeps its reference, `method` is the configured method name, and `options` is your `diffMethod.options` merged with the core-level diff options. Core adds `isDefaultTmpDir: true` when `dir` is the default folder (see the note below). Because `method` and `options` from a GraphQL Config file merge into the options of a module set in the Docusaurus plugin options or in code, your module must validate `options` in `validateOptions` and treat them as untrusted input.
 
 :::caution Configuration files are code-equivalent
 
@@ -39,6 +39,8 @@ Only `checkSchemaChanges` is required; core detects the optional exports at runt
 | `getSchemaChanges(schema, dir, method, options?)`      | no       | Before `checkSchemaChanges`                             | Returns the changes passed to [`afterCheckDiffHook`](/docs/reference/hooks) as `event.data.changes`. Return `undefined` when no list can be produced (for example on the first run). When it returns an array, core derives the boolean from it (non-empty means changed) and skips `checkSchemaChanges` |
 | `compareSchemas(oldSchema, newSchema, options?)`       | no       | Never during generation                                 | Compares two arbitrary schemas. Meant for consumers such as a changelog generator, not for core                                                                                                                                                                                                          |
 
+### Shape of a change
+
 Changes are reported in the structural `SchemaChange` shape, independent of any diff implementation:
 
 ```ts
@@ -48,9 +50,23 @@ interface SchemaChange {
   path?: string; // affected entity, e.g. "Query.field"
   changePath?: SchemaChangePath; // structured location, optional
   category?: SchemaChangeCategory; // nature of the change, optional
-  criticality: { level: "BREAKING" | "DANGEROUS" | "SAFE" };
+  criticality: {
+    level: "BREAKING" | "DANGEROUS" | "SAFE" | "UNKNOWN";
+    reason?: string;
+  };
 }
 ```
+
+`compareSchemas` must return an array. For a [snapshot changelog](/docs/guides/schema-changelog#snapshot-source-remote-schemas), `gqlmd changelog update` writes nothing unless every change has:
+
+- `message`: a string.
+- `criticality.level`: a string. A level not listed above is shown under "Other".
+- `category`, when set: one of the values of the table below.
+- `changePath`, when set: one of the forms of the table below, with all its names as non-empty strings.
+
+Leave an optional field out, or set it to `undefined`. `null` is rejected for `category` and `changePath`.
+
+Changes are saved as JSON: do not put circular references or `BigInt` values in them, as the command then fails. Functions are not saved, so a required field that holds one counts as missing.
 
 ### Change path and category
 

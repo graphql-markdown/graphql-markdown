@@ -388,14 +388,15 @@ export const pageSection = (category: string, filePath: string): string => {
 
 /**
  * Writes `index.md`, the entry page listing every generated page.
- * @param event - Hook event with `outputDir`, `pages` and `outputAdapter`
+ * @param event - Hook event with `changelogPage`, `outputDir`, `pages` and `outputAdapter`
  */
 export const afterRenderFilesHook: RenderFilesHook = async (
   event,
 ): Promise<void> => {
-  const { outputDir, pages, outputAdapter } = (
+  const { changelogPage, outputDir, pages, outputAdapter } = (
     event as {
       data: {
+        changelogPage?: string;
         outputDir: string;
         pages: unknown[];
         outputAdapter?: OutputAdapter;
@@ -446,6 +447,10 @@ export const afterRenderFilesHook: RenderFilesHook = async (
       lines.push(`- [\`${name}\`](${yardPageName(filePath)})`);
     }
     lines.push("");
+  }
+
+  if (changelogPage !== undefined) {
+    lines.push(`[Changelog](${yardPageName(changelogPage)})`, "");
   }
 
   await writeOutput(

@@ -17,7 +17,7 @@ npm install @graphql-markdown/diff-inspector
 ## Usage
 
 ```js
-// graphql-markdown.config.js
+// docusaurus.config.js, in the plugin options
 diffMethod: {
   module: "@graphql-markdown/diff-inspector",
   method: "SCHEMA-DIFF",
