@@ -83,7 +83,9 @@ When a schema mixes local and remote pointers, any trigger reloads the whole poi
 
 Some inputs cannot be reloaded without a new process. When one changes, the command finishes the run in progress and starts again by itself, with the same arguments. The pages on disk are kept until the new process regenerates them.
 
-If the new process fails to start (a broken config, for example), the command waits for the next change of the files it depends on and starts again, instead of looping on the error.
+A failed run usually leaves the command watching, as described in [Pages stay consistent](#pages-stay-consistent). The watch process ends only when its first run fails: the first run of the command, or the first one after a restart (a broken config, for example). The command then waits for the next change of the files it depends on and starts again, instead of looping on the error.
+
+When the very first run fails, the command waits in the same way. If there is no file to wait for (no configuration file and no local file, only a remote schema for example), it exits with code 1.
 
 `--watch` always runs under this supervisor. When you call `watchGraphQLMarkdown` from your own code, pass `onRestartRequired(paths)` to decide what to do. Without it, a "restart to apply" message is logged.
 
@@ -115,6 +117,7 @@ await watcher.close();
 ## Limits
 
 - Development only. Run a normal generation in CI.
+- When the command fails to start and the schema is a glob pattern, saving a schema file does not start it again. Save the configuration file, or stop the command and run it again.
 - `--watch` cannot be set in a configuration file and cannot be combined with `--print-config`. `--watch-interval` and `--watch-clean` require `--watch`.
 - A pages directory you edited by hand is overwritten by the run that regenerates it.
 - Telemetry sends one `config` event and one `generate` event for the first run of a session; reruns, polls and restarts send none. See [telemetry](/docs/reference/telemetry#watch-mode).
