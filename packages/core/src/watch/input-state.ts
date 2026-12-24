@@ -25,8 +25,9 @@ const contentState = (path: string): string | undefined => {
 // A rerun that finds the same schema generates nothing: the file times are enough.
 const statState = (path: string): string | undefined => {
   try {
-    const { mtimeMs, size, ino } = statSync(path);
-    return `${mtimeMs}:${size}:${ino}`;
+    // `ctimeMs` covers a save that keeps the modification time.
+    const { mtimeMs, ctimeMs, size, ino } = statSync(path);
+    return `${mtimeMs}:${ctimeMs}:${size}:${ino}`;
   } catch {
     return undefined;
   }
