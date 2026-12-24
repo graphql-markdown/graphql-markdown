@@ -931,6 +931,24 @@ describe("a snapshot directory whose history cannot be opened", () => {
     await rm(root, { recursive: true, force: true });
   });
 
+  test.each(["a.json", "2026-01-02T03-04-05.000Z-0123456789ab.json"])(
+    "is not empty when %s cannot be opened",
+    async (name) => {
+      await mkdir(dir);
+      await writeFile(join(dir, name), entryFile());
+      vi.mocked(open).mockRejectedValue(failure("EACCES"));
+
+      await expect(readSnapshotEntries(dir)).rejects.toThrow(
+        "cannot be read (permission denied, EACCES)",
+      );
+      await expect(updateSnapshot(schema, dir)).rejects.toThrow(
+        "permission denied, EACCES",
+      );
+      await expect(readdir(dir)).resolves.toStrictEqual([name]);
+      expect(JSON.stringify(logMock.mock.calls)).not.toContain(root);
+    },
+  );
+
   test("keeps the entries it can open", async () => {
     await mkdir(dir);
     await writeFile(join(dir, "a.json"), entryFile());

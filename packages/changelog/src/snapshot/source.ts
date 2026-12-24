@@ -408,15 +408,16 @@ const byteLimits = (options: ReadSnapshotFilesOptions): ByteLimits => {
  * @param fileName - The entry file name
  * @param includeSdl - Whether to retain the stored SDL
  * @param limits - The remaining byte limits, updated by the read
- * @returns A promise resolving to the entry, `undefined` when it is skipped,
- *   or `"bytes"` when it does not fit in the total limit
+ * @returns A promise resolving to the entry, `"bytes"` when it does not fit in
+ *   the total limit, or when it is skipped: the filesystem error if it could
+ *   not be opened or read, `undefined` if its content is unusable
  */
 const readEntry = async (
   dir: string,
   fileName: string,
   includeSdl: boolean,
   limits: ByteLimits,
-): Promise<SnapshotFile | "bytes" | undefined> => {
+): Promise<NodeJS.ErrnoException | SnapshotFile | "bytes" | undefined> => {
   let bytes = 0;
   try {
     const { content, size } = await readBoundedFile(
@@ -433,13 +434,55 @@ const readEntry = async (
     }
     limits.skipped -= bytes;
     warnSkippedEntry(fileName, error);
-    return undefined;
+    return describeFailure(error) === undefined
+      ? undefined
+      : (error as NodeJS.ErrnoException);
   }
 };
 
 /**
+ * Rejects a history of which no entry is usable and one could not be opened:
+ * it is unknown, not empty.
+ *
+ * @param dir - The snapshot directory
+ * @param usable - The number of entries which could be used
+ * @param failure - The filesystem error of an entry, when any
+ * @throws Error if the history is unknown
+ */
+const assertHistoryOpened = (
+  dir: string,
+  usable: number,
+  failure: Error | undefined,
+): void => {
+  if (usable === 0 && failure !== undefined) {
+    throw snapshotDirError(dir, "read", failure);
+  }
+};
+
+/**
+ * Adds the result of an entry read to the kept entries.
+ *
+ * @param files - The kept entries, updated
+ * @param file - The entry, its filesystem error, or nothing when it is unusable
+ * @returns The filesystem error, when any
+ */
+const keepEntry = (
+  files: SnapshotFile[],
+  file: NodeJS.ErrnoException | SnapshotFile | undefined,
+): Error | undefined => {
+  if (file instanceof Error) {
+    return file;
+  }
+  if (file !== undefined) {
+    files.push(file);
+  }
+  return undefined;
+};
+
+/**
  * Reads and parses the newest snapshot entry files of a directory, newest
- * first. Unreadable or malformed files are skipped with a warning.
+ * first. Unreadable or malformed files are skipped with a warning, unless no
+ * entry is left and one could not be opened: the history is then unknown.
  *
  * Only the newest `maxEntries` valid entry files are kept: {@link updateSnapshot}
  * names files `<iso-date>-<hash>.json` with a fixed-width UTC date, so file
@@ -455,6 +498,8 @@ const readEntry = async (
  * @param options - The read options (entry cap, SDL retention, byte limit)
  * @returns A promise resolving to the parsed entries and, when older entries
  *   were left unread, the limit reached
+ * @throws Error if the directory cannot be read, or none of its entries
+ *   because of a filesystem error
  */
 const readSnapshotFiles = async (
   dir: string,
@@ -466,6 +511,7 @@ const readSnapshotFiles = async (
   const names = await listEntryNames(dir);
   const files: SnapshotFile[] = [];
   let truncated: Truncation | undefined;
+  let failure: Error | undefined;
   // The cap is applied after validation so skipped (malformed or foreign)
   // files never consume a slot. Once it is reached the remaining files are
   // not parsed: `truncated` is set when any remaining name is a plain file.
@@ -485,10 +531,9 @@ const readSnapshotFiles = async (
       truncated = "bytes";
       break;
     }
-    if (file !== undefined) {
-      files.push(file);
-    }
+    failure = keepEntry(files, file) ?? failure;
   }
+  assertHistoryOpened(dir, files.length, failure);
   return { files: files.toSorted(compareSnapshotFiles), truncated };
 };
 
@@ -570,6 +615,7 @@ const resolveCompare = (
  * @param dir - The snapshot directory
  * @param names - The entry file names
  * @returns A promise resolving to the newest readable entry, when any
+ * @throws Error if no entry is readable and one could not be opened
  */
 const findNewestByDate = async (
   dir: string,
@@ -580,14 +626,22 @@ const findNewestByDate = async (
     skipped: Number.POSITIVE_INFINITY,
   };
   let newest: SnapshotFile | undefined;
+  let failure: Error | undefined;
   for (const fileName of names) {
     const file = await readEntry(dir, fileName, true, unbounded);
-    if (
+    if (file instanceof Error) {
+      failure = file;
+    } else if (
       typeof file === "object" &&
       (newest === undefined || compareSnapshotFiles(file, newest) < 0)
     ) {
       newest = file;
     }
+  }
+  try {
+    assertHistoryOpened(dir, newest === undefined ? 0 : 1, failure);
+  } catch (error: unknown) {
+    throw nothingWritten(error as Error);
   }
   return newest;
 };
