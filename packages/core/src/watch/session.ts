@@ -533,7 +533,7 @@ export const startWatchSession = async (
 
   const restartScheduler: Scheduler = createScheduler({
     run: (paths) => {
-      const changed = paths.filter((path) => {
+      const changed = [...new Set(paths)].filter((path) => {
         return !state.restartRequested.has(path);
       });
       for (const path of changed) state.restartRequested.add(path);
@@ -621,10 +621,10 @@ export const startWatchSession = async (
       scheduler.trigger(path);
     });
   };
+  // A save that left the content as it was must not restart: during the first
+  // run, only the comparison of `releaseHeld` decides.
   const onRestartChange = (path: string): void => {
-    whenStarted(() => {
-      restartScheduler.trigger(path);
-    });
+    if (!state.held) restartScheduler.trigger(path);
   };
 
   bind = (config, inputs, hasher, poll): void => {

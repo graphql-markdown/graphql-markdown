@@ -724,6 +724,30 @@ describe("startWatchSession", () => {
       await session.close();
     });
 
+    test("does not restart for a reported save that kept the content", async () => {
+      mocks.loadSchema.mockImplementationOnce(async () => {
+        mocks.watchers[1].onChange([formatterFile]);
+        return schema("one");
+      });
+      const onRestartRequired = vi.fn();
+      const session = await start({ onRestartRequired });
+      await vi.advanceTimersByTimeAsync(250);
+
+      expect(onRestartRequired).not.toHaveBeenCalled();
+      await session.close();
+    });
+
+    test("names a restart input once when it is reported twice", async () => {
+      const onRestartRequired = vi.fn();
+      const session = await start({ onRestartRequired });
+      mocks.watchers[1].onChange([formatterFile]);
+      mocks.watchers[1].onChange([formatterFile]);
+      await vi.advanceTimersByTimeAsync(250);
+
+      expect(onRestartRequired).toHaveBeenCalledWith([formatterFile]);
+      await session.close();
+    });
+
     test("does not run again when nothing was saved", async () => {
       const onRestartRequired = vi.fn();
       mocks.loadSchema.mockImplementationOnce(async () => {
