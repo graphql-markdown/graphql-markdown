@@ -100,7 +100,9 @@ plugins: [
     fetch-depth: 0
 ```
 
-A shallow clone is detected and logged once as a warning; the page is rendered from the history that is available.
+A shallow clone is detected and logged once as a warning. The page is then built from the commits of the clone only: older entries are missing, the oldest available commit appears as the first one, and a `since` ref or release tag outside the clone cannot be used. Set `fetch-depth: 0` and build again.
+
+### Which commits get an entry
 
 The changelog follows the main line of the branch you build from: the commits shown by `git log --first-parent`. How a branch was merged decides its entries:
 
@@ -108,7 +110,7 @@ The changelog follows the main line of the branch you build from: the commits sh
 - A squash merge is one entry.
 - A rebase or fast-forward merge is one entry per commit that changes the schema.
 
-Each run lists the main-line commits changing your schema files (newest first, at most 100 entries) and loads the schema at each of them: each entry is compared with the previous valid schema on the main line. Uncommitted working-tree changes appear as an **Unreleased** entry, computed on every run and never cached; the committed history is cached in [`tmpDir`](/docs/reference/settings#tmpdir), so an unchanged repository costs nothing. The result is deterministic: the same git history always produces the same page.
+Each run lists the main-line commits changing your schema files (newest first, at most 100 entries) and loads the schema at each of them: each entry is compared with the previous valid schema on the main line. Uncommitted working-tree changes appear as an **Unreleased** entry, computed on every run and never cached; the committed history is cached in [`tmpDir`](/docs/reference/settings#tmpdir), so an unchanged repository costs nothing. The result is deterministic: the same git history and configuration produce the same page.
 
 ### Bound the history
 
@@ -180,7 +182,7 @@ bunx gqlmd changelog update
 </TabItem>
 </Tabs>
 
-**3. Commit the snapshot folder** together with the schema change. Each `gqlmd changelog update` writes one JSON file (`<date>-<hash>.json`) holding the changes **and** the full SDL of that schema version. The newest entry is the baseline of the next update, so there is no shared "latest" file and branches do not conflict.
+**3. Commit the snapshot folder** together with the schema change. Each `gqlmd changelog update` writes one JSON file (`<date>-<hash>.json`) holding the changes **and** the full SDL of that schema version. The next update is compared with the newest entry, so there is no shared "latest" file and branches do not conflict.
 
 Do not commit the command's [lock file](/docs/reference/settings#gqlmd-changelog-update): add `.update.lock*` to your `.gitignore`.
 
