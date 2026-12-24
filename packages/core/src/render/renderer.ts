@@ -744,17 +744,17 @@ export class Renderer {
    * Replaces placeholders in the template with actual values.
    *
    * @param homepageLocation - Path to the homepage template file
-   * @returns Promise that resolves when the homepage is rendered
+   * @returns Whether the homepage page was written
    * @example
    */
   async renderHomepage(
     homepageLocation: Maybe<string | symbol>,
-  ): Promise<void> {
+  ): Promise<boolean> {
     if (
       typeof homepageLocation !== "string" &&
       homepageLocation !== ASSET_HOMEPAGE_LOCATION
     ) {
-      return;
+      return false;
     }
 
     if (!isPath(this.outputDir)) {
@@ -787,11 +787,13 @@ export class Renderer {
         .replaceAll("##generated-date-time##", new Date().toLocaleString());
 
       await this.writeOutput(destLocation, data);
+      return true;
     } catch (error) {
       log(
         `An error occurred while processing the homepage ${String(homepageLocation)}: ${error}`,
         LogLevel.warn,
       );
+      return false;
     }
   }
 

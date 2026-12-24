@@ -22,6 +22,7 @@ import {
   getConfigFilepath,
   loadConfiguration,
 } from "../config/graphql-config.ts";
+import { hashHomepage } from "../homepage-state.ts";
 import type { BuildConfigContext } from "../telemetry.ts";
 import { createFileWatcher, type FileWatcher } from "./file-watcher.ts";
 import { fingerprintConfig } from "./fingerprint.ts";
@@ -113,6 +114,11 @@ export interface WatchSession {
 interface Snapshot {
   hash: string;
   fingerprint: string;
+  /**
+   * Hash of the custom homepage, which the schema hash does not see; absent
+   * when there is none to read.
+   */
+  homepageHash?: string;
   /**
    * Serialized `diffMethod` of the run that produced this snapshot: the hash
    * is only comparable against hashes produced by the same hasher (L10).
@@ -275,8 +281,14 @@ const resolveSchema = async ({
   };
 };
 
+// A homepage that cannot be read is no change by itself, so its page is kept. A
+// run made meanwhile records none, and the file coming back then regenerates.
 const isUnchanged = (last: Snapshot | undefined, next: Snapshot): boolean => {
-  return last?.hash === next.hash && last.fingerprint === next.fingerprint;
+  return (
+    last?.hash === next.hash &&
+    last.fingerprint === next.fingerprint &&
+    (next.homepageHash === undefined || next.homepageHash === last.homepageHash)
+  );
 };
 
 const readConfigFilepath = async (
@@ -479,6 +491,7 @@ export const startWatchSession = async (
     const snapshot: Snapshot = {
       hash: degraded ? DEGRADED_HASH : hasher(schema),
       fingerprint: fingerprintOf(config),
+      homepageHash: await hashHomepage(config.homepageLocation),
       hasherKey,
     };
     if (!first && isUnchanged(state.last, snapshot)) {
