@@ -247,16 +247,38 @@ export const resolveCommitRef = async (
 };
 
 /**
+ * Tells whether a path exists.
+ *
+ * @param path - The path
+ * @returns A promise resolving to `true` when it can be accessed
+ */
+const isPresent = async (path: string): Promise<boolean> => {
+  try {
+    await access(path);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/**
  * Resolves HEAD to a commit sha, equivalent to `git rev-parse HEAD`.
  *
  * @param repoRoot - The repository root
  * @returns A promise resolving to the HEAD commit sha
- * @throws Error when HEAD is unborn (empty repository)
+ * @throws Error when HEAD is unborn (empty repository), or when the git folder
+ *   of the worktree is missing
  */
 export const resolveHead = async (repoRoot: string): Promise<string> => {
   try {
     return await resolveRevision(repoRoot, "HEAD");
   } catch (error: unknown) {
+    if (!(await isPresent(await resolveGitDir(repoRoot)))) {
+      throw new Error(
+        'The "git" changelog source could not resolve HEAD: the git folder of this worktree is missing. Run "git worktree repair" in the main repository, or create the worktree again.',
+        { cause: error },
+      );
+    }
     throw new Error(
       'The "git" changelog source could not resolve HEAD: the repository has no commits yet. Commit the schema files first, or use "source: snapshot" for schemas without git history.',
       { cause: error },

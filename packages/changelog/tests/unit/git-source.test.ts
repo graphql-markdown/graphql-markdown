@@ -326,6 +326,18 @@ describe("git source edge cases", () => {
       expect(entries).toHaveLength(1);
     });
 
+    test("says the git folder of a pruned worktree is missing", async () => {
+      const dir = await track(initRepo());
+      await commitSchema(dir, "schema.graphql", "type Query { a: Int }\n");
+      const linked = join(await track(newTmpDir()), "linked");
+      git(dir, "worktree", "add", "-q", "-b", "feature", linked);
+      await rm(join(dir, ".git", "worktrees", "linked"), { recursive: true });
+
+      await expect(run(linked, await newTmpDir())).rejects.toThrow(
+        'the git folder of this worktree is missing. Run "git worktree repair"',
+      );
+    });
+
     test("rejects an unborn HEAD with an actionable message", async () => {
       const dir = await track(initRepo());
       await writeFile(join(dir, "schema.graphql"), "type Query { a: Int }\n");
