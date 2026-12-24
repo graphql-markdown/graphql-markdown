@@ -112,9 +112,17 @@ The changelog follows the main line of the branch you build from: the commits sh
 
 Each run lists the main-line commits changing your schema files (newest first, at most 100 entries) and loads the schema at each of them: each entry is compared with the previous valid schema on the main line. Uncommitted working-tree changes appear as an **Unreleased** entry, computed on every run and never cached; the committed history is cached in [`tmpDir`](/docs/reference/settings#tmpdir), so an unchanged repository costs nothing. The result is deterministic: the same git history and configuration produce the same page.
 
-A commit whose schema is invalid is skipped with a warning naming the commit. The next entry is compared with the last valid schema, so its changes are not lost. If the oldest commit is invalid, the history starts at the first valid one. If the commit `since` points at is invalid, the first valid commit after it has no entry: the next ones are compared with it. If `HEAD` is invalid, uncommitted changes are compared with the last valid schema.
+A schema is invalid when its SDL cannot be parsed or built, an `#import` is missing, or the commit holds more than 1,000 schema files (at `HEAD`, this limit stops the changelog). A git or system error is not: it stops the changelog.
 
-A release tag on a skipped commit titles no entry: the changes of that commit are listed with the next valid entry, in the release of that entry. The earlier commits since the previous tag stay in the release of the tag.
+A commit whose schema is invalid is skipped with a warning such as `The changelog skips the revision 1a2b3c4, whose schema cannot be loaded: …`. For an old commit there is nothing to fix: its changes are listed in the next entry. To stop the warning, set `since` to a later valid commit; the history then starts there. If the reason in the warning is not enough, read the file at that commit with `git show <commit>:<path to your schema>`.
+
+The next entry is compared with the last valid schema, so the changes are not lost, with one exception: if the commit `since` points at is invalid, the first valid commit after it has no entry and its changes are not listed. If the oldest commit is invalid, the history starts at the first valid one.
+
+If `HEAD` is invalid, fix the schema: the warning then starts with `The schema committed at HEAD cannot be loaded`. Uncommitted changes are compared with the last valid schema, looked for in the last 100 commits that change the schema. When none of them is valid, uncommitted changes are not listed. If no commit has a valid schema, the page says "No schema changes recorded."
+
+The warnings about skipped commits are logged when the history is computed, not when it is read from the cache. The `HEAD` warning is logged on every run.
+
+If the tagged commit itself is skipped, no entry has the tag as its title. Its changes appear in the next valid entry and count for the next release. The valid commits before it still belong to the tagged release.
 
 ### Bound the history
 
