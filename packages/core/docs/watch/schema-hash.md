@@ -59,7 +59,7 @@ The resolved `diffMethod` option.
 
 The core diff options (`isDefaultTmpDir`), passed to
 `loadDiffModule` so the module validation cache key matches the one
-`hasChanges` later uses: `validateOptions` runs once, not twice (L7).
+`checkSchemaChanges` later uses: `validateOptions` runs once, not twice (L7).
 
 #### Returns
 

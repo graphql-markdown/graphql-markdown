@@ -10,7 +10,7 @@ through appropriate printers and renderers.
 
 ### GenerationOutcome
 
-Defined in: packages/core/src/generator.ts:453
+Defined in: packages/core/src/generator.ts:493
 
 Facts about a generation run, collected for telemetry and returned to the caller.
 
@@ -22,7 +22,7 @@ Facts about a generation run, collected for telemetry and returned to the caller
 noSchema: boolean;
 ```
 
-Defined in: packages/core/src/generator.ts:457
+Defined in: packages/core/src/generator.ts:497
 
 `true` when the schema could not be loaded.
 
@@ -32,7 +32,7 @@ Defined in: packages/core/src/generator.ts:457
 pages: number;
 ```
 
-Defined in: packages/core/src/generator.ts:455
+Defined in: packages/core/src/generator.ts:495
 
 Number of pages generated.
 
@@ -42,7 +42,7 @@ Number of pages generated.
 postError?: unknown;
 ```
 
-Defined in: packages/core/src/generator.ts:459
+Defined in: packages/core/src/generator.ts:499
 
 First post-processing error reported by a render hook, if any.
 
@@ -52,7 +52,7 @@ First post-processing error reported by a render hook, if any.
 skipped: boolean;
 ```
 
-Defined in: packages/core/src/generator.ts:461
+Defined in: packages/core/src/generator.ts:501
 
 `true` when generation was skipped because the schema is unchanged and the output already exists.
 
@@ -60,7 +60,7 @@ Defined in: packages/core/src/generator.ts:461
 
 ### SchemaDifferences
 
-Defined in: packages/core/src/generator.ts:319
+Defined in: packages/core/src/generator.ts:334
 
 Outcome of the schema difference check.
 
@@ -72,7 +72,7 @@ Outcome of the schema difference check.
 changed: boolean;
 ```
 
-Defined in: packages/core/src/generator.ts:321
+Defined in: packages/core/src/generator.ts:336
 
 `true` when the documentation should be (re)generated.
 
@@ -82,7 +82,7 @@ Defined in: packages/core/src/generator.ts:321
 changes?: SchemaChange[];
 ```
 
-Defined in: packages/core/src/generator.ts:326
+Defined in: packages/core/src/generator.ts:341
 
 The changes reported by the diff module's optional `getSchemaChanges`
 export, when the module provides them.
@@ -93,7 +93,7 @@ export, when the module provides them.
 diffConfig?: DiffMethodConfig;
 ```
 
-Defined in: packages/core/src/generator.ts:333
+Defined in: packages/core/src/generator.ts:348
 
 The resolved diff configuration, when a check ran against a module.
 
@@ -103,17 +103,195 @@ The resolved diff configuration, when a check ran against a module.
 diffModule?: DiffModule;
 ```
 
-Defined in: packages/core/src/generator.ts:331
+Defined in: packages/core/src/generator.ts:346
 
 The loaded diff module, when a check ran against one. Used to detect
 optional capabilities (e.g. `updateSchemaReference`).
 
 ## Functions
 
-### checkSchemaDifferences()
+### ~~checkSchemaDifferences()~~
 
 ```ts
 function checkSchemaDifferences(
+  schema,
+  _schemaLocation,
+  diffMethod,
+  tmpDir,
+  isDefaultTmpDir?,
+): Promise<boolean>;
+```
+
+Defined in: packages/core/src/generator.ts:412
+
+Tells whether the documentation should be (re)generated.
+
+#### Parameters
+
+##### schema
+
+`GraphQLSchema`
+
+The GraphQL schema to check for differences.
+
+##### \_schemaLocation
+
+`SchemaLocation`
+
+Unused, kept for the published signature.
+
+##### diffMethod
+
+`Maybe`&lt;`string`&gt;
+
+The diff method name, or `NONE` to skip the check.
+
+##### tmpDir
+
+`string`
+
+The folder where the schema reference is stored.
+
+##### isDefaultTmpDir?
+
+`boolean` = `false`
+
+Whether `tmpDir` is the default folder.
+
+#### Returns
+
+`Promise`&lt;`boolean`&gt;
+
+`true` if the schema changed or cannot be compared.
+
+#### Deprecated
+
+Use [getSchemaDifferences](#getschemadifferences).
+
+---
+
+### generateDocFromSchema()
+
+```ts
+function generateDocFromSchema(options): Promise<GenerationOutcome>;
+```
+
+Defined in: packages/core/src/generator.ts:1118
+
+Main entry point for generating Markdown documentation from a GraphQL schema.
+
+This function coordinates the entire documentation generation process:
+
+- Loads and validates the schema
+- Checks for schema changes if diffing is enabled
+- Processes directives and groups
+- Initializes printers and renderers
+- Generates markdown files
+
+#### Parameters
+
+##### options
+
+`GeneratorOptions`
+
+Complete configuration for the documentation generation
+
+#### Returns
+
+`Promise`&lt;[`GenerationOutcome`](#generationoutcome)&gt;
+
+Promise that resolves with the outcome of the run once documentation is fully generated
+
+---
+
+### getFormatterFromMDXModule()
+
+```ts
+function getFormatterFromMDXModule(
+  mdxModule,
+  meta?,
+): Partial<Formatter> | undefined;
+```
+
+Defined in: packages/core/src/generator.ts:236
+
+**`Internal`**
+
+Extracts a formatter from an MDX module.
+
+Checks for formatter functions in the following order:
+
+1. A `createMDXFormatter` factory function (for internal/advanced usage)
+2. Individual exported formatter functions (e.g., `formatMDXBadge`, `formatMDXAdmonition`)
+
+#### Parameters
+
+##### mdxModule
+
+`unknown`
+
+The loaded MDX module that may contain formatter exports
+
+##### meta?
+
+`MetaInfo`
+
+Optional metadata to pass to the formatter factory
+
+#### Returns
+
+`Partial`&lt;`Formatter`&gt; \| `undefined`
+
+A partial Formatter with the found functions, or undefined if none found
+
+---
+
+### getMDXModuleProperty()
+
+```ts
+function getMDXModuleProperty<T>(mdxModule, propertyName): T | undefined;
+```
+
+Defined in: packages/core/src/generator.ts:199
+
+**`Internal`**
+
+Gets a property from an MDX module, checking both the module directly and `module.default`.
+
+This handles the differences between ESM and CommonJS module exports when dynamically importing.
+
+#### Type Parameters
+
+##### T
+
+`T`
+
+#### Parameters
+
+##### mdxModule
+
+`unknown`
+
+The loaded MDX module
+
+##### propertyName
+
+`string`
+
+The name of the property to extract
+
+#### Returns
+
+`T` \| `undefined`
+
+The property value if found, otherwise undefined
+
+---
+
+### getSchemaDifferences()
+
+```ts
+function getSchemaDifferences(
   schema,
   schemaLocation,
   diffMethod,
@@ -122,7 +300,7 @@ function checkSchemaDifferences(
 ): Promise<SchemaDifferences>;
 ```
 
-Defined in: packages/core/src/generator.ts:353
+Defined in: packages/core/src/generator.ts:368
 
 Checks if there are differences in the GraphQL schema compared to a previous version.
 
@@ -172,124 +350,6 @@ When no changes are detected, a log message is generated indicating that the sch
 
 ---
 
-### generateDocFromSchema()
-
-```ts
-function generateDocFromSchema(options): Promise<GenerationOutcome>;
-```
-
-Defined in: packages/core/src/generator.ts:914
-
-Main entry point for generating Markdown documentation from a GraphQL schema.
-
-This function coordinates the entire documentation generation process:
-
-- Loads and validates the schema
-- Checks for schema changes if diffing is enabled
-- Processes directives and groups
-- Initializes printers and renderers
-- Generates markdown files
-
-#### Parameters
-
-##### options
-
-`GeneratorOptions`
-
-Complete configuration for the documentation generation
-
-#### Returns
-
-`Promise`&lt;[`GenerationOutcome`](#generationoutcome)&gt;
-
-Promise that resolves with the outcome of the run once documentation is fully generated
-
----
-
-### getFormatterFromMDXModule()
-
-```ts
-function getFormatterFromMDXModule(
-  mdxModule,
-  meta?,
-): Partial<Formatter> | undefined;
-```
-
-Defined in: packages/core/src/generator.ts:221
-
-**`Internal`**
-
-Extracts a formatter from an MDX module.
-
-Checks for formatter functions in the following order:
-
-1. A `createMDXFormatter` factory function (for internal/advanced usage)
-2. Individual exported formatter functions (e.g., `formatMDXBadge`, `formatMDXAdmonition`)
-
-#### Parameters
-
-##### mdxModule
-
-`unknown`
-
-The loaded MDX module that may contain formatter exports
-
-##### meta?
-
-`MetaInfo`
-
-Optional metadata to pass to the formatter factory
-
-#### Returns
-
-`Partial`&lt;`Formatter`&gt; \| `undefined`
-
-A partial Formatter with the found functions, or undefined if none found
-
----
-
-### getMDXModuleProperty()
-
-```ts
-function getMDXModuleProperty<T>(mdxModule, propertyName): T | undefined;
-```
-
-Defined in: packages/core/src/generator.ts:184
-
-**`Internal`**
-
-Gets a property from an MDX module, checking both the module directly and `module.default`.
-
-This handles the differences between ESM and CommonJS module exports when dynamically importing.
-
-#### Type Parameters
-
-##### T
-
-`T`
-
-#### Parameters
-
-##### mdxModule
-
-`unknown`
-
-The loaded MDX module
-
-##### propertyName
-
-`string`
-
-The name of the property to extract
-
-#### Returns
-
-`T` \| `undefined`
-
-The property value if found, otherwise undefined
-
----
-
 ### loadGraphqlSchema()
 
 ```ts
@@ -299,7 +359,7 @@ function loadGraphqlSchema(
 ): Promise<Maybe<GraphQLSchema>>;
 ```
 
-Defined in: packages/core/src/generator.ts:294
+Defined in: packages/core/src/generator.ts:309
 
 **`Internal`**
 
@@ -341,7 +401,7 @@ remain allowed for programmatic use; the config parsing boundary
 function loadMDXModule(formatter): Promise<unknown>;
 ```
 
-Defined in: packages/core/src/generator.ts:135
+Defined in: packages/core/src/generator.ts:150
 
 **`Internal`**
 
@@ -386,7 +446,7 @@ function resolveSkipAndOnlyDirectives(
 ): GraphQLDirective[][];
 ```
 
-Defined in: packages/core/src/generator.ts:399
+Defined in: packages/core/src/generator.ts:439
 
 Resolves and retrieves GraphQL directive objects from the schema based on their names.
 
