@@ -366,6 +366,22 @@ describe("git source history", () => {
       );
     });
 
+    test("keeps the oldest entry when the revision beyond the cap is invalid", async () => {
+      await commit(dir, 1, { "schema.graphql": query("a") });
+      await commit(dir, 2, { "schema.graphql": "type Query {\n" });
+      const third = await commit(dir, 3, {
+        "schema.graphql": query("a", "b"),
+      });
+      const fourth = await commit(dir, 4, {
+        "schema.graphql": query("a", "b", "c"),
+      });
+
+      expect(summary(await run({ maxEntries: 2 }))).toStrictEqual([
+        [fourth, [added("c")]],
+        [third, [added("b")]],
+      ]);
+    });
+
     test("shows the inner reason without any path", async () => {
       const spaced = "Client Acme Corp/schema.graphql";
       await commit(dir, 1, { [spaced]: query("a") });

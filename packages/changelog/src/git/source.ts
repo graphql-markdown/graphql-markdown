@@ -43,7 +43,11 @@ import {
 import { assertSchemaFilesAtHead } from "./extract.ts";
 import { listSchemaCommits, type SchemaCommits } from "./log.ts";
 import { computeReleaseInfo } from "./releases.ts";
-import { loadLastValidSchema, loadRevision } from "./revision.ts";
+import {
+  findValidSchema,
+  loadLastValidSchema,
+  loadRevision,
+} from "./revision.ts";
 import { computeLabel, hashTagRefs, listTagsByCommit } from "./tags.ts";
 import { emptySchema } from "../schema/loader.ts";
 import { isUpwardRelative } from "../paths.ts";
@@ -188,6 +192,29 @@ const resolveRepoPaths = (
 };
 
 /**
+ * Loads the schema the oldest entry is compared with. When the entry cap or
+ * the walk bound stopped at an invalid revision, an older one is looked for,
+ * so the oldest entry is not lost. An invalid `since` revision is left as is.
+ *
+ * @param ctx - The git context
+ * @param history - The listed commits, with their baseline
+ * @returns A promise resolving to the schema, empty when the walk reached the
+ *   start of the history, or `undefined` when the baseline cannot be loaded
+ */
+const loadBaseline = async (
+  ctx: GitContext,
+  { baselineSha, truncated }: SchemaCommits,
+): Promise<GraphQLSchema | undefined> => {
+  if (baselineSha === undefined) {
+    return emptySchema();
+  }
+  const schema = await loadRevision(ctx, baselineSha);
+  return schema === undefined && truncated
+    ? findValidSchema(ctx, baselineSha)
+    : schema;
+};
+
+/**
  * Diffs every listed commit against the previous schema revision and builds
  * the committed history entries, newest first.
  *
@@ -231,10 +258,7 @@ const computeCommittedEntries = async (
   const entries: ChangelogEntry[] = [];
   // Without a baseline, the oldest entry is compared against an empty
   // schema and is marked as the initial one.
-  let previousSchema: GraphQLSchema | undefined =
-    baselineSha !== undefined
-      ? await loadRevision(ctx, baselineSha)
-      : emptySchema();
+  let previousSchema = await loadBaseline(ctx, history);
   let initial = baselineSha === undefined;
   for (let index = entryCommits.length - 1; index >= 0; index--) {
     const commit = entryCommits[index] as GitCommit;
