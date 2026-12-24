@@ -92,7 +92,11 @@ If you aim at a code contribution, you will need to perform a few additional ste
   bun run test:integration
   ```
 
-A package's `build` script builds that package only: its dependencies must be built first. To build a package with its dependencies, run `bun run build -- --filter=@graphql-markdown/core` from the root folder.
+A package's `build` script builds that package only. If its dependencies are not built yet, it fails with errors such as `error TS2307: Cannot find module '@graphql-markdown/types' or its corresponding type declarations.` To build a package with its dependencies, run this from the root folder, with the name of your package:
+
+```shell
+bun run build -- --filter=@graphql-markdown/core
+```
 
 ## Make your changes
 
