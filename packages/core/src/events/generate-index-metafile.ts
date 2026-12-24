@@ -4,7 +4,10 @@
  * @packageDocumentation
  */
 
-import type { OutputAdapter } from "@graphql-markdown/types";
+import type {
+  GenerateIndexMetafileEvent as IGenerateIndexMetafileEvent,
+  GenerateIndexMetafileEventData,
+} from "@graphql-markdown/types";
 import type { CancellableEventOptions } from "@graphql-markdown/utils";
 import { DataEvent } from "@graphql-markdown/utils";
 
@@ -13,20 +16,12 @@ import { DataEvent } from "@graphql-markdown/utils";
  *
  * @category Events
  */
-export class GenerateIndexMetafileEvent extends DataEvent<{
-  dirPath: string;
-  category: string;
-  /** Destination the metafile must be written to. */
-  outputAdapter?: OutputAdapter;
-  options?: Record<string, unknown>;
-}> {
+export class GenerateIndexMetafileEvent
+  extends DataEvent<GenerateIndexMetafileEventData>
+  implements IGenerateIndexMetafileEvent
+{
   constructor(
-    data: {
-      dirPath: string;
-      category: string;
-      outputAdapter?: OutputAdapter;
-      options?: Record<string, unknown>;
-    },
+    data: GenerateIndexMetafileEventData,
     options?: CancellableEventOptions,
   ) {
     super(data, options);
