@@ -210,6 +210,8 @@ package/
 
 > Not every package has all of them: `types` ships types only (no `tests/` nor `docs/`), and `tooling-config` holds shared configuration instead of a `src/`.
 
+In `@graphql-markdown/core`, a new file is private: only the paths listed in the `exports` map of its `package.json` can be imported. To make a file public, copy an existing entry there, including its `types`, and change the file name; then run `bun run test:packaging`. A published path must keep working: if you move the file later, keep the old path as a deprecated alias.
+
 End-to-end (smoke) tests live outside packages in a top-level directory:
 
 ```text

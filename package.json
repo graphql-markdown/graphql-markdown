@@ -218,7 +218,7 @@
     "eslint-plugin-prettier": "5.5.7",
     "eslint-plugin-tsdoc": "0.5.4",
     "fallow": "3.59.1",
-    "globals": "17.15.0",
+    "globals": "17.15.1",
     "graphql": "catalog:",
     "graphql-config": "catalog:",
     "husky": "9.1.7",
