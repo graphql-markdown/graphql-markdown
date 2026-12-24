@@ -23,6 +23,26 @@ vi.mock("@graphql-markdown/logger", () => {
 import { compareSchemas } from "@graphql-markdown/diff";
 import { log } from "@graphql-markdown/logger";
 
+import type * as GitLog from "../../src/git/log";
+
+/** Walk bound of the listing of the entries, when a test lowers it. */
+const lowered = vi.hoisted(() => {
+  return { walkBound: undefined as number | undefined };
+});
+
+vi.mock("../../src/git/log", async (importOriginal) => {
+  const actual = await importOriginal<typeof GitLog>();
+  return {
+    ...actual,
+    listSchemaCommits: async (
+      ...args: Parameters<typeof actual.listSchemaCommits>
+    ) => {
+      args[4] ??= lowered.walkBound;
+      return actual.listSchemaCommits(...args);
+    },
+  };
+});
+
 import { selectBadgedEntries } from "../../src/badges";
 import { getGitSource } from "../../src/git/source";
 import { generateChangelog } from "../../src/index";
@@ -151,6 +171,7 @@ describe("git source history", () => {
 
   afterEach(async () => {
     vi.clearAllMocks();
+    lowered.walkBound = undefined;
     await rm(dir, { recursive: true, force: true });
     await rm(tmpDir, { recursive: true, force: true });
   });
@@ -456,6 +477,38 @@ describe("git source history", () => {
           return change.message;
         }),
       ).toStrictEqual([added("b")]);
+    });
+
+    /** The changes of the entry of the uncommitted or committed revision. */
+    const messages = (entry: ChangelogEntry | undefined): string[] => {
+      return (entry?.changes ?? []).map((change) => {
+        return change.message;
+      });
+    };
+
+    test("does not count the commit behind an invalid HEAD twice", async () => {
+      await commit(dir, 1, { "schema.graphql": query("a") });
+      commitInvalid(100);
+      await commit(dir, 2, { "other.txt": "unrelated" });
+      await writeFile(join(dir, "schema.graphql"), query("a", "b"));
+
+      const entries = await run({ maxEntries: 1 });
+
+      expect(entries[0]?.ref).toBe("HEAD");
+      expect(messages(entries[0])).toStrictEqual([added("b")]);
+    });
+
+    test("does not count the commit behind the walk bound twice", async () => {
+      await commit(dir, 1, { "schema.graphql": query("a") });
+      commitInvalid(100);
+      await commit(dir, 2, { "other.txt": "unrelated" });
+      const head = await commit(dir, 3, {
+        "schema.graphql": query("a", "b"),
+      });
+      // The entries stop at a commit which did not change the schema.
+      lowered.walkBound = 1;
+
+      expect(summary(await run())).toStrictEqual([[head, [added("b")]]]);
     });
 
     test("warns about the commit without an entry when the lookup stops", async () => {

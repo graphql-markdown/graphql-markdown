@@ -236,7 +236,7 @@ const loadBaseline = async (
   if (schema !== undefined || !truncated) {
     return { schema, initial: false };
   }
-  const older = await findValidSchema(ctx, baselineSha, baselineSha);
+  const older = await findValidSchema(ctx, baselineSha);
   if (older.reachedStart) {
     return { schema: emptySchema(), initial: true };
   }
