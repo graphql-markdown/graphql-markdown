@@ -43,7 +43,7 @@
         class="[--sidebar-width:var(--gqlmd-sidebar-width)]"
       >
         <!-- A custom header replaces Nuxt UI's own, close button included, and
-             the mobile slide-over covers the whole screen. -->
+             on phones the slide-over covers the whole page. -->
         <template #header="{ close }">
           <!-- The base route is where the schema homepage renders as the intro.
                Already on it (the single-page view, scrolled down an entry), the

@@ -24,5 +24,7 @@ describe("isFollowedLink", () => {
     expect(isFollowedLink(click(true, { metaKey: true }))).toBe(false);
     expect(isFollowedLink(click(true, { ctrlKey: true }))).toBe(false);
     expect(isFollowedLink(click(true, { shiftKey: true }))).toBe(false);
+    // Alt-click downloads the target instead of following it.
+    expect(isFollowedLink(click(true, { altKey: true }))).toBe(false);
   });
 });
