@@ -12,6 +12,7 @@ import { join } from "node:path";
 
 import {
   FAILURE_EXIT_CODE,
+  MAX_MISSED_SAVE_RESTARTS,
   RESTART_EXIT_CODE,
   superviseWatch,
   WATCH_RESTART_ENV,
@@ -34,10 +35,12 @@ process.send?.({ type: "watch-paths", paths: JSON.parse(process.env.CHILD_PATHS 
 if (mode === "restart-once" && !existsSync(log + ".restarted")) {
   writeFileSync(log + ".restarted", "");
   setTimeout(() => process.exit(${RESTART_EXIT_CODE}), 30);
-} else if (mode === "save-then-crash") {
-  // Saves a watched file once, after it was read, then fails.
-  if (!existsSync(log + ".saved")) {
-    writeFileSync(log + ".saved", "");
+} else if (mode === "save-then-crash" || mode === "succeed-save-crash") {
+  // Saves a watched file after it was read, then fails. Only the first
+  // SAVING_CHILDREN children save.
+  if (mode === "succeed-save-crash") process.send({ type: "watch-run-done" });
+  const children = readFileSync(log, "utf8").match(/^start /gm).length;
+  if (children <= Number(process.env.SAVING_CHILDREN ?? 1)) {
     setTimeout(() => appendFileSync(JSON.parse(process.env.CHILD_PATHS)[0], "b"), 50);
   }
   setTimeout(() => process.exit(${FAILURE_EXIT_CODE}), 80);
@@ -115,13 +118,14 @@ const readyChildren = (): number => {
 const supervise = async (
   mode: string,
   paths: string[] = [],
+  env: Record<string, string> = {},
 ): ReturnType<typeof superviseWatch> => {
   const script = join(dir, "child.mjs");
   writeFileSync(script, CHILD);
   return superviseWatch({
     execArgv: [],
     argv: ["node", script, logFile, mode],
-    env: { ...process.env, CHILD_PATHS: JSON.stringify(paths) },
+    env: { ...process.env, ...env, CHILD_PATHS: JSON.stringify(paths) },
   });
 };
 
@@ -245,8 +249,11 @@ describe("superviseWatch", () => {
     mode: string,
     watched: string,
     expected: number,
+    savingChildren = 1,
   ): Promise<number> => {
-    const done = supervise(mode, [watched]);
+    const done = supervise(mode, [watched], {
+      SAVING_CHILDREN: String(savingChildren),
+    });
     await vi.waitFor(
       () => {
         expect(starts()).toBeGreaterThanOrEqual(expected);
@@ -280,11 +287,33 @@ describe("superviseWatch", () => {
     );
   });
 
-  test("restarts at most once for a file the child changes each time", async () => {
+  test("stops restarting at the limit for a file the child changes each time", async () => {
+    const watched = join(dir, "config.yml");
+    writeFileSync(watched, "a");
+    const limit = 1 + MAX_MISSED_SAVE_RESTARTS;
+
+    await expect(
+      settledStarts("grow-then-crash", watched, limit),
+    ).resolves.toBe(limit);
+  });
+
+  test("starts again for two missed saves in a row", async () => {
     const watched = join(dir, "config.yml");
     writeFileSync(watched, "a");
 
-    await expect(settledStarts("grow-then-crash", watched, 2)).resolves.toBe(2);
+    await expect(settledStarts("save-then-crash", watched, 3, 2)).resolves.toBe(
+      3,
+    );
+  });
+
+  test("counts missed saves again after a successful run", async () => {
+    const watched = join(dir, "config.yml");
+    writeFileSync(watched, "a");
+    const saves = MAX_MISSED_SAVE_RESTARTS + 2;
+
+    await expect(
+      settledStarts("succeed-save-crash", watched, saves + 1, saves),
+    ).resolves.toBe(saves + 1);
   });
 
   test("forwards the signal to the child and waits for it to exit", async () => {

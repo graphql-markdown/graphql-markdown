@@ -45,6 +45,16 @@ export const FAILURE_EXIT_CODE = 1;
  */
 const MISSED_SAVE_CHECK_MS = 500;
 
+/**
+ * Restarts for a missed save allowed in a row, that is with no event from the
+ * file watcher and no successful run between them. It stops a configuration
+ * writing new content at each load from restarting the command through this
+ * check without end.
+ *
+ * @internal
+ */
+export const MAX_MISSED_SAVE_RESTARTS = 3;
+
 /** Message the child sends with the local paths a restart depends on. */
 interface WatchPathsMessage {
   type: "watch-paths";
@@ -112,9 +122,8 @@ export const superviseWatch = async (
     let hasSpawned = false;
     // Content of each path before the child read it.
     let unread = new Map<string, string | undefined>();
-    // A configuration writing new content at each load would restart forever:
-    // one restart for a missed save, until the watcher reports an event.
-    let missedSaveRestarted = false;
+    // Restarts for a missed save in a row, see MAX_MISSED_SAVE_RESTARTS.
+    let missedSaveRestarts = 0;
     let runDone = false;
     let missedSaveCheck: NodeJS.Timeout | undefined;
     // Assigned below: they refer to each other.
@@ -163,7 +172,7 @@ export const superviseWatch = async (
         globs: [],
         exclude: [],
         onChange: () => {
-          missedSaveRestarted = false;
+          missedSaveRestarts = 0;
           scheduler.trigger("change");
         },
       });
@@ -171,8 +180,8 @@ export const superviseWatch = async (
         const missed = paths.some((path) => {
           return contentHash(path) !== unread.get(path);
         });
-        if (missed && !missedSaveRestarted) {
-          missedSaveRestarted = true;
+        if (missed && missedSaveRestarts < MAX_MISSED_SAVE_RESTARTS) {
+          missedSaveRestarts += 1;
           scheduler.trigger("change");
         }
       }, MISSED_SAVE_CHECK_MS);
@@ -209,7 +218,11 @@ export const superviseWatch = async (
       });
       child = spawned;
       spawned.on("message", (message: unknown) => {
-        if (isRunDone(message)) runDone = true;
+        // Sent only once the first run succeeded.
+        if (isRunDone(message)) {
+          runDone = true;
+          missedSaveRestarts = 0;
+        }
         if (!isWatchPaths(message)) return;
         paths = message.paths;
         // Paths are reported before they are loaded. A rerun reads any earlier
