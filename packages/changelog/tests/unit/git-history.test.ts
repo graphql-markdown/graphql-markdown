@@ -965,6 +965,31 @@ describe("git source history", () => {
       ]);
       expect(entries).toHaveLength(3);
     });
+
+    test("reads linked folders and literal paths", async () => {
+      await mkdir(join(dir, "s"), { recursive: true });
+      await symlink("../real", join(dir, "s/dl"));
+      await commit(dir, 1, {
+        "s/p[1].graphql": query("a"),
+        "real/D.graphql": "type D { a: Int }\n",
+      });
+      git(dir, "worktree", "add", "-q", "-b", "feature", linked);
+      const read = async (location: string) => {
+        return generateChangelog(
+          {},
+          await loadSchema(join(linked, "s/p[1].graphql"), {
+            loaders: [new GraphQLFileLoader()],
+          }),
+          location,
+          tmpDir,
+          undefined,
+          { cwd: linked },
+        );
+      };
+
+      await expect(read("s/p[1].graphql")).resolves.toHaveLength(1);
+      await expect(read("s")).rejects.toThrow("folder is a symbolic link");
+    });
   });
 
   describe("shallow clone", () => {

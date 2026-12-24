@@ -325,7 +325,7 @@ export interface SchemaBlob {
 /**
  * Tells how a tree entry is part of the schema.
  *
- * @param repoRoot - The repository root
+ * @param repository - The repository
  * @param rootOid - The root tree of the revision
  * @param entry - The entry, with its repository-relative path
  * @param matcher - The compiled schema paths
@@ -333,7 +333,7 @@ export interface SchemaBlob {
  *   of the schema
  */
 const classifyEntry = async (
-  repoRoot: string,
+  repository: Awaited<ReturnType<typeof openRepository>>,
   rootOid: string,
   entry: { type: string; mode: string; path: string; oid: string },
   matcher: SchemaMatcher,
@@ -347,7 +347,7 @@ const classifyEntry = async (
   }
   return isLink &&
     matcher.mayReach(entry.path) &&
-    (await leadsToFolder(repoRoot, rootOid, entry))
+    (await leadsToFolder(repository, rootOid, entry))
     ? "linked-folder"
     : undefined;
 };
@@ -381,7 +381,8 @@ const hasBlob = async (
   filepath: string,
 ): Promise<boolean> => {
   try {
-    await git.readBlob({ fs, dir: repoRoot, oid, filepath });
+    const repository = await openRepository(repoRoot);
+    await git.readBlob({ ...repository, oid, filepath });
     return true;
   } catch (error: unknown) {
     if (
@@ -436,7 +437,7 @@ export const listSchemaBlobsAtRef = async (
       } else {
         const found = { ...entry, path: entryPath };
         const kind = await classifyEntry(
-          repoRoot,
+          repository,
           commit.commit.tree,
           found,
           revisionMatcher,
