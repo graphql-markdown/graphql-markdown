@@ -11,6 +11,10 @@
       "entry": ["vitest.config.mjs"],
       "project": ["**/*.ts!"]
     },
+    "packages/changelog": {
+      "entry": ["vitest.config.mjs", "src/contract.ts!"],
+      "project": ["**/*.ts!"]
+    },
     "packages/types": {
       "ignoreDependencies": [
         "@graphql-tools/load",
@@ -74,6 +78,7 @@
         "scripts/template-ranges.mts",
         "scripts/jsr-publish.mts",
         "scripts/showcase-add.mts",
+        "scripts/released-import-paths.mts",
         "scripts/docs-api.mjs",
         "scripts/docs-api.d.mts",
         "husky/prepare-husky.js",

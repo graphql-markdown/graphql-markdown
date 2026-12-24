@@ -7,6 +7,7 @@
  */
 import type {
   ChangelogConfig,
+  ChangelogEntry,
   EntityLinkResolver,
   Formatter,
   FrontMatterOptions,
@@ -15,7 +16,7 @@ import type {
 
 import { badgeWindowOptions, normalizeBadgesSettings } from "./badges.ts";
 import { warnChangelogFailure, type ChangelogReleaseInfo } from "./entries.ts";
-import { loadChangelogModule, type ChangelogEntryLike } from "./loader.ts";
+import { loadChangelogModule } from "./loader.ts";
 
 /** Output file name of the generated changelog page (without extension). */
 export const CHANGELOG_PAGE_NAME = "changelog";
@@ -25,7 +26,7 @@ export const CHANGELOG_PAGE_NAME = "changelog";
  */
 interface WriteChangelogPageOptions {
   /** The entries returned by {@link loadChangelogEntries} */
-  entries: ChangelogEntryLike[];
+  entries: ChangelogEntry[];
   /** The active formatter, when any */
   formatter: Partial<Formatter> | undefined;
   /** The configured front matter option (`false` disables front matter) */

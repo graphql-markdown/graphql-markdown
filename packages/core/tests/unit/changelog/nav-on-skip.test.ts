@@ -78,9 +78,9 @@ describe("navigation of a changelog page added to an unchanged schema", () => {
 
   /** A run where the diff module reports an unchanged schema. */
   const generateUnchanged = async (extra: Partial<GeneratorOptions> = {}) => {
-    vi.mocked(CoreDiff.hasChanges).mockResolvedValueOnce({
+    vi.mocked(CoreDiff.checkSchemaChanges).mockResolvedValueOnce({
       changed: false,
-    } as Awaited<ReturnType<typeof CoreDiff.hasChanges>>);
+    } as Awaited<ReturnType<typeof CoreDiff.checkSchemaChanges>>);
     return generate({
       changelog: { source: "snapshot" },
       diffMethod: {

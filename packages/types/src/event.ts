@@ -1,4 +1,12 @@
+import type { Options } from "./core.ts";
 import type { SchemaChange } from "./diff.ts";
+import type { GraphQLSchema, SchemaEntity, SchemaMap } from "./graphql.ts";
+import type {
+  IBeforeComposePageTypeEvent,
+  IPrintCodeEvent,
+  IPrintTypeEvent,
+} from "./printer.ts";
+import type { Category, Maybe, OutputAdapter } from "./utils.ts";
 
 /**
  * Event system type declarations for GraphQL-Markdown.
@@ -40,9 +48,56 @@ export interface ICancellableEvent {
 }
 
 /**
+ * Data payload for schema loading events.
+ */
+export type SchemaEventData = TypeLiteral<{
+  /** Where the schema is loaded from */
+  schemaLocation?: string[] | string;
+  /** The loaded schema (after load) */
+  schema?: GraphQLSchema | null;
+  /** The schema entities by root type (schema mapping) */
+  rootTypes?: TypeLiteral<SchemaMap>;
+}>;
+
+/**
+ * Event object passed to schema loading hooks.
+ *
+ * @category Events
+ */
+export type SchemaEvent = CancellableEventMembers & {
+  /** Read-only event data payload */
+  readonly data: SchemaEventData;
+};
+
+/**
+ * Same members as `T`, as a type literal. Events and their data payloads are
+ * type aliases built on it, not interfaces, so that casting one to a record
+ * type compiles.
+ */
+export type TypeLiteral<T> = Pick<T, keyof T>;
+
+/**
+ * The members of {@link ICancellableEvent} as a type literal.
+ */
+export type CancellableEventMembers = TypeLiteral<ICancellableEvent>;
+
+/**
+ * A published event interface, with itself and its data payload turned into
+ * type literals so that casting them to a record type compiles. The interfaces
+ * stay open to declaration merging.
+ */
+export type EventLiteral<T extends { data: unknown }> = Pick<
+  T,
+  Exclude<keyof T, "data">
+> & {
+  /** Read-only event data payload */
+  readonly data: TypeLiteral<T["data"]>;
+};
+
+/**
  * Hook callback for schema loading events.
  */
-export type SchemaLoadHook = (event: unknown) => Promise<void>;
+export type SchemaLoadHook = (event: SchemaEvent) => Promise<void>;
 
 /**
  * Data payload for diff check events.
@@ -59,7 +114,7 @@ export type SchemaLoadHook = (event: unknown) => Promise<void>;
  * written against either emission phase keep a single event type; consumers
  * must respect the invariant above.
  */
-export interface DiffCheckEventData {
+export type DiffCheckEventData = TypeLiteral<{
   /** The GraphQL schema being checked (before check) */
   schema?: unknown;
   /** The output directory for generated documentation (before check) */
@@ -89,7 +144,7 @@ export interface DiffCheckEventData {
    * it has no effect on a plain "no changes" diff skip.
    */
   skipChangelogOnVeto?: boolean;
-}
+}>;
 
 /**
  * Event object passed to diff check hooks.
@@ -102,14 +157,14 @@ export interface DiffCheckEventData {
  *
  * @remarks
  * Name collision: `@graphql-markdown/core` exports a concrete `DiffCheckEvent`
- * **class** (extending `DataOutputEvent`) that implements this interface.
- * This interface is the structural contract hooks are typed against; the
+ * **class** (extending `DataOutputEvent`) that implements this type.
+ * This type is the structural contract hooks are typed against; the
  * core class is the runtime implementation core instantiates and emits.
  * Their shapes are intended to be compatible — the class satisfies this
- * interface — but they are declared separately so that hooks depend only on
+ * type — but they are declared separately so that hooks depend only on
  * the structural type.
  */
-export interface DiffCheckEvent extends ICancellableEvent {
+export type DiffCheckEvent = CancellableEventMembers & {
   /** Read-only event data payload */
   readonly data: DiffCheckEventData;
   /**
@@ -117,7 +172,7 @@ export interface DiffCheckEvent extends ICancellableEvent {
    * Handlers can modify this property to change the final result.
    */
   output: boolean;
-}
+};
 
 /**
  * Hook callback for diff check events.
@@ -128,42 +183,192 @@ export interface DiffCheckEvent extends ICancellableEvent {
 export type DiffCheckHook = (event: DiffCheckEvent) => Promise<void>;
 
 /**
+ * Data payload for render root types events.
+ */
+export type RenderRootTypesEventData = TypeLiteral<{
+  /** The schema entities to render, by root type */
+  rootTypes: TypeLiteral<SchemaMap>;
+}>;
+
+/**
+ * Event object passed to render root types hooks.
+ *
+ * @category Events
+ */
+export type RenderRootTypesEvent = CancellableEventMembers & {
+  /** Read-only event data payload */
+  readonly data: RenderRootTypesEventData;
+};
+
+/**
  * Hook callback for render root types events.
  */
-export type RenderRootTypesHook = (event: unknown) => Promise<void>;
+export type RenderRootTypesHook = (
+  event: RenderRootTypesEvent,
+) => Promise<void>;
+
+/**
+ * Data payload for render homepage events.
+ */
+export type RenderHomepageEventData = TypeLiteral<{
+  /** The output directory for generated documentation */
+  outputDir: string;
+}>;
+
+/**
+ * Event object passed to render homepage hooks.
+ *
+ * @category Events
+ */
+export type RenderHomepageEvent = CancellableEventMembers & {
+  /** Read-only event data payload */
+  readonly data: RenderHomepageEventData;
+};
 
 /**
  * Hook callback for render homepage events.
  */
-export type RenderHomepageHook = (event: unknown) => Promise<void>;
+export type RenderHomepageHook = (event: RenderHomepageEvent) => Promise<void>;
+
+/**
+ * Data payload for render type entities events.
+ */
+export type RenderTypeEntitiesEventData = TypeLiteral<{
+  /** Base URL of the documentation */
+  baseURL: string;
+  /** Root for documentation links, as used when printing them. */
+  linkRoot?: string;
+  /** Name of the rendered type or operation */
+  name: string;
+  /** Path of the written page; set in the after event only. */
+  filePath?: string;
+  /** The output directory for generated documentation */
+  outputDir: string;
+  /** Destination the page was written to; use it to read the page back. */
+  outputAdapter?: OutputAdapter;
+  /** Root-level generated doc paths, known before concurrent pages are written. */
+  knownDocPaths?: ReadonlySet<string>;
+  /** The GraphQL type or operation rendered on this page. */
+  type?: unknown;
+  /** The schema entity kind being rendered, e.g. `queries`. */
+  entity?: SchemaEntity;
+}>;
+
+/**
+ * Event object passed to render type entities hooks.
+ *
+ * @category Events
+ */
+export type RenderTypeEntitiesEvent = CancellableEventMembers & {
+  /** Read-only event data payload */
+  readonly data: RenderTypeEntitiesEventData;
+};
 
 /**
  * Hook callback for render type entities events.
  */
-export type RenderTypeEntitiesHook = (event: unknown) => Promise<void>;
+export type RenderTypeEntitiesHook = (
+  event: RenderTypeEntitiesEvent,
+) => Promise<void>;
+
+/**
+ * Event object passed to `afterRenderTypeEntitiesHook`: the page is written, so
+ * `data.filePath` is set.
+ *
+ * @category Events
+ */
+export type AfterRenderTypeEntitiesEvent = RenderTypeEntitiesEvent & {
+  /** Read-only event data payload */
+  readonly data: { filePath: string };
+};
+
+/**
+ * Hook callback for the event emitted after a type entity page is written.
+ */
+export type AfterRenderTypeEntitiesHook = (
+  event: AfterRenderTypeEntitiesEvent,
+) => Promise<void>;
+
+/**
+ * Data payload for generate index metafile events.
+ */
+export type GenerateIndexMetafileEventData = TypeLiteral<{
+  /** Directory the metafile belongs to */
+  dirPath: string;
+  /** Name of the section */
+  category: string;
+  /** Destination the metafile must be written to. */
+  outputAdapter?: OutputAdapter;
+  /** Generator options of the section; set in the before event only. */
+  options?: Record<string, unknown>;
+}>;
+
+/**
+ * Event object passed to generate index metafile hooks.
+ *
+ * @category Events
+ */
+export type GenerateIndexMetafileEvent = CancellableEventMembers & {
+  /** Read-only event data payload */
+  readonly data: GenerateIndexMetafileEventData;
+};
 
 /**
  * Hook callback for generate index metafile events.
  */
-export type GenerateIndexMetafileHook = (event: unknown) => Promise<void>;
+export type GenerateIndexMetafileHook = (
+  event: GenerateIndexMetafileEvent,
+) => Promise<void>;
+
+/**
+ * Data payload for render files events.
+ */
+export type RenderFilesEventData = TypeLiteral<{
+  /** Base URL of the documentation */
+  baseURL: string;
+  /** The output directory for generated documentation */
+  outputDir: string;
+  /** Parent directory of the output directory */
+  rootDir: string;
+  /** Written pages, grouped by root type; skipped entries are empty. */
+  pages: Maybe<Maybe<Category>[]>[];
+  /** File name of the changelog page at the output root, when one was written. */
+  changelogPage?: string;
+  /** Destination the pages were written to; use it for any summary file. */
+  outputAdapter?: OutputAdapter;
+}>;
+
+/**
+ * Event object passed to render files hooks.
+ *
+ * @category Events
+ */
+export type RenderFilesEvent = CancellableEventMembers & {
+  /** Read-only event data payload */
+  readonly data: RenderFilesEventData;
+};
 
 /**
  * Hook callback fired once after all files (entities + homepage) have been written.
  * Use this for post-generation tasks that require the complete output directory.
  */
-export type RenderFilesHook = (event: unknown) => Promise<void>;
+export type RenderFilesHook = (event: RenderFilesEvent) => Promise<void>;
 
 /**
  * Hook callback for print code events.
  * Receives an event with mutable `output` property for modifying generated code.
  */
-export type PrintCodeHook = (event: unknown) => Promise<void> | void;
+export type PrintCodeHook = (
+  event: EventLiteral<IPrintCodeEvent>,
+) => Promise<void> | void;
 
 /**
  * Hook callback for print type events.
  * Receives an event with mutable `output` property for modifying generated documentation.
  */
-export type PrintTypeHook = (event: unknown) => Promise<void> | void;
+export type PrintTypeHook = (
+  event: EventLiteral<IPrintTypeEvent>,
+) => Promise<void> | void;
 
 /**
  * Hook callback for before composing page type sections.
@@ -171,5 +376,28 @@ export type PrintTypeHook = (event: unknown) => Promise<void> | void;
  * Handlers can mutate event.data.sections to add, modify, or remove section content.
  */
 export type BeforeComposePageTypeHook = (
-  event: unknown,
+  event: EventLiteral<IBeforeComposePageTypeEvent>,
 ) => Promise<void> | void;
+
+/**
+ * Data payload for config build events.
+ */
+export type ConfigBuildEventData = TypeLiteral<{
+  /** The resolved configuration */
+  config: Options;
+}>;
+
+/**
+ * Event object passed to config build hooks.
+ *
+ * @category Events
+ */
+export type ConfigBuildEvent = CancellableEventMembers & {
+  /** Read-only event data payload */
+  readonly data: ConfigBuildEventData;
+};
+
+/**
+ * Hook callback fired once after the final configuration has been resolved.
+ */
+export type ConfigBuildHook = (event: ConfigBuildEvent) => Promise<void> | void;

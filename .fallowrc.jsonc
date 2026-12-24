@@ -10,6 +10,9 @@
   // rather than the workspace one.
   "entry": [
     "dangerfile.js",
+    // Type-only check of the package index against the shared contract: run by
+    // tsgo (ts:check), imported by nothing.
+    "packages/changelog/src/contract.ts",
     ".github/scripts/**",
     "**/stryker.conf.mjs",
     "packages/tooling-config/scripts/**",

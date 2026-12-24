@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { readdir, readFile } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
 import { existsSync, rmSync } from "node:fs";
+import { pagesWithNestedLinks } from "./nested-links";
 
 const FIXTURE_DIR = join(import.meta.dirname, "../fixture");
 const NUXI = join(FIXTURE_DIR, "node_modules/.bin/nuxi");
@@ -189,5 +190,13 @@ describe("Fixture app", () => {
     expect(existsSync(join(FIXTURE_DIR, ".output/server/index.mjs"))).toBe(
       true,
     );
+  });
+
+  it("generated no page with a link inside another link", async () => {
+    // Member headings are written as links; a heading anchor around them would
+    // make the browser split the elements apart and break hydration.
+    await expect(
+      pagesWithNestedLinks(join(FIXTURE_DIR, ".output/public")),
+    ).resolves.toEqual([]);
   });
 });

@@ -130,7 +130,12 @@ describe("git source edge cases", () => {
   };
 
   const cacheDirOf = (tmpDir: string): string => {
-    return join(tmpDir, "changelog");
+    return join(tmpDir, "git-history-cache");
+  };
+
+  const historyName = (index: number): string => {
+    const prefix = "a".repeat(12);
+    return `history-${prefix}-${prefix}-${String(index).padStart(12, "0")}.json`;
   };
 
   const historyFiles = async (tmpDir: string): Promise<string[]> => {
@@ -912,7 +917,7 @@ describe("git source edge cases", () => {
       const now = Date.now() / 1000;
       const stale: string[] = [];
       for (let index = 0; index < 12; index++) {
-        const name = `history-old-${String(index).padStart(2, "0")}.json`;
+        const name = historyName(index);
         await writeFile(join(cacheDir, name), "{}");
         // index 0 is the oldest.
         await utimes(
@@ -925,6 +930,7 @@ describe("git source edge cases", () => {
       await writeFile(join(cacheDir, "notes.json"), "{}");
       await writeFile(join(cacheDir, "history-other.txt"), "x");
       await writeFile(join(cacheDir, "my-history-a.json"), "{}");
+      await writeFile(join(cacheDir, "history-mine.json"), "{}");
       // Force a cache write: change HEAD.
       await commitSchema(
         dir,
@@ -934,7 +940,11 @@ describe("git source edge cases", () => {
       await run(dir, tmpDir);
       const names = await readdir(cacheDir);
       const kept = names.filter((name) => {
-        return name.startsWith("history-") && name.endsWith(".json");
+        return (
+          name.startsWith("history-") &&
+          name.endsWith(".json") &&
+          name !== "history-mine.json"
+        );
       });
       expect(kept).toHaveLength(10);
       // The newest old files survive, the oldest are pruned.
@@ -946,6 +956,7 @@ describe("git source edge cases", () => {
           "notes.json",
           "history-other.txt",
           "my-history-a.json",
+          "history-mine.json",
         ]),
       );
     });
@@ -954,7 +965,7 @@ describe("git source edge cases", () => {
       const { dir, tmpDir } = await setup();
       const cacheDir = cacheDirOf(tmpDir);
       for (let index = 0; index < 8; index++) {
-        await writeFile(join(cacheDir, `history-keep-${index}.json`), "{}");
+        await writeFile(join(cacheDir, historyName(index)), "{}");
       }
       await commitSchema(
         dir,
@@ -969,7 +980,7 @@ describe("git source edge cases", () => {
     test("removes stale work directories but keeps recent ones", async () => {
       const { dir, tmpDir } = await setup();
       const cacheDir = cacheDirOf(tmpDir);
-      const old = join(cacheDir, "work-stale");
+      const old = join(cacheDir, "work-stale1");
       const recent = join(cacheDir, "work-recent");
       const other = join(cacheDir, "keep-me");
       await mkdir(old);
@@ -980,7 +991,7 @@ describe("git source edge cases", () => {
       await utimes(other, past, past);
       await run(dir, tmpDir);
       const names = await readdir(cacheDir);
-      expect(names).not.toContain("work-stale");
+      expect(names).not.toContain("work-stale1");
       expect(names).toContain("work-recent");
       expect(names).toContain("keep-me");
       // The run's own scratch directory is removed.

@@ -322,6 +322,33 @@ describe("useApiSinglePageNavigation", () => {
     expect(branch.children[0]!.path).toBe("#queries-get-user");
   });
 
+  it("links entries through the given path builder, away from the single page", () => {
+    const nav = useApiSinglePageNavigation(
+      [
+        {
+          id: "types",
+          title: "Types",
+          entries: [
+            {
+              anchorId: "objects-user",
+              title: "User",
+              kindLabel: "OBJECT",
+              isDeprecated: false,
+              sections: [],
+            },
+          ],
+        },
+      ],
+      undefined,
+      undefined,
+      (anchorId) => {
+        return `/api-reference#${anchorId}`;
+      },
+    );
+    const [leaf] = (nav[0] as { children: ApiNavigationLeaf[] }).children;
+    expect(leaf!.path).toBe("/api-reference#objects-user");
+  });
+
   it("badges new and updated entries, deprecated winning", () => {
     const entry = (
       anchorId: string,
