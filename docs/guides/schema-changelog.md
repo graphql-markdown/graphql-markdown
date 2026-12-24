@@ -112,17 +112,17 @@ The changelog follows the main line of the branch you build from: the commits sh
 
 Each run lists the main-line commits changing your schema files (newest first, at most 100 entries) and loads the schema at each of them: each entry is compared with the previous valid schema on the main line. Uncommitted working-tree changes appear as an **Unreleased** entry, computed on every run and never cached; the committed history is cached in [`tmpDir`](/docs/reference/settings#tmpdir), so an unchanged repository costs nothing. The result is deterministic: the same git history and configuration produce the same page.
 
-A schema is invalid when its SDL cannot be parsed or built, an `#import` is missing, or the commit holds more than 1,000 schema files (at `HEAD`, this limit stops the changelog). A git or system error is not: it stops the changelog.
+### When an old commit has an invalid schema
 
-A commit whose schema is invalid is skipped with a warning such as `The changelog skips the revision 1a2b3c4, whose schema cannot be loaded: …`. For an old commit there is nothing to fix: its changes are listed in the next entry. To stop the warning, set `since` to a later valid commit; the history then starts there. If the reason in the warning is not enough, read the file at that commit with `git show <commit>:<path to your schema>`.
+A commit whose schema is invalid (its SDL cannot be parsed or built, or an `#import` is missing) is skipped with a warning such as `The changelog skips the revision 1a2b3c4, whose schema cannot be loaded: ...`. There is nothing to fix for an old commit: the next entry is compared with the last valid schema, so it also lists the changes of the skipped commit.
 
-The next entry is compared with the last valid schema, so the changes are not lost, with one exception: if the commit `since` points at is invalid, the first valid commit after it has no entry and its changes are not listed. If the oldest commit is invalid, the history starts at the first valid one.
+- To stop the warning, set `since` to a later valid commit. Earlier entries are then no longer listed.
+- To find the cause, run `git show <commit>:<path to your schema>`.
+- If `HEAD` is invalid, fix the schema. Until then, uncommitted changes are compared with the last valid schema.
+- If a skipped commit has a release tag, no entry has that title. Its changes count for the next release, and the valid commits before it still belong to the tagged release.
+- If the commit `since` points at is invalid, the first valid commit after it becomes the starting point and its changes are not listed.
 
-If `HEAD` is invalid, fix the schema: the warning then starts with `The schema committed at HEAD cannot be loaded`. Uncommitted changes are compared with the last valid schema, looked for in the last 100 commits that change the schema. When none of them is valid, uncommitted changes are not listed. If no commit has a valid schema, the page says "No schema changes recorded."
-
-The warnings about skipped commits are logged when the history is computed, not when it is read from the cache. The `HEAD` warning is logged on every run.
-
-If the tagged commit itself is skipped, no entry has the tag as its title. Its changes appear in the next valid entry and count for the next release. The valid commits before it still belong to the tagged release.
+A git or system error is different: the changelog page is not written.
 
 ### Bound the history
 
@@ -131,7 +131,7 @@ Use `since` to start the history at a tag or a commit sha, and `labels` to choos
 ```js
 changelog: {
   source: "git",
-  since: "v1.0.0", // list the commits of v1.0.0..HEAD (a tag or commit sha; a date throws)
+  since: "v1.0.0", // only the main-line commits of v1.0.0..HEAD (a tag or commit sha; a date throws)
   labels: "tags", // default: the tag pointing at the commit, else the commit date
   // labels: "dates", // title every entry with its commit date instead
 },
@@ -139,7 +139,7 @@ changelog: {
 
 `since: "v1.0.0"` lists what changed after `v1.0.0`. The tagged commit has no entry; the first entry is compared with the schema at `v1.0.0`. If `since` is a commit of a branch that was merged, the history starts after the last main-line commit that `since` already contains, so the merge of that branch is listed, with changes that `since` already contains.
 
-Only tags on the main line can title an entry. A tag that the branch you build from does not contain, such as one set on `main` when you build from `develop`, is ignored.
+Only tags on the main line can title an entry. A tag that the branch you build from does not contain, such as one set on `main` when you build from `develop`, is ignored. Build from the branch that has the release tags to get release titles and badges.
 
 ## Snapshot source (remote schemas)
 
