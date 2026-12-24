@@ -22,8 +22,13 @@ import {
   type ChangelogCommandDeps,
 } from "../../../src/commands/changelog";
 
-vi.mock("@graphql-markdown/core", () => {
-  return { buildConfig: vi.fn() };
+// Only `buildConfig` is faked: the diff module loader is core's real one, loaded
+// from its own module because the core index imports the mocked graphql package.
+vi.mock("@graphql-markdown/core", async () => {
+  const { loadChangelogDiffModule } = await vi.importActual<typeof core>(
+    "@graphql-markdown/core/changelog/entries",
+  );
+  return { buildConfig: vi.fn(), loadChangelogDiffModule };
 });
 
 // The optional `@graphql-markdown/changelog` peer package is aliased to the
@@ -394,6 +399,8 @@ describe("changelog update command", () => {
     });
 
     afterEach(() => {
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
       rmSync(cwd, { recursive: true, force: true });
     });
 
@@ -430,11 +437,12 @@ describe("changelog update command", () => {
       });
     };
 
-    test("loads a relative diff module from the project directory", async () => {
+    test("loads a relative diff module from the project directory, not process.cwd()", async () => {
       writeFileSync(
         join(cwd, "diff.mjs"),
         "export const compareSchemas = async () => [];\n",
       );
+      expect(cwd).not.toBe(process.cwd());
       await run({ module: "./diff.mjs", method: "compareSchemas" });
       expect(output.join("\n")).toContain("No schema changes since");
     });
@@ -442,7 +450,9 @@ describe("changelog update command", () => {
     test("reports a diff module that cannot be found", async () => {
       await expect(
         run({ module: "./missing.mjs", method: "compareSchemas" }),
-      ).rejects.toThrow("Cannot find module './missing.mjs'");
+      ).rejects.toThrow(
+        `Cannot find module './missing.mjs' configured in "changelog.diff"`,
+      );
     });
 
     test("rejects a diff module without compareSchemas", async () => {
@@ -468,6 +478,30 @@ describe("changelog update command", () => {
       await expect(
         run(undefined, { loadGraphqlModule: undefined }),
       ).rejects.toThrow('Cannot load module "@graphql-markdown/graphql"');
+    });
+
+    test.each([
+      [
+        "diff module",
+        { module: "missing-diff", method: "x" },
+        "npm:missing-diff",
+      ],
+      ["schema package", undefined, "jsr:@graphql-markdown/graphql"],
+    ])("prefixes the %s specifier on Deno", async (_label, diff, specifier) => {
+      vi.stubGlobal("Deno", {});
+      await expect(
+        run(diff, {
+          ...(diff === undefined ? { loadGraphqlModule: undefined } : {}),
+        }),
+      ).rejects.toThrow(specifier);
+    });
+
+    test("prefixes the changelog package specifier on Deno", async () => {
+      vi.stubGlobal("Deno", {});
+      mockConfig({ changelog: { source: "snapshot" } });
+      await expect(
+        runChangelogUpdate({}, undefined, { cwd, write }),
+      ).rejects.toThrow("jsr:@graphql-markdown/changelog");
     });
 
     test("rejects when no document loaders can be built", async () => {

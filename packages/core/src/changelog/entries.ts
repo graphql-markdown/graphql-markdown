@@ -34,14 +34,18 @@ type SchemaLocation = string[] | string;
  * a module exporting only `compareSchemas` is valid for the changelog and
  * must not be rejected.
  *
+ * Exported for the CLI's `changelog update`, so the command and the docs
+ * generation load the same comparator.
+ *
  * @param config - The diff method configuration naming the module to load.
+ * @param cwd - The directory a relative module path is resolved from;
+ *   defaults to the process working directory.
  * @returns The loaded module, typed against the {@link ChangelogDiffModule} contract.
  * @throws Error when the module cannot be loaded or does not export `compareSchemas`.
- *
- * @internal
  */
 export const loadChangelogDiffModule = async (
   config: DiffMethodConfig,
+  cwd?: string,
 ): Promise<ChangelogDiffModule> => {
   // Defense in depth: buildConfig validates the specifier during config
   // parsing, but GeneratorOptions can be passed programmatically, bypassing
@@ -52,19 +56,22 @@ export const loadChangelogDiffModule = async (
   // Specifier is only known at runtime (user-configured diff module).
   // Resolved into a variable first: tsgo's CJS emit of `import(fn(x))` with
   // rewriteRelativeImportExtensions leaves `fn` unqualified (ReferenceError).
-  const specifier = runtimeModuleSpecifier(config.module);
+  const specifier = runtimeModuleSpecifier(config.module, undefined, cwd);
 
   let mod: ChangelogDiffModule;
   try {
     mod = (await import(specifier)) as ChangelogDiffModule;
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : String(error);
-    throw new DiffModuleLoadError(config.module, message, { cause: error });
+    throw new DiffModuleLoadError(config.module, message, {
+      cause: error,
+      setting: "changelog.diff",
+    });
   }
 
   if (typeof mod.compareSchemas !== "function") {
     throw new TypeError(
-      `Module '${config.module}' does not export a 'compareSchemas' function: it is not a valid changelog diff module.`,
+      `Module '${config.module}' configured in "changelog.diff" does not export a 'compareSchemas' function: it is not a valid changelog diff module.`,
     );
   }
 

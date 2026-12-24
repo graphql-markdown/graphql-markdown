@@ -13,12 +13,11 @@
 
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
-import { pathToFileURL } from "node:url";
 
 import type {
+  ChangelogDiffModule,
   ChangelogModule,
   DiffMethodConfig,
-  DiffModule,
   GraphQLMarkdownCliOptions,
   GraphQLSchema,
   LoaderOption,
@@ -28,8 +27,12 @@ import type {
 
 import { Command } from "../commander";
 
-import { buildConfig, type BuildConfigContext } from "@graphql-markdown/core";
-import { validateModuleSpecifierScheme } from "@graphql-markdown/utils";
+import {
+  buildConfig,
+  loadChangelogDiffModule,
+  type BuildConfigContext,
+} from "@graphql-markdown/core";
+import { runtimeModuleSpecifier } from "@graphql-markdown/utils";
 
 /** Name of the `changelog` command (default project id). */
 const COMMAND = "changelog" as const;
@@ -91,8 +94,12 @@ export interface ChangelogCommandDeps {
   loadDiffModule?: (
     diffConfig: DiffMethodConfig,
     cwd: string,
-  ) => Promise<DiffModule>;
-  /** Working directory resolving relative paths. Defaults to `process.cwd()`. */
+  ) => Promise<ChangelogDiffModule>;
+  /**
+   * Directory the snapshot folder and a relative `changelog.diff` module are
+   * resolved from. Defaults to `process.cwd()`. The schema location does not
+   * use it.
+   */
   cwd?: string;
   /** Writes a user-facing message. Defaults to stderr. */
   write?: (message: string) => void;
@@ -101,31 +108,6 @@ export interface ChangelogCommandDeps {
 /** Writes a user-facing message to stderr. */
 const defaultWrite = (message: string): void => {
   process.stderr.write(`${message}\n`);
-};
-
-/** Matches a relative path (`./` or `../`, with `/` or `\\` separators). */
-const RELATIVE_PATH = /^\.{1,2}[/\\]/;
-
-/**
- * Resolves a module specifier for dynamic `import()`: a relative path (`./`
- * or `../`) is resolved from `cwd` and returned as a `file:` URL — `import()`
- * would otherwise resolve it from the importing module, a file inside the
- * installed CLI package, so a path set in the user's configuration would not
- * be found. Bare package names pass through untouched.
- *
- * Mirrors `runtimeModuleSpecifier` in `@graphql-markdown/utils` for relative
- * paths, but resolves from the given `cwd` instead of `process.cwd()` (the
- * command accepts a working directory) and skips its Deno `jsr:`/`npm:`
- * prefixing, which does not apply to a user-configured diff module.
- *
- * @param specifier - The module specifier to resolve.
- * @param cwd - The working directory relative paths resolve from.
- * @returns The specifier to pass to `import()`.
- */
-const resolveModuleSpecifier = (specifier: string, cwd: string): string => {
-  return RELATIVE_PATH.test(specifier)
-    ? pathToFileURL(resolve(cwd, specifier)).href
-    : specifier;
 };
 
 /**
@@ -140,7 +122,7 @@ const defaultLoadChangelogModule =
     // static analysis (JSR) and is imported only when the command runs.
     // Resolved into a variable first: tsgo's CJS emit of `import(fn(x))` with
     // rewriteRelativeImportExtensions leaves `fn` unqualified (ReferenceError).
-    const specifier: string = CHANGELOG_MODULE;
+    const specifier = runtimeModuleSpecifier(CHANGELOG_MODULE);
     try {
       return (await import(specifier)) as ChangelogCommandModule;
     } catch (error: unknown) {
@@ -159,7 +141,7 @@ const defaultLoadChangelogModule =
  * @throws Error when the package cannot be loaded.
  */
 const defaultLoadGraphqlModule = async (): Promise<GraphqlModule> => {
-  const specifier: string = GRAPHQL_MODULE;
+  const specifier = runtimeModuleSpecifier(GRAPHQL_MODULE);
   try {
     return (await import(specifier)) as GraphqlModule;
   } catch (error: unknown) {
@@ -169,44 +151,6 @@ const defaultLoadGraphqlModule = async (): Promise<GraphqlModule> => {
       { cause: error },
     );
   }
-};
-
-/**
- * Loads the diff module configured in `changelog.diff`.
- *
- * The module must export a `compareSchemas` function, matching the
- * requirement core's `loadChangelogDiffModule` enforces: with the same
- * config, `changelog update` and docs generation must use the same
- * comparator, so a module lacking `compareSchemas` is rejected here too
- * instead of silently falling back to the default comparison.
- *
- * @param diffConfig - The `changelog.diff` configuration.
- * @param cwd - The working directory relative module paths resolve from.
- * @returns The loaded module.
- * @throws Error when the module cannot be loaded or does not export `compareSchemas`.
- */
-const defaultLoadDiffModule = async (
-  diffConfig: DiffMethodConfig,
-  cwd: string,
-): Promise<DiffModule> => {
-  validateModuleSpecifierScheme(diffConfig.module, "changelog.diff.module");
-  const specifier = resolveModuleSpecifier(diffConfig.module, cwd);
-  let mod: DiffModule;
-  try {
-    mod = (await import(specifier)) as DiffModule;
-  } catch (error: unknown) {
-    const detail = error instanceof Error ? error.message : String(error);
-    throw new Error(
-      `Cannot find module '${diffConfig.module}' configured in "changelog.diff": ${detail}`,
-      { cause: error },
-    );
-  }
-  if (typeof mod.compareSchemas !== "function") {
-    throw new TypeError(
-      `Module '${diffConfig.module}' does not export a 'compareSchemas' function: it is not a valid changelog diff module.`,
-    );
-  }
-  return mod;
 };
 
 /**
@@ -257,11 +201,11 @@ const loadUpdateDiffModule = async (
   diff: DiffMethodConfig | undefined,
   cwd: string,
   deps: ChangelogCommandDeps,
-): Promise<DiffModule | null> => {
+): Promise<ChangelogDiffModule | null> => {
   if (diff === undefined) {
     return null;
   }
-  const loadDiffModule = deps.loadDiffModule ?? defaultLoadDiffModule;
+  const loadDiffModule = deps.loadDiffModule ?? loadChangelogDiffModule;
   return loadDiffModule(diff, cwd);
 };
 

@@ -13,9 +13,20 @@
  * @internal
  */
 export class DiffModuleLoadError extends Error {
-  public constructor(module: string, detail: string, options?: ErrorOptions) {
+  public constructor(
+    module: string,
+    detail: string,
+    options?: ErrorOptions & {
+      /** The setting naming the module, when the message should mention it. */
+      setting?: string;
+    },
+  ) {
+    const configured =
+      options?.setting === undefined
+        ? ""
+        : ` configured in "${options.setting}"`;
     super(
-      `Cannot find module '${module}' from @graphql-markdown/core: ${detail}`,
+      `Cannot find module '${module}'${configured} from @graphql-markdown/core: ${detail}`,
       options,
     );
     this.name = "DiffModuleLoadError";
