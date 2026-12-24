@@ -827,7 +827,7 @@ describe("updateSnapshot() with a directory check", () => {
         undefined,
         check,
       ),
-    ).rejects.toThrow("Replace the link by a folder");
+    ).rejects.toThrow("Replace the link by the real folder");
     await expect(readdir(outside, { recursive: true })).resolves.toStrictEqual(
       [],
     );

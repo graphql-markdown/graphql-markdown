@@ -36,14 +36,16 @@ export const describeFailure = (error: unknown): string | undefined => {
  * @param dir - The snapshot directory
  * @param access - What cannot be done with the directory
  * @param cause - The filesystem error
- * @returns The error, naming the directory relative to the working directory
+ * @param cwd - The directory the name is relative to
+ * @returns The error, naming the directory relative to `cwd`
  */
 export const snapshotDirError = (
   dir: string,
   access: "read" | "written",
   cause: unknown,
+  cwd: string = process.cwd(),
 ): Error => {
-  const name = JSON.stringify(relative(process.cwd(), dir) || ".");
+  const name = JSON.stringify(relative(cwd, dir) || ".");
   const failure = describeFailure(cause);
   const reason = failure === undefined ? "" : ` (${failure})`;
   const verb = access === "read" ? "read it" : "write to it";
