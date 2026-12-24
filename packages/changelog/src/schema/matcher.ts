@@ -235,6 +235,21 @@ const isOnTheWay = (segments: string[], parts: string[]): boolean => {
 };
 
 /**
+ * Tells whether a folder is inside the folder a literal location names.
+ *
+ * @param rest - The folder, relative to the folder of the location
+ * @param pattern - The pattern written by the user
+ * @returns `true` when its files are selected as folder content
+ */
+const isInLocationFolder = (rest: string, pattern: string): boolean => {
+  if (LOADER_GLOB_CHARACTERS.test(pattern)) {
+    return false;
+  }
+  const inside = pattern === "" ? rest : below(rest, pattern);
+  return inside !== undefined && isVisible(inside);
+};
+
+/**
  * Tells whether a location selects files through a folder.
  *
  * @param path - The location
@@ -253,14 +268,9 @@ const reaches = (
   if (rest === undefined) {
     return false;
   }
-  if (rest === pattern || isUnder(pattern, rest)) {
+  const isOnLiteralPath = rest === pattern || isUnder(pattern, rest);
+  if (isOnLiteralPath || isInLocationFolder(rest, pattern)) {
     return true;
-  }
-  if (!LOADER_GLOB_CHARACTERS.test(pattern)) {
-    const inside = pattern === "" ? rest : below(rest, pattern);
-    if (inside !== undefined && isVisible(inside)) {
-      return true;
-    }
   }
   return braceExpand(pattern).some((expanded) => {
     return isOnTheWay(rest.split("/"), expanded.split("/"));
