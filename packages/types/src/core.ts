@@ -19,6 +19,7 @@ import type {
   TypeLink,
 } from "./printer.ts";
 import type {
+  AfterRenderTypeEntitiesHook,
   BeforeComposePageTypeHook,
   DiffCheckHook,
   GenerateIndexMetafileHook,
@@ -128,7 +129,7 @@ export interface MDXSupportType {
   beforeRenderHomepageHook?: RenderHomepageHook;
   afterRenderHomepageHook?: RenderHomepageHook;
   beforeRenderTypeEntitiesHook?: RenderTypeEntitiesHook;
-  afterRenderTypeEntitiesHook?: RenderTypeEntitiesHook;
+  afterRenderTypeEntitiesHook?: AfterRenderTypeEntitiesHook;
   beforeGenerateIndexMetafileHook?: GenerateIndexMetafileHook;
   afterGenerateIndexMetafileHook?: GenerateIndexMetafileHook;
   afterRenderFilesHook?: RenderFilesHook;

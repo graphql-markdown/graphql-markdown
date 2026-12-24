@@ -93,13 +93,13 @@ export interface BadgeWindowOptionsLike extends ChangelogBadgesSettings {
 }
 
 /** Structural view of the badge window of the changelog package. */
-export interface BadgeWindowLike {
+interface BadgeWindowLike {
   entries: ChangelogEntryLike[];
   reason?: "empty-release" | "no-changes" | "no-release";
 }
 
 /** Structural view of the result of `generateChangelogResult`. */
-export interface ChangelogResult {
+interface ChangelogResult {
   entries: ChangelogEntryLike[];
   latestRelease?: string;
   source: "git" | "snapshot";
