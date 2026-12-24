@@ -2,6 +2,7 @@ import { createServer, type IncomingHttpHeaders, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import {
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -197,6 +198,20 @@ describe("watch mode on the file system", () => {
     expect(runs[1].skipped).toBe(true);
   });
 
+  // Repeats `change` until `done`: the watcher may not be listening yet.
+  const until = async (
+    change: () => void,
+    done: () => boolean,
+  ): Promise<void> => {
+    await vi.waitFor(
+      () => {
+        if (!done()) change();
+        expect(done()).toBe(true);
+      },
+      { interval: REWRITE_INTERVAL_MS, timeout: REWRITE_TIMEOUT_MS },
+    );
+  };
+
   test(
     "follows a homepage that is saved, deleted and written back",
     {
@@ -232,19 +247,6 @@ describe("watch mode on the file system", () => {
       expect(readFileSync(page, "utf8")).toContain("first");
       const read = (): string => {
         return existsSync(page) ? readFileSync(page, "utf8") : "";
-      };
-      // Repeats `change` until `done`: the watcher may not be listening yet.
-      const until = async (
-        change: () => void,
-        done: () => boolean,
-      ): Promise<void> => {
-        await vi.waitFor(
-          () => {
-            if (!done()) change();
-            expect(done()).toBe(true);
-          },
-          { interval: REWRITE_INTERVAL_MS, timeout: REWRITE_TIMEOUT_MS },
-        );
       };
       const save = (content: string) => {
         return (): void => {
@@ -286,6 +288,56 @@ describe("watch mode on the file system", () => {
       await until(save("third"), () => {
         return read().includes("third");
       });
+    },
+  );
+
+  test(
+    "follows a homepage whose folder is created after the start",
+    {
+      timeout: HOMEPAGE_TEST_TIMEOUT_MS,
+    },
+    async () => {
+      const schema = join(dir, "schema.graphql");
+      const folder = join(dir, "sub", "deep");
+      const homepage = join(folder, "home.md");
+      writeFileSync(schema, SDL(["Alpha"]));
+      const page = join(dir, "docs", "api", "home.md");
+
+      handle = await watchGraphQLMarkdown(
+        {
+          id: "default",
+          schema,
+          rootPath: join(dir, "docs"),
+          baseURL: "api",
+          homepage,
+          loaders: LOADER,
+          tmpDir: join(dir, ".tmp"),
+          telemetry: false,
+        } as never,
+        { telemetry: false },
+      );
+      const read = (): string => {
+        return existsSync(page) ? readFileSync(page, "utf8") : "";
+      };
+
+      mkdirSync(folder, { recursive: true });
+      writeFileSync(homepage, "first");
+      await until(
+        () => {
+          writeFileSync(schema, SDL(["Alpha", "Beta"]));
+        },
+        () => {
+          return read().includes("first");
+        },
+      );
+      await until(
+        () => {
+          writeFileSync(homepage, "second");
+        },
+        () => {
+          return read().includes("second");
+        },
+      );
     },
   );
 });
