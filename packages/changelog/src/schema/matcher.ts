@@ -31,6 +31,9 @@ export const isExclusion = (location: string): boolean => {
 /** Characters the loader reads a pattern, rather than a literal path, from. */
 const LOADER_GLOB_CHARACTERS: RegExp = /[*?[{\\]/;
 
+/** A character class, which a literal file name may hold too. */
+const CHARACTER_CLASS: RegExp = /\[[^/]*\]/;
+
 /** Characters that make a path segment something else than a literal name. */
 const DYNAMIC_SEGMENT: RegExp = /[*?[\]{}()\\]/;
 
@@ -108,15 +111,21 @@ const below = (path: string, folder: string): string | undefined => {
 
 /**
  * Matches a path against a pattern. The glob engine is only asked for
- * patterns, never for literal names.
+ * patterns, never for literal names. With any `!` location, the loader reads a
+ * path holding a character class as a pattern only.
  *
  * @param path - A path relative to the folder of the location
  * @param pattern - The pattern written by the user
+ * @param globbed - Whether any location starts with `!`
  * @returns `true` when they match
  */
-const matchesPattern = (path: string, pattern: string): boolean => {
+const matchesPattern = (
+  path: string,
+  pattern: string,
+  globbed: boolean,
+): boolean => {
   return (
-    path === pattern ||
+    (path === pattern && !(globbed && CHARACTER_CLASS.test(pattern))) ||
     (DYNAMIC_SEGMENT.test(pattern) && minimatch(path, pattern, GLOB_OPTIONS))
   );
 };
@@ -127,14 +136,19 @@ const matchesPattern = (path: string, pattern: string): boolean => {
  *
  * @param path - The location
  * @param file - A repository-relative file
+ * @param globbed - Whether any location starts with `!`
  * @returns `true` when the file is selected
  */
-const selects = ({ folder, pattern }: SchemaPath, file: string): boolean => {
+const selects = (
+  { folder, pattern }: SchemaPath,
+  file: string,
+  globbed: boolean,
+): boolean => {
   const rest = below(file, folder);
   if (rest === undefined) {
     return false;
   }
-  if (matchesPattern(rest, pattern)) {
+  if (matchesPattern(rest, pattern, globbed)) {
     return true;
   }
   const inside = LOADER_GLOB_CHARACTERS.test(pattern)
@@ -206,11 +220,14 @@ export const createSchemaMatcher = (
     return path.excluded;
   });
   const bases = locations.map(staticBase);
+  const globbed = schemaPaths.some(({ excluded, pattern }) => {
+    return excluded || pattern.startsWith(NEGATION_PREFIX);
+  });
   return {
     matchesFile: (file: string): boolean => {
       return (
         locations.some((location) => {
-          return selects(location, file);
+          return selects(location, file, globbed);
         }) &&
         !exclusions.some((exclusion) => {
           return excludes(exclusion, file);
