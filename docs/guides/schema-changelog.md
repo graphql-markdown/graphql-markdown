@@ -68,14 +68,7 @@ Set `changelog.source` to match how your schema is stored:
 
 **1. Commit your schema files.** The git source reads the history of the schema files themselves: they must be SDL files committed to the repository. A URL, introspection or code-first schema cannot be read from git — use the [snapshot source](#snapshot-source-remote-schemas) instead.
 
-The history covers the GraphQL files your [`schema`](/docs/reference/settings#schema) location selects: a file, a folder, a glob such as `./schema/**/*.graphql`, or a list of them. As when the documentation is generated, wildcards skip hidden files and folders, and a `!` pattern (file, folder or glob) excludes what it matches, so excluded types stay out of the changelog.
-
-- The current `schema` setting is applied to every past commit.
-- Exclusions apply to the file paths of each revision: a type that was in an included file before it moved into an excluded one still shows in the history.
-- Globs are matched like the schema loader does: on macOS and Windows, the parts holding wildcards ignore case, on Linux they do not. Match the exact case of your file names to get the same page everywhere.
-- Symbolic links are not followed. A schema file that is a symbolic link stops the changelog with a message: select the file it points to instead of the link. Old commits where a schema file was a link are skipped with a warning.
-- A file read with `#import` must also be selected by the `schema` location, or the commit is skipped with a warning. Add the imported file to `schema`.
-- A schema file renamed within what `schema` selects is followed: its history before the rename is kept. A file renamed from a path that `schema` does not select has no history before the rename, unless `schema` also selects the old path.
+The history covers the GraphQL files your [`schema`](/docs/reference/settings#schema) location selects: see [Which files are read](#which-files-are-read).
 
 **2. Enable the changelog** in your configuration:
 
@@ -111,6 +104,18 @@ plugins: [
 
 A shallow clone is detected and logged once as a warning. The page is then built from the commits of the clone only: older entries are missing and the oldest available commit appears as the first one. A `since` ref outside the clone stops the changelog, so the page is not written; a release tag outside the clone is ignored. Set `fetch-depth: 0` and build again.
 
+### Which files are read
+
+The git source reads the files your [`schema`](/docs/reference/settings#schema) location selects: a file, a folder, a glob such as `./schema/**/*.graphql`, or a list of them. As when the documentation is generated, wildcards skip hidden files and folders, and a `!` pattern (file, folder or glob) excludes what it matches.
+
+- The current `schema` setting is applied to every past commit.
+- Exclusions apply to the file paths of each revision: a type that was in an included file before it moved into an excluded one still shows in the history. To hide it, set `since` to a commit after the move.
+- The case of a path must be exact. Parts holding wildcards ignore case on macOS and Windows but not on Linux, so match the case of your file names there too to get the same page everywhere.
+- Symbolic links and submodules are not followed. A schema file or folder that is a link, or a submodule inside what `schema` selects, stops the changelog with a message: select the real files instead, or leave the submodule out. Old commits holding one are skipped with a warning.
+- An `#import` must be a relative path to a file that `schema` also selects. A commit with any other import (a missing or unselected file, an absolute path, a module name) is skipped with a warning.
+- `#import` of a file excluded with `!` is not supported by the git source: the documentation is generated, but every such commit is skipped, `HEAD` included, and the page says "No schema changes recorded.". Remove the exclusion or use the [snapshot source](#snapshot-source-remote-schemas).
+- A schema file renamed within what `schema` selects is followed: its history before the rename is kept. If you renamed the folder itself, the history starts at the rename. To keep the older history, add the old path to `schema`, even if it no longer exists: `schema: ["./schema/**/*.graphql", "./old-schema/**/*.graphql"]`.
+
 ### Which commits get an entry
 
 The changelog follows the main line of the branch you build from: the commits shown by `git log --first-parent`. How a branch was merged decides its entries:
@@ -119,21 +124,22 @@ The changelog follows the main line of the branch you build from: the commits sh
 - A squash merge is one entry.
 - A rebase or fast-forward merge is one entry per commit that changes the schema.
 
+A commit that edits schema files without changing the schema (comments, formatting) has no entry. Exceptions: the oldest commit of the history, and a tagged commit, which is listed with "No changes" so that the release is visible. A tagged commit that does not touch the schema files has no entry.
+
 Each run lists the main-line commits changing your schema files (newest first, at most 100 entries) and loads the schema at each of them: each entry is compared with the previous valid schema on the main line. Uncommitted working-tree changes appear as an **Unreleased** entry, computed on every run and never cached; the committed history is cached in [`tmpDir`](/docs/reference/settings#tmpdir), so an unchanged repository costs nothing. The result is deterministic: the same git history and configuration produce the same page on the same operating system.
 
 ### When an old commit has an invalid schema
 
-A commit whose schema is invalid (its SDL cannot be parsed or built, an `#import` is missing, or a schema file is a symbolic link) is skipped with a warning such as `The changelog skips the revision 1a2b3c4, whose schema cannot be loaded: ...`. There is nothing to fix for an old commit: the next entry is compared with the last valid schema, so it also lists the changes of the skipped commit.
+A commit whose schema is invalid (its SDL cannot be parsed or built, an `#import` points to a file that is missing or that `schema` does not select, or `schema` goes through a symbolic link or a submodule) is skipped with a warning such as `The changelog skips the revision 1a2b3c4, whose schema cannot be loaded: ...`. There is nothing to fix for an old commit: the next entry is compared with the last valid schema, so it also lists the changes of the skipped commit.
 
 - To stop the warning, set `since` to a later valid commit. Earlier entries are then no longer listed.
 - To find the cause, run `git show <commit>:<path to your schema>`.
+- If the cause is an `#import`, add the imported file to `schema`: this also applies to old commits.
 - If `HEAD` is invalid, fix the schema. Until then, uncommitted changes are compared with the last valid schema.
 - If a skipped commit has a release tag, no entry has that title. Its changes count for the next release, and the valid commits before it still belong to the tagged release.
 - If the commit `since` points at is invalid, the first valid commit after it becomes the starting point and its changes are not listed.
 
-A git or system error is different: the changelog page is not written.
-
-A commit that edits schema files without changing the schema (comments, formatting) has no entry. Exceptions: the oldest commit of the history, and a tagged commit, which is listed with "No changes" so that the release is visible. A tagged commit that does not touch the schema files has no entry.
+Any other error, such as a git or system error, stops the changelog: the page is not written.
 
 ### Bound the history
 
