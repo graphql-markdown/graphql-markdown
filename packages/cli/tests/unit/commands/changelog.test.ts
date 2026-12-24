@@ -1,12 +1,15 @@
 import {
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   rmSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
+
+import { buildSchema } from "graphql";
 
 import * as core from "@graphql-markdown/core";
 import type * as ChangelogPackage from "@graphql-markdown/changelog";
@@ -45,12 +48,12 @@ vi.mock("@graphql-markdown/graphql", () => {
   throw new Error("Cannot find package '@graphql-markdown/graphql'");
 });
 
-// The real `assertSnapshotDirInside` guard, loaded from the aliased workspace
+// The real `resolveSnapshotDir`, loaded from the aliased workspace
 // source with `importActual` (which bypasses the throwing mock above). The
 // injected `loadChangelogModule` mocks below expose it so the
 // project-directory guard under test is the production one, not a
 // reimplementation.
-const { assertSnapshotDirInside, defaultSnapshotDir } = await vi.importActual<
+const { resolveSnapshotDir, updateSnapshot } = await vi.importActual<
   typeof ChangelogPackage
 >("@graphql-markdown/changelog");
 
@@ -85,7 +88,7 @@ describe("changelog update command", () => {
       cwd: "/project",
       write,
       loadChangelogModule: async () => {
-        return { defaultSnapshotDir, assertSnapshotDirInside, updateSnapshot };
+        return { resolveSnapshotDir, updateSnapshot };
       },
       loadGraphqlModule: async () => {
         return {
@@ -100,6 +103,7 @@ describe("changelog update command", () => {
       resolve("/project", ".graphql-markdown/changelog-docs-v2"),
       null,
       undefined,
+      expect.any(Function),
     );
   });
 
@@ -154,8 +158,7 @@ describe("changelog update command", () => {
       write,
       loadChangelogModule: async () => {
         return {
-          defaultSnapshotDir,
-          assertSnapshotDirInside,
+          resolveSnapshotDir,
           updateSnapshot,
         };
       },
@@ -175,6 +178,7 @@ describe("changelog update command", () => {
       resolve("/project", ".graphql-markdown/changelog"),
       null,
       undefined,
+      expect.any(Function),
     );
     expect(output.join("\n")).toContain(
       'Changelog snapshot updated: "v1.2.3" (2 changes)',
@@ -206,8 +210,7 @@ describe("changelog update command", () => {
           write,
           loadChangelogModule: async () => {
             return {
-              defaultSnapshotDir,
-              assertSnapshotDirInside,
+              resolveSnapshotDir,
               updateSnapshot,
             };
           },
@@ -244,8 +247,7 @@ describe("changelog update command", () => {
           write,
           loadChangelogModule: async () => {
             return {
-              defaultSnapshotDir,
-              assertSnapshotDirInside,
+              resolveSnapshotDir,
               updateSnapshot,
             };
           },
@@ -258,11 +260,93 @@ describe("changelog update command", () => {
     }
   });
 
+  test.each([
+    ["dangling folder", "../../nowhere", ".graphql-markdown/changelog"],
+    ["dangling parent", "../nowhere", ".graphql-markdown"],
+    ["loop", "changelog", ".graphql-markdown/changelog"],
+  ])(
+    "rejects a default snapshot directory behind a %s",
+    async (_label, target, path) => {
+      const project = mkdtempSync(join(tmpdir(), "changelog-cmd-dangling-"));
+      try {
+        mkdirSync(dirname(join(project, path)), { recursive: true });
+        symlinkSync(target, join(project, path));
+        mockConfig({
+          changelog: { source: "snapshot" },
+          changelogTrusted: true,
+        });
+        const updateSnapshot = vi.fn();
+
+        await expect(
+          runChangelogUpdate({}, undefined, {
+            cwd: project,
+            write,
+            loadChangelogModule: async () => {
+              return { resolveSnapshotDir, updateSnapshot };
+            },
+          }),
+        ).rejects.toThrow("Replace the link by a folder");
+        expect(updateSnapshot).not.toHaveBeenCalled();
+      } finally {
+        rmSync(project, { recursive: true, force: true });
+      }
+    },
+  );
+
+  test("writes nothing through a link made by the diff module", async () => {
+    const root = mkdtempSync(join(tmpdir(), "changelog-cmd-late-"));
+    try {
+      const project = join(root, "project");
+      const outside = join(root, "outside");
+      mkdirSync(project);
+      mkdirSync(outside);
+      const folder = join(project, ".graphql-markdown");
+      mockConfig({
+        changelog: {
+          source: "snapshot",
+          diff: { module: "swap", method: "x" },
+        },
+        loaders: {},
+      });
+
+      await expect(
+        runChangelogUpdate({}, undefined, {
+          cwd: project,
+          write,
+          loadChangelogModule: async () => {
+            return { resolveSnapshotDir, updateSnapshot };
+          },
+          loadGraphqlModule: async () => {
+            return {
+              getDocumentLoaders: vi.fn().mockResolvedValue({}),
+              loadSchema: vi
+                .fn()
+                .mockResolvedValue(buildSchema("type Query { a: Int }")),
+            };
+          },
+          loadDiffModule: async () => {
+            return {
+              // Swaps the folder for a link once the update is running.
+              compareSchemas: async () => {
+                rmSync(folder, { recursive: true, force: true });
+                symlinkSync(outside, folder);
+                return [];
+              },
+            };
+          },
+        }),
+      ).rejects.toThrow("Replace the link by a folder");
+      expect(readdirSync(outside, { recursive: true })).toStrictEqual([]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   test("allows an out-of-project snapshot directory from a trusted config", async () => {
     expect.assertions(2);
 
     // `changelogTrusted` set by buildConfig: the changelog option comes from
-    // a JS config file, which may point the snapshot directory anywhere.
+    // options passed in code, which may point the snapshot directory anywhere.
     mockConfig({
       changelog: { source: "snapshot", file: "/outside" },
       changelogTrusted: true,
@@ -283,8 +367,7 @@ describe("changelog update command", () => {
       write,
       loadChangelogModule: async () => {
         return {
-          defaultSnapshotDir,
-          assertSnapshotDirInside,
+          resolveSnapshotDir,
           updateSnapshot,
         };
       },
@@ -298,6 +381,7 @@ describe("changelog update command", () => {
       "/outside",
       null,
       undefined,
+      expect.any(Function),
     );
     expect(process.exitCode).toBeUndefined();
   });
@@ -313,10 +397,7 @@ describe("changelog update command", () => {
         write,
         loadChangelogModule: async () => {
           return {
-            defaultSnapshotDir: () => {
-              return "snapshot";
-            },
-            assertSnapshotDirInside,
+            resolveSnapshotDir,
             updateSnapshot,
           };
         },
@@ -371,8 +452,7 @@ describe("changelog update command", () => {
       write,
       loadChangelogModule: async () => {
         return {
-          defaultSnapshotDir,
-          assertSnapshotDirInside,
+          resolveSnapshotDir,
           updateSnapshot: vi
             .fn()
             .mockResolvedValue({ ref: "v1", date: "2025-01-01", changes: [] }),
@@ -422,8 +502,7 @@ describe("changelog update command", () => {
         write,
         loadChangelogModule: async () => {
           return {
-            defaultSnapshotDir,
-            assertSnapshotDirInside,
+            resolveSnapshotDir,
             updateSnapshot,
           };
         },

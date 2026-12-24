@@ -893,14 +893,14 @@ Opt-in setting, off by default: the changelog page is generated only when this o
 
 The value is an object. Unknown keys throw an error that names each unsupported key and suggests the closest supported one for a likely typo.
 
-| Key      | Type                  | Default                        | Purpose                                                                                                                                                     |
-| -------- | --------------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `source` | `"git" \| "snapshot"` | `"git"`                        | History source: commits touching the schema files, or snapshot files                                                                                        |
-| `since`  | `string`              | _none_                         | Oldest git ref (tag or commit sha) to include; refs only, a date throws; also cuts the [badge window](/docs/guides/schema-changelog#fallbacks-and-messages) |
-| `labels` | `"tags" \| "dates"`   | `"tags"`                       | Entry label: the tag pointing at the commit (else the commit date), or the date                                                                             |
-| `diff`   | `object`              | plain `@graphql-markdown/diff` | Diff module comparing schema revisions, see [`changelog.diff`](#changelogdiff)                                                                              |
-| `file`   | `string`              | `.graphql-markdown/changelog/` | Snapshot directory, for `source: "snapshot"`; non-default instance `id`: `.graphql-markdown/changelog-<id>/`                                                |
-| `badges` | `boolean \| object`   | `false`                        | Show new / updated badges for the latest changes, see [`changelog.badges`](#changelogbadges)                                                                |
+| Key      | Type                  | Default                        | Purpose                                                                                                                                                                |
+| -------- | --------------------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `source` | `"git" \| "snapshot"` | `"git"`                        | History source: commits touching the schema files, or snapshot files                                                                                                   |
+| `since`  | `string`              | _none_                         | Oldest git ref (tag or commit sha) to include; refs only, a date throws; also cuts the [badge window](/docs/guides/schema-changelog#fallbacks-and-messages)            |
+| `labels` | `"tags" \| "dates"`   | `"tags"`                       | Entry label: the tag pointing at the commit (else the commit date), or the date                                                                                        |
+| `diff`   | `object`              | plain `@graphql-markdown/diff` | Diff module comparing schema revisions, see [`changelog.diff`](#changelogdiff)                                                                                         |
+| `file`   | `string`              | `.graphql-markdown/changelog/` | Snapshot directory, for `source: "snapshot"`; non-default instance `id`: `.graphql-markdown/changelog-<id>/`; [where it may be](#changelog) depends on where it is set |
+| `badges` | `boolean \| object`   | `false`                        | Show new / updated badges for the latest changes, see [`changelog.badges`](#changelogbadges)                                                                           |
 
 ```js title="docusaurus.config.js"
 plugins: [
@@ -928,7 +928,19 @@ plugins: [
 
 With `source: "git"` (default), the schema must be SDL files committed to the git repository: a URL, introspection or code-first schema is rejected with an error pointing to `source: "snapshot"` (logged as a warning, as described below). The commits touching the schema files are listed newest first (at most 100 entries, bounded by `since`), the schema is loaded at each revision and consecutive revisions are diffed. Uncommitted working-tree changes appear as an **Unreleased** entry, computed on every run and never cached; the committed history is cached in [`tmpDir`](#tmpdir), keyed by HEAD sha, configuration and package versions (changelog, diff, a package `diff.module` and its `@graphql-inspector/core`), so an upgrade of these rebuilds the history. On Deno and with JSR packages, the diff module and `@graphql-inspector/core` versions are only read when the diff package (`@graphql-markdown/diff` by default) is a direct dependency installed in the project's `node_modules` folder. Otherwise, upgrading another diff module or `@graphql-inspector/core` does not rebuild the history: delete the `git-history-cache/` folder in `tmpDir` to do so. The same applies with Yarn PnP to a diff package that does not export its `package.json`. Editing a local diff module (a file path in `diff.module`) also rebuilds the history, but editing a file it imports does not. A shallow clone is detected and logged once with the `fetch-depth: 0` fix.
 
-With `source: "snapshot"`, entries are read from the `file` directory: one JSON file per entry (`<date>-<hash>.json`), each holding the changes and the full SDL of that schema version. The newest entry is the baseline of the next update. Entries are recorded only by [`gqlmd changelog update`](#gqlmd-changelog-update), never by a docs build, so CI builds stay read-only and reproducible.
+With `source: "snapshot"`, entries are read from the `file` directory: one JSON file per entry (`<date>-<hash>.json`), each holding the changes and the full SDL of that schema version. The newest entry is the baseline of the next update.
+
+Where the snapshot folder may be:
+
+| Where `file` is set                                                                                       | Allowed location   |
+| --------------------------------------------------------------------------------------------------------- | ------------------ |
+| Not set (default folder)                                                                                  | inside the project |
+| GraphQL Config file, in any format (`.graphqlrc.yml`, `graphql.config.js`, …)                             | inside the project |
+| Docusaurus plugin options, or options you pass yourself to the `@graphql-markdown/core` API from a script | anywhere           |
+
+The project is the folder where you run the command or the build. Inside it means without `..` traversal or symlinks leaving it. This prevents a linked folder or a `file` setting committed to the repository from making them use a snapshot folder elsewhere on your machine. If the folder is not allowed, is a broken link, or cannot be checked because of missing permissions, a docs build logs a warning and leaves out the changelog page. If the default folder is a link to a folder outside, or a broken link, replace the link by a real folder, or set `file` to another folder inside the project. `gqlmd changelog update` does not read the Docusaurus plugin options, so it cannot write snapshots outside the project.
+
+Entries are recorded only by [`gqlmd changelog update`](#gqlmd-changelog-update), never by a docs build, so CI builds stay read-only and reproducible.
 
 The generated page is written at the output root, after the homepage, through the configured [`outputAdapter`](#outputadapter): entries newest first, changes grouped into Breaking / Dangerous / Safe / Other, all messages and labels MDX-escaped like descriptions and long messages truncated. A changelog failure is logged as a warning and never fails the documentation generation.
 
@@ -959,7 +971,7 @@ Show **new** and **updated** badges (lowercase, like the `deprecated` badge) on 
 
 ### `gqlmd changelog update`
 
-Record a new snapshot entry for a [`source: "snapshot"`](#changelog) changelog. The current schema is diffed against the newest existing entry (the baseline), and one JSON file (`<date>-<hash>.json`) holding the changes and the full SDL of this schema version is written to the [`changelog.file`](#changelog) directory. Run it locally, or as a pull-request step, and commit the snapshot folder: a docs build never writes snapshot files. The command reads the `changelog` option from your configuration file; there is no matching setting.
+Record a new snapshot entry for a [`source: "snapshot"`](#changelog) changelog. The current schema is diffed against the newest existing entry (the baseline), and one JSON file (`<date>-<hash>.json`) holding the changes and the full SDL of this schema version is written to the [`changelog.file`](#changelog) directory. When `file` is not set, the [default directory](#changelog) is used. The command stops with an error if the snapshot folder, default or set with `file`, leads outside the project, is a broken link, or cannot be checked because of missing permissions. Run it locally, or as a pull-request step, and commit the snapshot folder: a docs build never writes snapshot files. The command reads the `changelog` option from your GraphQL Config file, not from the Docusaurus plugin options: if you use Docusaurus, see [the setup of the snapshot source](/docs/guides/schema-changelog#snapshot-source-remote-schemas). There is no matching setting.
 
 The baseline is the newest `<date>-<hash>.json` entry. Entry files with another name are used only when there is no such file; the one with the most recent date inside is then the baseline. If such a file cannot be read, it is skipped with a warning, and when no other one is left, the whole schema is recorded as a first entry. A hand-named baseline that is well formed but whose SDL cannot be loaded is not skipped: the update fails.
 

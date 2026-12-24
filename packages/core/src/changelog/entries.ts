@@ -116,9 +116,9 @@ interface LoadChangelogEntriesOptions {
    */
   cwd: string;
   /**
-   * Whether the `changelog` configuration comes from a trusted source (a JS
-   * config file or CLI flags) rather than an untrusted data config file
-   * (`.graphqlrc.yml`), as computed by `buildConfig` (`changelogTrusted`).
+   * Whether the `changelog` configuration comes from a trusted source
+   * (Docusaurus plugin options, or options passed in code) rather than a
+   * GraphQL Config file, in any format, as computed by `buildConfig` (`changelogTrusted`).
    * Forwarded to the changelog package as `runtime.trusted`: untrusted
    * configurations must keep `changelog.file` inside the project directory.
    * Defaults to `false` (strict) when unknown — fail closed.
@@ -192,9 +192,9 @@ export const loadChangelogEntries = async ({
       diffModule,
       // Wire the runtime options core computes: the project root (so
       // `changelog.file` resolves against the same base as every other
-      // relative path) and the trusted flag from config parsing (so a JS
-      // config file may use an out-of-project `changelog.file` while a
-      // `.graphqlrc.yml` data file may not).
+      // relative path) and the trusted flag from config parsing (so options
+      // passed in code may use an out-of-project `changelog.file` while a
+      // GraphQL Config file may not).
       { cwd, trusted, isDefaultTmpDir, instanceId },
     );
     onReleaseInfo?.({

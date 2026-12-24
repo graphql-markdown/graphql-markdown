@@ -12,7 +12,6 @@
  */
 
 import { existsSync } from "node:fs";
-import { resolve } from "node:path";
 
 import type {
   ChangelogDiffModule,
@@ -64,7 +63,7 @@ const GIT_SOURCE_MESSAGE =
  */
 type ChangelogCommandModule = Pick<
   ChangelogModule,
-  "assertSnapshotDirInside" | "defaultSnapshotDir" | "updateSnapshot"
+  "resolveSnapshotDir" | "updateSnapshot"
 >;
 
 /**
@@ -249,26 +248,18 @@ export const runChangelogUpdate = async (
     deps.loadChangelogModule ?? defaultLoadChangelogModule;
   const changelogModule = await loadChangelogModule();
 
-  // An explicit `changelog.file` wins; otherwise the default directory is per
-  // instance so projects do not share one snapshot folder.
-  const file =
-    changelog?.file ??
-    changelogModule.defaultSnapshotDir(
-      isDefaultId(options) ? undefined : options.id,
+  // Same resolution and project-directory rule as the documentation
+  // generation. Fail closed: without `changelogTrusted`, the configuration is
+  // treated as untrusted. The default directory is per instance.
+  const resolveDir = async (): Promise<string> => {
+    return changelogModule.resolveSnapshotDir(
+      changelog ?? {},
+      cwd,
+      config.changelogTrusted === true,
+      isDefaultId(options) ? undefined : (options.id ?? undefined),
     );
-  const dir = resolve(cwd, file);
-
-  // Same guard as the changelog package's `generateChangelog`: an untrusted
-  // configuration source (e.g. a `.graphqlrc.yml` data file) must not point
-  // the snapshot directory outside the project — no `..` traversal, no
-  // absolute paths escaping the project directory — or this command would
-  // write snapshot JSON files outside the project. Trusted sources (JS
-  // config files, `changelogTrusted` from `buildConfig`) may use any path,
-  // mirroring what documentation generation allows. Fail closed: without
-  // the flag, the configuration is treated as untrusted.
-  if (config.changelogTrusted !== true) {
-    await changelogModule.assertSnapshotDirInside(cwd, dir, file);
-  }
+  };
+  const dir = await resolveDir();
 
   // No changelog configured: update only when a snapshot directory already
   // exists; otherwise explain how to enable the snapshot source.
@@ -289,6 +280,9 @@ export const runChangelogUpdate = async (
     dir,
     diffModule,
     changelog?.diff?.options,
+    // The folder can change while project code runs (schema loaders, diff
+    // module), so it is checked again around the write.
+    resolveDir,
   );
 
   const count = entry.changes.length;

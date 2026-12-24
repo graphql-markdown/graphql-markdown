@@ -57,6 +57,7 @@ export {
   assertSnapshotDirInside,
   defaultSnapshotDir,
   isWithinDirectory,
+  resolveSnapshotDir,
 } from "./snapshot/dir.ts";
 export {
   DEFAULT_SNAPSHOT_DIR,

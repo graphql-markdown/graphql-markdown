@@ -132,8 +132,9 @@ export interface ChangelogRuntimeOptions {
    */
   isDefaultTmpDir?: boolean;
   /**
-   * Whether the configuration comes from a trusted source (a JS config file)
-   * rather than an untrusted data file (e.g. `.graphqlrc.yml`). Untrusted
+   * Whether the configuration comes from a trusted source (Docusaurus plugin
+   * options, or options passed in code) rather than a GraphQL Config file,
+   * untrusted whatever its format. Untrusted
    * configurations get a strict `changelog.file`: it must resolve inside the
    * project directory (no absolute paths outside it, no `..` traversal).
    * Defaults to `false` (strict).
@@ -249,22 +250,25 @@ export interface ChangelogModule {
     entries: ChangelogEntry[],
     options?: ChangelogPageOptions,
   ) => string;
-  /** Default snapshot directory of an instance, relative to the project root. */
-  defaultSnapshotDir: (instanceId?: string | null) => string;
   /**
-   * Rejects a snapshot directory leaving the project directory, lexically or
-   * through a symlink.
+   * Resolves the snapshot directory of a configuration, rejecting one that
+   * leaves the project directory where that is not allowed.
    */
-  assertSnapshotDirInside: (
+  resolveSnapshotDir: (
+    config: ChangelogConfig,
     cwd: string,
-    dir: string,
-    file?: string,
-  ) => Promise<void>;
-  /** Records a new snapshot entry. */
+    trusted: boolean,
+    instanceId?: string,
+  ) => Promise<string>;
+  /**
+   * Records a new snapshot entry. `checkDir` rejects when `dir` may not be
+   * used; it is called before `dir` is used and again just before the write.
+   */
   updateSnapshot: (
     schema: GraphQLSchema,
     dir: string,
     diffModule?: ChangelogDiffModule | null,
     options?: Record<string, unknown>,
+    checkDir?: () => Promise<unknown>,
   ) => Promise<ChangelogEntry>;
 }
