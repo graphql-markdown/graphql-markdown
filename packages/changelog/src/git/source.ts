@@ -42,7 +42,7 @@ import {
 } from "./adapter.ts";
 import { assertSchemaFilesAtHead } from "./extract.ts";
 import { computeCommittedEntries, type CommittedEntries } from "./entries.ts";
-import { walkSchemaCommits, WALK_BOUND } from "./log.ts";
+import { WALK_BOUND } from "./log.ts";
 import { computeReleaseInfo } from "./releases.ts";
 import { loadLastValidSchema } from "./revision.ts";
 import { hashTagRefs } from "./tags.ts";
@@ -96,7 +96,6 @@ const cacheAccessOf = (
  * fix when it is: a shallow history produces an incomplete changelog.
  *
  * @param repoRoot - The repository root
- * @returns A promise resolving once the check (and optional warning) ran
  * @returns A promise resolving to `true` for a shallow clone
  */
 const warnIfShallowClone = async (repoRoot: string): Promise<boolean> => {
@@ -135,25 +134,6 @@ const validateSinceRef = async (
 };
 
 /**
- * Lists the revisions of the history, newest first, with its baseline.
- *
- * @param ctx - The git context
- * @returns A generator of the commit shas
- */
-const listRevisions = async function* (
-  ctx: GitContext,
-): AsyncGenerator<string> {
-  const walk = walkSchemaCommits(ctx.repoRoot, ctx.matcher, ctx.sinceSha);
-  let step = await walk.next();
-  while (step.done !== true) {
-    yield step.value.sha;
-    step = await walk.next();
-  }
-  if (step.value.baselineSha !== undefined) {
-    yield step.value.baselineSha;
-  }
-};
-
 /**
  * Options for {@link getGitSourceEntries}.
  */
@@ -283,7 +263,7 @@ const buildUnreleasedEntries = async (
   ctx: GitContext,
   schema: GraphQLSchema,
 ): Promise<ChangelogEntry[]> => {
-  const headSchema = await loadLastValidSchema(ctx, listRevisions(ctx));
+  const headSchema = await loadLastValidSchema(ctx);
   if (headSchema === undefined) {
     return [];
   }

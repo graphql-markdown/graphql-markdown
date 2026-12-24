@@ -17,13 +17,18 @@ const MISSING_IMPORT_HINT: string =
 
 /**
  * Names of the errors raised for an invalid schema: parse errors, the plain
- * errors of the SDL validation and type merging, and a schema with no type.
+ * errors of the SDL validation and type merging, a schema with no type, and a
+ * revision with too many schema files.
  */
 const INVALID_SCHEMA_ERRORS: ReadonlySet<string> = new Set([
   "Error",
   "GraphQLError",
   "NoTypeDefinitionsFound",
+  "SchemaFileLimitError",
 ]);
+
+/** Reason shown for a schema with no type, whose message only lists files. */
+const NO_TYPE_REASON: string = "The schema files hold no type definition.";
 
 /**
  * Tells whether a load error is a property of the schema itself (parse,
@@ -46,7 +51,7 @@ export const isInvalidSchemaError = (error: unknown): boolean => {
     return false;
   }
   if (error instanceof AggregateError) {
-    return error.errors.every(isInvalidSchemaError);
+    return error.errors.length > 0 && error.errors.every(isInvalidSchemaError);
   }
   return (
     INVALID_SCHEMA_ERRORS.has(error.name) &&
@@ -64,6 +69,9 @@ export const isInvalidSchemaError = (error: unknown): boolean => {
 const innerMessageLine = (error: unknown): string => {
   if (error instanceof AggregateError && error.errors.length > 0) {
     return innerMessageLine(error.errors[0]);
+  }
+  if (error instanceof Error && error.name === "NoTypeDefinitionsFound") {
+    return NO_TYPE_REASON;
   }
   const message = error instanceof Error ? error.message : String(error);
   const line = message.split("\n").find((candidate) => {
