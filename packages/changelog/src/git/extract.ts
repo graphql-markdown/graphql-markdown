@@ -17,6 +17,7 @@ import {
   readBlobContent,
   type SchemaBlob,
 } from "./adapter.ts";
+import { InvalidRevisionError, isInvalidSchemaError } from "./load-error.ts";
 import { MAX_SCHEMA_FILE_BYTES } from "../schema/files.ts";
 import { loadSchemaFromDir } from "../schema/loader.ts";
 import {
@@ -31,22 +32,22 @@ import type { GitContext } from "../types.ts";
 const SHORT_REF_LENGTH: number = 7;
 
 /**
- * Fails on a schema file that is a symbolic link: the link is not followed,
- * so its content is not a schema.
+ * Gets the error of a schema file that is a symbolic link: the link is not
+ * followed, so its content is not a schema.
  *
  * @param blobs - The schema files of a revision
- * @throws Error naming the first symbolic link
+ * @returns The error naming the first symbolic link, when there is one
  */
-const assertNoSymlink = (blobs: SchemaBlob[]): void => {
+const findLinkError = (blobs: SchemaBlob[]): Error | undefined => {
   const link = blobs.find((blob) => {
     return blob.isSymlink;
   });
-  if (link !== undefined) {
-    // The path comes last: warnings cut the message at the first path.
-    throw new Error(
-      `A schema file is a symbolic link, which the "git" changelog source does not follow. List the target file in "schema" instead of ${link.path}`,
-    );
-  }
+  // The path comes last: warnings cut the message at the first path.
+  return link === undefined
+    ? undefined
+    : new Error(
+        `A schema file is a symbolic link, which the "git" changelog source does not follow. List the target file in "schema" instead of ${link.path}`,
+      );
 };
 
 /** An `#import` line, as `@graphql-tools/import` reads it, and its path. */
@@ -74,7 +75,9 @@ const assertRelativeImports = (content: Uint8Array): void => {
       );
     });
   if (absolute) {
-    throw new Error("An import path must be relative to the importing file.");
+    throw new InvalidRevisionError(
+      new Error("An import path must be relative to the importing file."),
+    );
   }
 };
 
@@ -100,7 +103,28 @@ export const assertSchemaFilesAtHead = async (
       `The "git" changelog source found no .gql, .gqls, .graphql or .graphqls file committed under ${shown}. Other schema formats are not supported: use "source: snapshot" instead.`,
     );
   }
-  assertNoSymlink(blobs);
+  const linkError = findLinkError(blobs);
+  if (linkError !== undefined) {
+    throw linkError;
+  }
+};
+
+/**
+ * Builds the schema of the extracted files of a revision.
+ *
+ * @param dir - The folder holding the files
+ * @returns A promise resolving to the schema
+ * @throws InvalidRevisionError when the files do not make a schema
+ */
+const buildRevisionSchema = async (dir: string): Promise<GraphQLSchema> => {
+  try {
+    return await loadSchemaFromDir(dir);
+  } catch (error: unknown) {
+    if (isInvalidSchemaError(error)) {
+      throw new InvalidRevisionError(error);
+    }
+    throw error;
+  }
 };
 
 /**
@@ -120,6 +144,7 @@ export const assertSchemaFilesAtHead = async (
  * @param ctx - The git context
  * @param ref - The revision to load (commit sha, tag, or `HEAD`)
  * @returns A promise resolving to the schema at that revision
+ * @throws InvalidRevisionError when its files do not make a schema
  */
 export const loadSchemaAtRef = async (
   ctx: GitContext,
@@ -129,7 +154,10 @@ export const loadSchemaAtRef = async (
   await mkdir(extractDir, { recursive: true });
   try {
     const blobs = await listSchemaBlobsAtRef(ctx.repoRoot, ref, ctx.matcher);
-    assertNoSymlink(blobs);
+    const linkError = findLinkError(blobs);
+    if (linkError !== undefined) {
+      throw new InvalidRevisionError(linkError);
+    }
     for (const { path, oid } of blobs) {
       const content = await readBlobContent(ctx.repoRoot, oid);
       if (content.byteLength > MAX_SCHEMA_FILE_BYTES) {
@@ -154,7 +182,7 @@ export const loadSchemaAtRef = async (
       await mkdir(dirname(destination), { recursive: true });
       await writeFile(destination, content);
     }
-    return await loadSchemaFromDir(extractDir);
+    return await buildRevisionSchema(extractDir);
   } finally {
     await rm(extractDir, { recursive: true, force: true });
   }

@@ -182,7 +182,8 @@ export const walkSchemaCommits = async function* (
   const startSha =
     fromSha ?? (await git.resolveRef({ fs, dir: repoRoot, ref: "HEAD" }));
   let entry = await readCommitIfPresent(repoRoot, startSha, cache);
-  for (let walked = 0; entry !== undefined; walked++) {
+  let walked = 0;
+  while (entry !== undefined) {
     if (excluded.has(entry.oid)) {
       return { baselineSha: entry.oid, bounded: false };
     }
@@ -204,6 +205,7 @@ export const walkSchemaCommits = async function* (
       yield toGitCommit(entry);
     }
     entry = parent;
+    walked += 1;
   }
   return { baselineSha: undefined, bounded: false };
 };
