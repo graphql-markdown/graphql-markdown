@@ -8,7 +8,6 @@ import { basename, isAbsolute, join, resolve } from "node:path";
 
 import type { WatchedGlob } from "./inputs.ts";
 
-/** @internal */
 export const isExcluded = (dir: string, exclude: string[]): boolean => {
   return exclude.some((entry) => {
     return isAbsolute(entry) ? resolve(dir) === entry : basename(dir) === entry;
@@ -32,7 +31,6 @@ const listDirs = (dir: string, exclude: string[]): string[] => {
   }
 };
 
-/** @internal */
 export const isDirectory = (path: string): boolean => {
   try {
     return statSync(path).isDirectory();
@@ -41,7 +39,6 @@ export const isDirectory = (path: string): boolean => {
   }
 };
 
-/** @internal */
 export const walk = (dir: string, exclude: string[]): string[] => {
   if (isExcluded(dir, exclude)) return [];
   return [
@@ -52,7 +49,6 @@ export const walk = (dir: string, exclude: string[]): string[] => {
   ];
 };
 
-/** @internal */
 export const matchesGlob = (name: string, glob: WatchedGlob): boolean => {
   return glob.extension === undefined || name.endsWith(glob.extension);
 };
