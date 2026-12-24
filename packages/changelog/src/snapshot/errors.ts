@@ -10,6 +10,8 @@ import { relative } from "node:path";
 /** Plain words for the usual error codes; other codes are shown alone. */
 const PLAIN_REASONS: Readonly<Partial<Record<string, string>>> = {
   EACCES: "permission denied",
+  ELOOP: "link loop",
+  ENOENT: "missing, or a broken link",
   ENOTDIR: "not a folder",
   EPERM: "permission denied",
 };

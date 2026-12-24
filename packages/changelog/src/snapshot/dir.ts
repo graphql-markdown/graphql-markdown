@@ -179,7 +179,7 @@ const outsideError = (cwd: string, dir: string, file?: string): Error => {
     "Replace the link by the real folder, with its files, so that the history is kept.";
   if (file === undefined) {
     return new Error(
-      `Invalid snapshot directory ${JSON.stringify(relative(cwd, dir))}: the default snapshot directory must stay inside the project directory, but a link leads outside it. ${replaceLink}`,
+      `Invalid snapshot directory ${JSON.stringify(relative(cwd, dir))}: the default snapshot directory must stay inside the project directory, but a link leads outside it or nowhere. ${replaceLink}`,
     );
   }
   // A path inside the project is only refused because of a link.

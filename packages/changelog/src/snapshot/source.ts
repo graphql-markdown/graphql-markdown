@@ -390,8 +390,14 @@ const unusableBaselineError = (
   step: "loaded" | "read",
   error: unknown,
 ): Error => {
+  const { code } = error as NodeJS.ErrnoException;
+  // A file which cannot be opened may be fine: deleting it would lose it.
+  const advice =
+    code === "EACCES" || code === "EPERM"
+      ? "Restore the permissions of the file, then run the command again."
+      : "Restore the file from version control, or delete it so that the next update compares with the entry before it.";
   return new Error(
-    `The newest snapshot entry "${fileName}" could not be ${step} (${describeFailure(error) ?? errorMessage(error)}), so it cannot be used as the baseline of the update. Nothing was written. Restore the file from version control, or delete it so that the next update compares with the entry before it.`,
+    `The newest snapshot entry "${fileName}" could not be ${step} (${describeFailure(error) ?? errorMessage(error)}), so it cannot be used as the baseline of the update. Nothing was written. ${advice}`,
     { cause: error },
   );
 };
@@ -826,7 +832,12 @@ const writeEntry = async (
   await assertReadableEntry(content, sdl);
   // Last step before the write: the diff module has run since the first check.
   await checkDir?.();
-  await writeFileAtomically(join(dir, fileName), content);
+  await writeFileAtomically(join(dir, fileName), content).catch(
+    (error: unknown) => {
+      // Atomic: a failed write leaves no entry.
+      throw nothingWritten(snapshotDirError(dir, "written", error));
+    },
+  );
   return {
     ref: fileName.replace(/\.json$/, ""),
     date,

@@ -25,6 +25,7 @@ import {
 } from "graphql";
 
 import type { DiffModule } from "@graphql-markdown/types";
+import type * as Utils from "@graphql-markdown/utils";
 
 vi.mock("node:fs/promises", async (importOriginal) => {
   const actual = await importOriginal<typeof FsPromises>();
@@ -33,6 +34,14 @@ vi.mock("node:fs/promises", async (importOriginal) => {
     open: vi.fn(actual.open),
     readdir: vi.fn(actual.readdir),
     writeFile: vi.fn(actual.writeFile),
+  };
+});
+
+vi.mock("@graphql-markdown/utils", async (importOriginal) => {
+  const actual = await importOriginal<typeof Utils>();
+  return {
+    ...actual,
+    writeFileAtomically: vi.fn(actual.writeFileAtomically),
   };
 });
 
@@ -51,6 +60,7 @@ vi.mock("@graphql-markdown/logger", () => {
 });
 
 import { log } from "@graphql-markdown/logger";
+import { writeFileAtomically } from "@graphql-markdown/utils";
 
 import {
   MAX_SNAPSHOT_FILE_BYTES,
@@ -969,10 +979,10 @@ describe("a snapshot directory whose history cannot be opened", () => {
       const target = join(dir, below);
 
       await expect(readSnapshotEntries(target)).rejects.toThrow(
-        "cannot be read (ENOENT)",
+        "cannot be read (missing, or a broken link, ENOENT)",
       );
       await expect(updateSnapshot(schema, target)).rejects.toThrow(
-        /cannot be read \(ENOENT\).*Nothing was written\./,
+        /cannot be read \(missing, or a broken link, ENOENT\).*Nothing was written\./,
       );
     },
   );
@@ -986,6 +996,34 @@ describe("a snapshot directory whose history cannot be opened", () => {
     await expect(readSnapshotEntries(process.cwd())).rejects.toThrow(
       `The snapshot directory "." cannot be read${shown}:`,
     );
+  });
+
+  test("says why the entry cannot be written", async () => {
+    vi.mocked(writeFileAtomically).mockRejectedValueOnce(failure("EACCES"));
+
+    const error = await updateSnapshot(schema, dir).catch((e: Error) => {
+      return e;
+    });
+
+    expect((error as Error).message).toMatch(
+      /cannot be written \(permission denied, EACCES\).*Nothing was written\.$/,
+    );
+    expect((error as Error).message).not.toContain("open '");
+    await expect(readdir(dir)).resolves.toStrictEqual([]);
+  });
+
+  test.each([
+    ["EACCES", "Restore the permissions of the file"],
+    ["EIO", "or delete it"],
+  ])("advises on a newest entry failing with %s", async (code, advice) => {
+    await mkdir(dir);
+    await writeFile(
+      join(dir, "2026-01-02T03-04-05.000Z-0123456789ab.json"),
+      entryFile(),
+    );
+    vi.mocked(open).mockRejectedValue(failure(code));
+
+    await expect(updateSnapshot(schema, dir)).rejects.toThrow(advice);
   });
 
   test("says why it cannot be written, without absolute path", async () => {
