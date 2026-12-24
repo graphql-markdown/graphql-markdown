@@ -38,6 +38,8 @@ import {
   type DirSafety,
 } from "@graphql-markdown/utils";
 
+export { VERSION } from "./version.ts";
+
 /**
  * File name for storing the schema hash in the reference folder.
  * Public so other diff modules can reuse the same reference layout.

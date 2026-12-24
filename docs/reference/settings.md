@@ -56,7 +56,7 @@ The rule depends on where the setting is written: in a Docusaurus site, an absol
 | [`pretty`](#pretty)                     | `boolean`           | `false`             | Format generated files with Prettier                         |
 | [`force`](#force)                       | `boolean`           | `false`             | Force regeneration of all files                              |
 | [`diffMethod`](#diffmethod)             | `string \| object`  | `NONE`              | Change detection: diff module `{ module, method, options? }` |
-| [`tmpDir`](#tmpdir)                     | `string`            | _User cache folder_ | Folder for the schema copy and signature                     |
+| [`tmpDir`](#tmpdir)                     | `string`            | _User cache folder_ | Folder for the schema copy, signature and changelog cache    |
 | [`telemetry`](#telemetry)               | `boolean`           | _on_                | Anonymous usage telemetry                                    |
 | [`changelog`](#changelog)               | `object`            | _off_               | "Schema changes" page from git history or snapshots          |
 
@@ -672,6 +672,8 @@ bun add @graphql-markdown/diff-inspector
 
 The folder used by the [`diffMethod`](#diffmethod) setting for storing the schema reference (schema copy for `SCHEMA-DIFF`, signature for `SCHEMA-HASH`). The reference is saved there after each successful generation. See [`diffMethod`](#diffmethod) for when an unchanged schema skips generation.
 
+[`changelog`](#changelog) with the `git` source also caches the committed history there, in a `git-history-cache/` subfolder, whatever `diffMethod` is (`NONE` included). The schema reference and the `git-history-cache/` folder can be deleted safely: the next run recreates them. If `tmpDir` also contains your changelog snapshots (`changelog/` by default), keep those.
+
 | Setting  | CLI flag             | Default             |
 | -------- | -------------------- | ------------------- |
 | `tmpDir` | `-t, --tmp <tmpDir>` | _User cache folder_ |
@@ -689,7 +691,7 @@ By default, each project gets its own private folder, named after the resolved o
 The default folder is checked before use: it must be a real folder (not a symbolic link), owned by the current user, and not writable by the group or by others. Its two parent folders are checked the same way. A folder of yours that is writable by others is set to `0700` first. If a check fails, a warning is logged, the schema is treated as changed, and nothing is read or written there. A folder you set with `tmpDir` or `--tmp` is used as is, without these checks.
 
 :::tip Caching in CI
-To skip regeneration in CI, cache the default folder, or set `tmpDir` to a folder inside the workspace and cache that one. Jobs that cached the former default `/tmp/@graphql-markdown/docusaurus` must switch to the new location.
+To skip regeneration and reuse the changelog history in CI, cache the default folder, or set `tmpDir` to a folder inside the workspace and cache that one. Jobs that cached the former default `/tmp/@graphql-markdown/docusaurus` must switch to the new location.
 :::
 
 ### `telemetry`
@@ -924,7 +926,7 @@ plugins: [
   ],
 ```
 
-With `source: "git"` (default), the schema must be SDL files committed to the git repository: a URL, introspection or code-first schema is rejected with an error pointing to `source: "snapshot"` (logged as a warning, as described below). The commits touching the schema files are listed newest first (at most 100 entries, bounded by `since`), the schema is loaded at each revision and consecutive revisions are diffed. Uncommitted working-tree changes appear as an **Unreleased** entry, computed on every run and never cached; the committed history is cached in [`tmpDir`](#tmpdir), keyed by HEAD sha and configuration. A shallow clone is detected and logged once with the `fetch-depth: 0` fix.
+With `source: "git"` (default), the schema must be SDL files committed to the git repository: a URL, introspection or code-first schema is rejected with an error pointing to `source: "snapshot"` (logged as a warning, as described below). The commits touching the schema files are listed newest first (at most 100 entries, bounded by `since`), the schema is loaded at each revision and consecutive revisions are diffed. Uncommitted working-tree changes appear as an **Unreleased** entry, computed on every run and never cached; the committed history is cached in [`tmpDir`](#tmpdir), keyed by HEAD sha, configuration and package versions (changelog, diff, a package `diff.module` and its `@graphql-inspector/core`), so an upgrade of these rebuilds the history. On Deno and with JSR packages, the diff module and `@graphql-inspector/core` versions are only read when the diff package (`@graphql-markdown/diff` by default) is a direct dependency installed in the project's `node_modules` folder. Otherwise, upgrading another diff module or `@graphql-inspector/core` does not rebuild the history: delete the `git-history-cache/` folder in `tmpDir` to do so. The same applies with Yarn PnP to a diff package that does not export its `package.json`. Editing a local diff module (a file path in `diff.module`) also rebuilds the history, but editing a file it imports does not. A shallow clone is detected and logged once with the `fetch-depth: 0` fix.
 
 With `source: "snapshot"`, entries are read from the `file` directory: one JSON file per entry (`<date>-<hash>.json`), each holding the changes and the full SDL of that schema version. The newest entry is the baseline of the next update.
 

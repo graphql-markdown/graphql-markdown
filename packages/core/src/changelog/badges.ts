@@ -249,7 +249,7 @@ const findMember = (
  * @param schema - The current schema
  * @returns The badges by schema object
  */
-export const resolveChangeBadges = (
+const resolveChangeBadges = (
   index: ChangeBadgeIndex,
   schema: GraphQLSchema,
 ): Map<object, ChangeBadge> => {
