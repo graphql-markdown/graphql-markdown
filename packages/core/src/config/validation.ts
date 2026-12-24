@@ -36,14 +36,15 @@ const MODULE_SPECIFIER_TRAVERSAL = /(?:^|\/)\.\.(?:\/|$)|%2e/i;
  * relative to the current working directory starting with `./`. URL schemes
  * (`data:`, `http:`, `https:`, `file:`, `node:`, …), absolute paths and `..`
  * path traversal (also percent-encoded, or hidden behind a package name) are
- * rejected: a configuration file — which may be a plain data file such as
- * `.graphqlrc.yml` rather than code — must not be able to make `import()`
- * fetch a remote module, execute inline code, or load a file outside the
- * project and its installed packages. A `./x.js` path or an installed
- * package may still run repo-local code: that is the same trust level as the
- * repository itself, and is not blocked here.
+ * rejected: a GraphQL Config file, in any format (`.graphqlrc.yml`,
+ * `graphql.config.js`, etc.), must not be able to make `import()` fetch a
+ * remote module, execute inline code, or load a file outside the project and
+ * its installed packages. A `./x.js` path or an installed package may still
+ * run repo-local code: that is the same trust level as the repository itself,
+ * and is not blocked here.
  *
- * Trusted sources (CLI flags, JS config files) use the permissive
+ * Trusted sources (CLI flags, options passed to `buildConfig` such as the
+ * Docusaurus plugin options, and entry-point defaults) use the permissive
  * {@link validateModuleSpecifierScheme} instead.
  *
  * @param specifier - The module specifier to validate.
@@ -94,10 +95,7 @@ export const validateModuleSpecifier = (
  * @param option - The configuration option name used in error messages.
  * @throws TypeError if `options` is not a plain object.
  */
-export const assertDiffMethodOptions = (
-  options: unknown,
-  option: string,
-): void => {
+const assertDiffMethodOptions = (options: unknown, option: string): void => {
   // A configuration file is untrusted runtime JavaScript: `options` can be
   // null at runtime, which {@link DiffMethodConfig} cannot express.
   if (
@@ -119,10 +117,7 @@ export const assertDiffMethodOptions = (
  * @param option - The configuration option name used in error messages.
  * @throws Error if `method` is `NONE` or `FORCE`.
  */
-export const assertNotCoreDiffMethod = (
-  method: string,
-  option: string,
-): void => {
+const assertNotCoreDiffMethod = (method: string, option: string): void => {
   const normalized = method.toUpperCase();
   if (normalized === "NONE") {
     // The string form hint only applies to `diffMethod`: the changelog's
@@ -171,8 +166,8 @@ export const resolveObjectDiffMethod = (
       `Option '${option}' requires a non-empty 'module' string.`,
     );
   }
-  // M5: trusted sources (CLI flags, JS config files) allow absolute paths;
-  // untrusted data config files (.graphqlrc.yml) get the strict rejection.
+  // M5: trusted sources (CLI flags, options passed in code) allow absolute
+  // paths; GraphQL Config files get the strict rejection.
   if (trusted) {
     validateModuleSpecifierScheme(module, `${option}.module`);
   } else {

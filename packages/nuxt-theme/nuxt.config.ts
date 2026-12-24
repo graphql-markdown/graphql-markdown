@@ -13,5 +13,11 @@ export default defineNuxtConfig({
     join(layerDir, "modules/prerender"),
   ],
   css: [join(layerDir, "app/assets/css/main.css")],
-  content: {},
+  content: {
+    renderer: {
+      // The formatter writes member headings (`####`) as links, so Nuxt UI's
+      // heading anchor around them would nest one `<a>` inside another.
+      anchorLinks: { h4: false },
+    },
+  },
 });

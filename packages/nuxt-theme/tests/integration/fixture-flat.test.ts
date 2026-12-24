@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { existsSync, rmSync } from "node:fs";
+import { pagesWithNestedLinks } from "./nested-links";
 
 const FIXTURE_DIR = join(import.meta.dirname, "../fixture-flat");
 const NUXI = join(FIXTURE_DIR, "node_modules/.bin/nuxi");
@@ -160,5 +161,13 @@ describe("Flat-hierarchy fixture app", () => {
     const content = await readFile(perTypePath, "utf-8");
     expect(content).toContain('http-equiv="refresh"');
     expect(content).toContain("url=/api-reference#objects-user");
+  });
+
+  it("generated no page with a link inside another link", async () => {
+    // Member headings are written as links; a heading anchor around them would
+    // make the browser split the elements apart and break hydration.
+    await expect(
+      pagesWithNestedLinks(join(FIXTURE_DIR, ".output/public")),
+    ).resolves.toEqual([]);
   });
 });

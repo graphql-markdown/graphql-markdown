@@ -117,10 +117,13 @@ const SMOKE_PATTERNS = {
   // Its script lives under `.github/scripts/` (global), like nuxt's; the
   // fixtures have a directory of their own.
   migrate: [/^tests\/e2e\/migrate\//u],
+  // The upgrade guide's import paths table is read by the packaging test, which
+  // runs in the smoke workflow: a wrong row must fail there, not only later.
   both: [
     /^tests\/e2e\/__data__\//u,
     /^tests\/e2e\/helpers\//u,
     /^\.github\/workflows\/smoke\.yml$/u,
+    /^docs\/guides\/upgrade-1-47\.md$/u,
   ],
 };
 
@@ -289,8 +292,12 @@ const computeAffected = (
   // `.github/`/`tests/ci/` -- so filtering them out here only matters for
   // `packages/<name>/README.md`-style paths, which would otherwise falsely
   // mark that package as touched.
+  // A prose file that a smoke target reads (the upgrade guide's table) is kept.
   const files = trimmed.filter((file) => {
-    return !matches(file, PROSE_PATTERNS) && !matches(file, WEBSITE_PATTERNS);
+    return (
+      (!matches(file, PROSE_PATTERNS) && !matches(file, WEBSITE_PATTERNS)) ||
+      matches(file, SMOKE_PATTERNS.both)
+    );
   });
 
   const global = getGlobalScope(files);

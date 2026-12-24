@@ -79,7 +79,7 @@ const describeLoadFailure = (error: unknown): string => {
  * @param diffMethod - The resolved `diffMethod` option.
  * @param options - The core diff options (`isDefaultTmpDir`), passed to
  *   `loadDiffModule` so the module validation cache key matches the one
- *   `hasChanges` later uses: `validateOptions` runs once, not twice (L7).
+ *   `checkSchemaChanges` later uses: `validateOptions` runs once, not twice (L7).
  * @returns A function hashing a schema into a hex digest.
  */
 export const resolveSchemaHasher = async (

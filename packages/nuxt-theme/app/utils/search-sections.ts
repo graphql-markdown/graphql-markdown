@@ -65,10 +65,19 @@ export const normalizeSearchText = (value: string): string => {
  * section at its entry's `#<anchorId>` so it matches the single-page
  * sidebar's leaf paths (Nuxt UI buckets files by `id.split("#")[0]`, which
  * is empty for a bare hash id and falls back to the whole id).
+ *
+ * Away from the single page a bare hash leads nowhere, and `/base#anchor` would
+ * not match its sidebar leaf (same bucketing), so sections point at the entry's
+ * own page, which redirects to the anchor. The changelog is a page of its own
+ * and keeps its ids.
  */
 export const toSinglePageSearchSections = <T extends SearchSection>(
   files: readonly T[],
   isFlat: boolean,
+  {
+    isOnSinglePage = true,
+    changelogPath,
+  }: { isOnSinglePage?: boolean; changelogPath?: string } = {},
 ): T[] => {
   return files.map((file) => {
     const cleaned = {
@@ -79,7 +88,12 @@ export const toSinglePageSearchSections = <T extends SearchSection>(
       }),
       content: normalizeSearchText(stripShikiCss(file.content)),
     };
-    return isFlat ? { ...cleaned, id: `#${anchorFromId(file.id)}` } : cleaned;
+    const pagePath = file.id.split("#")[0] ?? file.id;
+    if (!isFlat || pagePath === changelogPath) {
+      return cleaned;
+    }
+    const id = isOnSinglePage ? `#${anchorFromId(file.id)}` : pagePath;
+    return { ...cleaned, id };
   });
 };
 

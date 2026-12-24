@@ -4,6 +4,10 @@
  * @packageDocumentation
  */
 
+import type {
+  RenderRootTypesEvent as IRenderRootTypesEvent,
+  RenderRootTypesEventData,
+} from "@graphql-markdown/types";
 import type { CancellableEventOptions } from "@graphql-markdown/utils";
 import { DataEvent } from "@graphql-markdown/utils";
 
@@ -12,13 +16,12 @@ import { DataEvent } from "@graphql-markdown/utils";
  *
  * @category Events
  */
-export class RenderRootTypesEvent extends DataEvent<{
-  rootTypes: unknown;
-}> {
+export class RenderRootTypesEvent
+  extends DataEvent<RenderRootTypesEventData>
+  implements IRenderRootTypesEvent
+{
   constructor(
-    data: {
-      rootTypes: unknown;
-    },
+    data: RenderRootTypesEventData,
     options?: CancellableEventOptions,
   ) {
     super(data, options);

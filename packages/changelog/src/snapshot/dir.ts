@@ -5,7 +5,7 @@
  * @module
  */
 
-import { realpath } from "node:fs/promises";
+import { lstat, realpath } from "node:fs/promises";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
 
 import type { ChangelogConfig } from "@graphql-markdown/types";
@@ -18,6 +18,12 @@ const DEFAULT_INSTANCE_ID = "default";
 
 /** Characters allowed in the instance suffix of a snapshot directory. */
 const UNSAFE_ID_CHARS = /[^A-Za-z0-9._-]/g;
+
+/** Error codes of a path which does not exist (yet): its parent is checked. */
+const MISSING_PATH_CODES: ReadonlySet<string> = new Set(["ENOENT", "ENOTDIR"]);
+
+/** Error code of a link loop. */
+const LINK_LOOP_CODE = "ELOOP";
 
 /** Replacement for unsafe characters and for ids that are not a usable name. */
 const ID_REPLACEMENT = "_";
@@ -56,10 +62,6 @@ export const defaultSnapshotDir = (instanceId?: string | null): string => {
  * name merely starting with two dots (e.g. a directory named `..config`)
  * stays inside; only a real `..` segment escapes.
  *
- * Exported so entry points that write to the snapshot directory outside
- * `generateChangelog` (the CLI's `changelog update` command) apply the same
- * project-directory guard against untrusted configuration sources.
- *
  * @param root - The project directory (absolute)
  * @param candidate - The path to check (absolute)
  * @returns `true` when `candidate` is `root` itself or inside it
@@ -70,19 +72,67 @@ export const isWithinDirectory = (root: string, candidate: string): boolean => {
 };
 
 /**
+ * Tells whether `path` is itself a symbolic link, resolvable or not.
+ *
+ * @param path - The absolute path to inspect
+ * @returns `false` when it is not a link, or cannot be inspected (missing)
+ */
+const isSymbolicLink = async (path: string): Promise<boolean> => {
+  try {
+    return (await lstat(path)).isSymbolicLink();
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Tells whether an unresolved path can be checked from its parent instead.
+ *
+ * @param path - The absolute path which could not be resolved
+ * @param error - The error of its resolution
+ * @returns `false` for a link which leads nowhere (dangling, or a loop)
+ * @throws Error when the path cannot be inspected (e.g. permission denied):
+ *   where it leads is unknown
+ */
+const canCheckParent = async (
+  path: string,
+  error: unknown,
+): Promise<boolean> => {
+  const code = (error as NodeJS.ErrnoException).code ?? "";
+  if (code === LINK_LOOP_CODE) {
+    return false;
+  }
+  if (!MISSING_PATH_CODES.has(code)) {
+    throw error;
+  }
+  return !(await isSymbolicLink(path));
+};
+
+/**
  * Resolves the real path of a directory, or of its nearest existing ancestor
  * when it does not exist yet (the snapshot directory is created on first
  * update), so symlinks anywhere along the path are followed.
  *
+ * A link which cannot be resolved (dangling, or a loop) is not skipped over:
+ * where it leads is unknown.
+ *
  * @param path - The absolute path to resolve
- * @returns The real path of the path or of its nearest existing ancestor
+ * @returns The real path of the path or of its nearest existing ancestor, or
+ *   `undefined` when an unresolvable link is on the way
+ * @throws Error when the path cannot be inspected (e.g. permission denied):
+ *   where it leads is unknown
  */
-const realpathOfNearestAncestor = async (path: string): Promise<string> => {
+const realpathOfNearestAncestor = async (
+  path: string,
+): Promise<string | undefined> => {
   let current = path;
   for (;;) {
     try {
       return await realpath(current);
-    } catch {
+    } catch (error: unknown) {
+      if (!(await canCheckParent(current, error))) {
+        return undefined;
+      }
       const parent = dirname(current);
       if (parent === current) {
         return current;
@@ -93,51 +143,76 @@ const realpathOfNearestAncestor = async (path: string): Promise<string> => {
 };
 
 /**
- * Asserts that an untrusted snapshot directory stays inside the project: it
- * must not escape lexically (`..` traversal, absolute path) nor through a
- * symlink (its real path, or that of its nearest existing ancestor, must be
- * inside the real path of the project directory).
+ * Tells whether `dir` stays inside `cwd`, both lexically and once their links
+ * are resolved.
  *
- * Exported so the CLI's `changelog update` command applies the same guard
- * as `generateChangelog`. Callers skip it for trusted configuration sources.
+ * @param cwd - The project directory (absolute)
+ * @param dir - The directory to check (absolute)
+ * @returns `false` when `dir` leaves the project or cannot be resolved
+ */
+const staysInside = async (cwd: string, dir: string): Promise<boolean> => {
+  if (!isWithinDirectory(cwd, dir)) {
+    return false;
+  }
+  const root = await realpathOfNearestAncestor(cwd);
+  const target = await realpathOfNearestAncestor(dir);
+  return (
+    root !== undefined &&
+    target !== undefined &&
+    isWithinDirectory(root, target)
+  );
+};
+
+/**
+ * Asserts that a snapshot directory stays inside the project: it must not
+ * escape lexically (`..` traversal, absolute path) nor through a symlink (its
+ * real path, or that of its nearest existing ancestor, must be inside the real
+ * path of the project directory). A dangling link or a link loop is rejected.
  *
  * @param cwd - The project directory (absolute)
  * @param dir - The resolved snapshot directory (absolute)
- * @param file - The configured `changelog.file`, used in the error message
+ * @param file - The configured `changelog.file`, or `undefined` for the
+ *   default directory; selects the error message
  * @throws Error if the directory escapes the project directory
  */
 export const assertSnapshotDirInside = async (
   cwd: string,
   dir: string,
-  file: string = dir,
+  file?: string,
 ): Promise<void> => {
-  if (
-    !isWithinDirectory(cwd, dir) ||
-    !isWithinDirectory(
-      await realpathOfNearestAncestor(cwd),
-      await realpathOfNearestAncestor(dir),
-    )
-  ) {
+  const inside = await staysInside(cwd, dir).catch((error: unknown) => {
+    const { code } = error as NodeJS.ErrnoException;
     throw new Error(
-      `Invalid "changelog.file" ${JSON.stringify(file)}: the snapshot directory must stay inside the project directory (use a relative path without ".." traversal, and no symlink leaving the project). Absolute paths outside the project are only allowed from a trusted configuration source.`,
+      `The snapshot directory ${JSON.stringify(relative(cwd, dir))} cannot be used (${code}): check its permissions, or set "changelog.file".`,
+      { cause: error },
+    );
+  });
+  if (!inside) {
+    throw new Error(
+      file === undefined
+        ? `Invalid snapshot directory ${JSON.stringify(relative(cwd, dir))}: the default snapshot directory must stay inside the project directory, but a link leads outside it. Replace the link by a folder, or set "changelog.file" to a folder inside the project.`
+        : `Invalid "changelog.file" ${JSON.stringify(file)}: the snapshot directory must stay inside the project directory (use a relative path without ".." traversal, and no symlink leaving the project). Absolute paths outside the project are only allowed from a trusted configuration source.`,
     );
   }
 };
 
 /**
- * Resolves the snapshot directory, rejecting escapes from untrusted sources.
+ * Resolves the snapshot directory, shared by the documentation generation and
+ * the CLI's `changelog update` command.
  *
- * An untrusted configuration source (e.g. a `.graphqlrc.yml` data file) must
- * not point the snapshot directory outside the project: no `..` traversal, no
- * absolute paths escaping the project directory, no symlinks leaving it.
- * Trusted sources (JS config files, `runtime.trusted`) may use any path.
+ * The default directory (no `changelog.file`) must stay inside the project,
+ * whatever the trust level: nobody chose to leave it, so a link leading out
+ * is not followed. An explicit `changelog.file` must stay inside the project
+ * when it comes from an untrusted configuration source (a GraphQL Config file
+ * in any format); trusted sources (Docusaurus plugin options, options passed
+ * in code, `runtime.trusted`) may use any path.
  *
  * @param config - The normalized changelog configuration.
  * @param cwd - The project directory.
  * @param trusted - Whether the configuration source is trusted.
  * @param instanceId - The project instance id, selecting the default directory.
  * @returns A promise resolving to the absolute snapshot directory.
- * @throws Error if an untrusted source points outside the project directory.
+ * @throws Error if the directory is outside the project and not allowed there.
  */
 export const resolveSnapshotDir = async (
   config: ChangelogConfig,
@@ -145,11 +220,10 @@ export const resolveSnapshotDir = async (
   trusted: boolean,
   instanceId?: string,
 ): Promise<string> => {
-  const file = config.file ?? defaultSnapshotDir(instanceId);
   // `resolve` keeps an absolute `changelog.file` as-is.
-  const dir = resolve(cwd, file);
-  if (!trusted) {
-    await assertSnapshotDirInside(cwd, dir, file);
+  const dir = resolve(cwd, config.file ?? defaultSnapshotDir(instanceId));
+  if (!trusted || config.file === undefined) {
+    await assertSnapshotDirInside(cwd, dir, config.file);
   }
   return dir;
 };

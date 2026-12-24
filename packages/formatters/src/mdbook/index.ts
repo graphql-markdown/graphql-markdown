@@ -17,7 +17,6 @@ import type {
   CollapsibleOption,
   FrontMatterOptions,
   Maybe,
-  OutputAdapter,
   MDXString,
   MetaInfo,
   RenderFilesHook,
@@ -216,18 +215,8 @@ const SECTION_ORDER = [
 export const afterRenderFilesHook: RenderFilesHook = async (
   event,
 ): Promise<void> => {
-  const { baseURL, changelogPage, outputDir, rootDir, pages, outputAdapter } = (
-    event as {
-      data: {
-        baseURL: string;
-        changelogPage?: string;
-        outputDir: string;
-        rootDir: string;
-        pages: unknown[];
-        outputAdapter?: OutputAdapter;
-      };
-    }
-  ).data;
+  const { baseURL, changelogPage, outputDir, rootDir, pages, outputAdapter } =
+    event.data;
 
   const summaryPath = join(rootDir, "SUMMARY.md");
 

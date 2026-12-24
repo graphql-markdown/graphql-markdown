@@ -4,7 +4,10 @@
  * @packageDocumentation
  */
 
-import type { Options } from "@graphql-markdown/types";
+import type {
+  ConfigBuildEvent as IConfigBuildEvent,
+  ConfigBuildEventData,
+} from "@graphql-markdown/types";
 import type { CancellableEventOptions } from "@graphql-markdown/utils";
 import { DataEvent } from "@graphql-markdown/utils";
 
@@ -13,15 +16,11 @@ import { DataEvent } from "@graphql-markdown/utils";
  *
  * @category Events
  */
-export class ConfigBuildEvent extends DataEvent<{
-  config: Options;
-}> {
-  constructor(
-    data: {
-      config: Options;
-    },
-    options?: CancellableEventOptions,
-  ) {
+export class ConfigBuildEvent
+  extends DataEvent<ConfigBuildEventData>
+  implements IConfigBuildEvent
+{
+  constructor(data: ConfigBuildEventData, options?: CancellableEventOptions) {
     super(data, options);
   }
 }

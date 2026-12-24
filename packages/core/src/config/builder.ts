@@ -45,6 +45,9 @@ type OptionSource = "cli" | "config" | "default";
  *   .build();
  * // Result: { pretty: true, baseURL: "/api" }
  * ```
+ *
+ * @deprecated Core no longer uses this class and it will be removed in a future
+ * release. Use `cliValue ?? configValue ?? defaultValue` instead.
  */
 export class OptionBuilder<T extends Record<string, unknown>> {
   private static readonly PRECEDENCE_ORDER: Record<OptionSource, number> = {

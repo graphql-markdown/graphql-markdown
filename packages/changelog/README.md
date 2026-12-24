@@ -17,7 +17,7 @@ npm install @graphql-markdown/changelog
 ## Usage
 
 ```js
-// graphql-markdown.config.js
+// docusaurus.config.js, in the plugin options
 changelog: {
   source: "git",          // default; "snapshot" for remote schemas
   since: "v1.0.0",        // optional: oldest git ref to include (tag or commit sha)

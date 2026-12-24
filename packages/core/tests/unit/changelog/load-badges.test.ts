@@ -1,13 +1,12 @@
 import { buildSchema } from "graphql";
 
-import type { GraphQLSchema } from "@graphql-markdown/types";
+import type { ChangelogEntry, GraphQLSchema } from "@graphql-markdown/types";
 import { log, LogLevel } from "@graphql-markdown/logger";
 
 import {
   loadChangeBadges,
   normalizeBadgesSettings,
 } from "../../../src/changelog/badges";
-import type { ChangelogEntryLike } from "../../../src/changelog/loader";
 
 vi.mock("@graphql-markdown/logger", async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>();
@@ -37,7 +36,7 @@ const userIndex = {
   types: new Map([["User", "new" as const]]),
   members: new Map(),
 };
-const entry = (ref: string, release?: string): ChangelogEntryLike => {
+const entry = (ref: string, release?: string): ChangelogEntry => {
   return {
     ref,
     date: "2026-01-01",
@@ -52,7 +51,7 @@ const entry = (ref: string, release?: string): ChangelogEntryLike => {
         category: "added",
       },
     ],
-  } as ChangelogEntryLike;
+  } as ChangelogEntry;
 };
 const messages = (level: LogLevel): string[] => {
   return vi
@@ -186,7 +185,7 @@ describe("loadChangeBadges()", () => {
 
   const releaseWindow = async (
     config: object,
-    list: ChangelogEntryLike[],
+    list: ChangelogEntry[],
     cap = 100,
   ): Promise<unknown> => {
     changelogModule.MAX_CHANGELOG_ENTRIES = cap;

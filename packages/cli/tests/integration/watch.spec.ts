@@ -37,6 +37,18 @@ const SETTLE_TURN_MS = 5;
 /** Simulated time added per turn while waiting for a poll (the poll interval is 20 s). */
 const POLL_STEP_MS = 2000;
 
+/**
+ * The file watcher returns before the operating system really delivers events,
+ * so a write within a few milliseconds of the "Watching for changes" message can
+ * be missed: the write is repeated until it is seen. The interval is longer than
+ * the watch debounce (200 ms), which repeated writes would otherwise keep
+ * resetting.
+ */
+const REWRITE_INTERVAL_MS = 1000;
+const REWRITE_TIMEOUT_MS = 10_000;
+/** Longer than the waits, so that a failure reports what was waited for. */
+const FILE_TEST_TIMEOUT_MS = 15_000;
+
 const LOADER = {
   GraphQLFileLoader: "@graphql-tools/graphql-file-loader",
 } as const;
@@ -59,6 +71,8 @@ const listFiles = (dir: string): string[] => {
     ? readdirSync(dir, { recursive: true, encoding: "utf8" })
     : [];
 };
+
+vi.setConfig({ testTimeout: FILE_TEST_TIMEOUT_MS });
 
 describe("watch mode on the file system", () => {
   let dir: string;
@@ -110,12 +124,14 @@ describe("watch mode on the file system", () => {
       }),
     ).toBe(true);
 
-    writeFileSync(schema, SDL(["Alpha", "Gamma"]));
     await vi.waitFor(
       () => {
-        expect(runs).toHaveLength(2);
+        if (runs.length < 2) {
+          writeFileSync(schema, SDL(["Alpha", "Gamma"]));
+        }
+        expect(runs.length).toBeGreaterThanOrEqual(2);
       },
-      { timeout: 10_000 },
+      { interval: REWRITE_INTERVAL_MS, timeout: REWRITE_TIMEOUT_MS },
     );
 
     expect(
@@ -165,12 +181,14 @@ describe("watch mode on the file system", () => {
         },
       },
     );
-    writeFileSync(schema, SDL(["Alpha"]));
     await vi.waitFor(
       () => {
-        expect(runs).toHaveLength(2);
+        if (runs.length < 2) {
+          writeFileSync(schema, SDL(["Alpha"]));
+        }
+        expect(runs.length).toBeGreaterThanOrEqual(2);
       },
-      { timeout: 10_000 },
+      { interval: REWRITE_INTERVAL_MS, timeout: REWRITE_TIMEOUT_MS },
     );
 
     expect(runs[1].skipped).toBe(true);

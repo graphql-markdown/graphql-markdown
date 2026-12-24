@@ -333,7 +333,8 @@ describe("renderChangelog entity links", () => {
 
   test("links a member path after field or argument but not a bare name", () => {
     const resolve = (name: string): string | undefined => {
-      return `/api/${name.toLowerCase()}`;
+      // Only a root field has a page of its own, and `Project` is not a root.
+      return name.includes(".") ? undefined : `/api/${name.toLowerCase()}`;
     };
     const linked = renderChangelog(
       entries("Argument 'Project.archived.flag' was removed"),
@@ -416,4 +417,30 @@ describe("renderChangelog badged entries", () => {
       renderChangelog(entries),
     );
   });
+});
+
+/** Timeout of the tests handling large data, slow on a loaded machine. */
+const LARGE_DATA_TIMEOUT_MS = 30_000;
+
+describe("renderChangelog size", () => {
+  test(
+    "renders an entry with more changes than a call accepts arguments",
+    () => {
+      // Over 150,000 overflows Node's main thread; a test worker has a larger
+      // stack, so it takes more to fail here.
+      const count = 600_000;
+      const changes = Array.from({ length: count }, (_, index) => {
+        return {
+          type: "FIELD_ADDED",
+          message: `change ${index}`,
+          criticality: { level: "SAFE" as const },
+        };
+      });
+      const page = renderChangelog([
+        { ref: "a", date: "2026-01-01", label: "2026-01-01", changes },
+      ]);
+      expect(page).toContain(`- change ${count - 1}`);
+    },
+    LARGE_DATA_TIMEOUT_MS,
+  );
 });

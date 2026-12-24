@@ -26,6 +26,7 @@ import { ensureSafeDir } from "@graphql-markdown/utils";
 
 import {
   CACHE_DIR_NAME,
+  WORK_DIR_PREFIX,
   getCacheFilePath,
   hashConfig,
   hashDiffModule,
@@ -72,19 +73,41 @@ const getRepoRoot = async (cwd: string): Promise<string> => {
 };
 
 /**
+ * Tells what may be done with the cache of the committed history. A shallow
+ * history is never cached: fetching the missing commits keeps `HEAD`, so the
+ * cached history would still be served.
+ *
+ * @param dirSafety - The safety of the cache directory
+ * @param shallow - Whether the repository is a shallow clone
+ * @returns Whether the cache may be read and written
+ */
+const cacheAccessOf = (
+  dirSafety: Awaited<ReturnType<typeof ensureSafeDir>>["safety"],
+  shallow: boolean,
+): { readable: boolean; writable: boolean } => {
+  return {
+    readable: dirSafety === "safe" && !shallow,
+    writable: dirSafety !== "unsafe" && !shallow,
+  };
+};
+
+/**
  * Checks whether the repository is a shallow clone, and warns once with the
  * fix when it is: a shallow history produces an incomplete changelog.
  *
  * @param repoRoot - The repository root
  * @returns A promise resolving once the check (and optional warning) ran
+ * @returns A promise resolving to `true` for a shallow clone
  */
-const warnIfShallowClone = async (repoRoot: string): Promise<void> => {
-  if (await isShallowClone(repoRoot)) {
+const warnIfShallowClone = async (repoRoot: string): Promise<boolean> => {
+  const shallow = await isShallowClone(repoRoot);
+  if (shallow) {
     log(
       "The git repository is a shallow clone, so the changelog may be incomplete. Fetch the full history (e.g. set fetch-depth: 0 in CI) to include all changes.",
       LogLevel.warn,
     );
   }
+  return shallow;
 };
 
 /**
@@ -280,7 +303,7 @@ const buildUnreleasedEntries = async (
 /**
  * Builds the changelog entries from the git history of the schema files.
  *
- * The committed history is cached in `<tmpDir>/changelog/`, keyed by
+ * The committed history is cached in `<tmpDir>/git-history-cache/`, keyed by
  * repository root + HEAD sha + config hash (including a hash of the tag
  * list, so adding, removing, or moving a tag invalidates it): an unchanged
  * repository costs one schema load of HEAD (for the Unreleased entry)
@@ -316,7 +339,7 @@ export const getGitSource = async (
     isDefaultTmpDir = false,
   } = options;
   const repoRoot = await getRepoRoot(cwd);
-  await warnIfShallowClone(repoRoot);
+  const shallow = await warnIfShallowClone(repoRoot);
   const resolvedPaths = resolveRepoPaths(repoRoot, cwd, schemaPaths);
   const sinceSha =
     config.since === undefined
@@ -343,7 +366,7 @@ export const getGitSource = async (
   // per-revision scratch directory (where schema blobs are extracted and loaded
   // back) moves out of it, so another user cannot tamper with them.
   const workDir = await mkdtemp(
-    join(dirSafety === "unsafe" ? tmpdir() : cacheDir, "work-"),
+    join(dirSafety === "unsafe" ? tmpdir() : cacheDir, WORK_DIR_PREFIX),
   );
 
   try {
@@ -381,8 +404,7 @@ export const getGitSource = async (
       cacheFile,
       headSha,
       configHash,
-      readable: dirSafety === "safe",
-      writable: dirSafety !== "unsafe",
+      ...cacheAccessOf(dirSafety, shallow),
     });
     const unreleased = await buildUnreleasedEntries(ctx, schema);
     return { ...history, entries: [...unreleased, ...history.entries] };

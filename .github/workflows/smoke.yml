@@ -47,12 +47,15 @@ jobs:
         uses: actions/cache@v6.1.0
         with:
           path: .turbo
-          key: ${{ runner.os }}-turbo-${{ hashFiles('bun.lock', 'packages/*/src/**', 'packages/*/tsconfig*.json', 'tsconfig.base.json') }}
+          key: ${{ runner.os }}-turbo-${{ hashFiles('bun.lock', 'packages/*/src/**', 'packages/*/tsconfig*.json', 'tsconfig.base.json', 'packages/tooling-config/tsconfig/*.json') }}
           restore-keys: |
             ${{ runner.os }}-turbo-
 
       - name: Build workspace packages
         run: bun run build
+
+      - name: Check published import paths
+        run: bun run test:packaging
 
       - name: Pack workspace packages
         run: node .github/scripts/pack-packages.mjs "$RUNNER_TEMP/pkgs"

@@ -31,7 +31,13 @@ import {
   formatFrontMatterObject,
 } from "@graphql-markdown/utils";
 import { createSectionIndexHook } from "../output.ts";
-import { createMDXFormatter as createHugoFormatter } from "../hugo/index.ts";
+import { formatMDXBadge, formatMDXDetails } from "../blocks.ts";
+import {
+  formatMDXBullet,
+  formatMDXNameEntity,
+  formatMDXPermalink,
+  formatMDXSpecifiedByLink,
+} from "../defaults.ts";
 
 /** Top-level front matter keys accepted by Zola pages. */
 const ZOLA_PAGE_KEYS = new Set([
@@ -143,7 +149,7 @@ export const formatMDXLink = ({ text, url }: TypeLink): TypeLink => {
   return { text, url: `@/${path}.md${hash}` };
 };
 
-export { formatMDXBadge, formatMDXDetails } from "../hugo/index.ts";
+export { formatMDXBadge, formatMDXDetails } from "../blocks.ts";
 
 export {
   formatMDXBullet,
@@ -159,10 +165,15 @@ export {
  */
 export const createMDXFormatter = (_meta?: Maybe<MetaInfo>): Formatter => {
   return {
-    ...createHugoFormatter(_meta),
+    formatMDXBadge,
     formatMDXAdmonition,
+    formatMDXBullet,
+    formatMDXDetails,
     formatMDXFrontmatter,
     formatMDXLink,
+    formatMDXNameEntity,
+    formatMDXPermalink,
+    formatMDXSpecifiedByLink,
   };
 };
 

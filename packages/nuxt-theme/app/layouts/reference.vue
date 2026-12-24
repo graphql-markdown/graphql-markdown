@@ -42,7 +42,9 @@
         }"
         class="[--sidebar-width:var(--gqlmd-sidebar-width)]"
       >
-        <template #header>
+        <!-- A custom header replaces Nuxt UI's own, close button included, and
+             on phones the slide-over covers the whole page. -->
+        <template #header="{ close }">
           <!-- The base route is where the schema homepage renders as the intro.
                Already on it (the single-page view, scrolled down an entry), the
                router sees no route change and wouldn't move, so scroll back up. -->
@@ -53,6 +55,14 @@
           >
             GraphQL API
           </NuxtLink>
+          <UButton
+            icon="i-lucide-x"
+            color="neutral"
+            variant="ghost"
+            class="ms-auto lg:hidden"
+            aria-label="Close navigation"
+            @click="close"
+          />
         </template>
 
         <!-- `default-open` opens only branches holding a leaf whose `path`
@@ -64,6 +74,7 @@
           :navigation="navigationSections as unknown as ContentNavigationItem[]"
           :default-open="isFlat ? undefined : true"
           :ui="{ link: 'text-sm', trigger: 'font-normal' }"
+          @click="onSidebarClick"
         />
       </USidebar>
 
@@ -99,14 +110,29 @@ import {
   withSearchGroupIds,
 } from "~/utils/search-sections";
 import { scrollToIntro } from "~/utils/scroll-to-intro";
+import { shouldCloseSidebar } from "~/utils/sidebar-links";
+import { isSinglePageRoute } from "~/utils/single-page-route";
 
 const config = useAppConfig();
 const baseURLPath = useApiBaseURL();
 const isSidebarOpen = ref(true);
 const route = useRoute();
 
-const onHeaderClick = (): void => {
+/** The width from which `USidebar` is a column instead of a slide-over. */
+const SIDEBAR_COLUMN_QUERY = "(min-width: 64rem)";
+
+// The slide-over covers the page, so following one of its links closes it. The
+// desktop column must stay open.
+const onSidebarClick = (event: MouseEvent): void => {
+  const isColumn = window.matchMedia(SIDEBAR_COLUMN_QUERY).matches;
+  if (shouldCloseSidebar(event, isColumn)) {
+    isSidebarOpen.value = false;
+  }
+};
+
+const onHeaderClick = (event: MouseEvent): void => {
   scrollToIntro(route.path, baseURLPath.value);
+  onSidebarClick(event);
 };
 
 // @nuxt/content's ContentNavigationItem requires a `path` on every node,
@@ -125,18 +151,39 @@ const changelogPath = await useChangelogPath(() => route.path);
 
 const { activeAnchor } = useActiveEntry(isFlat);
 
-const navigationSections = computed(() =>
-  isFlat.value
-    ? useApiSinglePageNavigation(
-        buckets.value,
-        activeAnchor.value,
-        changelogPath.value,
-      )
-    : sections.value,
+// Bare `#anchor` links only work on the single page itself; from the changelog
+// page, the sidebar and search have to lead back to it.
+const isOnSinglePage = computed(() =>
+  isSinglePageRoute(route.path, baseURLPath.value),
 );
 
+const navigationSections = computed(() => {
+  if (!isFlat.value) {
+    return sections.value;
+  }
+  return useApiSinglePageNavigation(
+    buckets.value,
+    isOnSinglePage.value ? activeAnchor.value : undefined,
+    changelogPath.value,
+    isOnSinglePage.value
+      ? undefined
+      : (anchorId) => `${baseURLPath.value}#${anchorId}`,
+  );
+});
+
+// Nuxt UI matches search sections to leaves by the path before `#`, so away
+// from the single page both use the entry's own page, which redirects.
 const searchNavigation = computed(() =>
-  withSearchGroupIds(navigationSections.value),
+  withSearchGroupIds(
+    isFlat.value && !isOnSinglePage.value
+      ? useApiSinglePageNavigation(
+          buckets.value,
+          undefined,
+          changelogPath.value,
+          (anchorId) => `${baseURLPath.value}/${anchorId}`,
+        )
+      : navigationSections.value,
+  ),
 );
 
 // Keep the highlighted sidebar link visible as the page scrolls.
@@ -164,7 +211,10 @@ const { data: searchFiles } = await useAsyncData("api-reference-search", () =>
 // Flat hierarchy's sidebar leaves are `#anchor` links, so search results must
 // carry the same `#anchor` ids for Nuxt UI to match them.
 const singlePageSearchFiles = computed(() =>
-  toSinglePageSearchSections(searchFiles.value ?? [], isFlat.value),
+  toSinglePageSearchSections(searchFiles.value ?? [], isFlat.value, {
+    isOnSinglePage: isOnSinglePage.value,
+    changelogPath: changelogPath.value,
+  }),
 );
 </script>
 

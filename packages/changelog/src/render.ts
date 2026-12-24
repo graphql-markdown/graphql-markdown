@@ -208,7 +208,11 @@ export const renderChangelog = (
       lines.push("_No changes._", "");
       continue;
     }
-    lines.push(...renderGroups(entry, resolveLink));
+    // Not spread into `push`: an entry can hold more changes than a call accepts
+    // arguments.
+    for (const line of renderGroups(entry, resolveLink)) {
+      lines.push(line);
+    }
   }
   return lines.join("\n");
 };

@@ -156,6 +156,7 @@ export const useApiReferencePage = async (): Promise<ApiReferencePage> => {
     await nuxtApp.runWithContext(async () => {
       return navigateTo(`${baseURLPath.value}#${anchorId}`, {
         redirectCode: 301,
+        replace: true,
       });
     });
   }

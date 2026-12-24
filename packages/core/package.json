@@ -39,27 +39,797 @@
         "default": "./dist/index.js"
       }
     },
-    "./*": {
+    "./config": {
       "require": {
-        "types": "./dist/*.d.ts",
-        "default": "./dist/*.js"
+        "types": "./dist/config/index.d.ts",
+        "default": "./dist/config/index.js"
       },
       "import": {
-        "types": "./dist/*.d.ts",
-        "default": "./dist/*.js"
+        "types": "./dist/config/index.d.ts",
+        "default": "./dist/config/index.js"
       },
       "default": {
-        "types": "./dist/*.d.ts",
-        "default": "./dist/*.js"
+        "types": "./dist/config/index.d.ts",
+        "default": "./dist/config/index.js"
+      }
+    },
+    "./config/builder": {
+      "require": {
+        "types": "./dist/config/builder.d.ts",
+        "default": "./dist/config/builder.js"
+      },
+      "import": {
+        "types": "./dist/config/builder.d.ts",
+        "default": "./dist/config/builder.js"
+      },
+      "default": {
+        "types": "./dist/config/builder.d.ts",
+        "default": "./dist/config/builder.js"
+      }
+    },
+    "./config/graphql-config": {
+      "require": {
+        "types": "./dist/config/graphql-config.d.ts",
+        "default": "./dist/config/graphql-config.js"
+      },
+      "import": {
+        "types": "./dist/config/graphql-config.d.ts",
+        "default": "./dist/config/graphql-config.js"
+      },
+      "default": {
+        "types": "./dist/config/graphql-config.d.ts",
+        "default": "./dist/config/graphql-config.js"
+      }
+    },
+    "./config/index": {
+      "require": {
+        "types": "./dist/config/index.d.ts",
+        "default": "./dist/config/index.js"
+      },
+      "import": {
+        "types": "./dist/config/index.d.ts",
+        "default": "./dist/config/index.js"
+      },
+      "default": {
+        "types": "./dist/config/index.d.ts",
+        "default": "./dist/config/index.js"
+      }
+    },
+    "./const/homepage": {
+      "require": {
+        "types": "./dist/const/homepage.d.ts",
+        "default": "./dist/const/homepage.js"
+      },
+      "import": {
+        "types": "./dist/const/homepage.d.ts",
+        "default": "./dist/const/homepage.js"
+      },
+      "default": {
+        "types": "./dist/const/homepage.d.ts",
+        "default": "./dist/const/homepage.js"
+      }
+    },
+    "./const/patterns": {
+      "require": {
+        "types": "./dist/const/patterns.d.ts",
+        "default": "./dist/const/patterns.js"
+      },
+      "import": {
+        "types": "./dist/const/patterns.d.ts",
+        "default": "./dist/const/patterns.js"
+      },
+      "default": {
+        "types": "./dist/const/patterns.d.ts",
+        "default": "./dist/const/patterns.js"
+      }
+    },
+    "./diff": {
+      "require": {
+        "types": "./dist/diff/index.d.ts",
+        "default": "./dist/diff/index.js"
+      },
+      "import": {
+        "types": "./dist/diff/index.d.ts",
+        "default": "./dist/diff/index.js"
+      },
+      "default": {
+        "types": "./dist/diff/index.d.ts",
+        "default": "./dist/diff/index.js"
+      }
+    },
+    "./diff/index": {
+      "require": {
+        "types": "./dist/diff/index.d.ts",
+        "default": "./dist/diff/index.js"
+      },
+      "import": {
+        "types": "./dist/diff/index.d.ts",
+        "default": "./dist/diff/index.js"
+      },
+      "default": {
+        "types": "./dist/diff/index.d.ts",
+        "default": "./dist/diff/index.js"
+      }
+    },
+    "./directives/validation": {
+      "require": {
+        "types": "./dist/directives/validation.d.ts",
+        "default": "./dist/directives/validation.js"
+      },
+      "import": {
+        "types": "./dist/directives/validation.d.ts",
+        "default": "./dist/directives/validation.js"
+      },
+      "default": {
+        "types": "./dist/directives/validation.d.ts",
+        "default": "./dist/directives/validation.js"
+      }
+    },
+    "./event-emitter": {
+      "require": {
+        "types": "./dist/events/emitter.d.ts",
+        "default": "./dist/events/emitter.js"
+      },
+      "import": {
+        "types": "./dist/events/emitter.d.ts",
+        "default": "./dist/events/emitter.js"
+      },
+      "default": {
+        "types": "./dist/events/emitter.d.ts",
+        "default": "./dist/events/emitter.js"
+      }
+    },
+    "./event-handlers": {
+      "require": {
+        "types": "./dist/events/handlers.d.ts",
+        "default": "./dist/events/handlers.js"
+      },
+      "import": {
+        "types": "./dist/events/handlers.d.ts",
+        "default": "./dist/events/handlers.js"
+      },
+      "default": {
+        "types": "./dist/events/handlers.d.ts",
+        "default": "./dist/events/handlers.js"
+      }
+    },
+    "./event-map": {
+      "require": {
+        "types": "./dist/events/map.d.ts",
+        "default": "./dist/events/map.js"
+      },
+      "import": {
+        "types": "./dist/events/map.d.ts",
+        "default": "./dist/events/map.js"
+      },
+      "default": {
+        "types": "./dist/events/map.d.ts",
+        "default": "./dist/events/map.js"
+      }
+    },
+    "./events/config-build": {
+      "require": {
+        "types": "./dist/events/config-build.d.ts",
+        "default": "./dist/events/config-build.js"
+      },
+      "import": {
+        "types": "./dist/events/config-build.d.ts",
+        "default": "./dist/events/config-build.js"
+      },
+      "default": {
+        "types": "./dist/events/config-build.d.ts",
+        "default": "./dist/events/config-build.js"
+      }
+    },
+    "./events/config-build-events": {
+      "require": {
+        "types": "./dist/events/config-build-events.d.ts",
+        "default": "./dist/events/config-build-events.js"
+      },
+      "import": {
+        "types": "./dist/events/config-build-events.d.ts",
+        "default": "./dist/events/config-build-events.js"
+      },
+      "default": {
+        "types": "./dist/events/config-build-events.d.ts",
+        "default": "./dist/events/config-build-events.js"
+      }
+    },
+    "./events/diff-check": {
+      "require": {
+        "types": "./dist/events/diff-check.d.ts",
+        "default": "./dist/events/diff-check.js"
+      },
+      "import": {
+        "types": "./dist/events/diff-check.d.ts",
+        "default": "./dist/events/diff-check.js"
+      },
+      "default": {
+        "types": "./dist/events/diff-check.d.ts",
+        "default": "./dist/events/diff-check.js"
+      }
+    },
+    "./events/diff-events": {
+      "require": {
+        "types": "./dist/events/diff-events.d.ts",
+        "default": "./dist/events/diff-events.js"
+      },
+      "import": {
+        "types": "./dist/events/diff-events.d.ts",
+        "default": "./dist/events/diff-events.js"
+      },
+      "default": {
+        "types": "./dist/events/diff-events.d.ts",
+        "default": "./dist/events/diff-events.js"
+      }
+    },
+    "./events/emitter": {
+      "require": {
+        "types": "./dist/events/emitter.d.ts",
+        "default": "./dist/events/emitter.js"
+      },
+      "import": {
+        "types": "./dist/events/emitter.d.ts",
+        "default": "./dist/events/emitter.js"
+      },
+      "default": {
+        "types": "./dist/events/emitter.d.ts",
+        "default": "./dist/events/emitter.js"
+      }
+    },
+    "./events/generate-index-metafile": {
+      "require": {
+        "types": "./dist/events/generate-index-metafile.d.ts",
+        "default": "./dist/events/generate-index-metafile.js"
+      },
+      "import": {
+        "types": "./dist/events/generate-index-metafile.d.ts",
+        "default": "./dist/events/generate-index-metafile.js"
+      },
+      "default": {
+        "types": "./dist/events/generate-index-metafile.d.ts",
+        "default": "./dist/events/generate-index-metafile.js"
+      }
+    },
+    "./events/generate-index-metafile-events": {
+      "require": {
+        "types": "./dist/events/generate-index-metafile-events.d.ts",
+        "default": "./dist/events/generate-index-metafile-events.js"
+      },
+      "import": {
+        "types": "./dist/events/generate-index-metafile-events.d.ts",
+        "default": "./dist/events/generate-index-metafile-events.js"
+      },
+      "default": {
+        "types": "./dist/events/generate-index-metafile-events.d.ts",
+        "default": "./dist/events/generate-index-metafile-events.js"
+      }
+    },
+    "./events/handlers": {
+      "require": {
+        "types": "./dist/events/handlers.d.ts",
+        "default": "./dist/events/handlers.js"
+      },
+      "import": {
+        "types": "./dist/events/handlers.d.ts",
+        "default": "./dist/events/handlers.js"
+      },
+      "default": {
+        "types": "./dist/events/handlers.d.ts",
+        "default": "./dist/events/handlers.js"
+      }
+    },
+    "./events/index": {
+      "require": {
+        "types": "./dist/events/index.d.ts",
+        "default": "./dist/events/index.js"
+      },
+      "import": {
+        "types": "./dist/events/index.d.ts",
+        "default": "./dist/events/index.js"
+      },
+      "default": {
+        "types": "./dist/events/index.d.ts",
+        "default": "./dist/events/index.js"
+      }
+    },
+    "./events/map": {
+      "require": {
+        "types": "./dist/events/map.d.ts",
+        "default": "./dist/events/map.js"
+      },
+      "import": {
+        "types": "./dist/events/map.d.ts",
+        "default": "./dist/events/map.js"
+      },
+      "default": {
+        "types": "./dist/events/map.d.ts",
+        "default": "./dist/events/map.js"
+      }
+    },
+    "./events/print-type-events": {
+      "require": {
+        "types": "./dist/events/print-type-events.d.ts",
+        "default": "./dist/events/print-type-events.js"
+      },
+      "import": {
+        "types": "./dist/events/print-type-events.d.ts",
+        "default": "./dist/events/print-type-events.js"
+      },
+      "default": {
+        "types": "./dist/events/print-type-events.d.ts",
+        "default": "./dist/events/print-type-events.js"
+      }
+    },
+    "./events/render-files": {
+      "require": {
+        "types": "./dist/events/render-files.d.ts",
+        "default": "./dist/events/render-files.js"
+      },
+      "import": {
+        "types": "./dist/events/render-files.d.ts",
+        "default": "./dist/events/render-files.js"
+      },
+      "default": {
+        "types": "./dist/events/render-files.d.ts",
+        "default": "./dist/events/render-files.js"
+      }
+    },
+    "./events/render-files-events": {
+      "require": {
+        "types": "./dist/events/render-files-events.d.ts",
+        "default": "./dist/events/render-files-events.js"
+      },
+      "import": {
+        "types": "./dist/events/render-files-events.d.ts",
+        "default": "./dist/events/render-files-events.js"
+      },
+      "default": {
+        "types": "./dist/events/render-files-events.d.ts",
+        "default": "./dist/events/render-files-events.js"
+      }
+    },
+    "./events/render-homepage": {
+      "require": {
+        "types": "./dist/events/render-homepage.d.ts",
+        "default": "./dist/events/render-homepage.js"
+      },
+      "import": {
+        "types": "./dist/events/render-homepage.d.ts",
+        "default": "./dist/events/render-homepage.js"
+      },
+      "default": {
+        "types": "./dist/events/render-homepage.d.ts",
+        "default": "./dist/events/render-homepage.js"
+      }
+    },
+    "./events/render-homepage-events": {
+      "require": {
+        "types": "./dist/events/render-homepage-events.d.ts",
+        "default": "./dist/events/render-homepage-events.js"
+      },
+      "import": {
+        "types": "./dist/events/render-homepage-events.d.ts",
+        "default": "./dist/events/render-homepage-events.js"
+      },
+      "default": {
+        "types": "./dist/events/render-homepage-events.d.ts",
+        "default": "./dist/events/render-homepage-events.js"
+      }
+    },
+    "./events/render-root-types": {
+      "require": {
+        "types": "./dist/events/render-root-types.d.ts",
+        "default": "./dist/events/render-root-types.js"
+      },
+      "import": {
+        "types": "./dist/events/render-root-types.d.ts",
+        "default": "./dist/events/render-root-types.js"
+      },
+      "default": {
+        "types": "./dist/events/render-root-types.d.ts",
+        "default": "./dist/events/render-root-types.js"
+      }
+    },
+    "./events/render-root-types-events": {
+      "require": {
+        "types": "./dist/events/render-root-types-events.d.ts",
+        "default": "./dist/events/render-root-types-events.js"
+      },
+      "import": {
+        "types": "./dist/events/render-root-types-events.d.ts",
+        "default": "./dist/events/render-root-types-events.js"
+      },
+      "default": {
+        "types": "./dist/events/render-root-types-events.d.ts",
+        "default": "./dist/events/render-root-types-events.js"
+      }
+    },
+    "./events/render-type-entities": {
+      "require": {
+        "types": "./dist/events/render-type-entities.d.ts",
+        "default": "./dist/events/render-type-entities.js"
+      },
+      "import": {
+        "types": "./dist/events/render-type-entities.d.ts",
+        "default": "./dist/events/render-type-entities.js"
+      },
+      "default": {
+        "types": "./dist/events/render-type-entities.d.ts",
+        "default": "./dist/events/render-type-entities.js"
+      }
+    },
+    "./events/render-type-entities-events": {
+      "require": {
+        "types": "./dist/events/render-type-entities-events.d.ts",
+        "default": "./dist/events/render-type-entities-events.js"
+      },
+      "import": {
+        "types": "./dist/events/render-type-entities-events.d.ts",
+        "default": "./dist/events/render-type-entities-events.js"
+      },
+      "default": {
+        "types": "./dist/events/render-type-entities-events.d.ts",
+        "default": "./dist/events/render-type-entities-events.js"
+      }
+    },
+    "./events/schema-events": {
+      "require": {
+        "types": "./dist/events/schema-events.d.ts",
+        "default": "./dist/events/schema-events.js"
+      },
+      "import": {
+        "types": "./dist/events/schema-events.d.ts",
+        "default": "./dist/events/schema-events.js"
+      },
+      "default": {
+        "types": "./dist/events/schema-events.d.ts",
+        "default": "./dist/events/schema-events.js"
+      }
+    },
+    "./events/schema-load": {
+      "require": {
+        "types": "./dist/events/schema-load.d.ts",
+        "default": "./dist/events/schema-load.js"
+      },
+      "import": {
+        "types": "./dist/events/schema-load.d.ts",
+        "default": "./dist/events/schema-load.js"
+      },
+      "default": {
+        "types": "./dist/events/schema-load.d.ts",
+        "default": "./dist/events/schema-load.js"
+      }
+    },
+    "./generator": {
+      "require": {
+        "types": "./dist/generator.d.ts",
+        "default": "./dist/generator.js"
+      },
+      "import": {
+        "types": "./dist/generator.d.ts",
+        "default": "./dist/generator.js"
+      },
+      "default": {
+        "types": "./dist/generator.d.ts",
+        "default": "./dist/generator.js"
+      }
+    },
+    "./graphql-config": {
+      "require": {
+        "types": "./dist/config/graphql-config.d.ts",
+        "default": "./dist/config/graphql-config.js"
+      },
+      "import": {
+        "types": "./dist/config/graphql-config.d.ts",
+        "default": "./dist/config/graphql-config.js"
+      },
+      "default": {
+        "types": "./dist/config/graphql-config.d.ts",
+        "default": "./dist/config/graphql-config.js"
+      }
+    },
+    "./index": {
+      "require": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "default": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    },
+    "./optional-dependencies": {
+      "require": {
+        "types": "./dist/optional-dependencies.d.ts",
+        "default": "./dist/optional-dependencies.js"
+      },
+      "import": {
+        "types": "./dist/optional-dependencies.d.ts",
+        "default": "./dist/optional-dependencies.js"
+      },
+      "default": {
+        "types": "./dist/optional-dependencies.d.ts",
+        "default": "./dist/optional-dependencies.js"
+      }
+    },
+    "./options/builder": {
+      "require": {
+        "types": "./dist/config/builder.d.ts",
+        "default": "./dist/config/builder.js"
+      },
+      "import": {
+        "types": "./dist/config/builder.d.ts",
+        "default": "./dist/config/builder.js"
+      },
+      "default": {
+        "types": "./dist/config/builder.d.ts",
+        "default": "./dist/config/builder.js"
+      }
+    },
+    "./printer": {
+      "require": {
+        "types": "./dist/render/printer.d.ts",
+        "default": "./dist/render/printer.js"
+      },
+      "import": {
+        "types": "./dist/render/printer.d.ts",
+        "default": "./dist/render/printer.js"
+      },
+      "default": {
+        "types": "./dist/render/printer.d.ts",
+        "default": "./dist/render/printer.js"
+      }
+    },
+    "./render/helpers": {
+      "require": {
+        "types": "./dist/render/helpers.d.ts",
+        "default": "./dist/render/helpers.js"
+      },
+      "import": {
+        "types": "./dist/render/helpers.d.ts",
+        "default": "./dist/render/helpers.js"
+      },
+      "default": {
+        "types": "./dist/render/helpers.d.ts",
+        "default": "./dist/render/helpers.js"
+      }
+    },
+    "./render/printer": {
+      "require": {
+        "types": "./dist/render/printer.d.ts",
+        "default": "./dist/render/printer.js"
+      },
+      "import": {
+        "types": "./dist/render/printer.d.ts",
+        "default": "./dist/render/printer.js"
+      },
+      "default": {
+        "types": "./dist/render/printer.d.ts",
+        "default": "./dist/render/printer.js"
+      }
+    },
+    "./render/renderer": {
+      "require": {
+        "types": "./dist/render/renderer.d.ts",
+        "default": "./dist/render/renderer.js"
+      },
+      "import": {
+        "types": "./dist/render/renderer.d.ts",
+        "default": "./dist/render/renderer.js"
+      },
+      "default": {
+        "types": "./dist/render/renderer.d.ts",
+        "default": "./dist/render/renderer.js"
+      }
+    },
+    "./renderer": {
+      "require": {
+        "types": "./dist/render/renderer.d.ts",
+        "default": "./dist/render/renderer.js"
+      },
+      "import": {
+        "types": "./dist/render/renderer.d.ts",
+        "default": "./dist/render/renderer.js"
+      },
+      "default": {
+        "types": "./dist/render/renderer.d.ts",
+        "default": "./dist/render/renderer.js"
+      }
+    },
+    "./rendererHelpers": {
+      "require": {
+        "types": "./dist/render/helpers.d.ts",
+        "default": "./dist/render/helpers.js"
+      },
+      "import": {
+        "types": "./dist/render/helpers.d.ts",
+        "default": "./dist/render/helpers.js"
+      },
+      "default": {
+        "types": "./dist/render/helpers.d.ts",
+        "default": "./dist/render/helpers.js"
+      }
+    },
+    "./telemetry": {
+      "require": {
+        "types": "./dist/telemetry.d.ts",
+        "default": "./dist/telemetry.js"
+      },
+      "import": {
+        "types": "./dist/telemetry.d.ts",
+        "default": "./dist/telemetry.js"
+      },
+      "default": {
+        "types": "./dist/telemetry.d.ts",
+        "default": "./dist/telemetry.js"
+      }
+    },
+    "./version": {
+      "require": {
+        "types": "./dist/version.d.ts",
+        "default": "./dist/version.js"
+      },
+      "import": {
+        "types": "./dist/version.d.ts",
+        "default": "./dist/version.js"
+      },
+      "default": {
+        "types": "./dist/version.d.ts",
+        "default": "./dist/version.js"
+      }
+    },
+    "./watch/file-watcher": {
+      "require": {
+        "types": "./dist/watch/file-watcher.d.ts",
+        "default": "./dist/watch/file-watcher.js"
+      },
+      "import": {
+        "types": "./dist/watch/file-watcher.d.ts",
+        "default": "./dist/watch/file-watcher.js"
+      },
+      "default": {
+        "types": "./dist/watch/file-watcher.d.ts",
+        "default": "./dist/watch/file-watcher.js"
+      }
+    },
+    "./watch/fingerprint": {
+      "require": {
+        "types": "./dist/watch/fingerprint.d.ts",
+        "default": "./dist/watch/fingerprint.js"
+      },
+      "import": {
+        "types": "./dist/watch/fingerprint.d.ts",
+        "default": "./dist/watch/fingerprint.js"
+      },
+      "default": {
+        "types": "./dist/watch/fingerprint.d.ts",
+        "default": "./dist/watch/fingerprint.js"
+      }
+    },
+    "./watch/inputs": {
+      "require": {
+        "types": "./dist/watch/inputs.d.ts",
+        "default": "./dist/watch/inputs.js"
+      },
+      "import": {
+        "types": "./dist/watch/inputs.d.ts",
+        "default": "./dist/watch/inputs.js"
+      },
+      "default": {
+        "types": "./dist/watch/inputs.d.ts",
+        "default": "./dist/watch/inputs.js"
+      }
+    },
+    "./watch/mask": {
+      "require": {
+        "types": "./dist/watch/mask.d.ts",
+        "default": "./dist/watch/mask.js"
+      },
+      "import": {
+        "types": "./dist/watch/mask.d.ts",
+        "default": "./dist/watch/mask.js"
+      },
+      "default": {
+        "types": "./dist/watch/mask.d.ts",
+        "default": "./dist/watch/mask.js"
+      }
+    },
+    "./watch/poll-messages": {
+      "require": {
+        "types": "./dist/watch/poll-messages.d.ts",
+        "default": "./dist/watch/poll-messages.js"
+      },
+      "import": {
+        "types": "./dist/watch/poll-messages.d.ts",
+        "default": "./dist/watch/poll-messages.js"
+      },
+      "default": {
+        "types": "./dist/watch/poll-messages.d.ts",
+        "default": "./dist/watch/poll-messages.js"
+      }
+    },
+    "./watch/poller": {
+      "require": {
+        "types": "./dist/watch/poller.d.ts",
+        "default": "./dist/watch/poller.js"
+      },
+      "import": {
+        "types": "./dist/watch/poller.d.ts",
+        "default": "./dist/watch/poller.js"
+      },
+      "default": {
+        "types": "./dist/watch/poller.d.ts",
+        "default": "./dist/watch/poller.js"
+      }
+    },
+    "./watch/poller-registry": {
+      "require": {
+        "types": "./dist/watch/poller-registry.d.ts",
+        "default": "./dist/watch/poller-registry.js"
+      },
+      "import": {
+        "types": "./dist/watch/poller-registry.d.ts",
+        "default": "./dist/watch/poller-registry.js"
+      },
+      "default": {
+        "types": "./dist/watch/poller-registry.d.ts",
+        "default": "./dist/watch/poller-registry.js"
+      }
+    },
+    "./watch/scheduler": {
+      "require": {
+        "types": "./dist/watch/scheduler.d.ts",
+        "default": "./dist/watch/scheduler.js"
+      },
+      "import": {
+        "types": "./dist/watch/scheduler.d.ts",
+        "default": "./dist/watch/scheduler.js"
+      },
+      "default": {
+        "types": "./dist/watch/scheduler.d.ts",
+        "default": "./dist/watch/scheduler.js"
+      }
+    },
+    "./watch/schema-hash": {
+      "require": {
+        "types": "./dist/watch/schema-hash.d.ts",
+        "default": "./dist/watch/schema-hash.js"
+      },
+      "import": {
+        "types": "./dist/watch/schema-hash.d.ts",
+        "default": "./dist/watch/schema-hash.js"
+      },
+      "default": {
+        "types": "./dist/watch/schema-hash.d.ts",
+        "default": "./dist/watch/schema-hash.js"
+      }
+    },
+    "./watch/session": {
+      "require": {
+        "types": "./dist/watch/session.d.ts",
+        "default": "./dist/watch/session.js"
+      },
+      "import": {
+        "types": "./dist/watch/session.d.ts",
+        "default": "./dist/watch/session.js"
+      },
+      "default": {
+        "types": "./dist/watch/session.d.ts",
+        "default": "./dist/watch/session.js"
       }
     },
     "./package.json": "./package.json"
   },
   "scripts": {
     "stryker": "stryker run",
-    "clean": "tsgo --build --clean && rm -rf ./dist",
+    "clean": "rm -rf ./dist ./tsconfig.tsbuildinfo",
     "docs": "typedoc --options typedoc.config.mjs",
-    "build": "tsgo --build",
+    "build": "tsgo -p tsconfig.json",
     "lint": "eslint --config ../../packages/tooling-config/eslint/config.ts \"{src,tests}/**/*.{ts,js,json,gql}\"",
     "lint:fix": "eslint --config ../../packages/tooling-config/eslint/config.ts \"{src,tests}/**/*.{ts,js,json,gql}\" --fix",
     "prettier": "prettier \"{src,tests,assets}/**/*.{ts,js,json,md,gql}\" README.md --check",

@@ -1,8 +1,8 @@
 /**
  * Docsify formatter for GraphQL documentation output.
  *
- * Builds on the Hugo preset (GitHub-style `> [!TYPE]` callouts, which Docsify
- * v5 renders natively) and adapts the output to Docsify:
+ * Uses GitHub-style `> [!TYPE]` callouts, which Docsify v5 renders natively,
+ * and adapts the output to Docsify:
  * - no front matter (Docsify would print it as text), only a `# Title` heading;
  * - internal links are root-absolute `/<path>.md` routes;
  * - every category folder gets a `README.md` (Docsify's folder index);
@@ -20,7 +20,6 @@ import type {
   MDXString,
   MetaInfo,
   FrontMatterOptions,
-  OutputAdapter,
   RenderFilesHook,
   TypeLink,
 } from "@graphql-markdown/types";
@@ -29,12 +28,14 @@ import { MARKDOWN_EOL, startCase } from "@graphql-markdown/utils";
 import {
   formatMDXAdmonition,
   formatMDXBadge,
-  formatMDXBullet,
   formatMDXDetails,
+} from "../blocks.ts";
+import {
+  formatMDXBullet,
   formatMDXNameEntity,
   formatMDXPermalink,
   formatMDXSpecifiedByLink,
-} from "../hugo/index.ts";
+} from "../defaults.ts";
 import { readOptionalOutput, writeOutput } from "../output.ts";
 
 /** File extension used for generated pages. */
@@ -82,12 +83,14 @@ export const formatMDXLink = ({ text, url }: TypeLink): TypeLink => {
 export {
   formatMDXAdmonition,
   formatMDXBadge,
-  formatMDXBullet,
   formatMDXDetails,
+} from "../blocks.ts";
+export {
+  formatMDXBullet,
   formatMDXNameEntity,
   formatMDXPermalink,
   formatMDXSpecifiedByLink,
-} from "../hugo/index.ts";
+} from "../defaults.ts";
 
 /**
  * Creates a Docsify formatter.
@@ -115,15 +118,7 @@ export const createMDXFormatter = (_meta?: Maybe<MetaInfo>): Formatter => {
  */
 export const beforeGenerateIndexMetafileHook: GenerateIndexMetafileHook =
   async (event): Promise<void> => {
-    const { dirPath, category, outputAdapter } = (
-      event as {
-        data: {
-          dirPath: string;
-          category: string;
-          outputAdapter?: OutputAdapter;
-        };
-      }
-    ).data;
+    const { dirPath, category, outputAdapter } = event.data;
 
     await writeOutput(
       join(dirPath, "README.md"),
@@ -163,25 +158,15 @@ const newNode = (): DirNode => {
 export const afterRenderFilesHook: RenderFilesHook = async (
   event,
 ): Promise<void> => {
-  const { baseURL, changelogPage, outputDir, rootDir, pages, outputAdapter } = (
-    event as {
-      data: {
-        baseURL: string;
-        changelogPage?: string;
-        outputDir: string;
-        rootDir: string;
-        pages: unknown[];
-        outputAdapter?: OutputAdapter;
-      };
-    }
-  ).data;
+  const { baseURL, changelogPage, outputDir, rootDir, pages, outputAdapter } =
+    event.data;
 
   const root = newNode();
   for (const page of pages.flat()) {
     if (page === null || typeof page !== "object") {
       continue;
     }
-    const { filePath } = page as { filePath: string };
+    const { filePath } = page;
     const segments = relative(outputDir, filePath).split(/[\\/]/);
     const fileName = segments.pop()!;
     if (

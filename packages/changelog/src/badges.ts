@@ -7,13 +7,20 @@
 
 import type {
   ChangeBadge,
+  BadgeWindow,
+  BadgeWindowOptions,
+  BadgeWindowReason,
   ChangeBadgeIndex,
-  ChangelogBadgesSettings,
+  ChangelogEntry,
   SchemaChangeCategory,
   SchemaChangePath,
 } from "@graphql-markdown/types";
 
-import type { ChangelogEntry } from "./types.ts";
+export type {
+  BadgeWindow,
+  BadgeWindowOptions,
+  BadgeWindowReason,
+} from "@graphql-markdown/types";
 
 /**
  * Categories counted as a change of the entity; descriptions and deprecations
@@ -39,29 +46,6 @@ interface EntityHistory {
   count: number;
   /** Whether the first operation is the addition of the `initial` entry. */
   fromStart: boolean;
-}
-
-/** Why the badge window is empty or fell back to the newest entry. */
-export type BadgeWindowReason =
-  /** The latest release has no changelog entry, hence no schema change. */
-  | "empty-release"
-  /** No entry has any change, or the newest one is the `initial` entry. */
-  | "no-changes"
-  /** `latest: "release"` but no git tag is reachable (or no release info). */
-  | "no-release";
-
-/** Options of {@link selectBadgeWindow}. */
-export interface BadgeWindowOptions extends ChangelogBadgesSettings {
-  /** The newest tag reachable from HEAD (git source), when any. */
-  latestRelease?: string;
-}
-
-/** The entries the badges are built from. */
-export interface BadgeWindow {
-  /** The window entries, newest first. */
-  entries: ChangelogEntry[];
-  /** Set when the window is empty, or when it fell back to the newest entry. */
-  reason?: BadgeWindowReason;
 }
 
 /** Default badge settings: the newest entry with changes. */

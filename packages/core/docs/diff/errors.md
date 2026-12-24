@@ -10,7 +10,7 @@ Defined in: packages/core/src/diff/errors.ts:15
 
 Error thrown when the configured diff module cannot be imported, as opposed
 to a module that loads but does not honor the DiffModule contract.
-hasChanges tells the two apart to preserve the legacy string form's
+checkSchemaChanges tells the two apart to preserve the legacy string form's
 warn-and-regenerate fallback for its implicit module only, and
 `resolveSchemaHasher` classifies the load failure on the error type and the
 cause's code rather than on the message (the message always starts with

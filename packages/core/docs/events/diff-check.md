@@ -51,7 +51,7 @@ new DiffCheckEvent(
 ): DiffCheckEvent;
 ```
 
-Defined in: packages/core/src/events/diff-check.ts:48
+Defined in: packages/core/src/events/diff-check.ts:53
 
 ###### Parameters
 
@@ -59,9 +59,41 @@ Defined in: packages/core/src/events/diff-check.ts:48
 
 [`DiffCheckEventData`](#diffcheckeventdata-1)
 
+The payload of the event.
+
 ###### output?
 
-`boolean` = `true`
+`boolean`
+
+Whether documentation should be generated.
+
+###### options?
+
+`CancellableEventOptions`
+
+Event options.
+
+###### Returns
+
+[`DiffCheckEvent`](#diffcheckevent)
+
+###### Overrides
+
+`DataOutputEvent<DiffCheckEventData, boolean>.constructor`
+
+##### Constructor
+
+```ts
+new DiffCheckEvent(data, options?): DiffCheckEvent;
+```
+
+Defined in: packages/core/src/events/diff-check.ts:62
+
+###### Parameters
+
+###### data
+
+[`DiffCheckEventData`](#diffcheckeventdata-1)
 
 ###### options?
 
@@ -70,6 +102,11 @@ Defined in: packages/core/src/events/diff-check.ts:48
 ###### Returns
 
 [`DiffCheckEvent`](#diffcheckevent)
+
+###### Deprecated
+
+Pass `output` before the options:
+`new DiffCheckEvent(data, true, options)`.
 
 ###### Overrides
 
