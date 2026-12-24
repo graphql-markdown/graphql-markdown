@@ -11,18 +11,20 @@ const MAX_REASON_LENGTH: number = 200;
 /** Code of the error raised for an `#import` of a missing file. */
 const MISSING_IMPORT_CODE: string = "MODULE_NOT_FOUND";
 
-/** Reason shown for a schema with no type, whose message only lists files. */
-const NO_TYPE_REASON: string = "The schema files hold no type definition.";
-
 /**
  * Names of the errors raised for an invalid schema: parse errors, the plain
- * errors of the SDL validation and type merging, and a schema with no type.
+ * errors of the SDL validation and type merging, a schema with no type, and a
+ * revision with too many schema files.
  */
 const INVALID_SCHEMA_ERRORS: ReadonlySet<string> = new Set([
   "Error",
   "GraphQLError",
   "NoTypeDefinitionsFound",
+  "SchemaFileLimitError",
 ]);
+
+/** Reason shown for a schema with no type, whose message only lists files. */
+const NO_TYPE_REASON: string = "The schema files hold no type definition.";
 
 /**
  * Tells whether a load error is a property of the schema itself (parse,

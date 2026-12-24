@@ -342,6 +342,30 @@ describe("git source history", () => {
       ).toStrictEqual([added("b")]);
     });
 
+    test("skips a revision with too many schema files, naming the limit", async () => {
+      const first = await commit(dir, 1, { "s/a.graphql": query("a") });
+      const many = Object.fromEntries(
+        Array.from({ length: 1000 }, (_value, index) => {
+          return [`s/t${index}.graphql`, `type T${index} { a: Int }\n`];
+        }),
+      );
+      await commit(dir, 2, many);
+      git(dir, "rm", "-rq", ...Object.keys(many));
+      const last = await commit(dir, 3, { "s/a.graphql": query("a", "b") });
+
+      const entries = await run({ location: "s/*.graphql" });
+
+      expect(
+        summary(entries).map(([ref]) => {
+          return ref;
+        }),
+      ).toStrictEqual([last, first]);
+      expect(logMock).toHaveBeenCalledWith(
+        expect.stringContaining("more than 1000 GraphQL files"),
+        "warn",
+      );
+    });
+
     test("shows the inner reason without any path", async () => {
       const spaced = "Client Acme Corp/schema.graphql";
       await commit(dir, 1, { [spaced]: query("a") });

@@ -16,6 +16,7 @@ import git from "isomorphic-git";
 import {
   GRAPHQL_FILE_PATTERN,
   MAX_SCHEMA_FILES,
+  SchemaFileLimitError,
   MAX_TREE_DEPTH,
 } from "../schema/files.ts";
 
@@ -292,9 +293,7 @@ const collectSchemaBlob = (
   oid: string,
 ): void => {
   if (result.length >= MAX_SCHEMA_FILES) {
-    throw new Error(
-      `The schema paths match more than ${MAX_SCHEMA_FILES} GraphQL files at one revision: narrow "schema" to the schema directory.`,
-    );
+    throw new SchemaFileLimitError();
   }
   result.push({ path: entryPath, oid });
 };
