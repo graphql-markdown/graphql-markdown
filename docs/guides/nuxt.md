@@ -225,6 +225,23 @@ Both are documented in full, with every config key and CSS property listed, in [
 
 With the [schema changelog](/docs/guides/schema-changelog) badges enabled, the sidebar shows a solid `new` (green) or `updated` (blue) badge next to each type or operation page that has one, in both the one-page-per-type navigation and the [single-page reference](#single-page-reference). A leaf shows one badge, so `deprecated` wins over a change badge. Group headers carry no badge. Badges on members (fields, arguments) appear in the page only. To recolor them, override `--gqlmd-badge-new-*` and `--gqlmd-badge-updated-*` (see the package README); the reference page and sidebar badges follow Nuxt UI's `success` and `info` colors.
 
+## Heading links
+
+The theme turns off the automatic link on level 4 headings (`####`). The generated pages write fields and values as level 4 headings that already contain a link, and a second link around them causes hydration warnings. Other heading levels keep Nuxt Content's defaults.
+
+This also applies to your own Markdown pages. Their level 4 headings keep their id, so addresses ending in `#heading` still work.
+
+To get the links back:
+
+```ts title="nuxt.config.ts"
+export default defineNuxtConfig({
+  extends: ["@graphql-markdown/nuxt-theme"],
+  content: { renderer: { anchorLinks: { h4: true } } },
+});
+```
+
+This also brings back the links inside links, and the hydration warnings, on reference pages. Prefer `{ h4: true }` to `anchorLinks: true`, which turns links on for every heading level.
+
 ## What's fixed, not configurable, in this version
 
 - The content collection is always named `content`, and generated pages always live under `api-reference/`, because the navigation and search UI assume this path.

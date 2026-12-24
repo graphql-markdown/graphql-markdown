@@ -2,5 +2,6 @@ import { createPackageTypedocConfig } from "@graphql-markdown/tooling-config/typ
 
 export default createPackageTypedocConfig({
   name: "@graphql-markdown/changelog",
-  exclude: [],
+  // contract.ts is a compile-time check, not part of the API.
+  exclude: ["**/src/contract.ts"],
 });

@@ -72,9 +72,10 @@ The history covers the GraphQL files your [`schema`](/docs/reference/settings#sc
 
 - The current `schema` setting is applied to every past commit.
 - Exclusions apply to the file paths of each revision: a type that was in an included file before it moved into an excluded one still shows in the history.
-- Globs are matched like the schema loader does: on macOS and Windows, the parts holding wildcards ignore case, on Linux they do not.
-- Symbolic links are not followed. A schema file that is one stops the changelog with a message: list the file it points to instead.
-- A file read with `#import` must also be selected by the `schema` location, or the revision cannot be loaded.
+- Globs are matched like the schema loader does: on macOS and Windows, the parts holding wildcards ignore case, on Linux they do not. Match the exact case of your file names to get the same page everywhere.
+- Symbolic links are not followed. A schema file that is a symbolic link stops the changelog with a message: select the file it points to instead of the link. Old commits where a schema file was a link are skipped with a warning.
+- A file read with `#import` must also be selected by the `schema` location, or the commit is skipped with a warning. Add the imported file to `schema`.
+- A schema file renamed within what `schema` selects is followed: its history before the rename is kept. A file renamed from a path that `schema` does not select has no history before the rename, unless `schema` also selects the old path.
 
 **2. Enable the changelog** in your configuration:
 
@@ -108,7 +109,9 @@ plugins: [
     fetch-depth: 0
 ```
 
-A shallow clone is detected and logged once as a warning; the page is rendered from the history that is available.
+A shallow clone is detected and logged once as a warning. The page is then built from the commits of the clone only: older entries are missing, the oldest available commit appears as the first one, and a `since` ref or release tag outside the clone cannot be used. Set `fetch-depth: 0` and build again.
+
+### Which commits get an entry
 
 The changelog follows the main line of the branch you build from: the commits shown by `git log --first-parent`. How a branch was merged decides its entries:
 
@@ -116,7 +119,7 @@ The changelog follows the main line of the branch you build from: the commits sh
 - A squash merge is one entry.
 - A rebase or fast-forward merge is one entry per commit that changes the schema.
 
-Each run lists the main-line commits changing your schema files (newest first, at most 100 entries) and loads the schema at each of them: each entry is compared with the previous valid schema on the main line. Uncommitted working-tree changes appear as an **Unreleased** entry, computed on every run and never cached; the committed history is cached in [`tmpDir`](/docs/reference/settings#tmpdir), so an unchanged repository costs nothing. The result is deterministic: the same git history always produces the same page.
+Each run lists the main-line commits changing your schema files (newest first, at most 100 entries) and loads the schema at each of them: each entry is compared with the previous valid schema on the main line. Uncommitted working-tree changes appear as an **Unreleased** entry, computed on every run and never cached; the committed history is cached in [`tmpDir`](/docs/reference/settings#tmpdir), so an unchanged repository costs nothing. The result is deterministic: the same git history and configuration produce the same page on the same operating system.
 
 A commit whose schema is invalid is skipped with a warning naming the commit. The next entry is compared with the last valid schema, so its changes are not lost. If the oldest commit is invalid, the history starts at the first valid one. If the commit `since` points at is invalid, the first valid commit after it has no entry: the next ones are compared with it. If `HEAD` is invalid, uncommitted changes are compared with the last valid schema.
 
@@ -158,6 +161,11 @@ The default folder is per project instance: the default instance uses `.graphql-
 
 **2. Record an entry locally** each time the schema changes:
 
+:::info
+The command reads the `changelog` option from your GraphQL Config file, not from the Docusaurus plugin options. If you use Docusaurus, set `changelog` in the GraphQL Config file, so that the command and the site use the same folder. Remove it from the plugin options, so that it is set in one place only. That folder must then be inside the project. The GraphQL Config file must also provide `schema` and `loaders`. For a plugin instance with an `id`, declare a GraphQL Config project of that name and run `gqlmd changelog:<id> update`.
+
+:::
+
 <Tabs groupId="package-manager" queryString>
 <TabItem value="npm" label="npm" default>
 
@@ -189,7 +197,7 @@ bunx gqlmd changelog update
 </TabItem>
 </Tabs>
 
-**3. Commit the snapshot folder** together with the schema change. Each `gqlmd changelog update` writes one JSON file (`<date>-<hash>.json`) holding the changes **and** the full SDL of that schema version. The newest entry is the baseline of the next update, so there is no shared "latest" file and branches do not conflict.
+**3. Commit the snapshot folder** together with the schema change. Each `gqlmd changelog update` writes one JSON file (`<date>-<hash>.json`) holding the changes **and** the full SDL of that schema version. The next update is compared with the newest entry, so there is no shared "latest" file and branches do not conflict.
 
 Do not commit the command's [lock file](/docs/reference/settings#gqlmd-changelog-update): add `.update.lock*` to your `.gitignore`.
 
@@ -288,7 +296,7 @@ Each run logs which window is badged, for example (the text is an example) `Chan
 
 ### After upgrading
 
-The git history cache is rebuilt once, automatically.
+After you upgrade GraphQL-Markdown or its diff packages, the git history cache is rebuilt once, on the next run. There is nothing to do, with one exception on Deno and with JSR packages: if your diff package (`@graphql-markdown/diff` by default) is not a direct dependency installed in the project's `node_modules` folder, after upgrading another diff module or `@graphql-inspector/core`, delete the `git-history-cache/` folder in [`tmpDir`](/docs/reference/settings#tmpdir).
 
 :::warning Needs a diff module that reports change paths
 Badges are built from the `changePath` and `category` of each change. Both the default `@graphql-markdown/diff` and `@graphql-markdown/diff-inspector` report them. A [custom diff module](/docs/customize/custom-diff-module#change-path-and-category) that does not gets **no badge**, and a warning is logged. Snapshot entries recorded before change paths existed are never rewritten: run `gqlmd changelog update` after the next schema change to record an entry that has them.

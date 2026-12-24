@@ -104,15 +104,7 @@ export const createSectionIndexHook = (
   frontMatter: (label: string) => string[],
 ): GenerateIndexMetafileHook => {
   return async (event): Promise<void> => {
-    const { dirPath, category, outputAdapter } = (
-      event as {
-        data: {
-          dirPath: string;
-          category: string;
-          outputAdapter?: OutputAdapter;
-        };
-      }
-    ).data;
+    const { dirPath, category, outputAdapter } = event.data;
     const filePath = join(dirPath, fileName);
     const label = startCase(category);
     const lines = [
@@ -212,18 +204,12 @@ export const createDeprecatedRenderHook = (
       linkRoot,
       outputAdapter,
       outputDir,
-    } = (
-      event as {
-        data: {
-          baseURL: string;
-          filePath: string;
-          knownDocPaths?: ReadonlySet<string>;
-          linkRoot?: string;
-          outputAdapter?: OutputAdapter;
-          outputDir: string;
-        };
-      }
-    ).data;
+    } = event.data;
+
+    // Only the after-render event carries the path of a written page.
+    if (filePath === undefined) {
+      return;
+    }
 
     const content = await getOutputAdapter(outputAdapter).readFile(filePath);
 

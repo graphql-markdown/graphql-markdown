@@ -56,7 +56,7 @@ describe("git source system errors", () => {
 
     await expect(run()).rejects.toThrow("Failed to find any definitions");
     expect(
-      (await readdir(join(tmpDir, "changelog"))).filter((name) => {
+      (await readdir(join(tmpDir, "git-history-cache"))).filter((name) => {
         return name.startsWith("history-");
       }),
     ).toStrictEqual([]);

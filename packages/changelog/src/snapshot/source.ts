@@ -23,7 +23,10 @@ import {
   printSchemaReference,
 } from "@graphql-markdown/diff";
 import { log, LogLevel } from "@graphql-markdown/logger";
-import type { DiffModule, GraphQLSchema } from "@graphql-markdown/types";
+import type {
+  ChangelogDiffModule,
+  GraphQLSchema,
+} from "@graphql-markdown/types";
 import { writeFileAtomically } from "@graphql-markdown/utils";
 
 import { compareCodeUnits } from "../compare.ts";
@@ -547,7 +550,7 @@ const sanitizeFileDate = (isoDate: string): string => {
  * @returns The comparison function
  */
 const resolveCompare = (
-  diffModule: DiffModule | null | undefined,
+  diffModule: ChangelogDiffModule | null | undefined,
 ): CompareSchemasFn => {
   return diffModule?.compareSchemas ?? defaultCompareSchemas;
 };
@@ -700,6 +703,7 @@ const serializeEntry = (entryFile: SnapshotEntryFile): string => {
  * @param sdl - The SDL of the current schema
  * @param changes - The changes since the baseline
  * @param initial - Whether this is the first entry
+ * @param checkDir - See {@link updateSnapshot}
  * @returns A promise resolving to the written entry
  * @throws Error if the file would exceed {@link MAX_SNAPSHOT_FILE_BYTES}, or
  *   see {@link assertReadableEntry}
@@ -709,6 +713,7 @@ const writeEntry = async (
   sdl: string,
   changes: SnapshotEntryFile["changes"],
   initial: boolean,
+  checkDir?: CheckSnapshotDir,
 ): Promise<ChangelogEntry> => {
   const date = new Date().toISOString();
   const hash = createHash("sha256")
@@ -730,6 +735,8 @@ const writeEntry = async (
     );
   }
   await assertReadableEntry(content, sdl);
+  // Last step before the write: the diff module has run since the first check.
+  await checkDir?.();
   await writeFileAtomically(join(dir, fileName), content);
   return {
     ref: fileName.replace(/\.json$/, ""),
@@ -739,6 +746,9 @@ const writeEntry = async (
     ...(initial ? { initial } : {}),
   };
 };
+
+/** Check of the snapshot directory, rejecting when it may not be used. */
+type CheckSnapshotDir = () => Promise<unknown>;
 
 /**
  * Checks that the diff module returned a list of changes.
@@ -783,8 +793,9 @@ const assertChangeList = (changes: unknown): void => {
 const updateSnapshotLocked = async (
   schema: GraphQLSchema,
   dir: string,
-  diffModule?: DiffModule | null,
+  diffModule?: ChangelogDiffModule | null,
   options?: Record<string, unknown>,
+  checkDir?: CheckSnapshotDir,
 ): Promise<ChangelogEntry> => {
   const compare = resolveCompare(diffModule);
   const newest = await findBaseline(dir);
@@ -804,7 +815,13 @@ const updateSnapshotLocked = async (
       changes: [],
     };
   }
-  return writeEntry(dir, printSchemaReference(schema), changes, initial);
+  return writeEntry(
+    dir,
+    printSchemaReference(schema),
+    changes,
+    initial,
+    checkDir,
+  );
 };
 
 /**
@@ -815,18 +832,22 @@ const updateSnapshotLocked = async (
  * @param dir - The snapshot directory (`changelog.file`)
  * @param diffModule - The configured diff module, when any
  * @param options - Options forwarded to the comparison
+ * @param checkDir - Rejects when `dir` may not be used. Called before anything
+ *   is read or created in it, and again just before the entry is written
  * @returns A promise resolving to the written entry, or to the no-op result
- * @throws Error if another update is running, if the newest entry cannot be
+ * @throws Error if `checkDir` rejects, if another update is running, if the newest entry cannot be
  *   used as baseline, or if the entry to write is larger than
  *   {@link MAX_SNAPSHOT_FILE_BYTES}
  */
 export const updateSnapshot = async (
   schema: GraphQLSchema,
   dir: string,
-  diffModule?: DiffModule | null,
+  diffModule?: ChangelogDiffModule | null,
   options?: Record<string, unknown>,
+  checkDir?: CheckSnapshotDir,
 ): Promise<ChangelogEntry> => {
+  await checkDir?.();
   return withSnapshotLock(dir, async () => {
-    return updateSnapshotLocked(schema, dir, diffModule, options);
+    return updateSnapshotLocked(schema, dir, diffModule, options, checkDir);
   });
 };

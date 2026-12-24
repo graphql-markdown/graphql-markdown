@@ -28,7 +28,7 @@ import { resolveObjectDiffMethod } from "../config/validation.ts";
  * @returns The validated diff method config, or `undefined` when absent
  * @throws TypeError when the value is not an object
  */
-export const parseChangelogDiff = (
+const parseChangelogDiff = (
   rawDiff: unknown,
   trusted: boolean,
 ): DiffMethodConfig | undefined => {

@@ -217,7 +217,7 @@ describe("release membership", () => {
     };
     const first = await getGitSourceEntries(options);
     expect(releases(first)).toEqual({ [a]: "v1" });
-    const cacheDir = join(tmpDir, "changelog");
+    const cacheDir = join(tmpDir, "git-history-cache");
     const [file] = (await readdir(cacheDir)).filter((n) => {
       return n.startsWith("history-");
     });
@@ -309,7 +309,7 @@ describe("release membership", () => {
     const a = await schemaCommit();
     git(dir, "tag", "v1");
     await source();
-    const cacheDir = join(tmpDir, "changelog");
+    const cacheDir = join(tmpDir, "git-history-cache");
     const [file] = (await readdir(cacheDir)).filter((n) => {
       return n.startsWith("history-");
     });

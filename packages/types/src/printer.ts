@@ -117,6 +117,17 @@ export interface ComposePageTypeEventData {
   readonly sections: PageSections;
 }
 
+/**
+ * Public interface contract for compose page type events.
+ *
+ * Matches the runtime shape of printer event class instances.
+ */
+export interface IBeforeComposePageTypeEvent extends ICancellableEvent {
+  readonly data: ComposePageTypeEventData;
+  /** Keys of the sections to compose, in order */
+  output: (keyof PageSections)[];
+}
+
 import type { ChangeBadgeLookup } from "./diff.ts";
 import type { Formatter } from "./formatter.ts";
 import type {

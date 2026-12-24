@@ -107,9 +107,9 @@ describe("changelog page entity links", () => {
 
       test("links the existing page when generation is skipped", async () => {
         await generate({ docOptions: { categorySort } });
-        vi.mocked(CoreDiff.hasChanges).mockResolvedValueOnce({
+        vi.mocked(CoreDiff.checkSchemaChanges).mockResolvedValueOnce({
           changed: false,
-        } as Awaited<ReturnType<typeof CoreDiff.hasChanges>>);
+        } as Awaited<ReturnType<typeof CoreDiff.checkSchemaChanges>>);
 
         await generate({
           docOptions: { categorySort },

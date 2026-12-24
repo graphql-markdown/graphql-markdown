@@ -4,6 +4,10 @@
  * @packageDocumentation
  */
 
+import type {
+  RenderHomepageEvent as IRenderHomepageEvent,
+  RenderHomepageEventData,
+} from "@graphql-markdown/types";
 import type { CancellableEventOptions } from "@graphql-markdown/utils";
 import { DataEvent } from "@graphql-markdown/utils";
 
@@ -12,13 +16,12 @@ import { DataEvent } from "@graphql-markdown/utils";
  *
  * @category Events
  */
-export class RenderHomepageEvent extends DataEvent<{
-  outputDir: string;
-}> {
+export class RenderHomepageEvent
+  extends DataEvent<RenderHomepageEventData>
+  implements IRenderHomepageEvent
+{
   constructor(
-    data: {
-      outputDir: string;
-    },
+    data: RenderHomepageEventData,
     options?: CancellableEventOptions,
   ) {
     super(data, options);

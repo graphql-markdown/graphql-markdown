@@ -2,7 +2,7 @@ import { GraphQLSchema } from "graphql/type";
 
 import type { DiffMethodConfig, SchemaChange } from "@graphql-markdown/types";
 
-import { hasChanges, updateSchemaReference } from "../../../src/diff";
+import { checkSchemaChanges, refreshSchemaReference } from "../../../src/diff";
 
 vi.mock("@graphql-markdown/diff", async () => {
   return import("../../__mocks__/@graphql-markdown/diff");
@@ -24,7 +24,7 @@ vi.mock("@graphql-markdown/diff-inspector", () => {
 import * as diff from "@graphql-markdown/diff";
 
 describe("diff", () => {
-  describe("hasChanges()", () => {
+  describe("checkSchemaChanges()", () => {
     beforeEach(() => {
       // silent console
       vi.spyOn(globalThis.console, "warn").mockImplementation(() => {});
@@ -45,7 +45,11 @@ describe("diff", () => {
 
       vi.spyOn(diff, "checkSchemaChanges").mockResolvedValueOnce(true);
 
-      const result = await hasChanges(new GraphQLSchema({}), "/tmp", config);
+      const result = await checkSchemaChanges(
+        new GraphQLSchema({}),
+        "/tmp",
+        config,
+      );
 
       expect(result.changed).toBe(true);
       expect(result.changes).toBeUndefined();
@@ -57,7 +61,11 @@ describe("diff", () => {
 
       vi.spyOn(diff, "checkSchemaChanges").mockResolvedValueOnce(false);
 
-      const result = await hasChanges(new GraphQLSchema({}), "/tmp", config);
+      const result = await checkSchemaChanges(
+        new GraphQLSchema({}),
+        "/tmp",
+        config,
+      );
 
       expect(result.changed).toBe(false);
     });
@@ -76,7 +84,11 @@ describe("diff", () => {
       vi.spyOn(diff, "checkSchemaChanges").mockResolvedValueOnce(true);
       vi.spyOn(diff, "getSchemaChanges").mockResolvedValueOnce(changes);
 
-      const result = await hasChanges(new GraphQLSchema({}), "/tmp", config);
+      const result = await checkSchemaChanges(
+        new GraphQLSchema({}),
+        "/tmp",
+        config,
+      );
 
       expect(result.changes).toStrictEqual(changes);
     });
@@ -89,7 +101,7 @@ describe("diff", () => {
         .spyOn(diff, "checkSchemaChanges")
         .mockResolvedValueOnce(true);
 
-      await hasChanges(
+      await checkSchemaChanges(
         schema,
         "/tmp",
         { ...config, options: { moduleOption: true } },
@@ -101,7 +113,7 @@ describe("diff", () => {
         isDefaultTmpDir: true,
       });
 
-      await hasChanges(schema, "/tmp", config);
+      await checkSchemaChanges(schema, "/tmp", config);
 
       expect(spy).toHaveBeenCalledWith(
         schema,
@@ -123,8 +135,8 @@ describe("diff", () => {
         options: { moduleOption: true },
       };
 
-      await hasChanges(new GraphQLSchema({}), "/tmp", validateConfig);
-      await hasChanges(new GraphQLSchema({}), "/tmp", validateConfig);
+      await checkSchemaChanges(new GraphQLSchema({}), "/tmp", validateConfig);
+      await checkSchemaChanges(new GraphQLSchema({}), "/tmp", validateConfig);
 
       expect(spy).toHaveBeenCalledTimes(1);
       expect(spy).toHaveBeenCalledWith("VALIDATE-ME", { moduleOption: true });
@@ -134,7 +146,7 @@ describe("diff", () => {
       expect.assertions(1);
 
       await expect(
-        hasChanges(new GraphQLSchema({}), "/tmp", {
+        checkSchemaChanges(new GraphQLSchema({}), "/tmp", {
           module: "foobar",
           method: "SCHEMA-DIFF",
         }),
@@ -148,7 +160,7 @@ describe("diff", () => {
 
       // `@graphql-markdown/logger` resolves but exports no `checkSchemaChanges`.
       await expect(
-        hasChanges(new GraphQLSchema({}), "/tmp", {
+        checkSchemaChanges(new GraphQLSchema({}), "/tmp", {
           module: "@graphql-markdown/logger",
           method: "SCHEMA-DIFF",
         }),
@@ -165,11 +177,11 @@ describe("diff", () => {
       );
 
       await expect(
-        hasChanges(new GraphQLSchema({}), "/tmp", config),
+        checkSchemaChanges(new GraphQLSchema({}), "/tmp", config),
       ).rejects.toThrow("Test error");
     });
 
-    describe("updateSchemaReference()", () => {
+    describe("refreshSchemaReference()", () => {
       beforeEach(() => {
         vi.spyOn(globalThis.console, "warn").mockImplementation(() => {});
       });
@@ -187,7 +199,7 @@ describe("diff", () => {
           .spyOn(diff, "updateSchemaReference")
           .mockResolvedValueOnce(undefined);
 
-        await updateSchemaReference(
+        await refreshSchemaReference(
           schema,
           "/tmp",
           { ...config, options: { moduleOption: true } },
@@ -208,7 +220,7 @@ describe("diff", () => {
           .spyOn(diff, "updateSchemaReference")
           .mockResolvedValueOnce(undefined);
 
-        await updateSchemaReference(schema, "/tmp", config);
+        await refreshSchemaReference(schema, "/tmp", config);
 
         expect(spy).toHaveBeenCalledWith(
           schema,
@@ -223,7 +235,7 @@ describe("diff", () => {
 
         const logSpy = vi.spyOn(console, "warn");
 
-        await updateSchemaReference(new GraphQLSchema({}), "/tmp", {
+        await refreshSchemaReference(new GraphQLSchema({}), "/tmp", {
           module: "@graphql-markdown/diff-inspector",
           method: "SCHEMA-DIFF",
         });
@@ -239,7 +251,7 @@ describe("diff", () => {
           new Error("disk full"),
         );
 
-        await updateSchemaReference(new GraphQLSchema({}), "/tmp", config);
+        await refreshSchemaReference(new GraphQLSchema({}), "/tmp", config);
 
         expect(logSpy).toHaveBeenCalledWith(
           'Cannot update the schema reference in "/tmp": disk full',
@@ -251,7 +263,7 @@ describe("diff", () => {
 
         const logSpy = vi.spyOn(console, "warn");
 
-        await updateSchemaReference(new GraphQLSchema({}), "/tmp", {
+        await refreshSchemaReference(new GraphQLSchema({}), "/tmp", {
           module: "foobar",
           method: "SCHEMA-DIFF",
         });
@@ -288,7 +300,7 @@ describe("diff", () => {
         );
 
         await expect(
-          hasChanges(new GraphQLSchema({}), "/tmp", explicitConfig),
+          checkSchemaChanges(new GraphQLSchema({}), "/tmp", explicitConfig),
         ).rejects.toThrow("disk full");
       });
     });
@@ -322,7 +334,11 @@ describe("diff", () => {
         vi.spyOn(diff, "getSchemaChanges").mockResolvedValueOnce(changes);
         const checkSpy = vi.spyOn(diff, "checkSchemaChanges");
 
-        const result = await hasChanges(new GraphQLSchema({}), "/tmp", config);
+        const result = await checkSchemaChanges(
+          new GraphQLSchema({}),
+          "/tmp",
+          config,
+        );
 
         expect(result.changed).toBe(true);
         expect(result.changes).toStrictEqual(changes);
@@ -335,7 +351,11 @@ describe("diff", () => {
         vi.spyOn(diff, "getSchemaChanges").mockResolvedValueOnce([]);
         const checkSpy = vi.spyOn(diff, "checkSchemaChanges");
 
-        const result = await hasChanges(new GraphQLSchema({}), "/tmp", config);
+        const result = await checkSchemaChanges(
+          new GraphQLSchema({}),
+          "/tmp",
+          config,
+        );
 
         expect(result.changed).toBe(false);
         expect(checkSpy).not.toHaveBeenCalled();
@@ -349,7 +369,11 @@ describe("diff", () => {
           .spyOn(diff, "checkSchemaChanges")
           .mockResolvedValueOnce(false);
 
-        const result = await hasChanges(new GraphQLSchema({}), "/tmp", config);
+        const result = await checkSchemaChanges(
+          new GraphQLSchema({}),
+          "/tmp",
+          config,
+        );
 
         expect(result.changed).toBe(false);
         expect(checkSpy).toHaveBeenCalledTimes(1);

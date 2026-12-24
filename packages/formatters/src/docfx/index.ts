@@ -536,16 +536,12 @@ export const createMDXFormatter = (
 export const afterRenderTypeEntitiesHook: RenderTypeEntitiesHook = async (
   event,
 ): Promise<void> => {
-  const { filePath, name, outputAdapter, outputDir } = (
-    event as {
-      data: {
-        filePath: string;
-        name: string;
-        outputAdapter?: OutputAdapter;
-        outputDir: string;
-      };
-    }
-  ).data;
+  const { filePath, name, outputAdapter, outputDir } = event.data;
+
+  // Only the after-render event carries the path of a written page.
+  if (filePath === undefined) {
+    return;
+  }
 
   const pagePath = relative(outputDir, filePath);
 
@@ -571,15 +567,7 @@ const TOC_CHANGELOG_NAME = "Changelog";
 export const afterRenderFilesHook: RenderFilesHook = async (
   event,
 ): Promise<void> => {
-  const { changelogPage, outputAdapter, outputDir } = (
-    event as {
-      data: {
-        changelogPage?: string;
-        outputAdapter?: OutputAdapter;
-        outputDir: string;
-      };
-    }
-  ).data;
+  const { changelogPage, outputAdapter, outputDir } = event.data;
 
   if (changelogPage === undefined) {
     return;

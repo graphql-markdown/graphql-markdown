@@ -1,32 +1,40 @@
 import type { ChangelogConfig } from "@graphql-markdown/types";
 
-import {
-  getChangelogOption,
-  parseChangelogDiff,
-} from "../../../src/changelog/config";
+import { getChangelogOption } from "../../../src/changelog/config";
 import { loadChangelogModule } from "../../../src/changelog/loader";
 
 vi.mock("../../../src/changelog/loader", () => {
   return { loadChangelogModule: vi.fn() };
 });
 
-describe("parseChangelogDiff()", () => {
-  test("returns undefined when no diff is configured", () => {
-    expect(parseChangelogDiff(undefined, true)).toBeUndefined();
+describe("getChangelogOption() changelog.diff validation", () => {
+  // stands for the package, handing `diff` to core's validation
+  const resolveDiff = async (diff: unknown): Promise<unknown> => {
+    vi.mocked(loadChangelogModule).mockResolvedValue({
+      parseChangelogConfig: (
+        raw: { diff?: unknown },
+        parseDiff: (rawDiff: unknown) => unknown,
+      ) => {
+        return parseDiff(raw.diff);
+      },
+    } as never);
+    return getChangelogOption({ diff } as ChangelogConfig, true);
+  };
+
+  test("returns undefined when no diff is configured", async () => {
+    expect(await resolveDiff(undefined)).toBeUndefined();
   });
 
-  test("keeps a valid { module, method } object", () => {
+  test("keeps a valid { module, method } object", async () => {
     expect(
-      parseChangelogDiff({ module: "@acme/diff", method: "diff" }, true),
+      await resolveDiff({ module: "@acme/diff", method: "diff" }),
     ).toStrictEqual({ module: "@acme/diff", method: "diff" });
   });
 
   test.each([["NONE"], [[]], [3], [null]])(
     "rejects the non-object value %j",
-    (value) => {
-      expect(() => {
-        return parseChangelogDiff(value, true);
-      }).toThrow("changelog.diff");
+    async (value) => {
+      await expect(resolveDiff(value)).rejects.toThrow("changelog.diff");
     },
   );
 });

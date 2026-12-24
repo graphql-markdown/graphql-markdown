@@ -151,7 +151,7 @@ const countGitLogCalls = (): number => {
 const readCacheFile = async (
   tmpDir: string,
 ): Promise<{ entries: ChangelogEntry[] }> => {
-  const cacheDir = join(tmpDir, "changelog");
+  const cacheDir = join(tmpDir, "git-history-cache");
   const names = (await readdir(cacheDir)).filter((name) => {
     return name.startsWith("history-") && name.endsWith(".json");
   });
@@ -484,7 +484,7 @@ describe("changelog", () => {
       expect(cache.entries).toHaveLength(3);
 
       // Poison the cache with a sentinel label: a hit serves it as-is.
-      const cacheDir = join(tmpDir, "changelog");
+      const cacheDir = join(tmpDir, "git-history-cache");
       const cacheName = (await readdir(cacheDir)).find((name) => {
         return name.startsWith("history-");
       })!;

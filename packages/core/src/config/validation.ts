@@ -95,10 +95,7 @@ export const validateModuleSpecifier = (
  * @param option - The configuration option name used in error messages.
  * @throws TypeError if `options` is not a plain object.
  */
-export const assertDiffMethodOptions = (
-  options: unknown,
-  option: string,
-): void => {
+const assertDiffMethodOptions = (options: unknown, option: string): void => {
   // A configuration file is untrusted runtime JavaScript: `options` can be
   // null at runtime, which {@link DiffMethodConfig} cannot express.
   if (
@@ -120,10 +117,7 @@ export const assertDiffMethodOptions = (
  * @param option - The configuration option name used in error messages.
  * @throws Error if `method` is `NONE` or `FORCE`.
  */
-export const assertNotCoreDiffMethod = (
-  method: string,
-  option: string,
-): void => {
+const assertNotCoreDiffMethod = (method: string, option: string): void => {
   const normalized = method.toUpperCase();
   if (normalized === "NONE") {
     // The string form hint only applies to `diffMethod`: the changelog's

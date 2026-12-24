@@ -19,7 +19,9 @@ const schema = buildSchema(`
 `);
 
 describe("createEntityLinkResolver", () => {
-  beforeAll(async () => {
+  // The Printer is shared: tests which initialize it for another schema must
+  // not leak into the next one, whatever the order they run in.
+  beforeEach(async () => {
     await Printer.init(schema, "api-reference", "/");
   });
 
@@ -114,7 +116,7 @@ describe("createEntityLinkResolver", () => {
     `);
     let resolve: (name: string) => string | undefined;
 
-    beforeAll(async () => {
+    beforeEach(async () => {
       await Printer.init(namespaced, "api", "/");
       resolve = createEntityLinkResolver(namespaced, Printer.options as never)!;
     });

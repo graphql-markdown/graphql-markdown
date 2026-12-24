@@ -75,6 +75,19 @@ export default defineAppConfig({
 
 Your own `app.config.ts` deep-merges over these — Nuxt's built-in behavior across `extends` layers, nothing this package does itself. You can also set `ui.colors.primary`/`ui.colors.neutral` (Nuxt UI's own keys) the same way.
 
+### Heading links
+
+Level 4 headings (`####`) get no automatic link: the generated pages write fields and values as level 4 headings that already contain one. This also applies to your own Markdown pages; the headings keep their id, so addresses ending in `#heading` still work.
+
+To get the links back, set the following in `nuxt.config.ts`. This also brings back the nested links and the hydration warnings on reference pages.
+
+```ts
+export default defineNuxtConfig({
+  extends: ["@graphql-markdown/nuxt-theme"],
+  content: { renderer: { anchorLinks: { h4: true } } },
+});
+```
+
 ### CSS custom properties
 
 Defined in the layer's `main.css`, overridable from your own project's stylesheet (imported after the layer's, or targeting `:root` directly):

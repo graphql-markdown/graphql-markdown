@@ -12,7 +12,18 @@ import type {
   GraphQLSchema,
 } from "@graphql-markdown/types";
 
-import { resolveChangeBadges } from "../../../src/changelog/badges";
+import { loadChangeBadges } from "../../../src/changelog/badges";
+
+const { buildChangeBadgeIndex } = vi.hoisted(() => {
+  return { buildChangeBadgeIndex: vi.fn() };
+});
+vi.mock("../../../src/changelog/loader", () => {
+  return {
+    loadChangelogModule: vi.fn(async () => {
+      return { buildChangeBadgeIndex };
+    }),
+  };
+});
 
 const schema = buildSchema(`
   schema { query: RootQuery mutation: RootMutation }
@@ -48,35 +59,48 @@ const indexOf = (
   return { types, members };
 };
 
-const resolve = (...keys: string[]): Map<object, ChangeBadge> => {
-  return resolveChangeBadges(indexOf(keys), schema);
+/** The badges of the schema objects, when the changelog gives this index. */
+const resolveIndex = async (
+  index: ChangeBadgeIndex,
+): Promise<ReadonlyMap<object, ChangeBadge> | undefined> => {
+  buildChangeBadgeIndex.mockReturnValue(index);
+  return loadChangeBadges({
+    config: { badges: true },
+    entries: [],
+    schema,
+  }) as Promise<ReadonlyMap<object, ChangeBadge> | undefined>;
 };
 
-describe("resolveChangeBadges()", () => {
+const resolve = async (...keys: string[]): Promise<object[]> => {
+  const badges = await resolveIndex(indexOf(keys));
+  return [...(badges?.keys() ?? [])];
+};
+
+describe("loadChangeBadges() schema objects", () => {
   test.each([
     ["type", "User", schema.getType("User")],
     ["object field", "User.name", userType.getFields().name],
     ["interface field", "Node.id", nodeType.getFields().id],
     ["input field", "UserInput.name", inputType.getFields().name],
     ["enum value", "Role.GUEST", roleType.getValue("GUEST")],
-  ])("resolves a %s to its schema object", (_label, key, expected) => {
+  ])("resolves a %s to its schema object", async (_label, key, expected) => {
     expect.hasAssertions();
 
-    expect([...resolve(key).keys()]).toStrictEqual([expected]);
+    expect(await resolve(key)).toStrictEqual([expected]);
   });
 
-  test("resolves root operation fields of custom root types", () => {
+  test("resolves root operation fields of custom root types", async () => {
     expect.hasAssertions();
 
-    const [entity] = [...resolve("RootQuery.users").keys()];
+    const [entity] = await resolve("RootQuery.users");
 
     expect(entity).toBe(schema.getQueryType()?.getFields().users);
   });
 
-  test("resolves namespaced operation fields to the same field objects", () => {
+  test("resolves namespaced operation fields to the same field objects", async () => {
     expect.hasAssertions();
 
-    const [entity] = [...resolve("AdminQuery.audit").keys()];
+    const [entity] = await resolve("AdminQuery.audit");
     const adminType = schema.getType("AdminQuery") as never as {
       getFields: () => Record<string, object>;
     };
@@ -84,12 +108,12 @@ describe("resolveChangeBadges()", () => {
     expect(entity).toBe(adminType.getFields().audit);
   });
 
-  test("keeps the badge of each key", () => {
+  test("keeps the badge of each key", async () => {
     expect.hasAssertions();
 
-    const badges = resolveChangeBadges(indexOf(["User"], "updated"), schema);
+    const badges = await resolveIndex(indexOf(["User"], "updated"));
 
-    expect(badges.get(schema.getType("User") as object)).toBe("updated");
+    expect(badges?.get(schema.getType("User") as object)).toBe("updated");
   });
 
   test.each([
@@ -98,9 +122,10 @@ describe("resolveChangeBadges()", () => {
     ["member of a missing type", "Missing.name"],
     ["prototype property", "User.constructor"],
     ["member of a scalar", "String.value"],
-  ])("skips a %s absent from the schema", (_label, key) => {
+  ])("skips a %s absent from the schema", async (_label, key) => {
     expect.hasAssertions();
 
-    expect(resolve(key).size).toBe(0);
+    // with nothing to badge, there is no lookup at all
+    expect(await resolveIndex(indexOf([key]))).toBeUndefined();
   });
 });

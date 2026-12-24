@@ -55,6 +55,7 @@ import {
   updateSnapshot,
 } from "../../src/snapshot/source";
 import * as loaderModule from "../../src/schema/loader";
+import { resolveSnapshotDir } from "../../src/snapshot/dir";
 
 const logMock = vi.mocked(log);
 
@@ -779,5 +780,49 @@ describe("snapshot", () => {
       );
       expect(await readdir(dir)).toEqual(["old.json"]);
     });
+  });
+});
+
+describe("updateSnapshot() with a directory check", () => {
+  let root: string;
+
+  beforeEach(async () => {
+    root = await mkdtemp(join(tmpdir(), "changelog-late-"));
+  });
+
+  afterEach(async () => {
+    await rm(root, { recursive: true, force: true });
+  });
+
+  test("writes nothing through a link made by the diff module", async () => {
+    const project = join(root, "project");
+    const outside = join(root, "outside");
+    const folder = join(project, ".graphql-markdown");
+    await mkdir(project);
+    await mkdir(outside);
+    const check = async (): Promise<string> => {
+      return resolveSnapshotDir({}, project, false);
+    };
+    const diffModule = {
+      // Swaps the folder for a link once the update is running.
+      compareSchemas: async () => {
+        await rm(folder, { recursive: true, force: true });
+        await symlink(outside, folder);
+        return [];
+      },
+    };
+
+    await expect(
+      updateSnapshot(
+        buildSchema("type Query { a: Int }"),
+        await check(),
+        diffModule,
+        undefined,
+        check,
+      ),
+    ).rejects.toThrow("Replace the link by a folder");
+    await expect(readdir(outside, { recursive: true })).resolves.toStrictEqual(
+      [],
+    );
   });
 });
