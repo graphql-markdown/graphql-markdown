@@ -113,7 +113,7 @@ import {
   withSearchGroupIds,
 } from "~/utils/search-sections";
 import { scrollToIntro } from "~/utils/scroll-to-intro";
-import { isFollowedLink } from "~/utils/sidebar-links";
+import { shouldCloseSidebar } from "~/utils/sidebar-links";
 import { isSinglePageRoute } from "~/utils/single-page-route";
 
 const config = useAppConfig();
@@ -127,10 +127,8 @@ const SIDEBAR_COLUMN_QUERY = "(min-width: 64rem)";
 // The slide-over covers the page, so following one of its links closes it. The
 // desktop column must stay open.
 const onSidebarClick = (event: MouseEvent): void => {
-  if (
-    isFollowedLink(event) &&
-    !window.matchMedia(SIDEBAR_COLUMN_QUERY).matches
-  ) {
+  const isColumn = window.matchMedia(SIDEBAR_COLUMN_QUERY).matches;
+  if (shouldCloseSidebar(event, isColumn)) {
     isSidebarOpen.value = false;
   }
 };
