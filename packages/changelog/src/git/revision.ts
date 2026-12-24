@@ -96,20 +96,31 @@ export const loadRevision = async (
   return undefined;
 };
 
+/** The result of a lookup of a valid schema. */
+export interface SchemaLookup {
+  /** The newest valid schema, when one was found. */
+  schema?: GraphQLSchema;
+  /** Whether every commit back to the start of the history was looked at. */
+  reachedStart: boolean;
+}
+
 /**
  * Looks for the newest valid schema at or before a commit of the main line,
- * ignoring `since`: such a revision is only compared with, never listed. At
- * most {@link MAX_BASELINE_LOOKBACK} commits changing the schema are loaded.
+ * ignoring `since`: such a revision is only compared with, never listed.
+ * Revisions are loaded as the walk finds them, at most
+ * {@link MAX_BASELINE_LOOKBACK} of them.
  *
  * @param ctx - The git context
  * @param fromSha - The commit to look back from; `HEAD` when unset
- * @returns A promise resolving to the schema, or `undefined` when none of
- *   these revisions can be loaded
+ * @param knownInvalid - A commit already known invalid, neither loaded nor
+ *   counted
+ * @returns A promise resolving to the {@link SchemaLookup}
  */
 export const findValidSchema = async (
   ctx: GitContext,
   fromSha?: string,
-): Promise<GraphQLSchema | undefined> => {
+  knownInvalid?: string,
+): Promise<SchemaLookup> => {
   const revisions = walkSchemaCommits(
     ctx.repoRoot,
     ctx.matcher,
@@ -118,17 +129,23 @@ export const findValidSchema = async (
     fromSha,
   );
   let loaded = 0;
-  for await (const { sha } of revisions) {
-    const result = await tryLoadRevision(ctx, sha);
-    if ("schema" in result) {
-      return result.schema;
+  let step = await revisions.next();
+  while (step.done !== true) {
+    const { sha } = step.value;
+    if (sha !== knownInvalid) {
+      // One commit more than may be loaded: the start was not reached.
+      if (loaded >= MAX_BASELINE_LOOKBACK) {
+        return { reachedStart: false };
+      }
+      loaded += 1;
+      const result = await tryLoadRevision(ctx, sha);
+      if ("schema" in result) {
+        return { schema: result.schema, reachedStart: false };
+      }
     }
-    loaded += 1;
-    if (loaded >= MAX_BASELINE_LOOKBACK) {
-      break;
-    }
+    step = await revisions.next();
   }
-  return undefined;
+  return { reachedStart: !step.value.bounded };
 };
 
 /**
@@ -147,10 +164,10 @@ export const loadLastValidSchema = async (
     return head.schema;
   }
   const reason = describeLoadError(head.error, await hiddenFolders(ctx));
-  const schema = await findValidSchema(ctx);
+  const { schema } = await findValidSchema(ctx);
   log(
     schema === undefined
-      ? `The schema committed at HEAD cannot be loaded, and none of the last ${MAX_BASELINE_LOOKBACK} commits changing the schema holds a valid one, so uncommitted changes are not listed: ${reason}`
+      ? `The schema committed at HEAD cannot be loaded, and no valid schema was found in the commits before it, so uncommitted changes are not listed: ${reason}`
       : `The schema committed at HEAD cannot be loaded, so uncommitted changes are compared with the last valid revision: ${reason}`,
     LogLevel.warn,
   );

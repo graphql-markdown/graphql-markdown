@@ -4,6 +4,7 @@
  * @module
  */
 
+import { log, LogLevel } from "@graphql-markdown/logger";
 import type { GraphQLSchema } from "@graphql-markdown/types";
 
 import { walkSchemaCommits, type WalkEnd } from "./log.ts";
@@ -11,6 +12,9 @@ import { findValidSchema, loadRevision } from "./revision.ts";
 import { computeLabel, listTagsByCommit } from "./tags.ts";
 import { emptySchema } from "../schema/loader.ts";
 import type { ChangelogEntry, GitCommit, GitContext } from "../types.ts";
+
+/** Length of the abbreviated commit sha shown in messages. */
+const SHORT_SHA_LENGTH: number = 7;
 
 /** A commit and its schema. */
 interface Revision {
@@ -65,11 +69,24 @@ const buildEntry = async (
 };
 
 /**
+ * Warns that a commit gets no entry because no schema can be compared with it.
+ *
+ * @param sha - The commit sha
+ */
+const warnNoBaseline = (sha: string): void => {
+  log(
+    `The changelog lists no entry for the revision ${sha.slice(0, SHORT_SHA_LENGTH)}: no valid schema was found in the commits before it to compare it with.`,
+    LogLevel.warn,
+  );
+};
+
+/**
  * Builds the entry of the oldest valid revision: it is compared with the
  * schema where the walk stopped, or with an empty schema at the start of the
  * history. When the walk bound stopped at an invalid revision, an older one is
- * looked for. When the `since` revision is invalid, the oldest valid revision
- * is the baseline and gets no entry.
+ * looked for, and a warning names the revision when none is found. When the
+ * `since` revision is invalid, the oldest valid revision is the baseline and
+ * gets no entry.
  *
  * @param ctx - The git context
  * @param oldest - The oldest valid revision
@@ -86,13 +103,22 @@ const buildOldestEntry = async (
   if (baselineSha === undefined) {
     return buildEntry(ctx, oldest, emptySchema(), { ...info, initial: true });
   }
-  let baseline = await loadRevision(ctx, baselineSha);
-  if (baseline === undefined && bounded) {
-    baseline = await findValidSchema(ctx, baselineSha);
+  const baseline = await loadRevision(ctx, baselineSha);
+  if (baseline !== undefined) {
+    return buildEntry(ctx, oldest, baseline, { ...info, initial: false });
   }
-  return baseline === undefined
-    ? undefined
-    : buildEntry(ctx, oldest, baseline, { ...info, initial: false });
+  if (!bounded) {
+    return undefined;
+  }
+  const older = await findValidSchema(ctx, baselineSha, baselineSha);
+  if (older.reachedStart) {
+    return buildEntry(ctx, oldest, emptySchema(), { ...info, initial: true });
+  }
+  if (older.schema === undefined) {
+    warnNoBaseline(oldest.commit.sha);
+    return undefined;
+  }
+  return buildEntry(ctx, oldest, older.schema, { ...info, initial: false });
 };
 
 /**
