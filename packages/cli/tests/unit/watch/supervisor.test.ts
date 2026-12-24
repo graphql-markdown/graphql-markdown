@@ -4,6 +4,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -25,7 +26,7 @@ vi.mock("@graphql-markdown/logger", () => {
 // "ready" once its signal handlers are installed: a signal sent before that
 // would kill it without logging "stopped".
 const CHILD = `
-import { appendFileSync, existsSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 const [, , log, mode] = process.argv;
 appendFileSync(log, "start " + mode + "\\n");
 appendFileSync(log, "restart-env " + (process.env[${JSON.stringify(WATCH_RESTART_ENV)}] ?? "unset") + "\\n");
@@ -46,6 +47,14 @@ if (mode === "restart-once" && !existsSync(log + ".restarted")) {
   setTimeout(() => appendFileSync(JSON.parse(process.env.CHILD_PATHS)[0], "b"), 50);
   setTimeout(() => process.send({ type: "watch-paths", paths: JSON.parse(process.env.CHILD_PATHS) }), 150);
   setTimeout(() => process.exit(${FAILURE_EXIT_CODE}), 200);
+} else if (mode === "rewrite-then-crash" || mode === "grow-then-crash") {
+  // Like a configuration that writes a watched file each time it is loaded.
+  const file = JSON.parse(process.env.CHILD_PATHS)[0];
+  setTimeout(() => {
+    if (mode === "grow-then-crash") appendFileSync(file, "b");
+    else writeFileSync(file, readFileSync(file));
+  }, 50);
+  setTimeout(() => process.exit(${FAILURE_EXIT_CODE}), 80);
 } else if (mode === "crash") {
   setTimeout(() => process.exit(${FAILURE_EXIT_CODE}), 30);
 } else if (mode === "exit") {
@@ -65,6 +74,9 @@ const SETTLED_MS = 1500;
 const CHILD_START_TIMEOUT_MS = 20_000;
 /** Longer than the waits, so that a failure names its wait. */
 const CHILD_TEST_TIMEOUT_MS = 30_000;
+
+/** How far ahead of the clock the future-dated file is. */
+const FUTURE_OFFSET_MS = 3_600_000;
 
 let dir: string;
 let logFile: string;
@@ -226,6 +238,53 @@ describe("superviseWatch", () => {
 
     interrupt();
     await expect(done).resolves.toBe(0);
+  });
+
+  /** Starts, then returns the number of children once no more should start. */
+  const settledStarts = async (
+    mode: string,
+    watched: string,
+    expected: number,
+  ): Promise<number> => {
+    const done = supervise(mode, [watched]);
+    await vi.waitFor(
+      () => {
+        expect(starts()).toBeGreaterThanOrEqual(expected);
+      },
+      { timeout: CHILD_START_TIMEOUT_MS },
+    );
+    await new Promise((resolve) => {
+      return setTimeout(resolve, SETTLED_MS);
+    });
+    const count = starts();
+    interrupt();
+    await expect(done).resolves.toBe(0);
+    return count;
+  };
+
+  test("does not restart for a file dated in the future", async () => {
+    const watched = join(dir, "config.yml");
+    writeFileSync(watched, "a");
+    const future = new Date(Date.now() + FUTURE_OFFSET_MS);
+    utimesSync(watched, future, future);
+
+    await expect(settledStarts("crash", watched, 1)).resolves.toBe(1);
+  });
+
+  test("does not restart for a file the child rewrote as it was", async () => {
+    const watched = join(dir, "config.yml");
+    writeFileSync(watched, "a");
+
+    await expect(settledStarts("rewrite-then-crash", watched, 1)).resolves.toBe(
+      1,
+    );
+  });
+
+  test("restarts at most once for a file the child changes each time", async () => {
+    const watched = join(dir, "config.yml");
+    writeFileSync(watched, "a");
+
+    await expect(settledStarts("grow-then-crash", watched, 2)).resolves.toBe(2);
   });
 
   test("forwards the signal to the child and waits for it to exit", async () => {

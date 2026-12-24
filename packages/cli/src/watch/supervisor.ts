@@ -11,7 +11,8 @@
  * @module supervisor
  */
 import { spawn as nodeSpawn, type ChildProcess } from "node:child_process";
-import { statSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 
 import { log, LogLevel } from "@graphql-markdown/logger";
 import { createFileWatcher, createScheduler } from "@graphql-markdown/core";
@@ -74,13 +75,13 @@ const isRunDone = (message: unknown): message is RunDoneMessage => {
   return (message as Partial<RunDoneMessage> | null)?.type === "watch-run-done";
 };
 
-// `ctime` covers a file moved into place with its old modification time.
-const savedSince = (path: string, since: number): boolean => {
+// Contents, not file times: a file can be dated in the future, or be rewritten
+// as it was by the configuration that reads it.
+const contentHash = (path: string): string | undefined => {
   try {
-    const { mtimeMs, ctimeMs } = statSync(path);
-    return Math.max(mtimeMs, ctimeMs) > since;
+    return createHash("sha256").update(readFileSync(path)).digest("hex");
   } catch {
-    return false;
+    return undefined;
   }
 };
 
@@ -109,8 +110,11 @@ export const superviseWatch = async (
     let waiting = false;
     let waiter: { close: () => void } | undefined;
     let hasSpawned = false;
-    // Saves made after this time may not have been read by the child.
-    let unreadSince = 0;
+    // Content of each path before the child read it.
+    let unread = new Map<string, string | undefined>();
+    // A configuration writing new content at each load would restart forever:
+    // one restart for a missed save, until the watcher reports an event.
+    let missedSaveRestarted = false;
     let runDone = false;
     let missedSaveCheck: NodeJS.Timeout | undefined;
     // Assigned below: they refer to each other.
@@ -159,14 +163,18 @@ export const superviseWatch = async (
         globs: [],
         exclude: [],
         onChange: () => {
+          missedSaveRestarted = false;
           scheduler.trigger("change");
         },
       });
       missedSaveCheck = setTimeout(() => {
         const missed = paths.some((path) => {
-          return savedSince(path, unreadSince);
+          return contentHash(path) !== unread.get(path);
         });
-        if (missed) scheduler.trigger("change");
+        if (missed && !missedSaveRestarted) {
+          missedSaveRestarted = true;
+          scheduler.trigger("change");
+        }
       }, MISSED_SAVE_CHECK_MS);
     };
 
@@ -183,7 +191,11 @@ export const superviseWatch = async (
 
     start = (): void => {
       stopWaiting();
-      unreadSince = Date.now();
+      unread = new Map(
+        paths.map((path) => {
+          return [path, contentHash(path)];
+        }),
+      );
       runDone = false;
       const restarted = hasSpawned;
       hasSpawned = true;
@@ -200,8 +212,11 @@ export const superviseWatch = async (
         if (isRunDone(message)) runDone = true;
         if (!isWatchPaths(message)) return;
         paths = message.paths;
-        // A rerun reports its paths before loading them: it reads any earlier save.
-        if (runDone) unreadSince = Date.now();
+        // Paths are reported before they are loaded. A rerun reads any earlier
+        // save, so it replaces what was recorded.
+        for (const path of paths) {
+          if (runDone || !unread.has(path)) unread.set(path, contentHash(path));
+        }
       });
       spawned.on("error", (error) => {
         log(`Cannot start the watch process: ${error.message}`, "error");
