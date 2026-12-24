@@ -44,7 +44,7 @@ import {
   toString,
 } from "@graphql-markdown/utils";
 
-import { readdir } from "node:fs/promises";
+import { access, readdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 import {
@@ -52,7 +52,11 @@ import {
   validateLoadersSpecifiers,
   validateModuleSpecifierScheme,
 } from "./config/index.ts";
-import { hasChanges, updateSchemaReference } from "./diff/index.ts";
+import {
+  checkSchemaChanges,
+  hasChanges,
+  refreshSchemaReference,
+} from "./diff/index.ts";
 import { Printer } from "@graphql-markdown/printer-legacy";
 
 import {
@@ -68,6 +72,8 @@ import { getPrinter } from "./render/printer.ts";
 import {
   getRenderer,
   logHandlerErrors,
+  Renderer,
+  type RendererOptions,
   writePageOutput,
 } from "./render/renderer.ts";
 import { getEvents } from "./events/emitter.ts";
@@ -85,7 +91,7 @@ import {
   RenderFilesEvent,
   RenderFilesEvents,
 } from "./events/index.ts";
-import { registerMDXEventHandlers } from "./events/handlers.ts";
+import { registerFormatterHandlers } from "./events/handlers.ts";
 import { reportGeneration } from "./telemetry.ts";
 
 /**
@@ -359,7 +365,7 @@ export interface SchemaDifferences {
  * When no changes are detected, a log message is generated indicating that the schema is unchanged.
  */
 // Used only by unit tests for direct whitebox coverage; not part of the production public API.
-export const checkSchemaDifferences = async (
+export const getSchemaDifferences = async (
   schema: GraphQLSchema,
   schemaLocation: SchemaLocation,
   diffMethod: Maybe<DiffMethodConfig | TypeDiffMethod>,
@@ -380,7 +386,7 @@ export const checkSchemaDifferences = async (
     return { changed: true };
   }
 
-  const check = await hasChanges(schema, tmpDir, resolved, {
+  const check = await checkSchemaChanges(schema, tmpDir, resolved, {
     isDefaultTmpDir,
   });
   return {
@@ -389,6 +395,31 @@ export const checkSchemaDifferences = async (
     diffModule: check.module,
     diffConfig: resolved,
   };
+};
+
+/**
+ * Tells whether the documentation should be (re)generated.
+ *
+ * @param schema - The GraphQL schema to check for differences.
+ * @param _schemaLocation - Unused, kept for the published signature.
+ * @param diffMethod - The diff method name, or `NONE` to skip the check.
+ * @param tmpDir - The folder where the schema reference is stored.
+ * @param isDefaultTmpDir - Whether `tmpDir` is the default folder.
+ * @returns `true` if the schema changed or cannot be compared.
+ *
+ * @deprecated Use {@link getSchemaDifferences}.
+ */
+export const checkSchemaDifferences = async (
+  schema: GraphQLSchema,
+  _schemaLocation: SchemaLocation,
+  diffMethod: Maybe<TypeDiffMethod>,
+  tmpDir: string,
+  isDefaultTmpDir: boolean = false,
+): Promise<boolean> => {
+  if (diffMethod === "NONE") {
+    return true;
+  }
+  return hasChanges(schema, tmpDir, diffMethod, undefined, { isDefaultTmpDir });
 };
 
 /**
@@ -473,17 +504,12 @@ export interface GenerationOutcome {
 // fallow-ignore-next-line complexity
 const runGeneration = async (
   options: GeneratorOptions,
+  mdxModule: unknown,
   start: bigint,
   outcome: GenerationOutcome,
 ): Promise<void> => {
-  await Logger(options.loggerModule);
-
-  const mdxModule = await loadMDXModule(options.formatter);
-  // Register MDX lifecycle event handlers if mdxModule loaded successfully
-  // This must be called BEFORE getEvents() because it resets the singleton
-  registerMDXEventHandlers(mdxModule);
-
-  // Get events AFTER registration (registerMDXEventHandlers resets and recreates the singleton)
+  // Get events AFTER the formatter hooks registration, which can reset the
+  // singleton
   const events = getEvents();
 
   // Emitted before destructuring `options` below, so a hook that mutates
@@ -584,7 +610,7 @@ const runGeneration = async (
       outputDir,
     }),
   );
-  const differences = await checkSchemaDifferences(
+  const differences = await getSchemaDifferences(
     schema,
     location,
     diffMethod,
@@ -636,7 +662,7 @@ const runGeneration = async (
   // Loads the changelog entries once per run, before the printer is
   // initialized, so the page writer (and any later consumer) reuses them.
   let releaseInfo: ChangelogReleaseInfo | undefined;
-  const loadEntries = async (): Promise<ChangelogEntryLike[] | undefined> => {
+  const readEntries = async (): Promise<ChangelogEntryLike[] | undefined> => {
     if (changelog === undefined || changelog === null) {
       return undefined;
     }
@@ -660,6 +686,32 @@ const runGeneration = async (
         releaseInfo = info;
       },
     });
+  };
+
+  let entries: ReturnType<typeof readEntries> | undefined;
+  const loadEntries = async (): ReturnType<typeof readEntries> => {
+    entries ??= readEntries();
+    return entries;
+  };
+
+  // A navigation listing the changelog page is built by an AFTER_RENDER
+  // listener, which needs every page: a skipped run cannot add it. So with
+  // such a listener, the run that creates the page is not skipped.
+  const isNewChangelogPage = async (): Promise<boolean> => {
+    if (
+      changelog === undefined ||
+      changelog === null ||
+      events.listenerCount(RenderFilesEvents.AFTER_RENDER) === 0
+    ) {
+      return false;
+    }
+    try {
+      await access(join(outputDir, `${CHANGELOG_PAGE_NAME}${mdxExtension}`));
+      return false;
+    } catch {
+      // No page to add when the entries cannot be loaded.
+      return (await loadEntries()) !== undefined;
+    }
   };
 
   // The changelog page writer, shared by the skip path and the generation
@@ -755,6 +807,46 @@ const runGeneration = async (
     );
   };
 
+  const getRendererOptions = (
+    printer: RendererOptions["printer"],
+    groups: RendererOptions["group"],
+  ): RendererOptions => {
+    return {
+      printer,
+      outputDir,
+      baseURL,
+      linkRoot,
+      group: groups,
+      prettify,
+      docOptions: {
+        ...docOptions,
+        deprecated: printTypeOptions?.deprecated,
+        force,
+        hierarchy: printTypeOptions?.hierarchy as TypeHierarchyObjectType,
+      },
+      mdxExtension,
+      outputAdapter,
+      ...(transformRenderedPage !== undefined && { transformRenderedPage }),
+    };
+  };
+
+  // The changelog links must name the same category folders as the pages do:
+  // both get them from the renderer.
+  const createLinkResolver = (
+    renderer: InstanceType<typeof Renderer>,
+  ): EntityLinkResolver | undefined => {
+    const printerOptions = Printer.options;
+    return createEntityLinkResolver(
+      schema,
+      printerOptions && {
+        ...printerOptions,
+        formatCategoryFolderName: (categoryName: string): string => {
+          return renderer.resolvePrintedCategoryFolder(categoryName);
+        },
+      },
+    );
+  };
+
   let skipTypePages = false;
   if (!schemaHasChanges) {
     const schemaName = formatSchemaLocation(location);
@@ -768,15 +860,19 @@ const runGeneration = async (
         `Generation skipped for schema "${schemaName}" by a diff hook decision (event.output = false).`,
       );
       skipTypePages = true;
-    } else if (await hasExistingOutput(outputDir, outputAdapter)) {
+    } else if (!(await hasExistingOutput(outputDir, outputAdapter))) {
+      log(
+        `No changes detected in schema "${schemaName}", but "${outputDir}" has no documentation yet: generating it.`,
+      );
+    } else if (await isNewChangelogPage()) {
+      log(
+        `No changes detected in schema "${schemaName}", but "${outputDir}" has no changelog page yet: generating the documentation.`,
+      );
+    } else {
       log(
         `No changes detected in schema "${schemaName}": documentation not regenerated. Use --force to regenerate.`,
       );
       skipTypePages = true;
-    } else {
-      log(
-        `No changes detected in schema "${schemaName}", but "${outputDir}" has no documentation yet: generating it.`,
-      );
     }
   }
 
@@ -786,8 +882,8 @@ const runGeneration = async (
     // is always generated, regardless of the diff skip decision — the
     // changelog has its own notion of change (git history). Only type page
     // generation is skipped: the homepage, the render-files event and the
-    // schema reference refresh stay skipped, and the renderer is never
-    // created (its ensureDir could empty the output directory).
+    // schema reference refresh stay skipped, and `getRenderer` is never
+    // called (its ensureDir could empty the output directory).
     //
     // Tech lead decision 2C: a hook veto can opt the changelog page into
     // the skip by setting event.data.skipChangelogOnVeto = true on the
@@ -807,8 +903,14 @@ const runGeneration = async (
     let resolveLink: EntityLinkResolver | undefined;
     if (changelogEntries !== undefined) {
       try {
-        await initPrinter(getGroups(getSchemaMap(schema), groupByDirective));
-        resolveLink = createEntityLinkResolver(schema, Printer.options);
+        const rootTypes = getSchemaMap(schema);
+        const groups = getGroups(rootTypes, groupByDirective);
+        const printer = await initPrinter(groups);
+        // Not `getRenderer`: that prepares the output directory, and can empty
+        // it. This one only names the category folders.
+        const renderer = new Renderer(getRendererOptions(printer, groups));
+        renderer.preCollectCategories(Object.keys(rootTypes));
+        resolveLink = createLinkResolver(renderer);
       } catch (error: unknown) {
         // Links are an optional enhancement of the changelog page: a printer
         // that cannot initialize must not fail a run that only skips pages.
@@ -850,23 +952,7 @@ const runGeneration = async (
 
   const printer = await initPrinter(groups, changeBadges);
 
-  const renderer = await getRenderer({
-    printer,
-    outputDir,
-    baseURL,
-    linkRoot,
-    group: groups,
-    prettify,
-    docOptions: {
-      ...docOptions,
-      deprecated: printTypeOptions?.deprecated,
-      force,
-      hierarchy: printTypeOptions?.hierarchy as TypeHierarchyObjectType,
-    },
-    mdxExtension,
-    outputAdapter,
-    ...(transformRenderedPage !== undefined && { transformRenderedPage }),
-  });
+  const renderer = await getRenderer(getRendererOptions(printer, groups));
 
   // Pre-collect all categories before rendering to ensure consistent positions
   renderer.preCollectCategories(Object.keys(rootTypes));
@@ -924,7 +1010,7 @@ const runGeneration = async (
   let resolveLink: EntityLinkResolver | undefined;
   if (changelog !== undefined && changelog !== null) {
     try {
-      resolveLink = createEntityLinkResolver(schema, Printer.options);
+      resolveLink = createLinkResolver(renderer);
     } catch (error: unknown) {
       // Links are an optional enhancement of the changelog page: a resolver
       // that cannot be created must not fail the whole generation.
@@ -967,7 +1053,7 @@ const runGeneration = async (
     differences.diffConfig !== undefined &&
     typeof differences.diffModule?.updateSchemaReference === "function"
   ) {
-    await updateSchemaReference(schema, tmpDir, differences.diffConfig, {
+    await refreshSchemaReference(schema, tmpDir, differences.diffConfig, {
       isDefaultTmpDir,
       // the check above already warned about an unusable folder
       quiet: true,
@@ -997,6 +1083,26 @@ const runGeneration = async (
 };
 
 /**
+ * Runs a generation with the hooks of its formatter registered, and removes
+ * them when the run ends, however it ends.
+ */
+const runWithFormatter = async (
+  options: GeneratorOptions,
+  start: bigint,
+  outcome: GenerationOutcome,
+): Promise<void> => {
+  await Logger(options.loggerModule);
+
+  const mdxModule = await loadMDXModule(options.formatter);
+  const detachHooks = registerFormatterHandlers(mdxModule);
+  try {
+    await runGeneration(options, mdxModule, start, outcome);
+  } finally {
+    detachHooks();
+  }
+};
+
+/**
  * Main entry point for generating Markdown documentation from a GraphQL schema.
  *
  * This function coordinates the entire documentation generation process:
@@ -1022,7 +1128,7 @@ export const generateDocFromSchema = async (
   let thrown: unknown;
 
   try {
-    await runGeneration(options, start, outcome);
+    await runWithFormatter(options, start, outcome);
   } catch (error) {
     failed = true;
     thrown = error;

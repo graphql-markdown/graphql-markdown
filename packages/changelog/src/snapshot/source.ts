@@ -15,7 +15,7 @@
  */
 
 import { createHash } from "node:crypto";
-import { open, readdir, stat } from "node:fs/promises";
+import { open, readdir, stat, type FileHandle } from "node:fs/promises";
 import { join } from "node:path";
 
 import {
@@ -34,7 +34,7 @@ import {
   dateOnly,
   isValidEntryDate,
 } from "../entry/dates.ts";
-import { isSchemaChange } from "../entry/validation.ts";
+import { isSchemaChange, pickSchemaChange } from "../entry/validation.ts";
 import type {
   ChangelogEntry,
   CompareSchemasFn,
@@ -55,14 +55,53 @@ export const DEFAULT_SNAPSHOT_DIR: string = ".graphql-markdown/changelog";
 export const MAX_SNAPSHOT_ENTRIES: number = 100;
 
 /**
- * Maximum size in bytes (1 MiB) of a snapshot entry file read from the
- * directory. A committed directory is untrusted input: larger files are
- * skipped with a warning instead of being loaded into memory.
+ * Maximum size in bytes (64 MiB) of a snapshot entry file. An entry holds the
+ * full SDL and every change, and the first one lists the whole schema as
+ * additions: the file is usually 10 to 30 times the size of the schema, and
+ * more for a schema with many short fields, arguments or enum values. A schema
+ * under 1 MB normally fits. A committed directory is untrusted input: larger
+ * files are not loaded into memory (rendering skips them with a warning,
+ * {@link updateSnapshot} fails), and {@link updateSnapshot} never writes one.
  */
-export const MAX_SNAPSHOT_FILE_BYTES: number = 1_048_576;
+export const MAX_SNAPSHOT_FILE_BYTES: number = 67_108_864;
+
+/**
+ * Maximum total size (256 MiB) of the entries kept when rendering, newest
+ * first: it bounds the memory of a docs
+ * build, which can read up to {@link MAX_SNAPSHOT_ENTRIES} files.
+ */
+export const MAX_SNAPSHOT_TOTAL_BYTES: number = 268_435_456;
+
+/**
+ * Number of bytes (256 MiB) of unparseable or foreign files a docs build
+ * reads and skips before it stops, which bounds its time. It is separate from
+ * {@link MAX_SNAPSHOT_TOTAL_BYTES} so skipped files do not use up the room of
+ * valid entries. The remaining total is still checked before a file is parsed,
+ * so close to that limit a broken file that does not fit ends the read.
+ */
+export const MAX_SNAPSHOT_SKIPPED_BYTES: number = 268_435_456;
 
 /** Length of the SDL hash prefix used in snapshot file names. */
 const SNAPSHOT_HASH_LENGTH: number = 12;
+
+/**
+ * Name of an entry file written by {@link updateSnapshot}
+ * (`<iso date>-<hash>.json`). Other files of the directory are foreign.
+ */
+const GENERATED_ENTRY_NAME: RegExp = new RegExp(
+  String.raw`^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}\.\d{3}Z-[\da-f]{${SNAPSHOT_HASH_LENGTH}}\.json$`,
+);
+
+/** Reading an entry file would exceed the total read limit. */
+class SnapshotBudgetExceededError extends Error {
+  constructor() {
+    super(`more than ${MAX_SNAPSHOT_TOTAL_BYTES} bytes of entries`);
+    this.name = "SnapshotBudgetExceededError";
+  }
+}
+
+/** Why older entries were left unread. */
+type Truncation = "bytes" | "entries" | "skipped";
 
 /**
  * A parsed snapshot entry file, with its file name. The SDL is optional: it
@@ -81,8 +120,8 @@ interface SnapshotFile extends Omit<SnapshotEntryFile, "sdl"> {
 interface SnapshotReadResult {
   /** The parsed entries, newest first. */
   files: SnapshotFile[];
-  /** Whether entries beyond `maxEntries` were left unread. */
-  truncated: boolean;
+  /** Set when older entries were left unread, with the limit reached. */
+  truncated: Truncation | undefined;
 }
 
 /**
@@ -126,18 +165,61 @@ interface ReadSnapshotFilesOptions {
    * metadata-only readers (rendering) pass `false`.
    */
   includeSdl?: boolean;
+  /**
+   * Maximum total size of the kept entries. Unbounded by default, so an
+   * update always reaches its baseline.
+   */
+  maxTotalBytes?: number;
+  /** Number of skipped bytes after which the read stops. Unbounded by default. */
+  maxSkippedBytes?: number;
 }
 
 /**
- * Reads and validates one snapshot entry file.
+ * Reads an open file until its end, and checks that it has the expected size.
  *
- * @param dir - The snapshot directory
- * @param fileName - The entry file name
- * @param includeSdl - Whether to retain the stored SDL
- * @returns A promise resolving to the parsed entry file
- * @throws Error if the file is unreadable, not JSON, or has an unexpected shape
+ * @param handle - The open file
+ * @param size - The size reported by `stat`
+ * @returns A promise resolving to the content
+ * @throws Error if the file grew or shrank since the `stat`
  */
-const readBoundedFile = async (filePath: string): Promise<string> => {
+const readWholeFile = async (
+  handle: FileHandle,
+  size: number,
+): Promise<string> => {
+  // Sized from the file, not the limit, to avoid a large allocation per
+  // entry. The extra byte detects a file that grew after the stat.
+  const buffer = Buffer.alloc(size + 1);
+  let length = 0;
+  let bytesRead: number;
+  do {
+    ({ bytesRead } = await handle.read(
+      buffer,
+      length,
+      buffer.length - length,
+      length,
+    ));
+    length += bytesRead;
+  } while (bytesRead > 0 && length < buffer.length);
+  if (length !== size) {
+    throw new Error("file changed while being read");
+  }
+  return buffer.toString("utf8", 0, length);
+};
+
+/**
+ * Reads a snapshot entry file, never loading more than
+ * {@link MAX_SNAPSHOT_FILE_BYTES}.
+ *
+ * @param filePath - The entry file path
+ * @param budget - The number of bytes still allowed by the total read limit
+ * @returns A promise resolving to the file content and its size in bytes
+ * @throws Error if the file is unreadable, not a regular file, too large, or
+ *   over the remaining budget
+ */
+const readBoundedFile = async (
+  filePath: string,
+  budget: number,
+): Promise<{ content: string; size: number }> => {
   const handle = await open(filePath, "r");
   try {
     const stats = await handle.stat();
@@ -147,35 +229,39 @@ const readBoundedFile = async (filePath: string): Promise<string> => {
     if (stats.size > MAX_SNAPSHOT_FILE_BYTES) {
       throw new Error(`file larger than ${MAX_SNAPSHOT_FILE_BYTES} bytes`);
     }
-    const buffer = Buffer.alloc(MAX_SNAPSHOT_FILE_BYTES + 1);
-    const { bytesRead } = await handle.read(
-      buffer,
-      0,
-      MAX_SNAPSHOT_FILE_BYTES + 1,
-      0,
-    );
-    if (bytesRead > MAX_SNAPSHOT_FILE_BYTES) {
-      throw new Error(`file larger than ${MAX_SNAPSHOT_FILE_BYTES} bytes`);
+    if (stats.size > budget) {
+      throw new SnapshotBudgetExceededError();
     }
-    return buffer.toString("utf8", 0, bytesRead);
+    return {
+      content: await readWholeFile(handle, stats.size),
+      size: stats.size,
+    };
   } finally {
     await handle.close();
   }
 };
 
-const readSnapshotFile = async (
-  dir: string,
+/**
+ * Parses and validates the content of one snapshot entry file.
+ *
+ * @param content - The file content
+ * @param fileName - The entry file name
+ * @param includeSdl - Whether to retain the stored SDL
+ * @returns The parsed entry file
+ * @throws Error if the content is not JSON or has an unexpected shape
+ */
+const parseSnapshotFile = (
+  content: string,
   fileName: string,
   includeSdl: boolean,
-): Promise<SnapshotFile> => {
-  const filePath = join(dir, fileName);
-  const parsed: unknown = JSON.parse(await readBoundedFile(filePath));
+): SnapshotFile => {
+  const parsed: unknown = JSON.parse(content);
   if (!isSnapshotEntryFile(parsed)) {
     throw new Error("unexpected entry shape");
   }
   const file: SnapshotFile = {
     date: parsed.date,
-    changes: parsed.changes,
+    changes: parsed.changes.map(pickSchemaChange),
     ...(parsed.initial === true ? { initial: true } : {}),
     fileName,
   };
@@ -218,22 +304,147 @@ const hasPlainFile = async (dir: string, names: string[]): Promise<boolean> => {
 };
 
 /**
+ * Lists the entry file names of a snapshot directory, newest name first.
+ *
+ * @param dir - The snapshot directory
+ * @returns A promise resolving to the names, empty when the directory is
+ *   missing (no history yet)
+ */
+const listEntryNames = async (dir: string): Promise<string[]> => {
+  let names: string[];
+  try {
+    names = await readdir(dir);
+  } catch {
+    return [];
+  }
+  return (
+    names
+      .filter((fileName) => {
+        return fileName.endsWith(".json");
+      })
+      // code-unit order is the chronological contract for
+      // fixed-width ISO-date file names; localeCompare would reorder them.
+      .sort(compareCodeUnits)
+      .reverse()
+  );
+};
+
+/**
+ * Gets the message of a caught value.
+ *
+ * @param error - The caught value
+ * @returns The message
+ */
+const errorMessage = (error: unknown): string => {
+  return error instanceof Error ? error.message : String(error);
+};
+
+/**
+ * Builds the error of an update whose newest entry cannot serve as baseline.
+ *
+ * @param fileName - The entry file name
+ * @param step - What failed on the entry
+ * @param error - The failure
+ * @returns The error, with the way to recover
+ */
+const unusableBaselineError = (
+  fileName: string,
+  step: "loaded" | "read",
+  error: unknown,
+): Error => {
+  return new Error(
+    `The newest snapshot entry "${fileName}" could not be ${step} (${errorMessage(error)}), so it cannot be used as the baseline of the update. Nothing was written. Restore the file from version control, or delete it so that the next update compares with the entry before it.`,
+    { cause: error },
+  );
+};
+
+/**
+ * Logs that an entry file is skipped.
+ *
+ * @param fileName - The entry file name
+ * @param error - The read failure
+ */
+const warnSkippedEntry = (fileName: string, error: unknown): void => {
+  log(
+    `The snapshot entry "${fileName}" could not be read (${errorMessage(error)}). It is skipped.`,
+    LogLevel.warn,
+  );
+};
+
+/** The bytes a directory read can still keep, and still skip. */
+interface ByteLimits {
+  total: number;
+  skipped: number;
+}
+
+/**
+ * Gets the initial byte limits of a directory read.
+ *
+ * @param options - The read options
+ * @returns The limits, unbounded when not set
+ */
+const byteLimits = (options: ReadSnapshotFilesOptions): ByteLimits => {
+  return {
+    total: options.maxTotalBytes ?? Number.POSITIVE_INFINITY,
+    skipped: options.maxSkippedBytes ?? Number.POSITIVE_INFINITY,
+  };
+};
+
+/**
+ * Reads one entry of a directory, counting its size against the limit of kept
+ * or of skipped files.
+ *
+ * @param dir - The snapshot directory
+ * @param fileName - The entry file name
+ * @param includeSdl - Whether to retain the stored SDL
+ * @param limits - The remaining byte limits, updated by the read
+ * @returns A promise resolving to the entry, `undefined` when it is skipped,
+ *   or `"bytes"` when it does not fit in the total limit
+ */
+const readEntry = async (
+  dir: string,
+  fileName: string,
+  includeSdl: boolean,
+  limits: ByteLimits,
+): Promise<SnapshotFile | "bytes" | undefined> => {
+  let bytes = 0;
+  try {
+    const { content, size } = await readBoundedFile(
+      join(dir, fileName),
+      limits.total,
+    );
+    bytes = size;
+    const file = parseSnapshotFile(content, fileName, includeSdl);
+    limits.total -= size;
+    return file;
+  } catch (error: unknown) {
+    if (error instanceof SnapshotBudgetExceededError) {
+      return "bytes";
+    }
+    limits.skipped -= bytes;
+    warnSkippedEntry(fileName, error);
+    return undefined;
+  }
+};
+
+/**
  * Reads and parses the newest snapshot entry files of a directory, newest
  * first. Unreadable or malformed files are skipped with a warning.
  *
  * Only the newest `maxEntries` valid entry files are kept: {@link updateSnapshot}
  * names files `<iso-date>-<hash>.json` with a fixed-width UTC date, so file
  * name order is chronological and files are read newest name first until the
- * cap is filled; unreadable or malformed files do not count toward the cap.
+ * cap is filled; unreadable or malformed files do not count toward the cap nor
+ * `maxTotalBytes`, their bytes count toward `maxSkippedBytes`.
  * The kept files are then ordered by their parsed date,
  * because entry dates can mix ISO formats (UTC offsets, `Z`, date-only),
  * which lexicographic order misorders across time zones. Ties keep the
  * deterministic file-name order.
  *
  * @param dir - The snapshot directory
- * @param options - The read options (entry cap, SDL retention)
- * @returns A promise resolving to the parsed entries and whether the read
- *   was truncated at `maxEntries`
+ * @param options - The read options (entry cap, SDL retention, byte limit)
+ * @returns A promise resolving to the parsed entries and, when older entries
+ *   were left unread, the limit reached
  */
 const readSnapshotFiles = async (
   dir: string,
@@ -241,50 +452,40 @@ const readSnapshotFiles = async (
 ): Promise<SnapshotReadResult> => {
   const maxEntries = options.maxEntries ?? MAX_SNAPSHOT_ENTRIES;
   const includeSdl = options.includeSdl ?? true;
-  let names: string[];
-  try {
-    names = await readdir(dir);
-  } catch {
-    // A missing directory simply means no history yet.
-    return { files: [], truncated: false };
-  }
-  const entryNames = names
-    .filter((fileName) => {
-      return fileName.endsWith(".json");
-    })
-    // code-unit order is the chronological contract for
-    // fixed-width ISO-date file names; localeCompare would reorder them.
-    .sort(compareCodeUnits);
+  const limits = byteLimits(options);
+  const names = await listEntryNames(dir);
   const files: SnapshotFile[] = [];
-  let truncated = false;
-  // Newest names first; the cap is applied after validation so skipped
-  // (malformed or foreign) files never consume a slot. Once the cap is
-  // reached the remaining files are not parsed: `truncated` is set when any
-  // remaining `.json` name is a plain file.
-  const newestFirst = [...entryNames].reverse();
-  for (const [index, fileName] of newestFirst.entries()) {
+  let truncated: Truncation | undefined;
+  // The cap is applied after validation so skipped (malformed or foreign)
+  // files never consume a slot. Once it is reached the remaining files are
+  // not parsed: `truncated` is set when any remaining name is a plain file.
+  for (const [index, fileName] of names.entries()) {
     if (files.length >= maxEntries) {
-      truncated = await hasPlainFile(dir, newestFirst.slice(index));
+      if (await hasPlainFile(dir, names.slice(index))) {
+        truncated = "entries";
+      }
       break;
     }
-    try {
-      files.push(await readSnapshotFile(dir, fileName, includeSdl));
-    } catch (error: unknown) {
-      log(
-        `The snapshot entry "${fileName}" could not be read (${error instanceof Error ? error.message : String(error)}). It is skipped.`,
-        LogLevel.warn,
-      );
+    if (limits.skipped < 0) {
+      truncated = "skipped";
+      break;
+    }
+    const file = await readEntry(dir, fileName, includeSdl, limits);
+    if (file === "bytes") {
+      truncated = "bytes";
+      break;
+    }
+    if (file !== undefined) {
+      files.push(file);
     }
   }
-  return {
-    files: files.toSorted(compareSnapshotFiles),
-    truncated,
-  };
+  return { files: files.toSorted(compareSnapshotFiles), truncated };
 };
 
 /**
  * Reads the changelog entries from a snapshot directory, newest first, capped
- * at `maxEntries` (the newest entries win). Only the entry metadata (date,
+ * at `maxEntries` and {@link MAX_SNAPSHOT_TOTAL_BYTES} (the newest entries
+ * win). Only the entry metadata (date,
  * changes) is retained: the stored SDL is not needed for rendering.
  *
  * @param dir - The snapshot directory (`changelog.file`)
@@ -299,10 +500,18 @@ export const readSnapshotEntries = async (
   const { files, truncated } = await readSnapshotFiles(dir, {
     maxEntries,
     includeSdl: false,
+    maxTotalBytes: MAX_SNAPSHOT_TOTAL_BYTES,
+    maxSkippedBytes: MAX_SNAPSHOT_SKIPPED_BYTES,
   });
-  if (truncated) {
+  if (truncated !== undefined) {
+    const reason = {
+      entries: "",
+      bytes: `: reading older ones would exceed the ${MAX_SNAPSHOT_TOTAL_BYTES} bytes read limit`,
+      skipped: `: more than ${MAX_SNAPSHOT_SKIPPED_BYTES} bytes of unreadable files were skipped`,
+    }[truncated];
+    const count = truncated === "entries" ? maxEntries : files.length;
     log(
-      `The changelog history is truncated to the newest ${maxEntries} entries.`,
+      `The changelog history is truncated to the newest ${count} entries${reason}.`,
       LogLevel.info,
     );
   }
@@ -344,91 +553,163 @@ const resolveCompare = (
 };
 
 /**
- * Records a new snapshot entry: diffs the current schema against the newest
- * existing entry (or against an empty schema for the first entry), and
- * writes a new entry file holding the changes and the full SDL of the
- * current schema. The newest entry is the baseline of the next update.
+ * Finds the entry with the newest date among the named files, reading them one
+ * at a time and keeping only the newest so far, so their SDLs do not add up in
+ * memory. Unreadable files are skipped with a warning.
  *
- * Meant to be called by an explicit command (e.g. `gqlmd changelog update`),
- * never during a docs build, so CI builds stay read-only.
- *
- * Two failure-soft behaviors keep repeated updates working:
- *
- * - An unloadable newest entry (e.g. SDL with applied directives but no
- *   definitions, from programmatic schemas or transforms) does not block the
- *   update: a warning is logged and the baseline falls back to an empty
- *   schema, so all changes are reported as additions. This mirrors the
- *   `warnUnloadableReference` pattern of `@graphql-markdown/diff` for
- *   poisoned reference files.
- * - When the diff is empty and a baseline exists, no file is written (no
- *   "No changes." entries piling up) and a no-op result identifying the
- *   existing newest entry is returned. The first entry is always written,
- *   even when its diff against the empty schema is empty.
- *
- * @param schema - The current schema
- * @param dir - The snapshot directory (`changelog.file`)
- * @param diffModule - The configured diff module, when any; defaults to the
- *   plain `@graphql-markdown/diff` comparison
- * @param options - Options forwarded to the comparison (the `changelog.diff`
- *   module options)
- * @returns A promise resolving to the written entry, or to the no-op result
- *   when nothing changed since the newest entry
+ * @param dir - The snapshot directory
+ * @param names - The entry file names
+ * @returns A promise resolving to the newest readable entry, when any
  */
-const updateSnapshotLocked = async (
-  schema: GraphQLSchema,
+const findNewestByDate = async (
   dir: string,
-  diffModule?: DiffModule | null,
-  options?: Record<string, unknown>,
-): Promise<ChangelogEntry> => {
-  const compare = resolveCompare(diffModule);
-  // Only the newest entry is the baseline of the next update, and it is the
-  // only file whose SDL is needed.
-  const { files } = await readSnapshotFiles(dir, {
-    maxEntries: 1,
-    includeSdl: true,
-  });
-  const newest = files.at(0);
-
-  let oldSchema: GraphQLSchema;
-  // Only a genuine first entry is marked: an unloadable baseline below is
-  // not "the first schema revision ever".
-  const initial = newest === undefined;
-  if (newest === undefined) {
-    oldSchema = emptySchema();
-  } else {
-    try {
-      const sdl = newest.sdl;
-      if (sdl === undefined) {
-        // `includeSdl: true` guarantees the SDL is retained; a missing one
-        // is treated as unloadable, like any other loading failure.
-        throw new Error("the entry SDL was not read");
-      }
-      oldSchema = await loadSchemaFromSdl(sdl);
-    } catch (error: unknown) {
-      // Fail open toward an empty baseline: a poisoned stored SDL must never
-      // block all future updates (same pattern as the diff package's
-      // warnUnloadableReference). The file name is a basename already, so no
-      // absolute path is disclosed.
-      log(
-        `The newest snapshot entry "${newest.fileName}" could not be loaded (${error instanceof Error ? error.message : String(error)}). The update continues against an empty baseline, so all changes are reported as additions. Fix or remove the file to restore diffing against the previous schema.`,
-        LogLevel.warn,
-      );
-      oldSchema = emptySchema();
+  names: string[],
+): Promise<SnapshotFile | undefined> => {
+  const unbounded: ByteLimits = {
+    total: Number.POSITIVE_INFINITY,
+    skipped: Number.POSITIVE_INFINITY,
+  };
+  let newest: SnapshotFile | undefined;
+  for (const fileName of names) {
+    const file = await readEntry(dir, fileName, true, unbounded);
+    if (
+      typeof file === "object" &&
+      (newest === undefined || compareSnapshotFiles(file, newest) < 0)
+    ) {
+      newest = file;
     }
   }
+  return newest;
+};
 
-  const changes = await compare(oldSchema, schema, options);
-  if (changes.length === 0 && newest !== undefined) {
-    // No-op: the schema is unchanged since the newest entry. Skip the write
-    // and return a no-op result identifying the existing newest entry.
-    return {
-      ref: newest.fileName.replace(/\.json$/, ""),
-      date: newest.date,
-      label: dateOnly(newest.date),
-      changes: [],
-    };
+/**
+ * Finds the baseline of the next update: the newest generated entry by name.
+ * Hand-named files are used only when there is no generated one, the newest
+ * entry date winning.
+ *
+ * @param dir - The snapshot directory
+ * @returns A promise resolving to the baseline entry, when any
+ * @throws Error if the newest generated entry cannot be read, so an update
+ *   never diffs against an older baseline or none at all
+ */
+const findBaseline = async (dir: string): Promise<SnapshotFile | undefined> => {
+  const names = await listEntryNames(dir);
+  const fileName = names.find((name) => {
+    return GENERATED_ENTRY_NAME.test(name);
+  });
+  if (fileName === undefined) {
+    // No generated name: the newest entry date decides.
+    return findNewestByDate(dir, names);
   }
-  const sdl = printSchemaReference(schema);
+  try {
+    const { content } = await readBoundedFile(
+      join(dir, fileName),
+      Number.POSITIVE_INFINITY,
+    );
+    return parseSnapshotFile(content, fileName, true);
+  } catch (error: unknown) {
+    throw unusableBaselineError(fileName, "read", error);
+  }
+};
+
+/**
+ * Loads the schema of the baseline entry, or an empty schema when there is no
+ * entry yet.
+ *
+ * @param newest - The newest entry, when any
+ * @returns A promise resolving to the baseline schema
+ * @throws Error if the SDL of the entry cannot be loaded
+ */
+const loadBaseline = async (
+  newest: SnapshotFile | undefined,
+): Promise<GraphQLSchema> => {
+  if (newest === undefined) {
+    return emptySchema();
+  }
+  try {
+    // `includeSdl: true` guarantees the SDL is retained.
+    return await loadSchemaFromSdl(newest.sdl!);
+  } catch (error: unknown) {
+    // The file name is a basename, so no absolute path is disclosed.
+    throw unusableBaselineError(newest.fileName, "loaded", error);
+  }
+};
+
+/**
+ * Checks that an entry about to be written can be read back and used as a
+ * baseline, with the same code as the reader.
+ *
+ * @param content - The file content
+ * @param sdl - The SDL of the entry
+ * @throws Error if the changes have an unexpected shape, or if the SDL cannot
+ *   be loaded
+ */
+const assertReadableEntry = async (
+  content: string,
+  sdl: string,
+): Promise<void> => {
+  const parsed = JSON.parse(content) as SnapshotEntryFile;
+  if (!isSnapshotEntryFile(parsed)) {
+    const invalid = (parsed as SnapshotEntryFile).changes.findIndex(
+      (change) => {
+        return !isSchemaChange(change);
+      },
+    );
+    throw new Error(
+      `The diff module (\`changelog.diff\`) reported changes that cannot be read back: change ${invalid + 1} needs a string message, a criticality level, and, when set, a known category and a complete changePath. Nothing was written.`,
+    );
+  }
+  try {
+    await loadSchemaFromSdl(sdl);
+  } catch (error: unknown) {
+    throw new Error(
+      `The SDL of this schema cannot be loaded again (${errorMessage(error)}), so it could not be the baseline of the next update. Nothing was written.`,
+      { cause: error },
+    );
+  }
+};
+
+/**
+ * Serializes an entry file. Its other properties are plain strings and
+ * booleans, so only the changes of the diff module can make this fail.
+ *
+ * @param entryFile - The entry
+ * @returns The file content
+ * @throws Error if the changes cannot be written as JSON, or if the entry is
+ *   too long to fit in a string
+ */
+const serializeEntry = (entryFile: SnapshotEntryFile): string => {
+  try {
+    return JSON.stringify(entryFile, null, 2);
+  } catch (error: unknown) {
+    const reason = errorMessage(error);
+    // V8's message for a string over its length limit, far above ours.
+    throw new Error(
+      reason === "Invalid string length"
+        ? `The new snapshot entry is far over the ${MAX_SNAPSHOT_FILE_BYTES} bytes limit of a snapshot entry file. Nothing was written. Use the git changelog source instead: it needs the schema as an SDL file committed to the repository.`
+        : `The diff module (\`changelog.diff\`) reported changes that cannot be written as JSON (${reason}). Nothing was written.`,
+      { cause: error },
+    );
+  }
+};
+
+/**
+ * Writes a new entry file, unless it could not be read back.
+ *
+ * @param dir - The snapshot directory
+ * @param sdl - The SDL of the current schema
+ * @param changes - The changes since the baseline
+ * @param initial - Whether this is the first entry
+ * @returns A promise resolving to the written entry
+ * @throws Error if the file would exceed {@link MAX_SNAPSHOT_FILE_BYTES}, or
+ *   see {@link assertReadableEntry}
+ */
+const writeEntry = async (
+  dir: string,
+  sdl: string,
+  changes: SnapshotEntryFile["changes"],
+  initial: boolean,
+): Promise<ChangelogEntry> => {
   const date = new Date().toISOString();
   const hash = createHash("sha256")
     .update(sdl)
@@ -441,10 +722,15 @@ const updateSnapshotLocked = async (
     ...(initial ? { initial } : {}),
     sdl,
   };
-  await writeFileAtomically(
-    join(dir, fileName),
-    JSON.stringify(entryFile, null, 2),
-  );
+  const content = serializeEntry(entryFile);
+  const size = Buffer.byteLength(content, "utf8");
+  if (size > MAX_SNAPSHOT_FILE_BYTES) {
+    throw new Error(
+      `The new snapshot entry would be ${size} bytes (SDL: ${Buffer.byteLength(sdl, "utf8")} bytes, changes: ${changes.length}), over the ${MAX_SNAPSHOT_FILE_BYTES} bytes limit of a snapshot entry file. Nothing was written. Use the git changelog source instead: it needs the schema as an SDL file committed to the repository.`,
+    );
+  }
+  await assertReadableEntry(content, sdl);
+  await writeFileAtomically(join(dir, fileName), content);
   return {
     ref: fileName.replace(/\.json$/, ""),
     date,
@@ -452,6 +738,73 @@ const updateSnapshotLocked = async (
     changes,
     ...(initial ? { initial } : {}),
   };
+};
+
+/**
+ * Checks that the diff module returned a list of changes.
+ *
+ * @param changes - The result of the comparison
+ * @throws Error if the result is not an array
+ */
+const assertChangeList = (changes: unknown): void => {
+  if (!Array.isArray(changes)) {
+    throw new Error(
+      "The diff module (`changelog.diff`) reported changes that cannot be read back: its result is not a list of changes. Nothing was written.",
+    );
+  }
+};
+
+/**
+ * Records a new snapshot entry: diffs the current schema against the newest
+ * existing entry (or against an empty schema for the first entry), and
+ * writes a new entry file holding the changes and the full SDL of the
+ * current schema. The newest entry is the baseline of the next update.
+ *
+ * Meant to be called by an explicit command (e.g. `gqlmd changelog update`),
+ * never during a docs build, so CI builds stay read-only.
+ *
+ * When the diff is empty and a baseline exists, no file is written (no
+ * "No changes." entries piling up) and a no-op result identifying the
+ * existing newest entry is returned. The first entry is always written, even
+ * when its diff against the empty schema is empty.
+ *
+ * @param schema - The current schema
+ * @param dir - The snapshot directory (`changelog.file`)
+ * @param diffModule - The configured diff module, when any; defaults to the
+ *   plain `@graphql-markdown/diff` comparison
+ * @param options - Options forwarded to the comparison (the `changelog.diff`
+ *   module options)
+ * @returns A promise resolving to the written entry, or to the no-op result
+ *   when nothing changed since the newest entry
+ * @throws Error if the newest generated entry cannot be read, if the SDL of
+ *   the baseline entry cannot be loaded, or if the entry to write is larger
+ *   than {@link MAX_SNAPSHOT_FILE_BYTES}
+ */
+const updateSnapshotLocked = async (
+  schema: GraphQLSchema,
+  dir: string,
+  diffModule?: DiffModule | null,
+  options?: Record<string, unknown>,
+): Promise<ChangelogEntry> => {
+  const compare = resolveCompare(diffModule);
+  const newest = await findBaseline(dir);
+
+  const initial = newest === undefined;
+  const oldSchema = await loadBaseline(newest);
+
+  const changes = await compare(oldSchema, schema, options);
+  assertChangeList(changes);
+  if (changes.length === 0 && newest !== undefined) {
+    // No-op: the schema is unchanged since the newest entry. Skip the write
+    // and return a no-op result identifying the existing newest entry.
+    return {
+      ref: newest.fileName.replace(/\.json$/, ""),
+      date: newest.date,
+      label: dateOnly(newest.date),
+      changes: [],
+    };
+  }
+  return writeEntry(dir, printSchemaReference(schema), changes, initial);
 };
 
 /**
@@ -463,7 +816,9 @@ const updateSnapshotLocked = async (
  * @param diffModule - The configured diff module, when any
  * @param options - Options forwarded to the comparison
  * @returns A promise resolving to the written entry, or to the no-op result
- * @throws Error if another update is running
+ * @throws Error if another update is running, if the newest entry cannot be
+ *   used as baseline, or if the entry to write is larger than
+ *   {@link MAX_SNAPSHOT_FILE_BYTES}
  */
 export const updateSnapshot = async (
   schema: GraphQLSchema,

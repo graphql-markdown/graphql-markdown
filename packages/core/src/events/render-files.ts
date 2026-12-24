@@ -4,7 +4,10 @@
  * @packageDocumentation
  */
 
-import type { OutputAdapter } from "@graphql-markdown/types";
+import type {
+  RenderFilesEvent as IRenderFilesEvent,
+  RenderFilesEventData,
+} from "@graphql-markdown/types";
 import type { CancellableEventOptions } from "@graphql-markdown/utils";
 import { DataEvent } from "@graphql-markdown/utils";
 
@@ -13,27 +16,11 @@ import { DataEvent } from "@graphql-markdown/utils";
  *
  * @category Events
  */
-export class RenderFilesEvent extends DataEvent<{
-  baseURL: string;
-  outputDir: string;
-  rootDir: string;
-  pages: unknown;
-  /** File name of the changelog page at the output root, when one was written. */
-  changelogPage?: string;
-  /** Destination the pages were written to; use it for any summary file. */
-  outputAdapter?: OutputAdapter;
-}> {
-  constructor(
-    data: {
-      baseURL: string;
-      outputDir: string;
-      rootDir: string;
-      pages: unknown;
-      changelogPage?: string;
-      outputAdapter?: OutputAdapter;
-    },
-    options?: CancellableEventOptions,
-  ) {
+export class RenderFilesEvent
+  extends DataEvent<RenderFilesEventData>
+  implements IRenderFilesEvent
+{
+  constructor(data: RenderFilesEventData, options?: CancellableEventOptions) {
     super(data, options);
   }
 }

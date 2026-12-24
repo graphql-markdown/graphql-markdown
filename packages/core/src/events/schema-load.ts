@@ -4,7 +4,10 @@
  * @packageDocumentation
  */
 
-import type { GraphQLSchema, SchemaMap } from "@graphql-markdown/types";
+import type {
+  SchemaEvent as ISchemaEvent,
+  SchemaEventData,
+} from "@graphql-markdown/types";
 import type { CancellableEventOptions } from "@graphql-markdown/utils";
 import { DataEvent } from "@graphql-markdown/utils";
 
@@ -13,19 +16,11 @@ import { DataEvent } from "@graphql-markdown/utils";
  *
  * @category Events
  */
-export class SchemaEvent extends DataEvent<{
-  schemaLocation?: string[] | string;
-  schema?: GraphQLSchema | null;
-  rootTypes?: SchemaMap;
-}> {
-  constructor(
-    data: {
-      schemaLocation?: string[] | string;
-      schema?: GraphQLSchema | null;
-      rootTypes?: SchemaMap;
-    },
-    options?: CancellableEventOptions,
-  ) {
+export class SchemaEvent
+  extends DataEvent<SchemaEventData>
+  implements ISchemaEvent
+{
+  constructor(data: SchemaEventData, options?: CancellableEventOptions) {
     super(data, options);
   }
 }

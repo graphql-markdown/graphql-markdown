@@ -92,6 +92,12 @@ If you aim at a code contribution, you will need to perform a few additional ste
   bun run test:integration
   ```
 
+A package's `build` script builds that package only. If its dependencies are not built yet, it fails with errors such as `error TS2307: Cannot find module '@graphql-markdown/types' or its corresponding type declarations.` To build a package with its dependencies, run this from the root folder, with the name of your package:
+
+```shell
+bun run build -- --filter=@graphql-markdown/core
+```
+
 ## Make your changes
 
 > **Keep changes small and focused.** This means a pull request should only aim at one purpose: fixing a typo in the documentation, fixing one bug at a time, changing one behaviour.
@@ -209,6 +215,8 @@ package/
 ```
 
 > Not every package has all of them: `types` ships types only (no `tests/` nor `docs/`), and `tooling-config` holds shared configuration instead of a `src/`.
+
+In `@graphql-markdown/core`, a new file is private: only the paths listed in the `exports` map of its `package.json` can be imported. To make a file public, copy an existing entry there, including its `types`, and change the file name; then run `bun run test:packaging`. A published path must keep working: if you move the file later, keep the old path as a deprecated alias.
 
 End-to-end (smoke) tests live outside packages in a top-level directory:
 
@@ -365,6 +373,7 @@ The monorepo uses `workspace:^` protocol for inter-package dependencies. These m
 3. Open a pull request titled `🔖 release 1.x.y` and merge it.
 4. Publish the project GitHub Release. The notes can be drawn from the new package `CHANGELOG.md` entries.
 5. Publishing the release triggers CI, which publishes to npm and then to JSR (see [Automated publishing on release](#automated-publishing-on-release)).
+6. Once the release is on npm, record its import paths: from an up-to-date `main`, run `bun run released-import-paths:update` (it needs network access to the npm registry), then open a pull request with the updated `tests/ci/released-import-paths.json`. From then on, `bun run test:packaging` fails if a change breaks one of these paths. In that case, keep the old path as a deprecated alias in the package's `exports`; do not edit the JSON file.
 
 #### Correct Publishing Process
 

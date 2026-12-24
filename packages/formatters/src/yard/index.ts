@@ -27,11 +27,11 @@ import type {
   AdmonitionType,
   Badge,
   CollapsibleOption,
+  ConfigBuildEvent,
   FrontMatterOptions,
   Maybe,
   MDXString,
   MetaInfo,
-  OutputAdapter,
   RenderFilesHook,
   RenderTypeEntitiesHook,
   TransformRenderedPageHook,
@@ -302,14 +302,8 @@ export const afterRenderTypeEntitiesHook: RenderTypeEntitiesHook =
  * other than a plain `api` is reported.
  * @param event - Config build event, whose `data.config` is the resolved configuration
  */
-export const afterConfigBuildHook = (event: unknown): void => {
-  const { config } = (
-    event as {
-      data: {
-        config: { printTypeOptions?: Record<string, unknown> };
-      };
-    }
-  ).data;
+export const afterConfigBuildHook = (event: ConfigBuildEvent): void => {
+  const { config } = event.data;
 
   const hierarchy = config.printTypeOptions?.hierarchy as
     Record<string, Maybe<Record<string, unknown>>> | undefined;
@@ -388,20 +382,12 @@ export const pageSection = (category: string, filePath: string): string => {
 
 /**
  * Writes `index.md`, the entry page listing every generated page.
- * @param event - Hook event with `outputDir`, `pages` and `outputAdapter`
+ * @param event - Hook event with `changelogPage`, `outputDir`, `pages` and `outputAdapter`
  */
 export const afterRenderFilesHook: RenderFilesHook = async (
   event,
 ): Promise<void> => {
-  const { outputDir, pages, outputAdapter } = (
-    event as {
-      data: {
-        outputDir: string;
-        pages: unknown[];
-        outputAdapter?: OutputAdapter;
-      };
-    }
-  ).data;
+  const { changelogPage, outputDir, pages, outputAdapter } = event.data;
 
   const allPages = pages
     .flat()
@@ -446,6 +432,10 @@ export const afterRenderFilesHook: RenderFilesHook = async (
       lines.push(`- [\`${name}\`](${yardPageName(filePath)})`);
     }
     lines.push("");
+  }
+
+  if (changelogPage !== undefined) {
+    lines.push(`[Changelog](${yardPageName(changelogPage)})`, "");
   }
 
   await writeOutput(
