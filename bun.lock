@@ -370,7 +370,7 @@
       "version": "1.0.0",
       "devDependencies": {
         "@codspeed/vitest-plugin": "6.1.1",
-        "deno": "2.9.9",
+        "deno": "2.9.10",
         "jsr": "0.16.1",
       },
     },
@@ -576,17 +576,17 @@
 
     "@csstools/selector-specificity": ["@csstools/selector-specificity@6.0.1", "", { "peerDependencies": { "postcss-selector-parser": "^7.1.1" } }, "sha512-MBuqFIIvqk4S593MGAskTkPpEUUzZNvGzh8mMxEwl3oHwjQlXmqHEDxNbN3Y0Tsh+xjmem4GZjeg7I0qkwBivg=="],
 
-    "@deno/darwin-arm64": ["@deno/darwin-arm64@2.9.9", "", { "os": "darwin", "cpu": "arm64" }, "sha512-cDEVlGbA+EOkT68v9t5oqbMVtx9eKSqDVX04/Ht5R7oWLf0By9C0/qNWWtxqqRQ4Aw55mfmBebNJ3ClNnsePDA=="],
+    "@deno/darwin-arm64": ["@deno/darwin-arm64@2.9.10", "", { "os": "darwin", "cpu": "arm64" }, "sha512-5yrWbeU6xIyhSiQuq2X5+BobKlv2cey35fZ2qxf/rCCXZRz0nnriQ23OE+2odN96egMhxZmtxW9VhNq0AIEybg=="],
 
-    "@deno/darwin-x64": ["@deno/darwin-x64@2.9.9", "", { "os": "darwin", "cpu": "x64" }, "sha512-cBJuweQpFfxM6pDbskxcjSCvUbm08jBjgzuJ3Fn+BSaZaiG0tcGR6uN8ihJ4XuHnwqTQ0VKalcsAAVqt98F22w=="],
+    "@deno/darwin-x64": ["@deno/darwin-x64@2.9.10", "", { "os": "darwin", "cpu": "x64" }, "sha512-bhMwyXqArSKtWkpSD7eCa2gUFF5n+4Ih1+v03PzVDNxFd+thoppZ6QwGoxHJkbYlAt1jpCI2S5VEiP1pd4/TmQ=="],
 
-    "@deno/linux-arm64-glibc": ["@deno/linux-arm64-glibc@2.9.9", "", { "os": "linux", "cpu": "arm64", "libc": "glibc" }, "sha512-DimkAN9Q2gou9J7nk/LrBDIjmyozAMaWZl45wcSvhhtKCwO5cuYwm/a5ygPLzj3W2jAWG07KW0clNV/09C+UVA=="],
+    "@deno/linux-arm64-glibc": ["@deno/linux-arm64-glibc@2.9.10", "", { "os": "linux", "cpu": "arm64", "libc": "glibc" }, "sha512-FVksZNspfenOxc2eOI8vq/ncg3mdcrh7/0MHU/rS5dCDmesVCgQJdiRoV6dVfvLAka1Qv0RYxG8ss3bLCEX1bQ=="],
 
-    "@deno/linux-x64-glibc": ["@deno/linux-x64-glibc@2.9.9", "", { "os": "linux", "cpu": "x64", "libc": "glibc" }, "sha512-4nHu+o07n/pof1W6x1gdZXkZ2r+5P1XOaNWxDS5hzUppR2CBA5pLby8qm7d8e/+XsJrwNJwJRhINia6OFeKHXg=="],
+    "@deno/linux-x64-glibc": ["@deno/linux-x64-glibc@2.9.10", "", { "os": "linux", "cpu": "x64", "libc": "glibc" }, "sha512-Tb1+MxuGrPT3T7E+tiG0C9W/hbgakzvbkJHI9xPEWlmafODo8S+3FSHxpAQcrXG67/MCpTpB2TR6Lye1xT9S/w=="],
 
-    "@deno/win32-arm64": ["@deno/win32-arm64@2.9.9", "", { "os": "win32", "cpu": "arm64" }, "sha512-eccifH9k1lh47qQDWAJP0O351ukdIJsPy3coFphNmVLij/82UHTK8MlKIXhG0UyUqeBJnqZTJd+Zp2s/t1PtPQ=="],
+    "@deno/win32-arm64": ["@deno/win32-arm64@2.9.10", "", { "os": "win32", "cpu": "arm64" }, "sha512-iJxWFoaezZWK6GuLse2vPPYHXX1TovyChdb33LQRMX8QXqdNcihUhF4jE5wOo5johndV8nshNezzl80H/CpOgw=="],
 
-    "@deno/win32-x64": ["@deno/win32-x64@2.9.9", "", { "os": "win32", "cpu": "x64" }, "sha512-8SHHdnMa5+71OWTIGf2bcGFVqMkhwTLWW9EFVixL7Js6aMr+oAik9tHbk5aV0Sinwrg4+UnOPSBq9zoF47nnqA=="],
+    "@deno/win32-x64": ["@deno/win32-x64@2.9.10", "", { "os": "win32", "cpu": "x64" }, "sha512-MNLQPWNm4DgeMOUIswIfBT5oyIhQJsMvlvYR6ARQ7t6Bv9EQXLc8X9iFTJ14fP13zbeTrMntCAHm0CebMZRF9w=="],
 
     "@docusaurus/logger": ["@docusaurus/logger@3.10.2", "", { "dependencies": { "chalk": "^4.1.2", "tslib": "^2.6.0" } }, "sha512-gSEwqtPfCAnC3ZSJY6xL7tcIfgg0vFD39jbv93eakuweyvO2864xR0K+kmKwBhkTCtWRNjuGGnb5rdmkD/ndqw=="],
 
@@ -1824,7 +1824,7 @@
 
     "delayed-stream": ["delayed-stream@1.0.0", "", {}, "sha512-ZySD7Nf91aLB0RxL4KGrKHBXl7Eds1DAmEdcoVawXnLD7SDhpNgtuII2aAkg7a7QS41jxPSZ17p4VdGnMHk3MQ=="],
 
-    "deno": ["deno@2.9.9", "", { "optionalDependencies": { "@deno/darwin-arm64": "2.9.9", "@deno/darwin-x64": "2.9.9", "@deno/linux-arm64-glibc": "2.9.9", "@deno/linux-x64-glibc": "2.9.9", "@deno/win32-arm64": "2.9.9", "@deno/win32-x64": "2.9.9" }, "hasInstallScript": true, "bin": { "deno": "bin.cjs" } }, "sha512-DaHqHMlDlqAdABRy4tYObwexyTq1rucmsxFsElF8ZifEKzoFfE82bP8Usr1EDEM0PK4WlYJe5pRPlfKPDJ/+kw=="],
+    "deno": ["deno@2.9.10", "", { "optionalDependencies": { "@deno/darwin-arm64": "2.9.10", "@deno/darwin-x64": "2.9.10", "@deno/linux-arm64-glibc": "2.9.10", "@deno/linux-x64-glibc": "2.9.10", "@deno/win32-arm64": "2.9.10", "@deno/win32-x64": "2.9.10" }, "hasInstallScript": true, "bin": { "deno": "bin.cjs" } }, "sha512-veZiwFnf3Segk/wq2CossWA/u1sB836Wklh4bljjAiV4is4/7hOLs9TWw/AFmLCctGMHa6Daep8AuWb5qwJVfQ=="],
 
     "denque": ["denque@2.1.0", "", {}, "sha512-HVQE3AAb/pxF8fQAoiqpvg9i3evqug3hoiwakOyZAwJm+6vZehbkYXZ0l4JxS+I3QxM97v5aaRNhj8v5oBhekw=="],
 

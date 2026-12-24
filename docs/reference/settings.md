@@ -613,12 +613,12 @@ The string form still works, but module method strings are deprecated. Any other
 - `"FORCE"`: same as `"NONE"`; use [`force`](#force) instead.
 - `"SCHEMA-DIFF"` and `"SCHEMA-HASH"`: deprecated. These strings no longer load any diff module (including `@graphql-markdown/diff`): no schema comparison is done, the documentation is always regenerated, and one deprecation warning is logged per run. Install `@graphql-markdown/diff` and migrate to the object form (see [Upgrade to 1.47](/docs/guides/upgrade-1-47)).
 
-With a diff module that stores a schema reference (such as `@graphql-markdown/diff`), the schema reference is saved in [`tmpDir`](#tmpdir) after each successful generation (never after a failed one). When the schema is unchanged and the output folder already contains files, generation is skipped and a message says so. The documentation is generated when the schema changed, when there is no reference yet, or when the output folder is empty or missing. A custom `outputAdapter` is never skipped.
+With a diff module that stores a schema reference (such as `@graphql-markdown/diff`), the schema reference is saved in [`tmpDir`](#tmpdir) after each successful generation (never after a failed one). When the schema and the [`homepage`](#homepage) file are unchanged and the output folder already contains files, generation is skipped and a message says so. The documentation is generated when the schema or the `homepage` file changed, when there is no reference yet, or when the output folder is empty or missing. A custom `outputAdapter` is never skipped.
 
 With an unchanged schema, the documentation is also generated once when [`changelog`](#changelog) is set, the changelog page does not exist yet, and a formatter or a custom module exports [`afterRenderFilesHook`](/docs/reference/hooks), where a navigation can be built (as the DocFX, mdBook, Docsify and YARD presets do). A hook that sets `event.output` to `false` still skips the generation.
 
-:::note Settings-only changes
-The comparison only looks at the schema. After changing a setting that affects the output (`formatter`, `hierarchy`, `groupByDirective`...) with an unchanged schema, run the generation with [`--force`](#force) to regenerate. Enabling [`changelog`](#changelog) with a preset that builds a navigation needs no `--force`.
+:::note Changes that need `--force`
+The comparison only looks at the schema and the content of the `homepage` file. After changing a setting that affects the output (`formatter`, `hierarchy`, `groupByDirective`...), or editing another local file that a setting points to, such as a custom formatter, run the generation with [`--force`](#force) to regenerate. [Watch mode](/docs/guides/watch-mode) restarts by itself when you edit a local formatter. Changing the `homepage` setting itself regenerates when the new file has other content. If the new file has the same content but another name, or if you set `false` or go back to the default page, use `--force`. Enabling [`changelog`](#changelog) with a preset that builds a navigation needs no `--force`.
 :::
 
 | Setting      | CLI flag                  | Default |
@@ -670,7 +670,7 @@ bun add @graphql-markdown/diff-inspector
 
 ### `tmpDir`
 
-The folder used by the [`diffMethod`](#diffmethod) setting for storing the schema reference (schema copy for `SCHEMA-DIFF`, signature for `SCHEMA-HASH`). The reference is saved there after each successful generation. See [`diffMethod`](#diffmethod) for when an unchanged schema skips generation.
+The folder used by the [`diffMethod`](#diffmethod) setting for storing the schema reference (schema copy for `SCHEMA-DIFF`, signature for `SCHEMA-HASH`). The reference is saved there after each successful generation. See [`diffMethod`](#diffmethod) for when an unchanged schema skips generation. With a diff module and a custom [`homepage`](#homepage), a hash of that file is stored there too.
 
 [`changelog`](#changelog) with the `git` source also caches the committed history there, in a `git-history-cache/` subfolder, whatever `diffMethod` is (`NONE` included). The schema reference and the `git-history-cache/` folder can be deleted safely: the next run recreates them. If `tmpDir` also contains your changelog snapshots (`changelog/` by default), keep those.
 
@@ -885,7 +885,7 @@ Publish a "what changed in the API" page next to the generated documentation, bu
 
 ### `changelog`
 
-Opt-in setting, off by default: the changelog page is generated only when this option is set. It requires the optional `@graphql-markdown/changelog` package; when the package is not installed, a warning is logged and the documentation is generated without the changelog page. There is no CLI flag: set it in your configuration file.
+Opt-in setting, off by default: the changelog page is generated only when this option is set. It requires the optional `@graphql-markdown/changelog` package; when the package is not installed, a warning is logged and the changelog page is not written; a page from an earlier run stays, unless you use `--force`. There is no CLI flag: set it in your configuration file.
 
 | Setting     | CLI flag        | Default |
 | ----------- | --------------- | ------- |
@@ -938,7 +938,9 @@ Where the snapshot folder may be:
 | GraphQL Config file, in any format (`.graphqlrc.yml`, `graphql.config.js`, …)                             | inside the project |
 | Docusaurus plugin options, or options you pass yourself to the `@graphql-markdown/core` API from a script | anywhere           |
 
-The project is the folder where you run the command or the build. Inside it means without `..` traversal or symlinks leaving it. This prevents a linked folder or a `file` setting committed to the repository from making them use a snapshot folder elsewhere on your machine. If the folder is not allowed, is a broken link, or cannot be checked because of missing permissions, a docs build logs a warning and leaves out the changelog page. If the default folder is a link to a folder outside, or a broken link, replace the link by a real folder, or set `file` to another folder inside the project. `gqlmd changelog update` does not read the Docusaurus plugin options, so it cannot write snapshots outside the project.
+The project is the folder where you run the command or the build. Inside it means without `..` traversal or symlinks leaving it. This prevents a linked folder or a `file` setting committed to the repository from making them use a snapshot folder elsewhere on your machine.
+
+If the folder is not allowed, is a broken link, or cannot be checked or read (missing permissions, or a file in its place), a docs build logs a warning and does not write the changelog page; a page from an earlier run stays, unless you use `--force`. If the snapshot folder is a link that is not allowed, or a broken link, replace the link by the real folder, with its files, so that the history is kept. If `file` points outside the project, move the existing folder into the project and set `file` to it. `gqlmd changelog update` does not read the Docusaurus plugin options, so it cannot write snapshots outside the project.
 
 Entries are recorded only by [`gqlmd changelog update`](#gqlmd-changelog-update), never by a docs build, so CI builds stay read-only and reproducible.
 
@@ -946,7 +948,7 @@ The generated page is written at the output root, after the homepage, through th
 
 #### `changelog.diff`
 
-The diff module used to compare two schema revisions. It takes the same object form as [`diffMethod`](#diffmethod) — `{ module, method, options? }`, the string form is not accepted — with the same module specifier rules. It defaults to the plain `@graphql-markdown/diff` comparison (no rules), **independently of `diffMethod`**: the rules chosen to skip regeneration (for example `ignoreDescriptionChanges`) are often not what a changelog should hide. If the module cannot be loaded, the documentation is generated without the changelog page and a warning names `changelog.diff`; `gqlmd changelog update` stops with an error and records nothing.
+The diff module used to compare two schema revisions. It takes the same object form as [`diffMethod`](#diffmethod) — `{ module, method, options? }`, the string form is not accepted — with the same module specifier rules. It defaults to the plain `@graphql-markdown/diff` comparison (no rules), **independently of `diffMethod`**: the rules chosen to skip regeneration (for example `ignoreDescriptionChanges`) are often not what a changelog should hide. If the module cannot be loaded, the changelog page is not written (a page from an earlier run stays, unless you use `--force`) and a warning names `changelog.diff`; `gqlmd changelog update` stops with an error and records nothing.
 
 ```js
 changelog: {
@@ -971,9 +973,9 @@ Show **new** and **updated** badges (lowercase, like the `deprecated` badge) on 
 
 ### `gqlmd changelog update`
 
-Record a new snapshot entry for a [`source: "snapshot"`](#changelog) changelog. The current schema is diffed against the newest existing entry (the baseline), and one JSON file (`<date>-<hash>.json`) holding the changes and the full SDL of this schema version is written to the [`changelog.file`](#changelog) directory. When `file` is not set, the [default directory](#changelog) is used. The command stops with an error if the snapshot folder, default or set with `file`, leads outside the project, is a broken link, or cannot be checked because of missing permissions. Run it locally, or as a pull-request step, and commit the snapshot folder: a docs build never writes snapshot files. The command reads the `changelog` option from your GraphQL Config file, not from the Docusaurus plugin options: if you use Docusaurus, see [the setup of the snapshot source](/docs/guides/schema-changelog#snapshot-source-remote-schemas). There is no matching setting.
+Record a new snapshot entry for a [`source: "snapshot"`](#changelog) changelog. The current schema is diffed against the newest existing entry (the baseline), and one JSON file (`<date>-<hash>.json`) holding the changes and the full SDL of this schema version is written to the [`changelog.file`](#changelog) directory. When `file` is not set, the [default directory](#changelog) is used. The command stops with an error if the snapshot folder, default or set with `file`, leads outside the project, is a broken link, or cannot be checked or read (missing permissions, or a file in its place). Nothing is written and the existing entries are not changed. Restore the permissions, or put the folder back from version control, then run the command again. Do not point `file` to a new folder to get past the error: the history would start again from an empty folder. If the folder does not exist, there is no history yet: the whole schema is recorded as a first entry. Check the path in `file` if you expected existing entries, or if the error says that it is not a folder. Run it locally, or as a pull-request step, and commit the snapshot folder: a docs build never writes snapshot files. The command reads the `changelog` option from your GraphQL Config file, not from the Docusaurus plugin options: if you use Docusaurus, see [the setup of the snapshot source](/docs/guides/schema-changelog#snapshot-source-remote-schemas). There is no matching setting.
 
-The baseline is the newest `<date>-<hash>.json` entry. Entry files with another name are used only when there is no such file; the one with the most recent date inside is then the baseline. If such a file cannot be read, it is skipped with a warning, and when no other one is left, the whole schema is recorded as a first entry. A hand-named baseline that is well formed but whose SDL cannot be loaded is not skipped: the update fails.
+The baseline is the newest `<date>-<hash>.json` entry. Entry files with another name are used only when there is no such file; the one with the most recent date inside is then the baseline. If such a file cannot be read, it is skipped with a warning. When no other one is left, the update fails if a file could not be opened (missing permissions, for example). Restore the permissions of the snapshot folder and its entry files, or put them back from version control. If every file could be opened but none can be used, the whole schema is recorded as a first entry. A hand-named baseline that is well formed but whose SDL cannot be loaded is not skipped: the update fails.
 
 One entry file is at most 64 MiB. The limit is fixed, it is not a setting. The first entry is usually the largest, because it lists the whole schema as additions: the file is usually 10 to 30 times the size of the schema, and more for a schema with many short fields, arguments or enum values. A schema under 1 MB normally fits. The command fails without writing anything when:
 
@@ -981,7 +983,7 @@ One entry file is at most 64 MiB. The limit is fixed, it is not a setting. The f
 - **The new entry could not be read back**, because the [`changelog.diff`](#changelogdiff) module returns changes in an unexpected shape, or because the schema cannot be loaded again from its SDL. The error names the cause. For a custom module, see [the shape of a change](/docs/customize/custom-diff-module#shape-of-a-change).
 - **The newest entry (`<date>-<hash>.json`) cannot be used**, for example because it is not valid JSON, is larger than 64 MiB, or holds an SDL that cannot be loaded. Restore the file from version control if it was damaged. Otherwise, delete it so that the next update compares with the entry before it. If there is no earlier entry, the next update records the whole schema as a first entry.
 
-A docs build skips an entry it cannot read, with a warning. It keeps at most 256 MiB of entry files in total, newest first, and stops after skipping 256 MiB of files it cannot read. Older entries are then left out of the page, with a log message.
+A docs build skips an entry it cannot read, with a warning. If no entry is left and one could not be opened, it does not write the changelog page. It keeps at most 256 MiB of entry files in total, newest first, and stops after skipping 256 MiB of files it cannot read. Older entries are then left out of the page, with a log message.
 
 <Tabs groupId="package-manager" queryString>
 <TabItem value="npm" label="npm" default>

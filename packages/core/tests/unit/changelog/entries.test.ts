@@ -8,11 +8,14 @@ import type {
   GraphQLSchema,
 } from "@graphql-markdown/types";
 
+import * as Logger from "@graphql-markdown/logger";
+
 import { loadChangelogModule } from "../../../src/changelog/loader";
 import { DiffModuleLoadError } from "../../../src/diff/errors";
 import {
   loadChangelogDiffModule,
   loadChangelogEntries,
+  warnChangelogFailure,
 } from "../../../src/changelog/entries";
 
 vi.mock("../../../src/changelog/loader", () => {
@@ -193,4 +196,20 @@ describe("loadChangelogDiffModule()", () => {
       }),
     ).rejects.toThrow();
   });
+});
+
+describe("warnChangelogFailure()", () => {
+  test.each(["disk full", "disk full."])(
+    "ends the reason %s with one full stop",
+    (message) => {
+      const logSpy = vi.spyOn(Logger, "log").mockImplementation(() => {});
+
+      warnChangelogFailure(new Error(message));
+
+      expect(logSpy).toHaveBeenCalledWith(
+        "An error occurred while generating the changelog: disk full. The documentation is generated, but the changelog page is not written.",
+        "warn",
+      );
+    },
+  );
 });
