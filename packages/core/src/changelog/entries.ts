@@ -87,8 +87,12 @@ export const loadChangelogDiffModule = async (
  */
 export const warnChangelogFailure = (error: unknown): void => {
   const errorMessage = error instanceof Error ? error.message : String(error);
+  // Most messages are full sentences already.
+  const reason = errorMessage.endsWith(".")
+    ? errorMessage.slice(0, -1)
+    : errorMessage;
   log(
-    `An error occurred while generating the changelog: ${errorMessage}. The documentation is generated without the changelog page.`,
+    `An error occurred while generating the changelog: ${reason}. The documentation is generated without the changelog page.`,
     LogLevel.warn,
   );
 };
