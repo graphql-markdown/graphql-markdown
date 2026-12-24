@@ -284,4 +284,37 @@ describe("git source history", () => {
       ).toStrictEqual([]);
     });
   });
+
+  describe("shallow clone", () => {
+    test("reads the whole history once the missing commits are fetched", async () => {
+      await commit(dir, 1, { "schema.graphql": query("a") });
+      await commit(dir, 2, { "schema.graphql": query("a", "b") });
+      await commit(dir, 3, { "schema.graphql": query("a", "b", "c") });
+      const clone = `${dir}-clone`;
+      git(dir, "clone", "-q", "--depth", "2", `file://${dir}`, clone);
+      try {
+        const read = async (): Promise<string[]> => {
+          const entries = await generateChangelog(
+            {},
+            await loadSchema(join(clone, "schema.graphql"), {
+              loaders: [new GraphQLFileLoader()],
+            }),
+            "schema.graphql",
+            tmpDir,
+            undefined,
+            { cwd: clone },
+          );
+          return entries.map((entry) => {
+            return entry.date;
+          });
+        };
+
+        await expect(read()).resolves.toHaveLength(2);
+        git(clone, "fetch", "-q", "--unshallow");
+        await expect(read()).resolves.toHaveLength(3);
+      } finally {
+        await rm(clone, { recursive: true, force: true });
+      }
+    });
+  });
 });

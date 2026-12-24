@@ -76,19 +76,41 @@ const getRepoRoot = async (cwd: string): Promise<string> => {
 };
 
 /**
+ * Tells what may be done with the cache of the committed history. A shallow
+ * history is never cached: fetching the missing commits keeps `HEAD`, so the
+ * cached history would still be served.
+ *
+ * @param dirSafety - The safety of the cache directory
+ * @param shallow - Whether the repository is a shallow clone
+ * @returns Whether the cache may be read and written
+ */
+const cacheAccessOf = (
+  dirSafety: Awaited<ReturnType<typeof ensureSafeDir>>["safety"],
+  shallow: boolean,
+): { readable: boolean; writable: boolean } => {
+  return {
+    readable: dirSafety === "safe" && !shallow,
+    writable: dirSafety !== "unsafe" && !shallow,
+  };
+};
+
+/**
  * Checks whether the repository is a shallow clone, and warns once with the
  * fix when it is: a shallow history produces an incomplete changelog.
  *
  * @param repoRoot - The repository root
  * @returns A promise resolving once the check (and optional warning) ran
+ * @returns A promise resolving to `true` for a shallow clone
  */
-const warnIfShallowClone = async (repoRoot: string): Promise<void> => {
-  if (await isShallowClone(repoRoot)) {
+const warnIfShallowClone = async (repoRoot: string): Promise<boolean> => {
+  const shallow = await isShallowClone(repoRoot);
+  if (shallow) {
     log(
       "The git repository is a shallow clone, so the changelog may be incomplete. Fetch the full history (e.g. set fetch-depth: 0 in CI) to include all changes.",
       LogLevel.warn,
     );
   }
+  return shallow;
 };
 
 /**
@@ -323,7 +345,7 @@ export const getGitSource = async (
     isDefaultTmpDir = false,
   } = options;
   const repoRoot = await getRepoRoot(cwd);
-  await warnIfShallowClone(repoRoot);
+  const shallow = await warnIfShallowClone(repoRoot);
   const resolvedPaths = resolveRepoPaths(repoRoot, cwd, schemaPaths);
   const sinceSha =
     config.since === undefined
@@ -381,10 +403,10 @@ export const getGitSource = async (
       compareOptions,
     };
 
-    const cached =
-      dirSafety === "safe"
-        ? await readCache(cacheFile, headSha, configHash)
-        : undefined;
+    const cache = cacheAccessOf(dirSafety, shallow);
+    const cached = cache.readable
+      ? await readCache(cacheFile, headSha, configHash)
+      : undefined;
     let entries: ChangelogEntry[] = cached?.entries ?? [];
     let latestRelease = cached?.latestRelease;
     let hasTags = cached?.hasTags ?? false;
@@ -408,7 +430,7 @@ export const getGitSource = async (
         history,
         releaseInfo.releaseByCommit,
       );
-      if (dirSafety !== "unsafe") {
+      if (cache.writable) {
         await writeCache(cacheFile, headSha, configHash, {
           entries,
           latestRelease,
