@@ -52,6 +52,26 @@ describe("toSinglePageSearchSections", () => {
     expect(deep!.level).toBe(2);
   });
 
+  it("points sections at the entry's own page away from the single page", () => {
+    const [file] = toSinglePageSearchSections(
+      [section({ id: "/api-reference/objects-user#fields" })],
+      true,
+      { isOnSinglePage: false },
+    );
+    expect(file!.id).toBe("/api-reference/objects-user");
+  });
+
+  it("keeps the standalone changelog page's ids in flat mode", () => {
+    const id = "/api-reference/changelog#2026-12-01";
+    for (const isOnSinglePage of [true, false]) {
+      const [file] = toSinglePageSearchSections([section({ id })], true, {
+        isOnSinglePage,
+        changelogPath: "/api-reference/changelog",
+      });
+      expect(file!.id).toBe(id);
+    }
+  });
+
   it("keeps ids outside flat mode but still cleans", () => {
     const [file] = toSinglePageSearchSections([section()], false);
     expect(file!.id).toBe("/api-reference/queries-projects");

@@ -99,6 +99,7 @@ import {
   withSearchGroupIds,
 } from "~/utils/search-sections";
 import { scrollToIntro } from "~/utils/scroll-to-intro";
+import { isSinglePageRoute } from "~/utils/single-page-route";
 
 const config = useAppConfig();
 const baseURLPath = useApiBaseURL();
@@ -125,18 +126,39 @@ const changelogPath = await useChangelogPath(() => route.path);
 
 const { activeAnchor } = useActiveEntry(isFlat);
 
-const navigationSections = computed(() =>
-  isFlat.value
-    ? useApiSinglePageNavigation(
-        buckets.value,
-        activeAnchor.value,
-        changelogPath.value,
-      )
-    : sections.value,
+// Bare `#anchor` links only work on the single page itself; from the changelog
+// page, the sidebar and search have to lead back to it.
+const isOnSinglePage = computed(() =>
+  isSinglePageRoute(route.path, baseURLPath.value),
 );
 
+const navigationSections = computed(() => {
+  if (!isFlat.value) {
+    return sections.value;
+  }
+  return useApiSinglePageNavigation(
+    buckets.value,
+    isOnSinglePage.value ? activeAnchor.value : undefined,
+    changelogPath.value,
+    isOnSinglePage.value
+      ? undefined
+      : (anchorId) => `${baseURLPath.value}#${anchorId}`,
+  );
+});
+
+// Nuxt UI matches search sections to leaves by the path before `#`, so away
+// from the single page both use the entry's own page, which redirects.
 const searchNavigation = computed(() =>
-  withSearchGroupIds(navigationSections.value),
+  withSearchGroupIds(
+    isFlat.value && !isOnSinglePage.value
+      ? useApiSinglePageNavigation(
+          buckets.value,
+          undefined,
+          changelogPath.value,
+          (anchorId) => `${baseURLPath.value}/${anchorId}`,
+        )
+      : navigationSections.value,
+  ),
 );
 
 // Keep the highlighted sidebar link visible as the page scrolls.
@@ -164,7 +186,10 @@ const { data: searchFiles } = await useAsyncData("api-reference-search", () =>
 // Flat hierarchy's sidebar leaves are `#anchor` links, so search results must
 // carry the same `#anchor` ids for Nuxt UI to match them.
 const singlePageSearchFiles = computed(() =>
-  toSinglePageSearchSections(searchFiles.value ?? [], isFlat.value),
+  toSinglePageSearchSections(searchFiles.value ?? [], isFlat.value, {
+    isOnSinglePage: isOnSinglePage.value,
+    changelogPath: changelogPath.value,
+  }),
 );
 </script>
 

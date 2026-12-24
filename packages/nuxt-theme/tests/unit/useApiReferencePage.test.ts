@@ -210,7 +210,8 @@ describe("useApiReferencePage", () => {
 
     expect(mocks.navigateTo).toHaveBeenCalledWith(
       "/api-reference#anchor-/api-reference/types/objects/user",
-      { redirectCode: 301 },
+      // Replaces the history entry: Back would otherwise redirect again.
+      { redirectCode: 301, replace: true },
     );
   });
 
