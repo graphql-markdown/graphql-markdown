@@ -11,6 +11,9 @@ const MAX_REASON_LENGTH: number = 200;
 /** Code of the error raised for an `#import` of a missing file. */
 const MISSING_IMPORT_CODE: string = "MODULE_NOT_FOUND";
 
+/** Reason shown for a schema with no type, whose message only lists files. */
+const NO_TYPE_REASON: string = "The schema files hold no type definition.";
+
 /**
  * Names of the errors raised for an invalid schema: parse errors, the plain
  * errors of the SDL validation and type merging, and a schema with no type.
@@ -42,7 +45,7 @@ export const isInvalidSchemaError = (error: unknown): boolean => {
     return false;
   }
   if (error instanceof AggregateError) {
-    return error.errors.every(isInvalidSchemaError);
+    return error.errors.length > 0 && error.errors.every(isInvalidSchemaError);
   }
   return (
     INVALID_SCHEMA_ERRORS.has(error.name) &&
@@ -60,6 +63,9 @@ export const isInvalidSchemaError = (error: unknown): boolean => {
 const innerMessageLine = (error: unknown): string => {
   if (error instanceof AggregateError && error.errors.length > 0) {
     return innerMessageLine(error.errors[0]);
+  }
+  if (error instanceof Error && error.name === "NoTypeDefinitionsFound") {
+    return NO_TYPE_REASON;
   }
   const message = error instanceof Error ? error.message : String(error);
   const line = message.split("\n").find((candidate) => {

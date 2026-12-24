@@ -28,12 +28,22 @@ describe("isInvalidSchemaError()", () => {
       new Error("failed", { cause: systemError("EMFILE") }),
     ],
     ["a crash", new TypeError("x is undefined")],
+    ["an aggregate without any error", new AggregateError([])],
   ])("rejects %s", (_kind, error) => {
     expect(isInvalidSchemaError(error)).toBe(false);
   });
 });
 
 describe("describeLoadError()", () => {
+  test("says a schema has no type instead of listing files", () => {
+    const error = new Error("Unable to find any for the following pointers:");
+    error.name = "NoTypeDefinitionsFound";
+
+    expect(describeLoadError(error, [])).toBe(
+      "The schema files hold no type definition.",
+    );
+  });
+
   test("shows the first non-empty line of the inner error", () => {
     const error = new AggregateError([new Error("\n  Not valid:\n> x")]);
 
