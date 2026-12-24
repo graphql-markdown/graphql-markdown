@@ -7,7 +7,7 @@
  */
 
 import { mkdir, rm, writeFile } from "node:fs/promises";
-import { dirname, isAbsolute, join, relative } from "node:path";
+import { dirname, isAbsolute, join, posix } from "node:path";
 
 import { log, LogLevel } from "@graphql-markdown/logger";
 import type { GraphQLSchema } from "@graphql-markdown/types";
@@ -17,6 +17,7 @@ import {
   readBlobContent,
   type SchemaBlob,
 } from "./adapter.ts";
+import { assertLocalImports } from "./imports.ts";
 import { InvalidRevisionError, isInvalidSchemaError } from "./load-error.ts";
 import { MAX_SCHEMA_FILE_BYTES } from "../schema/files.ts";
 import { loadSchemaFromDir } from "../schema/loader.ts";
@@ -48,37 +49,6 @@ const findLinkError = (blobs: SchemaBlob[]): Error | undefined => {
     : new Error(
         `A schema file is a symbolic link, which the "git" changelog source does not follow. List the target file in "schema" instead of ${link.path}`,
       );
-};
-
-/** An `#import` line, as `@graphql-tools/import` reads it, and its path. */
-const IMPORT_LINE: RegExp = /^#\s*import\s+(?:.*\s+from\s+)?["'](.*)["'];?$/;
-
-/** Prefix of an import resolved like a module, which can name any file. */
-const MODULE_IMPORT_PREFIX: string = "require:";
-
-/**
- * Fails on a schema file importing an absolute path: the loader would read
- * today's file on disk, not the one of the revision.
- *
- * @param content - The schema file
- * @throws Error on an import path that is not relative
- */
-const assertRelativeImports = (content: Uint8Array): void => {
-  const absolute = new TextDecoder()
-    .decode(content)
-    .split("\n")
-    .some((line) => {
-      const path = IMPORT_LINE.exec(line.trim())?.[1];
-      return (
-        path !== undefined &&
-        (isAbsolute(path) || path.startsWith(MODULE_IMPORT_PREFIX))
-      );
-    });
-  if (absolute) {
-    throw new InvalidRevisionError(
-      new Error("An import path must be relative to the importing file."),
-    );
-  }
 };
 
 /**
@@ -128,6 +98,55 @@ const buildRevisionSchema = async (dir: string): Promise<GraphQLSchema> => {
 };
 
 /**
+ * Reads the schema files of a revision, leaving out the ones too large to load
+ * and the ones that would be written outside the extraction folder.
+ *
+ * @param ctx - The git context
+ * @param ref - The revision
+ * @param blobs - The schema files of the revision
+ * @returns A promise resolving to the content of each file, by repository path
+ */
+const readSchemaFiles = async (
+  ctx: GitContext,
+  ref: string,
+  blobs: SchemaBlob[],
+): Promise<Map<string, Uint8Array>> => {
+  const files = new Map<string, Uint8Array>();
+  for (const { path, oid } of blobs) {
+    // Defense in depth: git tree entries are repository-relative, but a
+    // crafted tree object can hold `..` segments; never write outside the
+    // scratch directory.
+    if (isUpwardRelative(posix.normalize(path)) || isAbsolute(path)) {
+      continue;
+    }
+    const content = await readBlobContent(ctx.repoRoot, oid);
+    if (content.byteLength > MAX_SCHEMA_FILE_BYTES) {
+      log(
+        `The schema file "${path}" is larger than ${MAX_SCHEMA_FILE_BYTES} bytes at revision ${ref.slice(0, SHORT_REF_LENGTH)} and is skipped by the changelog.`,
+        LogLevel.warn,
+      );
+      continue;
+    }
+    files.set(path, content);
+  }
+  return files;
+};
+
+/**
+ * Refuses the imports of a revision that lead anywhere else than its files.
+ *
+ * @param files - The files of the revision
+ * @throws InvalidRevisionError on such an import
+ */
+const checkImports = (files: ReadonlyMap<string, Uint8Array>): void => {
+  try {
+    assertLocalImports(files);
+  } catch (error: unknown) {
+    throw new InvalidRevisionError(error);
+  }
+};
+
+/**
  * Loads the schema at a git revision: the schema files are enumerated by
  * walking the tree at the revision and each blob is read into a per-revision
  * scratch directory, then loaded with `GraphQLFileLoader`.
@@ -158,27 +177,10 @@ export const loadSchemaAtRef = async (
     if (linkError !== undefined) {
       throw new InvalidRevisionError(linkError);
     }
-    for (const { path, oid } of blobs) {
-      const content = await readBlobContent(ctx.repoRoot, oid);
-      if (content.byteLength > MAX_SCHEMA_FILE_BYTES) {
-        log(
-          `The schema file "${path}" is larger than ${MAX_SCHEMA_FILE_BYTES} bytes at revision ${ref.slice(0, SHORT_REF_LENGTH)} and is skipped by the changelog.`,
-          LogLevel.warn,
-        );
-        continue;
-      }
+    const files = await readSchemaFiles(ctx, ref, blobs);
+    checkImports(files);
+    for (const [path, content] of files) {
       const destination = join(extractDir, path);
-      // Defense in depth: git tree entries are repository-relative, but a
-      // crafted tree object can hold `..` segments; never write outside the
-      // scratch directory.
-      const relativeToExtract = relative(extractDir, destination);
-      if (
-        isUpwardRelative(relativeToExtract) ||
-        isAbsolute(relativeToExtract)
-      ) {
-        continue;
-      }
-      assertRelativeImports(content);
       await mkdir(dirname(destination), { recursive: true });
       await writeFile(destination, content);
     }

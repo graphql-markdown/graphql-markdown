@@ -554,7 +554,7 @@ describe("git source history", () => {
         return String(message);
       });
       expect(warnings).toHaveLength(1);
-      expect(warnings[0]).toContain("Cannot find module <path>");
+      expect(warnings[0]).toContain("An #import must be a relative path");
       expect(warnings[0]).not.toMatch(/Secret|Client|gqlmd-history/);
     });
   });

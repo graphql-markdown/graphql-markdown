@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -13,7 +13,7 @@ import { loadRevision } from "../../src/git/revision";
 import { createSchemaMatcher } from "../../src/schema/matcher";
 import type { GitContext } from "../../src/types";
 
-describe("an absolute #import", () => {
+describe("an #import of a revision", () => {
   let dir: string;
 
   beforeEach(async () => {
@@ -28,8 +28,18 @@ describe("an absolute #import", () => {
     ['#import * from "{dir}/outside.graphql"'],
     ["# import '{dir}/outside.graphql'"],
     ['#import Outside from "require:{dir}/outside.graphql"'],
-  ])("is never read: %s", async (line) => {
-    await writeFile(join(dir, "outside.graphql"), "type Outside { a: Int }\n");
+    ['#import * from "../../outside.graphql"'],
+    ['#import * from "pkg/outside.graphql"'],
+    ['#import * from "require:{dir}/outside.graphql" from "./schema.graphql"'],
+  ])("never leaves the revision: %s", async (line) => {
+    const outside = "type Outside { a: Int }\n";
+    await writeFile(join(dir, "outside.graphql"), outside);
+    // Where a module name would be looked up from the extraction folder.
+    await mkdir(join(dir, "node_modules", "pkg"), { recursive: true });
+    await writeFile(
+      join(dir, "node_modules", "pkg", "outside.graphql"),
+      outside,
+    );
     const repo = await mkdtemp(join(dir, "repo-"));
     await writeFile(
       join(repo, "schema.graphql"),
@@ -57,7 +67,7 @@ describe("an absolute #import", () => {
     ).resolves.toBeUndefined();
 
     expect(vi.mocked(log).mock.lastCall?.[0]).toContain(
-      "An import path must be relative",
+      "An #import must be a relative path",
     );
   });
 });

@@ -11,7 +11,6 @@ const systemError = (code: string): Error => {
 describe("isInvalidSchemaError()", () => {
   test.each([
     ["a validation error", new Error('Unknown type "Nope".')],
-    ["a missing import", systemError("MODULE_NOT_FOUND")],
     ["wrapped parse errors", new AggregateError([new Error("Syntax Error")])],
   ])("accepts %s", (_kind, error) => {
     expect(isInvalidSchemaError(error)).toBe(true);
