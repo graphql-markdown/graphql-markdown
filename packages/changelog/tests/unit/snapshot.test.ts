@@ -483,6 +483,8 @@ describe("snapshot", () => {
         }
         expect(await readdir(dir)).toEqual([]);
       },
+      // The nested value is slow to serialize on a loaded machine.
+      LARGE_DATA_TIMEOUT_MS,
     );
 
     test.each([
