@@ -262,7 +262,8 @@ const computeCommittedEntries = async (
   let initial = baselineSha === undefined;
   for (let index = entryCommits.length - 1; index >= 0; index--) {
     const commit = entryCommits[index] as GitCommit;
-    const currentSchema = await loadRevision(ctx, commit.sha);
+    // The newest commit holds the schema of HEAD, which has its own warning.
+    const currentSchema = await loadRevision(ctx, commit.sha, index > 0);
     if (currentSchema === undefined) {
       continue;
     }

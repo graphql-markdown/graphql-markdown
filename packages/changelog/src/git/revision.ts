@@ -72,15 +72,21 @@ const tryLoadRevision = async (
  *
  * @param ctx - The git context
  * @param sha - The commit sha
+ * @param announce - Whether to warn when skipped; unset for a revision
+ *   another warning already covers
  * @returns A promise resolving to the schema, or `undefined` when skipped
  */
 export const loadRevision = async (
   ctx: GitContext,
   sha: string,
+  announce: boolean = true,
 ): Promise<GraphQLSchema | undefined> => {
   const result = await tryLoadRevision(ctx, sha);
   if ("schema" in result) {
     return result.schema;
+  }
+  if (!announce) {
+    return undefined;
   }
   const reason = describeLoadError(result.error, await hiddenFolders(ctx));
   log(

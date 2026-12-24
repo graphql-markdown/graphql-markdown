@@ -340,6 +340,11 @@ describe("git source history", () => {
           return change.message;
         }),
       ).toStrictEqual([added("b")]);
+      // One warning for the invalid commit: the one about HEAD.
+      expect(logMock).toHaveBeenCalledExactlyOnceWith(
+        expect.stringContaining("committed at HEAD"),
+        "warn",
+      );
     });
 
     test("skips a revision with too many schema files, naming the limit", async () => {
