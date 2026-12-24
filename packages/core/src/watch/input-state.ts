@@ -13,8 +13,14 @@ import { matchesGlob, walk } from "./walk.ts";
 /** State of each input file; `undefined` when it cannot be read. */
 export type InputState = Map<string, string | undefined>;
 
-// A restart is costly: only a change of content counts.
-const contentState = (path: string): string | undefined => {
+/**
+ * State of a restart-class input. A restart is costly: only a change of content
+ * counts.
+ *
+ * @param path - File to read.
+ * @returns A hash of its content; `undefined` when it cannot be read.
+ */
+export const contentState = (path: string): string | undefined => {
   try {
     return createHash("sha256").update(readFileSync(path)).digest("hex");
   } catch {

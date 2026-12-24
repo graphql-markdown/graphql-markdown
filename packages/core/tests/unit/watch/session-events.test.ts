@@ -63,10 +63,14 @@ describe("startWatchSession with file events", () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  const restartsAfterSaving = async (content: string): Promise<string[][]> => {
+  const restartsAfterSaving = async (
+    ...contents: string[]
+  ): Promise<string[][]> => {
     mocks.loadSchema.mockReset().mockImplementationOnce(async () => {
-      await sleep(EVENT_DELAY_MS);
-      writeFileSync(formatter, content);
+      for (const content of contents) {
+        await sleep(EVENT_DELAY_MS);
+        writeFileSync(formatter, content);
+      }
       await sleep(EVENT_DELAY_MS);
       return {};
     });
@@ -85,6 +89,12 @@ describe("startWatchSession with file events", () => {
 
   test("does not restart for a save that kept the content", async () => {
     await expect(restartsAfterSaving("a")).resolves.toStrictEqual([]);
+  });
+
+  test("restarts for a change undone before the first run ended", async () => {
+    await expect(restartsAfterSaving("changed", "a")).resolves.toStrictEqual([
+      [formatter],
+    ]);
   });
 
   test("restarts once, naming the changed file once", async () => {

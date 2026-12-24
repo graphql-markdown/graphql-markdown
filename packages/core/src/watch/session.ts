@@ -27,6 +27,7 @@ import { createFileWatcher, type FileWatcher } from "./file-watcher.ts";
 import { fingerprintConfig } from "./fingerprint.ts";
 import {
   changedInputs,
+  contentState,
   type InputState,
   readInputState,
 } from "./input-state.ts";
@@ -621,10 +622,17 @@ export const startWatchSession = async (
       scheduler.trigger(path);
     });
   };
-  // A save that left the content as it was must not restart: during the first
-  // run, only the comparison of `releaseHeld` decides.
+  // A save that left the content as it was must not restart. During the first
+  // run, the content is read at once: the run may load it before it is changed
+  // back, which the comparison of `releaseHeld` cannot see.
   const onRestartChange = (path: string): void => {
-    if (!state.held) restartScheduler.trigger(path);
+    if (state.held) {
+      const content = contentState(path);
+      if (content === undefined || content === state.loaded.get(path)) return;
+    }
+    whenStarted(() => {
+      restartScheduler.trigger(path);
+    });
   };
 
   bind = (config, inputs, hasher, poll): void => {
