@@ -256,7 +256,8 @@ export const useApiSinglePage = async (
  * sidebar: same `ApiNavigationNode` type, but every leaf's `path` is an
  * in-page hash (`#<anchorId>`) instead of a route — `UContentNavigation`'s
  * link already treats a hash-only `to` as an in-page scroll, so no custom
- * click handling is needed.
+ * click handling is needed. Away from the single page (the changelog), pass
+ * `entryPath` so the leaves lead back to it.
  *
  * Every leaf carries an explicit `active` flag (`true` only for the entry
  * matching `activeAnchor`, `false` for the rest): Nuxt UI's `ULink`
@@ -267,6 +268,9 @@ export const useApiSinglePageNavigation = (
   buckets: ApiSinglePageBucket[],
   activeAnchor?: string,
   changelogPath?: string,
+  entryPath: (anchorId: string) => string = (anchorId) => {
+    return `#${anchorId}`;
+  },
 ): ApiNavigationNode[] => {
   const changelog: ApiNavigationNode[] =
     changelogPath === undefined
@@ -278,7 +282,7 @@ export const useApiSinglePageNavigation = (
       children: bucket.entries.map((entry): ApiNavigationLeaf => {
         return {
           title: entry.title,
-          path: `#${entry.anchorId}`,
+          path: entryPath(entry.anchorId),
           isDeprecated: entry.isDeprecated,
           active: entry.anchorId === activeAnchor,
           ui: { linkTitle: "font-mono text-[small]" },

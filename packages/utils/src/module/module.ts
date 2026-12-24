@@ -64,8 +64,8 @@ export const hasStrippableChars = (specifier: string): boolean => {
 /**
  * Resolves a module specifier for dynamic `import()` at runtime.
  *
- * A relative path (`./` or `../`) is resolved from the current working directory and returned
- * as a `file:` URL. `import()` would otherwise resolve it from the importing module, a file
+ * A relative path (`./` or `../`) is resolved from `cwd` (by default the current working
+ * directory) and returned as a `file:` URL. `import()` would otherwise resolve it from the importing module, a file
  * inside the installed package, so a path set in the user's configuration would not be found.
  *
  * Node.js and Bun resolve bare names from `node_modules`, but Deno does not resolve them from
@@ -93,6 +93,7 @@ export const hasStrippableChars = (specifier: string): boolean => {
  *
  * @param name - the module specifier.
  * @param range - optional version range inserted after the package name (e.g. `^3.8.3`).
+ * @param cwd - optional directory a relative path is resolved from, instead of `process.cwd()`.
  *
  * @returns the specifier to pass to `import()`.
  *
@@ -108,6 +109,7 @@ export const hasStrippableChars = (specifier: string): boolean => {
 export const runtimeModuleSpecifier = (
   name: string,
   range?: string,
+  cwd?: string,
 ): string => {
   // Guard first: characters the URL parser strips or removes would hide a
   // scheme from a caller's anchored regex while import() still executes it.
@@ -117,7 +119,7 @@ export const runtimeModuleSpecifier = (
     );
   }
   if (RELATIVE_PATH.test(name)) {
-    return pathToFileURL(resolve(process.cwd(), name)).href;
+    return pathToFileURL(resolve(cwd ?? process.cwd(), name)).href;
   }
 
   if (!("Deno" in globalThis) || PASSTHROUGH.test(name)) {

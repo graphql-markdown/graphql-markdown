@@ -12,24 +12,26 @@
  */
 
 import { existsSync } from "node:fs";
-import { resolve } from "node:path";
-import { pathToFileURL } from "node:url";
 
 import type {
+  ChangelogDiffModule,
+  ChangelogModule,
   DiffMethodConfig,
-  DiffModule,
   GraphQLMarkdownCliOptions,
   GraphQLSchema,
   LoaderOption,
   Maybe,
   Pointer,
-  SchemaChange,
 } from "@graphql-markdown/types";
 
 import { Command } from "../commander";
 
-import { buildConfig, type BuildConfigContext } from "@graphql-markdown/core";
-import { validateModuleSpecifierScheme } from "@graphql-markdown/utils";
+import {
+  buildConfig,
+  loadChangelogDiffModule,
+  type BuildConfigContext,
+} from "@graphql-markdown/core";
+import { runtimeModuleSpecifier } from "@graphql-markdown/utils";
 
 /** Name of the `changelog` command (default project id). */
 const COMMAND = "changelog" as const;
@@ -55,41 +57,14 @@ const GIT_SOURCE_MESSAGE =
   'The changelog source is "git": entries are built automatically during documentation generation. There is nothing to update.' as const;
 
 /**
- * The optional `@graphql-markdown/changelog` package, loaded dynamically.
- * Only the exports this command consumes are typed here; the package is an
- * optional peer dependency, so it is imported at runtime only when the
- * command runs.
+ * The exports of the optional `@graphql-markdown/changelog` package this
+ * command consumes. The package is an optional peer dependency, so it is
+ * imported at runtime only when the command runs.
  */
-interface ChangelogModule {
-  /** Default snapshot directory of an instance, relative to the project root. */
-  defaultSnapshotDir: (instanceId?: string | null) => string;
-  /**
-   * Rejects a snapshot directory leaving the project directory, lexically or
-   * through a symlink (see `@graphql-markdown/changelog`). Applied to the
-   * resolved snapshot directory so an untrusted configuration cannot write
-   * outside the project.
-   */
-  assertSnapshotDirInside: (
-    cwd: string,
-    dir: string,
-    file?: string,
-  ) => Promise<void>;
-  /** Records a new snapshot entry (see `@graphql-markdown/changelog`). */
-  updateSnapshot: (
-    schema: GraphQLSchema,
-    dir: string,
-    diffModule?: DiffModule | null,
-    options?: Record<string, unknown>,
-  ) => Promise<ChangelogEntryLike>;
-}
-
-/** Structural view of the entry returned by `updateSnapshot`. */
-interface ChangelogEntryLike {
-  ref: string;
-  date: string;
-  label?: string;
-  changes: SchemaChange[];
-}
+type ChangelogCommandModule = Pick<
+  ChangelogModule,
+  "resolveSnapshotDir" | "updateSnapshot"
+>;
 
 /**
  * The `@graphql-markdown/graphql` package, loaded dynamically for schema
@@ -111,15 +86,19 @@ interface GraphqlModule {
  */
 export interface ChangelogCommandDeps {
   /** Loads the optional `@graphql-markdown/changelog` package. */
-  loadChangelogModule?: () => Promise<ChangelogModule>;
+  loadChangelogModule?: () => Promise<ChangelogCommandModule>;
   /** Loads the `@graphql-markdown/graphql` package used to read the schema. */
   loadGraphqlModule?: () => Promise<GraphqlModule>;
   /** Loads the diff module configured in `changelog.diff`. */
   loadDiffModule?: (
     diffConfig: DiffMethodConfig,
     cwd: string,
-  ) => Promise<DiffModule>;
-  /** Working directory resolving relative paths. Defaults to `process.cwd()`. */
+  ) => Promise<ChangelogDiffModule>;
+  /**
+   * Directory the snapshot folder and a relative `changelog.diff` module are
+   * resolved from. Defaults to `process.cwd()`. The schema location does not
+   * use it.
+   */
   cwd?: string;
   /** Writes a user-facing message. Defaults to stderr. */
   write?: (message: string) => void;
@@ -130,53 +109,29 @@ const defaultWrite = (message: string): void => {
   process.stderr.write(`${message}\n`);
 };
 
-/** Matches a relative path (`./` or `../`, with `/` or `\\` separators). */
-const RELATIVE_PATH = /^\.{1,2}[/\\]/;
-
-/**
- * Resolves a module specifier for dynamic `import()`: a relative path (`./`
- * or `../`) is resolved from `cwd` and returned as a `file:` URL — `import()`
- * would otherwise resolve it from the importing module, a file inside the
- * installed CLI package, so a path set in the user's configuration would not
- * be found. Bare package names pass through untouched.
- *
- * Mirrors `runtimeModuleSpecifier` in `@graphql-markdown/utils` for relative
- * paths, but resolves from the given `cwd` instead of `process.cwd()` (the
- * command accepts a working directory) and skips its Deno `jsr:`/`npm:`
- * prefixing, which does not apply to a user-configured diff module.
- *
- * @param specifier - The module specifier to resolve.
- * @param cwd - The working directory relative paths resolve from.
- * @returns The specifier to pass to `import()`.
- */
-const resolveModuleSpecifier = (specifier: string, cwd: string): string => {
-  return RELATIVE_PATH.test(specifier)
-    ? pathToFileURL(resolve(cwd, specifier)).href
-    : specifier;
-};
-
 /**
  * Loads the optional `@graphql-markdown/changelog` package.
  *
  * @returns The loaded module.
  * @throws Error with an install hint when the package cannot be loaded.
  */
-const defaultLoadChangelogModule = async (): Promise<ChangelogModule> => {
-  // Specifier kept in a variable: the package is optional, so it stays out of
-  // static analysis (JSR) and is imported only when the command runs.
-  // Resolved into a variable first: tsgo's CJS emit of `import(fn(x))` with
-  // rewriteRelativeImportExtensions leaves `fn` unqualified (ReferenceError).
-  const specifier: string = CHANGELOG_MODULE;
-  try {
-    return (await import(specifier)) as ChangelogModule;
-  } catch (error: unknown) {
-    const detail = error instanceof Error ? error.message : String(error);
-    throw new Error(
-      `The "${CHANGELOG_MODULE}" package is required to update the changelog snapshot but could not be loaded (${detail}). Install it (e.g. \`npm install ${CHANGELOG_MODULE}\`) and retry.`,
-      { cause: error },
-    );
-  }
-};
+const defaultLoadChangelogModule =
+  async (): Promise<ChangelogCommandModule> => {
+    // Specifier kept in a variable: the package is optional, so it stays out of
+    // static analysis (JSR) and is imported only when the command runs.
+    // Resolved into a variable first: tsgo's CJS emit of `import(fn(x))` with
+    // rewriteRelativeImportExtensions leaves `fn` unqualified (ReferenceError).
+    const specifier = runtimeModuleSpecifier(CHANGELOG_MODULE);
+    try {
+      return (await import(specifier)) as ChangelogCommandModule;
+    } catch (error: unknown) {
+      const detail = error instanceof Error ? error.message : String(error);
+      throw new Error(
+        `The "${CHANGELOG_MODULE}" package is required to update the changelog snapshot but could not be loaded (${detail}). Install it (e.g. \`npm install ${CHANGELOG_MODULE}\`) and retry.`,
+        { cause: error },
+      );
+    }
+  };
 
 /**
  * Loads the `@graphql-markdown/graphql` package used to read the schema.
@@ -185,7 +140,7 @@ const defaultLoadChangelogModule = async (): Promise<ChangelogModule> => {
  * @throws Error when the package cannot be loaded.
  */
 const defaultLoadGraphqlModule = async (): Promise<GraphqlModule> => {
-  const specifier: string = GRAPHQL_MODULE;
+  const specifier = runtimeModuleSpecifier(GRAPHQL_MODULE);
   try {
     return (await import(specifier)) as GraphqlModule;
   } catch (error: unknown) {
@@ -195,44 +150,6 @@ const defaultLoadGraphqlModule = async (): Promise<GraphqlModule> => {
       { cause: error },
     );
   }
-};
-
-/**
- * Loads the diff module configured in `changelog.diff`.
- *
- * The module must export a `compareSchemas` function, matching the
- * requirement core's `loadChangelogDiffModule` enforces: with the same
- * config, `changelog update` and docs generation must use the same
- * comparator, so a module lacking `compareSchemas` is rejected here too
- * instead of silently falling back to the default comparison.
- *
- * @param diffConfig - The `changelog.diff` configuration.
- * @param cwd - The working directory relative module paths resolve from.
- * @returns The loaded module.
- * @throws Error when the module cannot be loaded or does not export `compareSchemas`.
- */
-const defaultLoadDiffModule = async (
-  diffConfig: DiffMethodConfig,
-  cwd: string,
-): Promise<DiffModule> => {
-  validateModuleSpecifierScheme(diffConfig.module, "changelog.diff.module");
-  const specifier = resolveModuleSpecifier(diffConfig.module, cwd);
-  let mod: DiffModule;
-  try {
-    mod = (await import(specifier)) as DiffModule;
-  } catch (error: unknown) {
-    const detail = error instanceof Error ? error.message : String(error);
-    throw new Error(
-      `Cannot find module '${diffConfig.module}' configured in "changelog.diff": ${detail}`,
-      { cause: error },
-    );
-  }
-  if (typeof mod.compareSchemas !== "function") {
-    throw new TypeError(
-      `Module '${diffConfig.module}' does not export a 'compareSchemas' function: it is not a valid changelog diff module.`,
-    );
-  }
-  return mod;
 };
 
 /**
@@ -283,11 +200,11 @@ const loadUpdateDiffModule = async (
   diff: DiffMethodConfig | undefined,
   cwd: string,
   deps: ChangelogCommandDeps,
-): Promise<DiffModule | null> => {
+): Promise<ChangelogDiffModule | null> => {
   if (diff === undefined) {
     return null;
   }
-  const loadDiffModule = deps.loadDiffModule ?? defaultLoadDiffModule;
+  const loadDiffModule = deps.loadDiffModule ?? loadChangelogDiffModule;
   return loadDiffModule(diff, cwd);
 };
 
@@ -331,26 +248,18 @@ export const runChangelogUpdate = async (
     deps.loadChangelogModule ?? defaultLoadChangelogModule;
   const changelogModule = await loadChangelogModule();
 
-  // An explicit `changelog.file` wins; otherwise the default directory is per
-  // instance so projects do not share one snapshot folder.
-  const file =
-    changelog?.file ??
-    changelogModule.defaultSnapshotDir(
-      isDefaultId(options) ? undefined : options.id,
+  // Same resolution and project-directory rule as the documentation
+  // generation. Fail closed: without `changelogTrusted`, the configuration is
+  // treated as untrusted. The default directory is per instance.
+  const resolveDir = async (): Promise<string> => {
+    return changelogModule.resolveSnapshotDir(
+      changelog ?? {},
+      cwd,
+      config.changelogTrusted === true,
+      isDefaultId(options) ? undefined : (options.id ?? undefined),
     );
-  const dir = resolve(cwd, file);
-
-  // Same guard as the changelog package's `generateChangelog`: an untrusted
-  // configuration source (e.g. a `.graphqlrc.yml` data file) must not point
-  // the snapshot directory outside the project — no `..` traversal, no
-  // absolute paths escaping the project directory — or this command would
-  // write snapshot JSON files outside the project. Trusted sources (JS
-  // config files, `changelogTrusted` from `buildConfig`) may use any path,
-  // mirroring what documentation generation allows. Fail closed: without
-  // the flag, the configuration is treated as untrusted.
-  if (config.changelogTrusted !== true) {
-    await changelogModule.assertSnapshotDirInside(cwd, dir, file);
-  }
+  };
+  const dir = await resolveDir();
 
   // No changelog configured: update only when a snapshot directory already
   // exists; otherwise explain how to enable the snapshot source.
@@ -371,6 +280,9 @@ export const runChangelogUpdate = async (
     dir,
     diffModule,
     changelog?.diff?.options,
+    // The folder can change while project code runs (schema loaders, diff
+    // module), so it is checked again around the write.
+    resolveDir,
   );
 
   const count = entry.changes.length;

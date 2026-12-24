@@ -26,6 +26,7 @@ import { ensureSafeDir } from "@graphql-markdown/utils";
 
 import {
   CACHE_DIR_NAME,
+  WORK_DIR_PREFIX,
   getCacheFilePath,
   hashConfig,
   hashDiffModule,
@@ -286,7 +287,7 @@ const UNSAFE_CACHE_DIR_WARNING: string =
 /**
  * Builds the changelog entries from the git history of the schema files.
  *
- * The committed history is cached in `<tmpDir>/changelog/`, keyed by
+ * The committed history is cached in `<tmpDir>/git-history-cache/`, keyed by
  * repository root + HEAD sha + config hash (including a hash of the tag
  * list, so adding, removing, or moving a tag invalidates it): an unchanged
  * repository costs one schema load of HEAD (for the Unreleased entry)
@@ -348,7 +349,7 @@ export const getGitSource = async (
   // per-revision scratch directory (where schema blobs are extracted and loaded
   // back) moves out of it, so another user cannot tamper with them.
   const workDir = await mkdtemp(
-    join(dirSafety === "unsafe" ? tmpdir() : cacheDir, "work-"),
+    join(dirSafety === "unsafe" ? tmpdir() : cacheDir, WORK_DIR_PREFIX),
   );
 
   try {

@@ -144,6 +144,11 @@ The default folder is per project instance: the default instance uses `.graphql-
 
 **2. Record an entry locally** each time the schema changes:
 
+:::info
+The command reads the `changelog` option from your GraphQL Config file, not from the Docusaurus plugin options. If you use Docusaurus, set `changelog` in the GraphQL Config file, so that the command and the site use the same folder. Remove it from the plugin options, so that it is set in one place only. That folder must then be inside the project. The GraphQL Config file must also provide `schema` and `loaders`. For a plugin instance with an `id`, declare a GraphQL Config project of that name and run `gqlmd changelog:<id> update`.
+
+:::
+
 <Tabs groupId="package-manager" queryString>
 <TabItem value="npm" label="npm" default>
 
@@ -274,7 +279,7 @@ Each run logs which window is badged, for example (the text is an example) `Chan
 
 ### After upgrading
 
-The git history cache is rebuilt once, automatically.
+After you upgrade GraphQL-Markdown or its diff packages, the git history cache is rebuilt once, on the next run. There is nothing to do, with one exception on Deno and with JSR packages: if your diff package (`@graphql-markdown/diff` by default) is not a direct dependency installed in the project's `node_modules` folder, after upgrading another diff module or `@graphql-inspector/core`, delete the `git-history-cache/` folder in [`tmpDir`](/docs/reference/settings#tmpdir).
 
 :::warning Needs a diff module that reports change paths
 Badges are built from the `changePath` and `category` of each change. Both the default `@graphql-markdown/diff` and `@graphql-markdown/diff-inspector` report them. A [custom diff module](/docs/customize/custom-diff-module#change-path-and-category) that does not gets **no badge**, and a warning is logged. Snapshot entries recorded before change paths existed are never rewritten: run `gqlmd changelog update` after the next schema change to record an entry that has them.
