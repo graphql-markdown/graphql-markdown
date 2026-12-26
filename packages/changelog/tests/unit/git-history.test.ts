@@ -971,6 +971,54 @@ describe("git source history", () => {
       ).rejects.toThrow("symbolic link");
     });
 
+    test("fails on a link kept by an extglob exclusion", async () => {
+      await mkdir(join(dir, "s"), { recursive: true });
+      await symlink("../lib", join(dir, "s/internal"));
+      await commit(dir, 1, {
+        "s/a.graphql": query("a"),
+        "lib/i.graphql": "type I { a: Int }\n",
+      });
+      const location = ["s/**/*.graphql", "!s/!(internal)/**"];
+
+      await expect(
+        generateChangelog(
+          {},
+          await loadSchema(location, {
+            cwd: dir,
+            loaders: [new GraphQLFileLoader()],
+          }),
+          location,
+          tmpDir,
+          undefined,
+          { cwd: dir },
+        ),
+      ).rejects.toThrow(/symbolic link.*s\/internal/s);
+    });
+
+    test("leaves out a link excluded from a hidden schema folder", async () => {
+      await mkdir(join(dir, ".graphql"), { recursive: true });
+      await symlink("../lib", join(dir, ".graphql/generated"));
+      await commit(dir, 1, {
+        ".graphql/a.graphql": query("a"),
+        "lib/i.graphql": "type I { a: Int }\n",
+      });
+      const location = [".graphql/**/*.graphql", "!.graphql/generated/**/*"];
+
+      await expect(
+        generateChangelog(
+          {},
+          await loadSchema(location, {
+            cwd: dir,
+            loaders: [new GraphQLFileLoader()],
+          }),
+          location,
+          tmpDir,
+          undefined,
+          { cwd: dir },
+        ),
+      ).resolves.toHaveLength(1);
+    });
+
     test("only asks to select the real files for a name read as a pattern", async () => {
       await mkdir(join(dir, "schema"), { recursive: true });
       await symlink("../docs", join(dir, "schema/(d)"));

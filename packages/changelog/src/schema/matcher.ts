@@ -42,6 +42,16 @@ const CHARACTER_CLASS: RegExp = /\[[^/[\]]*\]/;
  */
 const WHOLE_TREE_SUFFIX: RegExp = /(?:^|\/)\*\*(?:\/\*(\.[A-Za-z]+)?)?$/;
 
+/**
+ * A dot starting a name, at the start of a pattern, of a segment or of an
+ * alternative, possibly written as a class or after an extglob matching
+ * nothing: only such a pattern selects hidden files or folders.
+ */
+const HIDDEN_NAME: RegExp = /(?:^|[/{(,|])(?:[*?]\([^()/]*\))*(?:\.|\[\.\])/;
+
+/** A negated extglob, which selects no hidden name whatever it lists. */
+const NEGATED_GROUP: RegExp = /!\([^()]*\)/g;
+
 /** Characters that make a path segment something else than a literal name. */
 const DYNAMIC_SEGMENT: RegExp = /[*?[\]{}()\\]/;
 
@@ -196,27 +206,48 @@ const selects = (
 };
 
 /**
- * Tells whether an exclusion removes a file. As in the loader, an excluded
- * folder excludes its content, so each folder of the file is tested too, with
- * and without a trailing slash (`!s/!(x)` removes `s/` itself). The loader
- * reads an exclusion holding pattern characters only as a pattern.
+ * Gets how an exclusion compares a path: as a pattern only when it holds
+ * pattern characters, as in the loader.
  *
- * @param path - The exclusion
- * @param file - A repository-relative file
- * @returns `true` when the file is excluded
+ * @param pattern - The exclusion, as written
+ * @returns A test of a path relative to the folder of the exclusion
  */
-const excludes = ({ folder, pattern }: SchemaPath, file: string): boolean => {
-  const segments = below(file, folder)?.split("/") ?? [];
-  const matches = DYNAMIC_SEGMENT.test(pattern)
+const exclusionTest = (pattern: string): ((path: string) => boolean) => {
+  return DYNAMIC_SEGMENT.test(pattern)
     ? (path: string): boolean => {
         return minimatch(path, pattern, GLOB_OPTIONS);
       }
     : (path: string): boolean => {
         return path === pattern;
       };
-  return segments.some((_segment, index) => {
-    const path = segments.slice(0, index + 1).join("/");
-    const isFolder = index < segments.length - 1;
+};
+
+/**
+ * Gets each folder a path goes through, followed by the path itself.
+ *
+ * @param path - A relative path, when there is one
+ * @returns The leading paths, shortest first
+ */
+const leadingPaths = (path: string | undefined): string[] => {
+  const segments = path?.split("/") ?? [];
+  return segments.map((_segment, index) => {
+    return segments.slice(0, index + 1).join("/");
+  });
+};
+
+/**
+ * Tells whether an exclusion removes a file. As in the loader, an excluded
+ * folder excludes its content, so each folder of the file is tested too, with
+ * and without a trailing slash (`!s/!(x)` removes `s/` itself).
+ *
+ * @param path - The exclusion
+ * @param file - A repository-relative file
+ * @returns `true` when the file is excluded
+ */
+const excludes = ({ folder, pattern }: SchemaPath, file: string): boolean => {
+  const matches = exclusionTest(pattern);
+  return leadingPaths(below(file, folder)).some((path, index, paths) => {
+    const isFolder = index < paths.length - 1;
     return matches(path) || (isFolder && matches(`${path}/`));
   });
 };
@@ -234,24 +265,47 @@ const isVisible = (path: string): boolean => {
 };
 
 /**
- * Tells whether a glob can select a file below a folder: each folder name
- * matches its part of the pattern, and a part is left for the file.
+ * Gets the positions a pattern can be read from: a `**` may match no folder.
+ *
+ * @param parts - The segments of the pattern
+ * @param index - The position reached
+ * @returns The position, and those after the `**` starting there
+ */
+const skipGlobstars = (parts: string[], index: number): number[] => {
+  return parts[index] === "**"
+    ? [index, ...skipGlobstars(parts, index + 1)]
+    : [index];
+};
+
+/**
+ * Matches folder names against the start of a glob. A `**` takes no hidden
+ * folder.
  *
  * @param segments - The folder names
  * @param parts - The segments of the pattern
- * @returns `true` when the folder is on the way of the pattern
+ * @returns Each pattern that is left to select files below the folder
  */
-const isOnTheWay = (segments: string[], parts: string[]): boolean => {
-  return segments.every((segment, index) => {
-    const globstar = parts.indexOf("**");
-    if (globstar !== -1 && index >= globstar) {
-      return !segment.startsWith(".");
-    }
-    return (
-      index < parts.length - 1 &&
-      matchesPattern(segment, parts[index] ?? "", false)
-    );
-  });
+const patternsLeft = (segments: string[], parts: string[]): string[] => {
+  let positions = skipGlobstars(parts, 0);
+  for (const segment of segments) {
+    const next = positions.flatMap((index) => {
+      const part = parts[index];
+      if (part === "**") {
+        return segment.startsWith(".") ? [] : skipGlobstars(parts, index);
+      }
+      return index < parts.length && matchesPattern(segment, part, false)
+        ? skipGlobstars(parts, index + 1)
+        : [];
+    });
+    positions = [...new Set(next)];
+  }
+  return positions
+    .filter((index) => {
+      return index < parts.length;
+    })
+    .map((index) => {
+      return parts.slice(index).join("/");
+    });
 };
 
 /**
@@ -270,30 +324,57 @@ const isInLocationFolder = (rest: string, pattern: string): boolean => {
 };
 
 /**
- * Tells whether a location selects files through a folder.
+ * Gets what a location selects files with below a folder.
  *
  * @param path - The location
  * @param folder - A repository-relative folder
- * @returns `true` when files below the folder can be selected
+ * @returns The patterns relative to the folder, `""` for a whole folder, and
+ * none when no file below it can be selected
  */
-const reaches = (
+const patternsBelow = (
   { folder: base, pattern }: SchemaPath,
   folder: string,
-): boolean => {
+): string[] => {
   // The location starts inside the folder.
   if (base === folder || isUnder(base, folder)) {
-    return true;
+    return braceExpand(pattern).map((expanded) => {
+      return [below(base, folder), expanded].filter(Boolean).join("/");
+    });
   }
   const rest = below(folder, base);
   if (rest === undefined) {
-    return false;
+    return [];
   }
-  const isOnLiteralPath = rest === pattern || isUnder(pattern, rest);
-  if (isOnLiteralPath || isInLocationFolder(rest, pattern)) {
-    return true;
+  if (rest === pattern || isInLocationFolder(rest, pattern)) {
+    return [""];
   }
-  return braceExpand(pattern).some((expanded) => {
-    return isOnTheWay(rest.split("/"), expanded.split("/"));
+  return braceExpand(pattern).flatMap((expanded) => {
+    return patternsLeft(rest.split("/"), expanded.split("/"));
+  });
+};
+
+/**
+ * Tells whether a pattern, or one of its segments, names a hidden file or
+ * folder.
+ *
+ * @param pattern - A pattern relative to a folder
+ * @returns `true` when hidden names can be selected
+ */
+const namesHidden = (pattern: string): boolean => {
+  return HIDDEN_NAME.test(pattern.replaceAll(NEGATED_GROUP, "*"));
+};
+
+/**
+ * Tells whether the first name a pattern selects may be hidden.
+ *
+ * @param pattern - A pattern relative to a folder
+ * @returns `true` when its first segment, or one after a leading `**`, names a
+ * hidden file or folder
+ */
+const mayStartHidden = (pattern: string): boolean => {
+  const parts = pattern.split("/");
+  return skipGlobstars(parts, 0).some((index) => {
+    return namesHidden(parts[index] ?? "");
   });
 };
 
@@ -303,13 +384,13 @@ const reaches = (
  *
  * @param exclusion - The exclusion
  * @param folder - A repository-relative folder
- * @param locations - The locations selecting files through the folder
+ * @param patterns - What selects files below the folder
  * @returns `true` when nothing below the folder is left
  */
 const excludesBelow = (
   exclusion: SchemaPath,
   folder: string,
-  locations: SchemaPath[],
+  patterns: string[],
 ): boolean => {
   const suffix = WHOLE_TREE_SUFFIX.exec(exclusion.pattern);
   if (suffix === null) {
@@ -318,16 +399,41 @@ const excludesBelow = (
   const extension = suffix.at(1);
   const isNarrower =
     extension !== undefined &&
-    !locations.every(({ pattern }) => {
+    !patterns.every((pattern) => {
       return pattern.endsWith(`*${extension}`);
     });
   if (isNarrower) {
     return false;
   }
   const head = exclusion.pattern.slice(0, suffix.index);
-  return head === ""
-    ? folder === exclusion.folder || isUnder(folder, exclusion.folder)
-    : excludes({ ...exclusion, pattern: head }, folder);
+  // Only a folder excluded as a whole takes its hidden content with it:
+  // `**/*`, or a `**` without a folder before it, leaves hidden names.
+  const keepsHidden = head === "" || !suffix[0].endsWith("**");
+  /** Whether the excluded folder, reached `between` above, takes all. */
+  const empties = (between: string): boolean => {
+    if (!keepsHidden) {
+      return true;
+    }
+    // Files of one extension only: hidden names are left at any depth.
+    if (extension !== undefined) {
+      return isVisible(between) && !patterns.some(namesHidden);
+    }
+    // Each visible folder is removed with its content, so only a hidden name
+    // right below the excluded folder is left.
+    return between === ""
+      ? !patterns.some(mayStartHidden)
+      : !between.startsWith(".");
+  };
+  const rest = below(folder, exclusion.folder);
+  if (head === "") {
+    return folder === exclusion.folder || (rest !== undefined && empties(rest));
+  }
+  const isHead = exclusionTest(head);
+  // The head has to name a folder: matched with a trailing slash, `s/!(x)`
+  // would also name `s` itself, though `s/!(x)/**` keeps the files of `s/x`.
+  return leadingPaths(rest).some((path) => {
+    return isHead(path) && empties(rest?.slice(path.length + 1) ?? "");
+  });
 };
 
 /**
@@ -396,15 +502,15 @@ export const createSchemaMatcher = (
       return createSchemaMatcher(schemaPaths, found);
     },
     mayReach: (folder: string): boolean => {
-      const reaching = locations.filter((location) => {
-        return reaches(location, folder);
+      const patterns = locations.flatMap((location) => {
+        return patternsBelow(location, folder);
       });
       return (
-        reaching.length > 0 &&
+        patterns.length > 0 &&
         !exclusions.some((exclusion) => {
           return (
             excludes(exclusion, folder) ||
-            excludesBelow(exclusion, folder, reaching)
+            excludesBelow(exclusion, folder, patterns)
           );
         })
       );

@@ -24,6 +24,7 @@ const FILES: Record<string, string> = {
   HiddenInside: "s/internal/.dot2.graphql",
   Bracket: "s/p[1].graphql",
   Digit: "s/p1.graphql",
+  Deeper: "s/internal/.hidden/sub/e.graphql",
   // minimatch 11 reads these two differently from the loader.
   InternalFile: "s/internal.graphql",
   InFolderA: "s/a/x.graphql",
@@ -112,11 +113,35 @@ describe("createSchemaMatcher()", () => {
     // Once a file is selected, the loader reads "!(" as the start of a pattern.
     [["s/a.graphql", "!(t)/*.graphql"]],
     [["s/a.graphql", "s/p[1].graphql", "!s/internal"]],
+    [["s/**/*.graphql", "!s/!(internal)/**/*"]],
+    [["s", "!s/!(internal)/**"]],
+    [["s/**/.hidden/*.graphql"]],
+    [["s/**/.*/**/*.graphql"]],
+    [["s/.hidden/*.graphql", "!s/**/*"]],
+    [["s/.*/**/*.graphql", "!**/**/*.graphql"]],
+    [["s/.*.graphql", "!s/**/*.graphql"]],
     [["s/!(internal)?(.graphql)"]],
   ])("selects the files the loader reads for %j", async (locations) => {
     const expected = await loaded(locations);
+    const matcher = matcherOf(locations);
 
     expect(matched(locations)).toStrictEqual(expected);
+    // No folder of a selected file may be left out of the walk.
+    const folders = Object.values(FILES)
+      .filter((file) => {
+        return matcher.matchesFile(file);
+      })
+      .flatMap((file) => {
+        const segments = file.split("/").slice(0, -1);
+        return segments.map((_segment, index) => {
+          return segments.slice(0, index + 1).join("/");
+        });
+      });
+    expect(
+      folders.filter((folder) => {
+        return !matcher.mayContain(folder) || !matcher.mayReach(folder);
+      }),
+    ).toStrictEqual([]);
   });
 
   test.each([
@@ -138,6 +163,37 @@ describe("createSchemaMatcher()", () => {
         return matcher.mayContain(folder);
       }),
     ).toStrictEqual(["s", "s/internal"]);
+  });
+
+  test.each([
+    [["s/**/*.graphql", "!**/node_modules/**"], "s/node_modules"],
+    [["s/**/*.graphql", "!s/!(internal)/**"], "s/public"],
+    [
+      [".graphql/**/*.graphql", "!.graphql/generated/**/*"],
+      ".graphql/generated",
+    ],
+    [["s/*/{,.}x", "!s/**/*"], "s/internal"],
+    [["s/*/{,.}x", "!*/**/*"], "s"],
+    [["s/!(.x)/*.graphql", "!s/**/*"], "s"],
+  ])("does not reach the tree %j excludes", (locations, folder) => {
+    expect(matcherOf(locations).mayReach(folder)).toBe(false);
+  });
+
+  test.each([
+    [["s/**/.config/*.graphql"], "s/.config/sub"],
+    [["s/**/.config/*.graphql"], "s/x/.config/sub"],
+  ])("does not reach a folder %j cannot select from", (locations, folder) => {
+    expect(matcherOf(locations).mayReach(folder)).toBe(false);
+  });
+
+  test.each([
+    [["[.]x/*.graphql", "!**"], ".x"],
+    [["s/*(a).x/*.graphql", "!s/**/*"], "s/.x"],
+    [["s/**/.config/*.graphql"], "s/x/.config"],
+    [["s/**/.config/*.graphql", "!s/**/*"], "s"],
+    [["s/a/.x.graphql", "!s/**/*.graphql"], "s"],
+  ])("reaches a folder %j selects from", (locations, folder) => {
+    expect(matcherOf(locations).mayReach(folder)).toBe(true);
   });
 
   test.each([["apps/(site)"], ["apps/[docs]"], ["apps/{y}"], ["apps/!z"]])(
