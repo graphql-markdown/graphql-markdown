@@ -80,6 +80,9 @@ const HASH_LENGTH = 12;
 /** Timeout of the tests handling large data, slow on a loaded machine. */
 const LARGE_DATA_TIMEOUT_MS = 30_000;
 
+/** Content which is not JSON and must never be shown. */
+const SECRET = "s3cr3t";
+
 const change = {
   type: "FIELD_ADDED",
   message: "Object field 'Query.a' was added",
@@ -178,14 +181,34 @@ describe("snapshot", () => {
       );
     });
 
-    test("reports unparseable JSON with the parser message", async () => {
-      await writeFile(join(dir, "bad.json"), "{ nope");
+    test("never logs the content of a file which is not JSON", async () => {
+      await writeFile(join(dir, "bad.json"), SECRET);
       await readSnapshotEntries(dir);
       expect(logMock).toHaveBeenCalledWith(
-        expect.stringMatching(
-          /^The snapshot entry "bad\.json" could not be read \(.+\)\. It is skipped\.$/,
-        ),
+        'The snapshot entry "bad.json" could not be read (invalid JSON). It is skipped.',
         "warn",
+      );
+      expect(JSON.stringify(logMock.mock.calls)).not.toContain(SECRET);
+    });
+
+    test("never quotes the content of an unusable baseline", async () => {
+      await writeFile(
+        join(dir, "2026-01-02T03-04-05.000Z-0123456789ab.json"),
+        SECRET,
+      );
+      const error = await updateSnapshot(
+        buildSchema("type Query { a: Int }"),
+        dir,
+      ).catch((reason: unknown) => {
+        return reason as Error;
+      });
+      expect(error).toHaveProperty(
+        "message",
+        expect.stringContaining("(invalid JSON)"),
+      );
+      expect(error).not.toHaveProperty(
+        "message",
+        expect.stringContaining(SECRET),
       );
     });
 

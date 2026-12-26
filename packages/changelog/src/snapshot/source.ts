@@ -252,6 +252,22 @@ const readBoundedFile = async (
 };
 
 /**
+ * Parses the content of an entry file. The message of the JSON parser quotes the
+ * content, so it is replaced: a committed directory is untrusted input.
+ *
+ * @param content - The file content
+ * @returns The parsed value
+ * @throws Error if the content is not JSON
+ */
+const parseJson = (content: string): unknown => {
+  try {
+    return JSON.parse(content);
+  } catch {
+    throw new Error("invalid JSON");
+  }
+};
+
+/**
  * Parses and validates the content of one snapshot entry file.
  *
  * @param content - The file content
@@ -265,7 +281,7 @@ const parseSnapshotFile = (
   fileName: string,
   includeSdl: boolean,
 ): SnapshotFile => {
-  const parsed: unknown = JSON.parse(content);
+  const parsed = parseJson(content);
   if (!isSnapshotEntryFile(parsed)) {
     throw new Error("unexpected entry shape");
   }
