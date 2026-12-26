@@ -19,10 +19,14 @@ import {
 } from "./adapter.ts";
 import { assertLocalImports } from "./imports.ts";
 import { InvalidRevisionError, isInvalidSchemaError } from "./load-error.ts";
-import { MAX_SCHEMA_FILE_BYTES } from "../schema/files.ts";
+import {
+  GRAPHQL_FILE_PATTERN,
+  MAX_SCHEMA_FILE_BYTES,
+} from "../schema/files.ts";
 import { loadSchemaFromDir } from "../schema/loader.ts";
 import {
   formatSchemaPath,
+  hasPatternCharacters,
   type SchemaMatcher,
   type SchemaPath,
 } from "../schema/matcher.ts";
@@ -37,17 +41,30 @@ const UNFOLLOWED_MESSAGES: Record<
   Exclude<SchemaBlob["kind"], "file">,
   string
 > = {
-  "linked-file":
-    'A schema file is a symbolic link, which the "git" changelog source does not follow. List the target file in "schema" instead of',
-  "linked-folder":
-    'A schema folder is a symbolic link, which the "git" changelog source does not follow. List the target folder in "schema" instead of',
+  link: 'The schema can go through a symbolic link, which the "git" changelog source does not follow:',
   submodule:
-    'A schema folder is a submodule, which the "git" changelog source does not read. Leave it out of "schema":',
+    'The schema can go through a submodule, which the "git" changelog source does not read:',
 };
 
 /**
- * Gets the error of the first link or submodule the schema goes through: it is
- * not followed, so the schema would be incomplete.
+ * Tells how to get past a link or a submodule.
+ *
+ * @param path - Its repository-relative path
+ * @returns The advice
+ */
+const adviseOn = (path: string): string => {
+  // An exclusion holding such characters would not match the path itself.
+  if (hasPatternCharacters(path)) {
+    return 'Select the real files in "schema" instead.';
+  }
+  // A name with a schema extension may be a file, which "/**" does not match.
+  const exclusion = GRAPHQL_FILE_PATTERN.test(path) ? path : `${path}/**`;
+  return `Select the real files in "schema" instead, or leave it out by adding "!${exclusion}" (a path from the repository root).`;
+};
+
+/**
+ * Gets the error of the first link or submodule the schema can go through: it
+ * is not followed, so the schema would be incomplete.
  *
  * @param blobs - The schema entries of a revision
  * @returns The error, when there is one
@@ -55,12 +72,10 @@ const UNFOLLOWED_MESSAGES: Record<
 const findUnfollowedError = (blobs: SchemaBlob[]): Error | undefined => {
   for (const { kind, path } of blobs) {
     if (kind !== "file") {
-      // The path comes last: warnings cut the message at the first path.
-      const exclusion =
-        kind === "linked-file"
-          ? ""
-          : `. To leave all of it out, add "!${path}/**" to "schema" (a path from the repository root).`;
-      return new Error(`${UNFOLLOWED_MESSAGES[kind]} ${path}${exclusion}`);
+      // Warnings cut the message at the first path.
+      return new Error(
+        `${UNFOLLOWED_MESSAGES[kind]} ${path}. ${adviseOn(path)}`,
+      );
     }
   }
   return undefined;
