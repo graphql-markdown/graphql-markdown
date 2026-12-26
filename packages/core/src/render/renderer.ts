@@ -1,5 +1,7 @@
 import type {
   Category,
+  CategoryFolder,
+  CategoryFolderLevel,
   CategorySortFn,
   Maybe,
   MDXString,
@@ -263,6 +265,27 @@ class CategoryPositionManager {
   }
 
   /**
+   * Finds the registered category a name stands for: the name itself, else the
+   * first category sharing its slug.
+   *
+   * @param name - A category name, slugified or not
+   * @returns The registered name, or `undefined` if none matches
+   */
+  find(name: string): string | undefined {
+    if (this.categories.has(name)) {
+      return name;
+    }
+    // Slugified twice: `A1` gives `a1`, which gives `a-1`
+    const toForm = (category: string): string => {
+      return slugify(slugify(category));
+    };
+    const form = toForm(name);
+    return [...this.categories].find((category) => {
+      return toForm(category) === form;
+    });
+  }
+
+  /**
    * Check if a category was pre-registered without triggering recomputation.
    * Used to determine hierarchy level (root vs nested) without side effects.
    *
@@ -464,16 +487,29 @@ export class Renderer {
    * page: call {@link Renderer.preCollectCategories} first.
    *
    * @param categoryName - The raw or slugified category name
-   * @param apiGroupKey - Default name of the `api` hierarchy folder, set when
-   * `categoryName` is such a folder: it is then positioned like that folder
+   * @param folder - Level of the folder. Without it the level is guessed from
+   * the name, which cannot tell apart folders sharing a name
    * @returns The formatted category folder name
    */
   resolvePrintedCategoryFolder(
     categoryName: string,
-    apiGroupKey?: string,
+    folder?: CategoryFolder,
   ): string {
-    if (apiGroupKey !== undefined) {
-      return this.formatApiGroupFolderName(categoryName, apiGroupKey);
+    if (folder) {
+      const { level, registeredName = categoryName } = folder;
+      const manager = this.isRootLevel(level)
+        ? this.rootLevelPositionManager
+        : this.categoryPositionManager;
+      const name = manager.find(registeredName);
+      if (name === undefined) {
+        return slugify(categoryName);
+      }
+      // A custom `api` folder keeps its name, ordered like the default one
+      return this.formatFolderName(
+        level === "api" ? categoryName : name,
+        level,
+        name,
+      );
     }
 
     // Resolve root-level category names first. Group names can be stored in
@@ -539,9 +575,7 @@ export class Renderer {
       dirPath,
     );
 
-    const useApiGroup = isHierarchy(this.options, TypeHierarchy.API)
-      ? this.options.hierarchy[TypeHierarchy.API]
-      : !isHierarchy(this.options, TypeHierarchy.ENTITY);
+    const useApiGroup = this.getApiGroupOption();
 
     if (useApiGroup) {
       dirPath = await this.generateApiGroupCategory(type, useApiGroup, dirPath);
@@ -551,10 +585,9 @@ export class Renderer {
     // - Root-level in entity hierarchy (only when no custom groups exist)
     // - Nested in API hierarchy
     // - Nested in entity hierarchy when custom groups exist
-    const isRootTypeLevelCat = useApiGroup ? false : !this.group;
-    const formattedRootTypeName = this.formatCategoryFolderName(
+    const formattedRootTypeName = this.formatFolderName(
       rootTypeName,
-      isRootTypeLevelCat,
+      "category",
     );
     dirPath = join(dirPath, formattedRootTypeName);
     await this.generateIndexMetafile(dirPath, rootTypeName);
@@ -717,9 +750,7 @@ export class Renderer {
     }
 
     // Determine if using API hierarchy
-    const useApiGroup = isHierarchy(this.options, TypeHierarchy.API)
-      ? this.options.hierarchy[TypeHierarchy.API]
-      : !isHierarchy(this.options, TypeHierarchy.ENTITY);
+    const useApiGroup = this.getApiGroupOption();
 
     // Register custom groups at root level
     this.registerCustomGroups(rootCategories);
@@ -825,7 +856,7 @@ export class Renderer {
 
     const deprecatedDirPath = join(
       dirPath,
-      this.formatCategoryFolderName(DEPRECATED, true),
+      this.formatFolderName(DEPRECATED, "deprecated"),
     );
     await this.generateIndexMetafile(deprecatedDirPath, DEPRECATED, {
       sidebarPosition: SidebarPosition.LAST,
@@ -860,7 +891,7 @@ export class Renderer {
     // Custom groups are always at ROOT level (they come after deprecated in hierarchy priority)
     const groupDirPath = join(
       dirPath,
-      this.formatCategoryFolderName(rootGroup, true),
+      this.formatFolderName(rootGroup, "group"),
     );
     await this.generateIndexMetafile(groupDirPath, rootGroup);
     return groupDirPath;
@@ -882,7 +913,8 @@ export class Renderer {
     const typeCat = getApiGroupFolder(type, useApiGroup);
     const apiDirPath = join(
       dirPath,
-      this.formatApiGroupFolderName(typeCat, getApiGroupFolder(type)),
+      // Ordered like the default folder, so custom names keep the order
+      this.formatFolderName(typeCat, "api", getApiGroupFolder(type)),
     );
     await this.generateIndexMetafile(apiDirPath, typeCat, {
       collapsible: false,
@@ -915,9 +947,9 @@ export class Renderer {
         ...this.options,
         formatCategoryFolderName: (
           categoryName: string,
-          apiGroupKey?: string,
+          folder?: CategoryFolder,
         ): string => {
-          return this.resolvePrintedCategoryFolder(categoryName, apiGroupKey);
+          return this.resolvePrintedCategoryFolder(categoryName, folder);
         },
         ...(operationNamespaceParts === undefined
           ? {}
@@ -1273,19 +1305,54 @@ export class Renderer {
   }
 
   /**
-   * Formats an `api` hierarchy folder name. Its order prefix is the one of the
-   * default name, so custom names do not change the folder order.
+   * Gets the `api` hierarchy option: the custom folder names or `true` when
+   * pages are written in `api` folders, falsy otherwise.
    *
-   * @param folderName - The configured folder name
-   * @param apiGroupKey - The default name of the folder
+   * @returns The option resolved from the hierarchy
+   */
+  private getApiGroupOption(): Parameters<typeof getApiGroupFolder>[1] {
+    return isHierarchy(this.options, TypeHierarchy.API)
+      ? this.options.hierarchy[TypeHierarchy.API]
+      : !isHierarchy(this.options, TypeHierarchy.ENTITY);
+  }
+
+  /**
+   * Tells whether the folders of a level are numbered with the root folders.
+   * Groups and deprecated are always at the root; `api` folders and entity
+   * folders are only when no other folder contains them.
+   *
+   * @param level - Level of the folder
+   * @returns `true` for root folders
+   */
+  private isRootLevel(level: CategoryFolderLevel): boolean {
+    switch (level) {
+      case "api":
+        return !this.group;
+      case "category":
+        return !this.getApiGroupOption() && !this.group;
+      default:
+        return true;
+    }
+  }
+
+  /**
+   * Formats the folder name of a level, for both written folders and links.
+   *
+   * @param categoryName - The name of the folder
+   * @param level - Level of the folder
+   * @param positionKey - Registered name giving the order number, when it is not `categoryName`
    * @returns The formatted folder name
    */
-  private formatApiGroupFolderName(
-    folderName: string,
-    apiGroupKey: string,
+  private formatFolderName(
+    categoryName: string,
+    level: CategoryFolderLevel,
+    positionKey?: string,
   ): string {
-    // API groups are root-level if no custom groups exist, nested otherwise
-    return this.formatCategoryFolderName(folderName, !this.group, apiGroupKey);
+    return this.formatCategoryFolderName(
+      categoryName,
+      this.isRootLevel(level),
+      positionKey,
+    );
   }
 
   /**

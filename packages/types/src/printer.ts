@@ -221,6 +221,29 @@ export interface PrinterConfigPrintTypeOptions {
 }
 
 /**
+ * Level of a folder in the written documentation:
+ * - `api`: folder of the `api` hierarchy (`operations`, `types`)
+ * - `category`: entity folder (`objects`, `queries`, ...)
+ * - `deprecated`: folder of grouped deprecated entities
+ * - `group`: `groupByDirective` folder
+ */
+export type CategoryFolderLevel = "api" | "category" | "deprecated" | "group";
+
+/**
+ * Describes the folder a link formats, so that two folders sharing a name at
+ * different levels are not mistaken for one another.
+ */
+export interface CategoryFolder {
+  /** Level of the folder */
+  level: CategoryFolderLevel;
+  /**
+   * Name the folder is ordered by, when it is not the formatted name: the
+   * default name of an `api` folder, or the group name before slugification.
+   */
+  registeredName?: string;
+}
+
+/**
  * Comprehensive options for printing type documentation
  */
 export type PrintTypeOptions = Partial<Formatter> & {
@@ -242,7 +265,7 @@ export type PrintTypeOptions = Partial<Formatter> & {
   entity?: Maybe<SchemaEntity>;
   exampleSection?: Maybe<TypeExampleSectionOption>;
   formatCategoryFolderName?: Maybe<
-    (categoryName: string, apiGroupKey?: string) => string
+    (categoryName: string, folder?: CategoryFolder) => string
   >;
   frontMatter?: Maybe<FrontMatterOptions>;
   groups?: Maybe<SchemaEntitiesGroupMap>;

@@ -9,12 +9,30 @@ vi.mock("@graphql-markdown/graphql", async (importOriginal) => {
 
 import * as GraphQL from "@graphql-markdown/graphql";
 
-import { getGroup } from "../../src/group";
+import { getGroup, getGroupLabel } from "../../src/group";
 
 describe("group", () => {
   afterEach(() => {
     vi.restoreAllMocks();
     vi.resetAllMocks();
+  });
+
+  describe("getGroupLabel()", () => {
+    test("returns the group name as written, getGroup() its slug", () => {
+      expect.hasAssertions();
+
+      vi.mocked(GraphQL.getNamedType).mockReturnValue({
+        name: "FooBaz",
+      } as unknown as GraphQLNamedType);
+      const groups = { objects: { FooBaz: "userStuff" } };
+
+      expect(getGroupLabel({ name: "FooBaz" }, groups, "objects")).toBe(
+        "userStuff",
+      );
+      expect(getGroup({ name: "FooBaz" }, groups, "objects")).toBe(
+        "user-stuff",
+      );
+    });
   });
 
   describe("getGroup()", () => {

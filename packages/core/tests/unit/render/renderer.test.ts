@@ -4,6 +4,7 @@ import { GraphQLScalarType } from "graphql/type";
 import { Kind } from "graphql/language";
 
 import type {
+  CategoryFolderLevel,
   IPrinter,
   MDXString,
   OutputAdapter,
@@ -492,6 +493,42 @@ describe("renderer", () => {
         expect(nestedFallback).toMatch(/^\d{2}-mutations$/);
         expect(unknownCategory).toBe("analytics-namespace");
       });
+
+      test.each<[CategoryFolderLevel, string, string]>([
+        ["group", "user-stuff", "04-user-stuff"],
+        ["group", "userStuff", "04-user-stuff"],
+        ["group", "a1-team", "01-a1-team"],
+        ["group", "objects", "03-objects"],
+        ["group", "unknown", "unknown"],
+        ["category", "objects", "06-objects"],
+        ["deprecated", "deprecated", "02-deprecated"],
+      ])(
+        "formats the %s folder %s without mixing levels",
+        async (level, name, expected) => {
+          expect.assertions(1);
+
+          const renderer = await getRenderer({
+            printer: Printer as unknown as typeof IPrinter,
+            outputDir: "/output",
+            baseURL: baseURL,
+            group: {
+              objects: { A: "userStuff", B: "objects", C: "A1 team" },
+            } as unknown as Record<SchemaEntity, Record<string, string>>,
+            prettify: false,
+            docOptions: {
+              ...DEFAULT_RENDERER_OPTIONS,
+              categorySort: "natural",
+              deprecated: "group",
+            },
+            mdxExtension: ".mdx",
+          });
+          renderer.preCollectCategories(["objects"]);
+
+          expect(renderer.resolvePrintedCategoryFolder(name, { level })).toBe(
+            expected,
+          );
+        },
+      );
 
       test("handles cancelled rendering when printType returns an empty string", async () => {
         expect.assertions(2);
