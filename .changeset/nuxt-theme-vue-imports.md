@@ -2,4 +2,4 @@
 "@graphql-markdown/nuxt-theme": patch
 ---
 
-The theme no longer imports from `vue`, a package it does not declare, so it cannot fail to resolve it under a strict dependency layout such as pnpm's.
+The theme no longer imports from `vue`, a package it does not declare: it uses Nuxt's auto-imports, like the rest of its files. Nothing changes in your site.
