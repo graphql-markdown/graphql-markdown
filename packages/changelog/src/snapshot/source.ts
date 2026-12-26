@@ -15,6 +15,7 @@
  */
 
 import { createHash } from "node:crypto";
+import { constants } from "node:fs";
 import { lstat, open, readdir, stat, type FileHandle } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
@@ -101,6 +102,13 @@ const SNAPSHOT_HASH_LENGTH: number = 12;
 const GENERATED_ENTRY_NAME: RegExp = new RegExp(
   String.raw`^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}\.\d{3}Z-[\da-f]{${SNAPSHOT_HASH_LENGTH}}\.json$`,
 );
+
+/**
+ * Flags opening an entry file without following a symbolic link. Windows has no
+ * `O_NOFOLLOW` (it counts as 0 here): the identity check after the open covers
+ * it.
+ */
+const ENTRY_OPEN_FLAGS: number = constants.O_RDONLY | constants.O_NOFOLLOW;
 
 /** Reading an entry file would exceed the total read limit. */
 class SnapshotBudgetExceededError extends Error {
@@ -218,34 +226,41 @@ const readWholeFile = async (
 
 /**
  * Reads a snapshot entry file, never loading more than
- * {@link MAX_SNAPSHOT_FILE_BYTES}.
+ * {@link MAX_SNAPSHOT_FILE_BYTES}. A symbolic link is never opened: it can lead
+ * anywhere on the machine.
  *
  * @param filePath - The entry file path
  * @param budget - The number of bytes still allowed by the total read limit
  * @returns A promise resolving to the file content and its size in bytes
- * @throws Error if the file is unreadable, not a regular file, too large, or
- *   over the remaining budget
+ * @throws Error if the file is unreadable, a symbolic link, not a regular file,
+ *   replaced while being opened, too large, or over the remaining budget
  */
 const readBoundedFile = async (
   filePath: string,
   budget: number,
 ): Promise<{ content: string; size: number }> => {
-  const handle = await open(filePath, "r");
+  // `bigint` keeps the file identifiers exact.
+  const entry = await lstat(filePath, { bigint: true });
+  if (entry.isSymbolicLink()) {
+    throw new Error("symbolic link");
+  }
+  if (!entry.isFile()) {
+    throw new Error("not a regular file");
+  }
+  const handle = await open(filePath, ENTRY_OPEN_FLAGS);
   try {
-    const stats = await handle.stat();
-    if (!stats.isFile()) {
-      throw new Error("not a regular file");
+    const stats = await handle.stat({ bigint: true });
+    if (stats.dev !== entry.dev || stats.ino !== entry.ino) {
+      throw new Error("file changed while being read");
     }
-    if (stats.size > MAX_SNAPSHOT_FILE_BYTES) {
+    const size = Number(stats.size);
+    if (size > MAX_SNAPSHOT_FILE_BYTES) {
       throw new Error(`file larger than ${MAX_SNAPSHOT_FILE_BYTES} bytes`);
     }
-    if (stats.size > budget) {
+    if (size > budget) {
       throw new SnapshotBudgetExceededError();
     }
-    return {
-      content: await readWholeFile(handle, stats.size),
-      size: stats.size,
-    };
+    return { content: await readWholeFile(handle, size), size };
   } finally {
     await handle.close();
   }
@@ -310,7 +325,8 @@ const compareSnapshotFiles = (a: SnapshotFile, b: SnapshotFile): number => {
 };
 
 /**
- * Tells whether any of the named entries is a plain file, without reading it.
+ * Tells whether any of the named entries is a plain file (a symbolic link is
+ * not one), without reading it.
  *
  * @param dir - The snapshot directory
  * @param names - The candidate entry file names
@@ -319,7 +335,7 @@ const compareSnapshotFiles = (a: SnapshotFile, b: SnapshotFile): number => {
 const hasPlainFile = async (dir: string, names: string[]): Promise<boolean> => {
   for (const name of names) {
     try {
-      if ((await stat(join(dir, name))).isFile()) {
+      if ((await lstat(join(dir, name))).isFile()) {
         return true;
       }
     } catch {

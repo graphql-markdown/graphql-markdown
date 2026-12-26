@@ -1,13 +1,15 @@
 import { createHash } from "node:crypto";
-import type { Stats } from "node:fs";
+import type { BigIntStats } from "node:fs";
 import type * as FsPromises from "node:fs/promises";
 import {
+  copyFile,
   mkdir,
   mkdtemp,
   open,
   symlink,
   readFile,
   readdir,
+  rename,
   rm,
   stat,
   truncate,
@@ -307,13 +309,13 @@ describe("snapshot", () => {
         await vi.importActual<typeof FsPromises>("node:fs/promises");
       vi.mocked(open).mockImplementationOnce(async (...args) => {
         const handle = await actual.open(...args);
+        const { dev, ino } = await handle.stat({ bigint: true });
         // Report the size the file had before it changed.
         vi.spyOn(handle, "stat").mockResolvedValue({
-          isFile: () => {
-            return true;
-          },
-          size: content.length + offset,
-        } as Stats);
+          dev,
+          ino,
+          size: BigInt(content.length + offset),
+        } as BigIntStats);
         return handle;
       });
       expect(await readSnapshotEntries(dir)).toEqual([]);
@@ -428,6 +430,111 @@ describe("snapshot", () => {
       expect(logMock).toHaveBeenCalledWith(
         expect.stringContaining('"b.json" could not be read'),
         "warn",
+      );
+    });
+
+    describe("symbolic links", () => {
+      let outside: string;
+
+      beforeEach(async () => {
+        outside = await mkdtemp(join(tmpdir(), "changelog-outside-"));
+        await writeFile(join(outside, "secret"), SECRET);
+      });
+
+      afterEach(async () => {
+        await rm(outside, { recursive: true, force: true });
+      });
+
+      test.each([
+        [
+          "a file outside the folder",
+          () => {
+            return join(outside, "secret");
+          },
+        ],
+        [
+          "a valid entry of the folder",
+          () => {
+            return join(dir, "a.json");
+          },
+        ],
+        [
+          "nothing",
+          () => {
+            return join(dir, "nowhere");
+          },
+        ],
+      ])("skips a link to %s without opening it", async (_name, target) => {
+        await writeFile(join(dir, "a.json"), entryFile());
+        await symlink(target(), join(dir, "b.json"));
+        expect(await refs()).toEqual(["a"]);
+        expect(logMock).toHaveBeenCalledWith(
+          'The snapshot entry "b.json" could not be read (symbolic link). It is skipped.',
+          "warn",
+        );
+        expect(open).not.toHaveBeenCalledWith(
+          join(dir, "b.json"),
+          expect.anything(),
+        );
+        expect(JSON.stringify(logMock.mock.calls)).not.toContain(SECRET);
+      });
+
+      test("does not count a link as an entry left unread", async () => {
+        await writeFile(join(dir, "b.json"), entryFile());
+        await symlink(join(dir, "b.json"), join(dir, "a.json"));
+        await readSnapshotEntries(dir, 1);
+        expect(logMock).not.toHaveBeenCalled();
+      });
+
+      test("never uses a link as the baseline of an update", async () => {
+        const name = "2026-01-02T03-04-05.000Z-0123456789ab.json";
+        await writeFile(join(outside, "entry"), entryFile());
+        await symlink(join(outside, "entry"), join(dir, name));
+        await expect(
+          updateSnapshot(buildSchema("type Query { a: Int }"), dir),
+        ).rejects.toThrow("(symbolic link)");
+        await expect(readdir(dir)).resolves.toEqual([name]);
+      });
+
+      test.each([
+        [
+          "a link",
+          async (file: string) => {
+            await rm(file);
+            await symlink(join(outside, "entry"), file);
+          },
+        ],
+        [
+          "another file",
+          async (file: string) => {
+            await copyFile(join(outside, "entry"), `${file}.new`);
+            await rename(`${file}.new`, file);
+          },
+        ],
+      ])(
+        "reads nothing of %s taking the place of the entry before the open",
+        async (_name, replace) => {
+          const file = join(dir, "a.json");
+          await writeFile(file, entryFile());
+          // Valid, so that only the guard keeps it out.
+          await writeFile(join(outside, "entry"), entryFile());
+          const actual =
+            await vi.importActual<typeof FsPromises>("node:fs/promises");
+          vi.mocked(open).mockImplementationOnce(async (...args) => {
+            await replace(file);
+            return actual.open(...args);
+          });
+          // A link fails the open itself where `O_NOFOLLOW` exists, which
+          // leaves the history unknown.
+          const entries = await readSnapshotEntries(dir).catch(() => {
+            return [];
+          });
+          expect(entries).toEqual([]);
+          expect(logMock).toHaveBeenCalledWith(
+            expect.stringContaining('"a.json" could not be read'),
+            "warn",
+          );
+        },
       );
     });
 
