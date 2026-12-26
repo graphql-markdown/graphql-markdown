@@ -44,6 +44,20 @@ const isImportClause = (clause: string): boolean => {
 };
 
 /**
+ * Finds the quoted text that ends a statement.
+ *
+ * @param statement - A line without its closing `;`
+ * @returns The position of the opening quote, or `-1` when the statement does
+ * not end with a quoted text
+ */
+const findClosingText = (statement: string): number => {
+  const quote = statement.at(-1);
+  return quote === '"' || quote === "'"
+    ? statement.lastIndexOf(quote, statement.length - 2)
+    : -1;
+};
+
+/**
  * Reads the path of an import line, accepting only forms that cannot be read
  * another way: the quoted path ends the line, up to an optional `;`, and
  * holds no quote. A line with more quotes is refused, as the loader could read
@@ -54,13 +68,9 @@ const isImportClause = (clause: string): boolean => {
  */
 const readImportPath = (line: string): string | undefined => {
   const statement = (line.endsWith(";") ? line.slice(0, -1) : line).trimEnd();
-  const quote = statement.at(-1);
-  const open =
-    quote === '"' || quote === "'"
-      ? statement.lastIndexOf(quote, statement.length - 2)
-      : -1;
+  const open = findClosingText(statement);
   const keyword = IMPORT_KEYWORD.exec(statement)?.[0];
-  if (open < 0 || keyword === undefined || open < keyword.length) {
+  if (keyword === undefined || open < keyword.length) {
     return undefined;
   }
   const path = statement.slice(open + 1, -1);
