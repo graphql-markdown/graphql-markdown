@@ -1,5 +1,6 @@
 import clsx from "clsx";
 import Link from "@docusaurus/Link";
+import useBrokenLinks from "@docusaurus/useBrokenLinks";
 import demos from "@site/src/data/demos.json";
 import {
   DemoDescription,
@@ -138,6 +139,9 @@ function Feature({ Svg, title, description, checklist, cta }) {
 }
 
 export default function HomepageFeatures() {
+  // A plain id is invisible to the anchor checker: register the footer's target.
+  useBrokenLinks().collectAnchor("demos");
+
   return (
     <>
       <section className={styles.howItWorks}>

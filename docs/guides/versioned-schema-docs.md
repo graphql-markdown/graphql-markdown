@@ -11,6 +11,9 @@ keywords:
   - v1 v2 schema
 ---
 
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
 # Versioned schema docs
 
 There are two different needs behind "versioned" schema documentation, and they call for different setups:
