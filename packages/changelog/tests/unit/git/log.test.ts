@@ -3,13 +3,14 @@ import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { listSchemaCommits } from "../../../src/git/log";
+import { walkSchemaCommits } from "../../../src/git/log";
+import { createSchemaMatcher } from "../../../src/schema/matcher";
 
 const git = (cwd: string, ...args: string[]): string => {
   return execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
 };
 
-describe("listSchemaCommits walk bound", () => {
+describe("walkSchemaCommits()", () => {
   let dir: string;
 
   beforeEach(async () => {
@@ -32,31 +33,39 @@ describe("listSchemaCommits walk bound", () => {
     await rm(dir, { recursive: true, force: true });
   });
 
-  test("keeps every commit and is not truncated within the bound", async () => {
-    const result = await listSchemaCommits(
+  const walkAll = async (walkBound?: number) => {
+    const walk = walkSchemaCommits(
       dir,
-      ["a.graphql", "b.graphql"],
-      10,
+      createSchemaMatcher(
+        ["a.graphql", "b.graphql"].map((pattern) => {
+          return { folder: "", pattern, excluded: false };
+        }),
+      ),
       undefined,
+      walkBound,
     );
-    expect(result.commits).toHaveLength(3);
-    expect(result.truncated).toBe(false);
+    const shas: string[] = [];
+    let step = await walk.next();
+    while (step.done !== true) {
+      shas.push(step.value.sha);
+      step = await walk.next();
+    }
+    return { shas, ...step.value };
+  };
+
+  test("lists every commit within the bound", async () => {
+    const result = await walkAll();
+
+    expect(result.shas).toHaveLength(3);
+    expect(result.bounded).toBe(false);
   });
 
-  test("drops commits beyond the walk bound and reports truncation", async () => {
+  test("stops at the walk bound and reports it", async () => {
     const head = git(dir, "rev-parse", "HEAD");
-    const result = await listSchemaCommits(
-      dir,
-      ["a.graphql", "b.graphql"],
-      10,
-      undefined,
-      1,
-    );
-    expect(
-      result.commits.map((commit) => {
-        return commit.sha;
-      }),
-    ).toEqual([head]);
-    expect(result.truncated).toBe(true);
+    const result = await walkAll(1);
+
+    expect(result.shas).toStrictEqual([head]);
+    expect(result.bounded).toBe(true);
+    expect(result.baselineSha).toBe(git(dir, "rev-parse", "HEAD~1"));
   });
 });

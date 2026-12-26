@@ -12,27 +12,36 @@ describe("schemaLocationToPaths()", () => {
   });
 
   test.each([
-    ["./schema/**/*.graphql", "./schema"],
-    ["schema/*.graphql", "schema"],
-    ["*.graphql", "."],
-    ["schema.graphql", "schema.graphql"],
-  ])("reduces the location %s to the git path %s", (location, expected) => {
-    expect(schemaLocationToPaths(location)).toStrictEqual([expected]);
+    ["./schema/**/*.graphql"],
+    ["schema/*.graphql"],
+    ["*.graphql"],
+    ["schema.graphql"],
+  ])("keeps the location %s as the git path", (location) => {
+    expect(schemaLocationToPaths(location)).toStrictEqual([location]);
   });
 
-  test("warns when it reduces a glob, naming the directory used", () => {
-    schemaLocationToPaths("schema/**/*.graphql");
+  test("keeps the exclusions of a location list", () => {
+    expect(
+      schemaLocationToPaths(["schema/*.graphql", "!schema/internal.graphql"]),
+    ).toStrictEqual(["schema/*.graphql", "!schema/internal.graphql"]);
+  });
 
-    expect(log).toHaveBeenCalledWith(
-      expect.stringContaining('uses the directory "schema"'),
-      "warn",
+  test("returns no path for exclusions alone", () => {
+    expect(schemaLocationToPaths(["!schema/internal.graphql"])).toStrictEqual(
+      [],
     );
   });
 
-  test("accepts a list and drops non-string entries", () => {
+  test("accepts a list, reading the keys of pointer objects", () => {
     expect(
-      schemaLocationToPaths(["a.graphql", { pointer: "b" }, 3, "c.graphql"]),
-    ).toStrictEqual(["a.graphql", "c.graphql"]);
+      schemaLocationToPaths([
+        "a.graphql",
+        { "!b.graphql": {} },
+        3,
+        null,
+        "c.graphql",
+      ]),
+    ).toStrictEqual(["a.graphql", "!b.graphql", "c.graphql"]);
   });
 
   test("skips URLs with a warning that shows only the origin", () => {

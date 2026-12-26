@@ -25,6 +25,7 @@
       "graphql-tools": {
         "@graphql-tools/load": "^9.1.2",
         "@graphql-tools/graphql-file-loader": "^8.1.21 || ^9.1.1",
+        "@graphql-tools/import": "^8.0.8",
         "@graphql-tools/json-file-loader": "^9.0.8",
         "@graphql-tools/utils": "^12.1.0 || ^13.1.3"
       },

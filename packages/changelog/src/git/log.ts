@@ -13,6 +13,7 @@ import * as fs from "node:fs";
 import git from "isomorphic-git";
 
 import { hasSchemaChange } from "./adapter.ts";
+import type { SchemaMatcher } from "../schema/matcher.ts";
 import type { GitCommit } from "../types.ts";
 
 /** An entry of isomorphic-git's `readCommit` result. */
@@ -59,17 +60,15 @@ export const WALK_BOUND: number = 10_000;
 /** Length of the abbreviated commit sha shown in messages. */
 const SHORT_SHA_LENGTH = 7;
 
-/** The commits to build changelog entries from. */
-export interface SchemaCommits {
-  /** The commits changing the schema, newest first, at most `maxEntries`. */
-  commits: GitCommit[];
-  /** Whether older commits were left out (entry cap or walk bound). */
-  truncated: boolean;
+/** Where a walk of the history stopped. */
+export interface WalkEnd {
   /**
-   * The revision the oldest commit is compared against: where the walk
-   * stopped. Unset when the walk reached the start of the history.
+   * The revision the oldest listed commit is compared against. Unset when the
+   * walk reached the start of the history.
    */
   baselineSha: string | undefined;
+  /** Whether older commits were left out by the walk bound. */
+  bounded: boolean;
 }
 
 /**
@@ -159,65 +158,37 @@ const listExcluded = async (
 };
 
 /**
- * Adds a commit to the list, unless the list is full.
- *
- * @param commits - The commits found so far
- * @param commit - The commit to add
- * @param maxEntries - The maximum number of commits
- * @param stop - Tells whether to end the walk once the commit is added
- * @returns A promise resolving to `true` when the walk ends here
- */
-const endsWalk = async (
-  commits: GitCommit[],
-  commit: GitCommit,
-  maxEntries: number,
-  stop: ((commit: GitCommit) => Promise<boolean>) | undefined,
-): Promise<boolean> => {
-  if (commits.length >= maxEntries) {
-    return true;
-  }
-  commits.push(commit);
-  return (await stop?.(commit)) === true;
-};
-
-/**
- * Lists the first-parent commits of `sinceSha..HEAD` changing any of the
- * schema paths, newest first, similar to
+ * Walks the first-parent commits of `sinceSha..HEAD` changing any of the
+ * schema files, newest first, similar to
  * `git log --first-parent --diff-merges=first-parent [sinceSha..HEAD] -- <paths>`.
- * Trees are only compared for commits inside the range and the entry cap.
+ * Trees are only compared for the commits asked for.
  *
  * @param repoRoot - The repository root
- * @param schemaPaths - Repository-relative schema paths (posix separators)
- * @param maxEntries - The maximum number of entries wanted
+ * @param matcher - The compiled schema paths
  * @param sinceSha - The exclusive lower bound commit sha, when set
  * @param walkBound - The walk bound (defaults to {@link WALK_BOUND})
  * @param fromSha - The commit the walk starts at (defaults to `HEAD`)
- * @param stop - Called with each commit found; ends the walk, as truncated,
- *   when it resolves to `true`
- * @returns A promise resolving to the {@link SchemaCommits}
+ * @returns A generator of the commits, returning where the walk stopped
  */
-export const listSchemaCommits = async (
+export const walkSchemaCommits = async function* (
   repoRoot: string,
-  schemaPaths: string[],
-  maxEntries: number,
+  matcher: SchemaMatcher,
   sinceSha: string | undefined,
   walkBound: number = WALK_BOUND,
   fromSha?: string,
-  stop?: (commit: GitCommit) => Promise<boolean>,
-): Promise<SchemaCommits> => {
+): AsyncGenerator<GitCommit, WalkEnd> {
   const excluded = await listExcluded(repoRoot, sinceSha);
   const cache = {};
-  const commits: GitCommit[] = [];
   const startSha =
     fromSha ?? (await git.resolveRef({ fs, dir: repoRoot, ref: "HEAD" }));
   let entry = await readCommitIfPresent(repoRoot, startSha, cache);
   let walked = 0;
   while (entry !== undefined) {
     if (excluded.has(entry.oid)) {
-      return { commits, truncated: false, baselineSha: entry.oid };
+      return { baselineSha: entry.oid, bounded: false };
     }
     if (walked >= walkBound) {
-      return { commits, truncated: true, baselineSha: entry.oid };
+      return { baselineSha: entry.oid, bounded: true };
     }
     const parentSha = entry.commit.parent.at(0);
     const parent =
@@ -227,17 +198,14 @@ export const listSchemaCommits = async (
     const changed = await hasSchemaChange(
       repoRoot,
       { before: parent?.commit.tree, after: entry.commit.tree },
-      schemaPaths,
+      matcher,
       cache,
     );
-    if (
-      changed &&
-      (await endsWalk(commits, toGitCommit(entry), maxEntries, stop))
-    ) {
-      return { commits, truncated: true, baselineSha: entry.oid };
+    if (changed) {
+      yield toGitCommit(entry);
     }
     entry = parent;
     walked += 1;
   }
-  return { commits, truncated: false, baselineSha: undefined };
+  return { baselineSha: undefined, bounded: false };
 };

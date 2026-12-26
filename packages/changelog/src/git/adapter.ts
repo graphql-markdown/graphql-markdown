@@ -9,7 +9,7 @@
 
 import * as fs from "node:fs";
 import { access } from "node:fs/promises";
-import { isAbsolute, join, resolve } from "node:path";
+import { isAbsolute, join, posix, resolve } from "node:path";
 
 import git from "isomorphic-git";
 
@@ -18,7 +18,9 @@ import {
   MAX_SCHEMA_FILES,
   SchemaFileLimitError,
   MAX_TREE_DEPTH,
+  isNonSchemaFileName,
 } from "../schema/files.ts";
+import type { SchemaMatcher } from "../schema/matcher.ts";
 
 /** Prefix of the pointer line in a `.git` file (worktree/submodule). */
 const GITDIR_PREFIX = "gitdir:";
@@ -226,57 +228,54 @@ export const listTagRefs = async (repoRoot: string): Promise<TagRef[]> => {
 };
 
 /**
- * Tells whether a tree entry can contain a schema path, to prune the walk.
- *
- * @param entryPath - The repository-relative tree path
- * @param schemaPaths - Repository-relative schema paths to match
- * @returns True when the subtree may hold schema files
- */
-const isSchemaPathCandidate = (
-  entryPath: string,
-  schemaPaths: string[],
-): boolean => {
-  return schemaPaths.some((p) => {
-    return (
-      p === "" ||
-      p === entryPath ||
-      p.startsWith(`${entryPath}/`) ||
-      entryPath.startsWith(`${p}/`)
-    );
-  });
-};
-
-/**
- * Tells whether a path is one of the schema paths or under one of them.
- *
- * @param entryPath - The repository-relative path
- * @param schemaPaths - Repository-relative schema paths to match
- * @returns True when the path matches a schema path
- */
-const isUnderSchemaPath = (
-  entryPath: string,
-  schemaPaths: string[],
-): boolean => {
-  return schemaPaths.some((p) => {
-    return p === "" || entryPath === p || entryPath.startsWith(`${p}/`);
-  });
-};
-
-/**
- * Tells whether a blob path is a GraphQL file under one of the schema paths.
+ * Tells whether a blob path is a GraphQL file of the schema.
  *
  * @param entryPath - The repository-relative blob path
- * @param schemaPaths - Repository-relative schema paths to match
+ * @param matcher - The compiled schema paths
  * @returns True when the blob is a schema file
  */
 const isSchemaBlobPath = (
   entryPath: string,
-  schemaPaths: string[],
+  matcher: SchemaMatcher,
 ): boolean => {
-  if (!GRAPHQL_FILE_PATTERN.test(entryPath)) {
-    return false;
+  return GRAPHQL_FILE_PATTERN.test(entryPath) && matcher.matchesFile(entryPath);
+};
+
+/** Git tree entry mode of a symbolic link. */
+const SYMLINK_MODE: string = "120000";
+
+/**
+ * What a schema location meets and the git source does not follow, or a
+ * schema file.
+ */
+export interface SchemaBlob {
+  path: string;
+  oid: string;
+  kind: "file" | "link" | "submodule";
+}
+
+/**
+ * Tells how a tree entry is part of the schema, from its path only: a link is
+ * not followed.
+ *
+ * @param entry - The entry, with its repository-relative path
+ * @param matcher - The compiled schema paths
+ * @returns The kind, or `undefined` when it is not part of the schema
+ */
+const classifyEntry = (
+  entry: { type: string; mode: string; path: string },
+  matcher: SchemaMatcher,
+): SchemaBlob["kind"] | undefined => {
+  if (entry.type === "commit") {
+    return matcher.mayReach(entry.path) ? "submodule" : undefined;
   }
-  return isUnderSchemaPath(entryPath, schemaPaths);
+  const isLink = entry.mode === SYMLINK_MODE;
+  if (isSchemaBlobPath(entry.path, matcher)) {
+    return isLink ? "link" : "file";
+  }
+  const mayBeFolder =
+    isLink && !isNonSchemaFileName(posix.basename(entry.path));
+  return mayBeFolder && matcher.mayReach(entry.path) ? "link" : undefined;
 };
 
 /**
@@ -287,32 +286,55 @@ const isSchemaBlobPath = (
  * @param oid - The blob sha
  * @throws When the cap on schema files is exceeded
  */
-const collectSchemaBlob = (
-  result: { path: string; oid: string }[],
-  entryPath: string,
-  oid: string,
-): void => {
+const collectSchemaBlob = (result: SchemaBlob[], blob: SchemaBlob): void => {
   if (result.length >= MAX_SCHEMA_FILES) {
     throw new SchemaFileLimitError();
   }
-  result.push({ path: entryPath, oid });
+  result.push(blob);
+};
+
+/**
+ * Tells whether a tree holds a file.
+ *
+ * @param repoRoot - The repository root
+ * @param oid - The root tree sha
+ * @param filepath - The repository-relative path
+ * @returns A promise resolving to `true` for an existing file
+ */
+const hasBlob = async (
+  repoRoot: string,
+  oid: string,
+  filepath: string,
+): Promise<boolean> => {
+  try {
+    await git.readBlob({ fs, dir: repoRoot, oid, filepath });
+    return true;
+  } catch (error: unknown) {
+    if (
+      error instanceof git.Errors.NotFoundError ||
+      error instanceof git.Errors.ObjectTypeError
+    ) {
+      return false;
+    }
+    throw error;
+  }
 };
 
 /**
  * Lists the blob entries of the schema paths at a revision by walking the
- * tree, equivalent to `git ls-tree -r -z <ref> -- <paths>`. Returns
- * `{ path, oid }` pairs for blobs only (submodule commits are skipped).
+ * tree, equivalent to `git ls-tree -r -z <ref> -- <paths>`. Also returns the
+ * links and submodules a location can select files through.
  *
  * @param repoRoot - The repository root
  * @param ref - The revision (commit sha or "HEAD")
- * @param schemaPaths - Repository-relative schema paths to match
- * @returns A promise resolving to blob `{ path, oid }` pairs
+ * @param matcher - The compiled schema paths
+ * @returns A promise resolving to the {@link SchemaBlob} list
  */
 export const listSchemaBlobsAtRef = async (
   repoRoot: string,
   ref: string,
-  schemaPaths: string[],
-): Promise<{ path: string; oid: string }[]> => {
+  matcher: SchemaMatcher,
+): Promise<SchemaBlob[]> => {
   // Resolve the ref to a commit, then read its tree.
   const commitOid = await git.resolveRef({
     fs,
@@ -321,7 +343,10 @@ export const listSchemaBlobsAtRef = async (
     depth: 10,
   });
   const commit = await git.readCommit({ fs, dir: repoRoot, oid: commitOid });
-  const result: { path: string; oid: string }[] = [];
+  const result: SchemaBlob[] = [];
+  const revisionMatcher = await matcher.atRevision(async (path) => {
+    return hasBlob(repoRoot, commit.commit.tree, path);
+  });
 
   const walkTree = async (
     treeOid: string,
@@ -335,16 +360,16 @@ export const listSchemaBlobsAtRef = async (
     for (const entry of tree) {
       const entryPath = prefix === "" ? entry.path : `${prefix}/${entry.path}`;
       if (entry.type === "tree") {
-        if (isSchemaPathCandidate(entryPath, schemaPaths)) {
+        if (revisionMatcher.mayContain(entryPath)) {
           await walkTree(entry.oid, entryPath, depth + 1);
         }
-      } else if (
-        entry.type === "blob" &&
-        isSchemaBlobPath(entryPath, schemaPaths)
-      ) {
-        collectSchemaBlob(result, entryPath, entry.oid);
+      } else {
+        const found = { ...entry, path: entryPath };
+        const kind = classifyEntry(found, revisionMatcher);
+        if (kind !== undefined) {
+          collectSchemaBlob(result, { path: entryPath, oid: entry.oid, kind });
+        }
       }
-      // "commit" entries (submodules) are skipped.
     }
   };
 
@@ -367,9 +392,10 @@ export const readBlobContent = async (
   return blob;
 };
 
-/** The type and sha of a tree entry. */
+/** The type, mode and sha of a tree entry. */
 interface TreeItem {
   type: string;
+  mode: string;
   oid: string;
 }
 
@@ -392,7 +418,8 @@ const readTreeEntries = async (
   const { tree } = await git.readTree({ fs, dir: repoRoot, oid, cache });
   return new Map(
     tree.map((entry) => {
-      return [entry.path, { type: entry.type, oid: entry.oid }] as const;
+      const { type, mode, oid: entryOid } = entry;
+      return [entry.path, { type, mode, oid: entryOid }] as const;
     }),
   );
 };
@@ -418,12 +445,37 @@ const isFileItem = (item: TreeItem | undefined): boolean => {
 };
 
 /**
+ * Tells whether a tree entry is a link or a submodule, which are not followed.
+ *
+ * @param item - The tree entry, when present
+ * @returns True for a symbolic link or a submodule
+ */
+const isUnfollowedItem = (item: TreeItem | undefined): boolean => {
+  return item?.type === "commit" || item?.mode === SYMLINK_MODE;
+};
+
+/**
+ * Tells whether a tree entry is unchanged: the same content as a file or as a
+ * link is not the same entry.
+ *
+ * @param previous - The entry before, when present
+ * @param next - The entry after, when present
+ * @returns True when neither the content nor the mode differs
+ */
+const isSameItem = (
+  previous: TreeItem | undefined,
+  next: TreeItem | undefined,
+): boolean => {
+  return previous?.oid === next?.oid && previous?.mode === next?.mode;
+};
+
+/**
  * Classifies the difference of one tree entry between two revisions.
  *
  * @param previous - The entry before, when present
  * @param next - The entry after, when present
  * @param entryPath - The repository-relative path of the entry
- * @param schemaPaths - Repository-relative schema paths to match
+ * @param matcher - The compiled schema paths
  * @returns `"schema"` when a schema file differs, `"descend"` when the subtree
  *   has to be compared, `"none"` otherwise
  */
@@ -431,33 +483,36 @@ const classifyChange = (
   previous: TreeItem | undefined,
   next: TreeItem | undefined,
   entryPath: string,
-  schemaPaths: string[],
+  matcher: SchemaMatcher,
 ): "descend" | "none" | "schema" => {
-  if (previous?.oid === next?.oid) {
+  if (isSameItem(previous, next)) {
     return "none";
   }
-  const isFile = isFileItem(previous) || isFileItem(next);
-  if (isFile && isUnderSchemaPath(entryPath, schemaPaths)) {
+  if ([previous, next].some(isUnfollowedItem) && matcher.mayReach(entryPath)) {
     return "schema";
   }
-  return isSchemaPathCandidate(entryPath, schemaPaths) ? "descend" : "none";
+  const isFile = isFileItem(previous) || isFileItem(next);
+  if (isFile && isSchemaBlobPath(entryPath, matcher)) {
+    return "schema";
+  }
+  return matcher.mayContain(entryPath) ? "descend" : "none";
 };
 
 /**
- * Tells whether the schema paths differ between two trees, similar to
+ * Tells whether the schema files differ between two trees, similar to
  * `git diff-tree --quiet <before> <after> -- <paths>`. Identical subtrees are
  * not read.
  *
  * @param repoRoot - The repository root
  * @param trees - The tree shas to compare; `before` is unset for a root commit
- * @param schemaPaths - Repository-relative schema paths to match
+ * @param matcher - The compiled schema paths
  * @param cache - isomorphic-git's object cache
- * @returns A promise resolving to `true` when a schema path differs
+ * @returns A promise resolving to `true` when a schema file differs
  */
 export const hasSchemaChange = async (
   repoRoot: string,
   trees: { before: string | undefined; after: string | undefined },
-  schemaPaths: string[],
+  matcher: SchemaMatcher,
   cache: object,
 ): Promise<boolean> => {
   const compareTrees = async (
@@ -475,7 +530,7 @@ export const hasSchemaChange = async (
       const entryPath = prefix === "" ? name : `${prefix}/${name}`;
       const previous = before.get(name);
       const next = after.get(name);
-      const change = classifyChange(previous, next, entryPath, schemaPaths);
+      const change = classifyChange(previous, next, entryPath, matcher);
       const changed =
         change === "schema" ||
         (change === "descend" &&

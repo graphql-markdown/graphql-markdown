@@ -8,9 +8,6 @@
 /** Maximum length of the failure reason shown in a warning. */
 const MAX_REASON_LENGTH: number = 200;
 
-/** Code of the error raised for an `#import` of a missing file. */
-const MISSING_IMPORT_CODE: string = "MODULE_NOT_FOUND";
-
 /**
  * Names of the errors the loader raises for an invalid schema: parse errors,
  * the plain errors of the SDL validation and type merging, and a schema with
@@ -37,8 +34,8 @@ export class InvalidRevisionError extends Error {
 }
 
 /**
- * Tells whether a load error is a property of the schema itself (parse,
- * validation or missing import), including every error it wraps. Anything
+ * Tells whether a load error is a property of the schema itself (parse or
+ * validation), including every error it wraps. Anything
  * else, such as a system error or a crash, is not. Only meant for the errors
  * of the step parsing, merging and building the extracted files.
  *
@@ -50,9 +47,6 @@ export const isInvalidSchemaError = (error: unknown): boolean => {
     return false;
   }
   const { code } = error as { code?: unknown };
-  if (code === MISSING_IMPORT_CODE) {
-    return true;
-  }
   // A system or git error carries a code.
   if (typeof code === "string") {
     return false;

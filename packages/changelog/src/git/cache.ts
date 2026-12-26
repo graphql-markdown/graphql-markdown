@@ -30,8 +30,10 @@ import { VERSION as CHANGELOG_VERSION } from "../version.ts";
  * against an empty schema.
  * Version 4: entries carry their `release`, and the file the release summary.
  * Version 5: entries follow the first-parent history.
+ * Version 6: entries follow the files selected by the schema locations, and
+ * only hold schema changes (but for the initial and tagged revisions).
  */
-const CACHE_VERSION: number = 5;
+const CACHE_VERSION: number = 6;
 
 /**
  * Sub-directory of `tmpDir` holding the changelog cache and scratch data. It
