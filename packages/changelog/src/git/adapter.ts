@@ -19,7 +19,7 @@ import {
   SchemaFileLimitError,
   MAX_TREE_DEPTH,
 } from "../schema/files.ts";
-import { leadsToFolder, SYMLINK_MODE } from "./links.ts";
+import { holdsSchemaFiles, SYMLINK_MODE } from "./links.ts";
 import type { SchemaMatcher } from "../schema/matcher.ts";
 
 /** Prefix of the pointer line in a `.git` file (worktree/submodule). */
@@ -276,7 +276,7 @@ const classifyEntry = async (
   }
   return isLink &&
     matcher.mayReach(entry.path) &&
-    (await leadsToFolder(repoRoot, rootOid, entry))
+    (await holdsSchemaFiles({ repoRoot, rootOid, matcher }, entry))
     ? "linked-folder"
     : undefined;
 };

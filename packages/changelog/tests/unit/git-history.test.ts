@@ -899,6 +899,36 @@ describe("git source history", () => {
       await expect(run({ location: "schema" })).resolves.toHaveLength(1);
     });
 
+    test.each([
+      ["a folder without any schema file", "../docs", "dl"],
+      ["a file outside the repository", "/etc/hosts", "h.txt"],
+      ["a missing file of another folder", "../dl/R.md", "R.md"],
+      ["a link leading outside the repository", "../other/h.md", "R.md"],
+    ])("ignores a link to %s", async (_name, target, name) => {
+      await mkdir(join(dir, "schema"), { recursive: true });
+      await mkdir(join(dir, "other"), { recursive: true });
+      await symlink("/etc/hosts", join(dir, "other/h.md"));
+      await symlink(target, join(dir, "schema", name));
+      await commit(dir, 1, {
+        "schema/a.graphql": query("a"),
+        "docs/notes.md": "notes\n",
+      });
+
+      await expect(
+        run({ location: "schema/**/*.graphql" }),
+      ).resolves.toHaveLength(1);
+    });
+
+    test("fails on a link to a folder outside the repository", async () => {
+      await mkdir(join(dir, "schema"), { recursive: true });
+      await symlink("../../elsewhere", join(dir, "schema/dl"));
+      await commit(dir, 1, { "schema/a.graphql": query("a") });
+
+      await expect(run({ location: "schema" })).rejects.toThrow(
+        "folder is a symbolic link",
+      );
+    });
+
     test("skips an old commit with a linked folder, with a warning", async () => {
       await linkFolder();
       const linked = git(dir, "rev-parse", "HEAD");
