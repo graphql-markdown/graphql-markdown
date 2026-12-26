@@ -9,8 +9,8 @@ vi.mock("@graphql-markdown/logger", () => {
   return { log: vi.fn(), LogLevel: { info: "info", warn: "warn" } };
 });
 
-vi.mock("../../src/git/limits", () => {
-  return { MAX_LOADED_REVISIONS: 3 };
+vi.mock("../../src/git/limits", async (importOriginal) => {
+  return { ...(await importOriginal<object>()), MAX_LOADED_REVISIONS: 3 };
 });
 
 import { log } from "@graphql-markdown/logger";

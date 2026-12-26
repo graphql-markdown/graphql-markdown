@@ -50,8 +50,14 @@ vi.mock("../../src/git/log", async (importOriginal) => {
   };
 });
 
+// A short lookup keeps the histories that exceed it, and their tests, small.
+vi.mock("../../src/git/limits", async (importOriginal) => {
+  return { ...(await importOriginal<object>()), MAX_BASELINE_LOOKBACK: 5 };
+});
+
 import { selectBadgedEntries } from "../../src/badges";
 import { listSchemaBlobsAtRef } from "../../src/git/adapter";
+import { MAX_BASELINE_LOOKBACK } from "../../src/git/limits";
 import { getGitSource } from "../../src/git/source";
 import { createSchemaMatcher } from "../../src/schema/matcher";
 import { resolveRepoPaths } from "../../src/schema/repo-paths";
@@ -460,7 +466,7 @@ describe("git source history", () => {
 
     test("does not count the invalid commit at the cap in the lookup", async () => {
       await commit(dir, 1, { "schema.graphql": query("a") });
-      commitInvalid(100);
+      commitInvalid(MAX_BASELINE_LOOKBACK);
       const third = await commit(dir, 2, {
         "schema.graphql": query("a", "b"),
       });
@@ -476,7 +482,7 @@ describe("git source history", () => {
 
     test("does not count an invalid HEAD twice in the lookup", async () => {
       await commit(dir, 1, { "schema.graphql": query("a") });
-      commitInvalid(100);
+      commitInvalid(MAX_BASELINE_LOOKBACK);
       await writeFile(join(dir, "schema.graphql"), query("a", "b"));
 
       const entries = await run({ maxEntries: 1 });
@@ -498,7 +504,7 @@ describe("git source history", () => {
 
     test("does not count the commit behind an invalid HEAD twice", async () => {
       await commit(dir, 1, { "schema.graphql": query("a") });
-      commitInvalid(100);
+      commitInvalid(MAX_BASELINE_LOOKBACK);
       await commit(dir, 2, { "other.txt": "unrelated" });
       await writeFile(join(dir, "schema.graphql"), query("a", "b"));
 
@@ -510,7 +516,7 @@ describe("git source history", () => {
 
     test("does not count the commit behind the walk bound twice", async () => {
       await commit(dir, 1, { "schema.graphql": query("a") });
-      commitInvalid(100);
+      commitInvalid(MAX_BASELINE_LOOKBACK);
       await commit(dir, 2, { "other.txt": "unrelated" });
       const head = await commit(dir, 3, {
         "schema.graphql": query("a", "b"),
@@ -521,9 +527,9 @@ describe("git source history", () => {
       expect(summary(await run())).toStrictEqual([[head, [added("b")]]]);
     });
 
-    test("walks past more than 100 invalid commits to the entry before the cap", async () => {
+    test("walks past more invalid commits than a lookup loads to the entry before the cap", async () => {
       await commit(dir, 1, { "schema.graphql": query("a") });
-      commitInvalid(101);
+      commitInvalid(MAX_BASELINE_LOOKBACK + 1);
       const third = await commit(dir, 2, {
         "schema.graphql": query("a", "b"),
       });
@@ -984,7 +990,7 @@ describe("git source history", () => {
       });
 
       await expect(run({ location: "s" })).rejects.toThrow(
-        'adding "!s/t.graphql" (',
+        'adding "!s/t.graphql" to it.',
       );
       await expect(
         generateChangelog(
@@ -999,6 +1005,67 @@ describe("git source history", () => {
         ),
       ).resolves.toHaveLength(1);
     });
+
+    test.each([
+      ["at the root", "", ["s"], "s/dl", "!s/dl/**"],
+      ["in a sub-folder", "pkg", ["s"], "pkg/s/dl", "!s/dl/**"],
+      [
+        "above the working folder",
+        "pkg",
+        ["s", "../shared"],
+        "shared/dl",
+        "!../shared/dl/**",
+      ],
+      [
+        "to a file, in a sub-folder",
+        "pkg",
+        ["s"],
+        "pkg/s/t.graphql",
+        "!s/t.graphql",
+      ],
+    ])(
+      "advises an exclusion which works for a link %s",
+      async (_name, folder, locations, link, exclusion) => {
+        const cwd = join(dir, folder);
+        const files = Object.fromEntries(
+          locations.map((location, index) => {
+            const fields = `type T${index} { a: Int }\n`;
+            return [join(folder, location, "a.graphql"), fields];
+          }),
+        );
+        await mkdir(dirname(join(dir, link)), { recursive: true });
+        await symlink(join(dir, "real"), join(dir, link));
+        await commit(dir, 1, {
+          ...files,
+          "real/D.graphql": "type D { a: Int }\n",
+        });
+        const read = async (paths: string[]) => {
+          return generateChangelog(
+            {},
+            await loadSchema(join(dir, folder, "s/a.graphql"), {
+              loaders: [new GraphQLFileLoader()],
+            }),
+            paths,
+            tmpDir,
+            undefined,
+            { cwd },
+          );
+        };
+
+        await expect(read(locations)).rejects.toThrow(
+          `adding "${exclusion}" to it.`,
+        );
+
+        const advised = [...locations, exclusion];
+        await expect(read(advised)).resolves.toBeDefined();
+        const loaded = await loadSchema(advised, {
+          cwd,
+          loaders: [new GraphQLFileLoader()],
+        });
+        expect(loaded.getType("D")).toBeUndefined();
+        expect(loaded.getType("T0")).toBeDefined();
+      },
+    );
 
     test("fails on a link to a folder outside the repository", async () => {
       await mkdir(join(dir, "schema"), { recursive: true });

@@ -7,7 +7,7 @@
  */
 
 import { mkdir, rm, writeFile } from "node:fs/promises";
-import { dirname, isAbsolute, join, posix } from "node:path";
+import { dirname, isAbsolute, join, posix, relative, sep } from "node:path";
 
 import { log, LogLevel } from "@graphql-markdown/logger";
 import type { GraphQLSchema } from "@graphql-markdown/types";
@@ -46,20 +46,32 @@ const UNFOLLOWED_MESSAGES: Record<
     'The schema can go through a submodule, which the "git" changelog source does not read:',
 };
 
+/** Where the schema locations are read from. */
+type Folders = Pick<GitContext, "cwd" | "repoRoot">;
+
 /**
  * Tells how to get past a link or a submodule.
  *
  * @param path - Its repository-relative path
+ * @param folders - The repository root and the folder locations start from
  * @returns The advice
  */
-const adviseOn = (path: string): string => {
+const adviseOn = (path: string, { cwd, repoRoot }: Folders): string => {
+  const segments = relative(cwd, join(repoRoot, path)).split(sep);
+  // Excluding the folder the locations start from would leave nothing.
+  const holdsCwd = segments.every((segment) => {
+    return segment === "" || segment === "..";
+  });
+  const location = segments.join("/");
   // An exclusion holding such characters would not match the path itself.
-  if (hasPatternCharacters(path)) {
+  if (holdsCwd || hasPatternCharacters(location)) {
     return 'Select the real files in "schema" instead.';
   }
   // A name with a schema extension may be a file, which "/**" does not match.
-  const exclusion = GRAPHQL_FILE_PATTERN.test(path) ? path : `${path}/**`;
-  return `Select the real files in "schema" instead, or leave it out by adding "!${exclusion}" (a path from the repository root).`;
+  const exclusion = GRAPHQL_FILE_PATTERN.test(location)
+    ? location
+    : `${location}/**`;
+  return `Select the real files in "schema" instead, or leave it out by adding "!${exclusion}" to it.`;
 };
 
 /**
@@ -67,14 +79,18 @@ const adviseOn = (path: string): string => {
  * is not followed, so the schema would be incomplete.
  *
  * @param blobs - The schema entries of a revision
+ * @param folders - The repository root and the folder locations start from
  * @returns The error, when there is one
  */
-const findUnfollowedError = (blobs: SchemaBlob[]): Error | undefined => {
+const findUnfollowedError = (
+  blobs: SchemaBlob[],
+  folders: Folders,
+): Error | undefined => {
   for (const { kind, path } of blobs) {
     if (kind !== "file") {
       // Warnings cut the message at the first path.
       return new Error(
-        `${UNFOLLOWED_MESSAGES[kind]} ${path}. ${adviseOn(path)}`,
+        `${UNFOLLOWED_MESSAGES[kind]} ${path}. ${adviseOn(path, folders)}`,
       );
     }
   }
@@ -88,7 +104,7 @@ const findUnfollowedError = (blobs: SchemaBlob[]): Error | undefined => {
  * produce an empty history and an "Unreleased" entry listing every type.
  */
 export const assertSchemaFilesAtHead = async (
-  repoRoot: string,
+  { cwd, repoRoot }: Folders,
   schemaPaths: SchemaPath[],
   matcher: SchemaMatcher,
 ): Promise<void> => {
@@ -103,7 +119,7 @@ export const assertSchemaFilesAtHead = async (
       `The "git" changelog source found no .gql, .gqls, .graphql or .graphqls file committed under ${shown}. Other schema formats are not supported: use "source: snapshot" instead.`,
     );
   }
-  const unfollowed = findUnfollowedError(blobs);
+  const unfollowed = findUnfollowedError(blobs, { cwd, repoRoot });
   if (unfollowed !== undefined) {
     throw unfollowed;
   }
@@ -203,7 +219,7 @@ export const loadSchemaAtRef = async (
   await mkdir(extractDir, { recursive: true });
   try {
     const blobs = await listSchemaBlobsAtRef(ctx.repoRoot, ref, ctx.matcher);
-    const unfollowed = findUnfollowedError(blobs);
+    const unfollowed = findUnfollowedError(blobs, ctx);
     if (unfollowed !== undefined) {
       throw new InvalidRevisionError(unfollowed);
     }

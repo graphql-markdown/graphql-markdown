@@ -12,3 +12,9 @@
  * 5 ms per revision of a one-type schema).
  */
 export const MAX_LOADED_REVISIONS: number = 1_000;
+
+/**
+ * Maximum number of commits changing the schema that are loaded to find a
+ * valid one to compare with: it bounds the cost of a long invalid history.
+ */
+export const MAX_BASELINE_LOOKBACK: number = 100;

@@ -11,16 +11,11 @@ import { log, LogLevel } from "@graphql-markdown/logger";
 import type { GraphQLSchema } from "@graphql-markdown/types";
 
 import { loadSchemaAtRef } from "./extract.ts";
+import { MAX_BASELINE_LOOKBACK } from "./limits.ts";
 import { describeLoadError, InvalidRevisionError } from "./load-error.ts";
 import { walkSchemaCommits, WALK_BOUND } from "./log.ts";
 import { SchemaFileLimitError } from "../schema/files.ts";
 import type { GitContext } from "../types.ts";
-
-/**
- * Maximum number of commits changing the schema that are loaded to find a
- * valid one to compare with: it bounds the cost of a long invalid history.
- */
-const MAX_BASELINE_LOOKBACK: number = 100;
 
 /** Length of the abbreviated commit sha shown in messages. */
 const SHORT_SHA_LENGTH: number = 7;
