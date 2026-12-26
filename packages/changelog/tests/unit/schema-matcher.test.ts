@@ -168,8 +168,32 @@ describe("createSchemaMatcher()", () => {
   test.each([
     [["s/**/*.graphql", "!**/node_modules/**"], "s/node_modules"],
     [["s/**/*.graphql", "!s/!(internal)/**"], "s/public"],
+    [
+      [".graphql/**/*.graphql", "!.graphql/generated/**/*"],
+      ".graphql/generated",
+    ],
+    [["s/*/{,.}x", "!s/**/*"], "s/internal"],
+    [["s/*/{,.}x", "!*/**/*"], "s"],
+    [["s/!(.x)/*.graphql", "!s/**/*"], "s"],
   ])("does not reach the tree %j excludes", (locations, folder) => {
     expect(matcherOf(locations).mayReach(folder)).toBe(false);
+  });
+
+  test.each([
+    [["s/**/.config/*.graphql"], "s/.config/sub"],
+    [["s/**/.config/*.graphql"], "s/x/.config/sub"],
+  ])("does not reach a folder %j cannot select from", (locations, folder) => {
+    expect(matcherOf(locations).mayReach(folder)).toBe(false);
+  });
+
+  test.each([
+    [["[.]x/*.graphql", "!**"], ".x"],
+    [["s/*(a).x/*.graphql", "!s/**/*"], "s/.x"],
+    [["s/**/.config/*.graphql"], "s/x/.config"],
+    [["s/**/.config/*.graphql", "!s/**/*"], "s"],
+    [["s/a/.x.graphql", "!s/**/*.graphql"], "s"],
+  ])("reaches a folder %j selects from", (locations, folder) => {
+    expect(matcherOf(locations).mayReach(folder)).toBe(true);
   });
 
   test.each([["apps/(site)"], ["apps/[docs]"], ["apps/{y}"], ["apps/!z"]])(
