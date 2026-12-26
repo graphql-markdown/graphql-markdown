@@ -495,9 +495,7 @@ describe("renderer", () => {
       });
 
       test.each<[CategoryFolderLevel, string, string]>([
-        ["group", "user-stuff", "04-user-stuff"],
         ["group", "userStuff", "04-user-stuff"],
-        ["group", "a1-team", "01-a1-team"],
         ["group", "objects", "03-objects"],
         ["group", "unknown", "unknown"],
         ["category", "objects", "06-objects"],

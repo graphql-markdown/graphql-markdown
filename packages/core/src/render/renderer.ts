@@ -265,27 +265,6 @@ class CategoryPositionManager {
   }
 
   /**
-   * Finds the registered category a name stands for: the name itself, else the
-   * first category sharing its slug.
-   *
-   * @param name - A category name, slugified or not
-   * @returns The registered name, or `undefined` if none matches
-   */
-  find(name: string): string | undefined {
-    if (this.categories.has(name)) {
-      return name;
-    }
-    // Slugified twice: `A1` gives `a1`, which gives `a-1`
-    const toForm = (category: string): string => {
-      return slugify(slugify(category));
-    };
-    const form = toForm(name);
-    return [...this.categories].find((category) => {
-      return toForm(category) === form;
-    });
-  }
-
-  /**
    * Check if a category was pre-registered without triggering recomputation.
    * Used to determine hierarchy level (root vs nested) without side effects.
    *
@@ -500,15 +479,14 @@ export class Renderer {
       const manager = this.isRootLevel(level)
         ? this.rootLevelPositionManager
         : this.categoryPositionManager;
-      const name = manager.find(registeredName);
-      if (name === undefined) {
+      if (!manager.isRegistered(registeredName)) {
         return slugify(categoryName);
       }
       // A custom `api` folder keeps its name, ordered like the default one
       return this.formatFolderName(
-        level === "api" ? categoryName : name,
+        level === "api" ? categoryName : registeredName,
         level,
-        name,
+        registeredName,
       );
     }
 
