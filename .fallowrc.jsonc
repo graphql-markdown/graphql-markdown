@@ -307,11 +307,6 @@
 
   "production": false,
 
-  // `fallow audit` only reports complexity in test files unless told to gate it.
-  "audit": {
-    "gateTestFiles": true,
-  },
-
   "duplication": {
     // exact is the default; raising minLines reduces formatter-preset noise
     // (8 formatters share intentionally similar structure in packages/formatters).
@@ -348,6 +343,7 @@
     "high-cognitive-complexity": "error",
     "high-crap-score": "error",
     "high-cyclomatic-complexity": "error",
+    "long-file": "error",
     "misconfigured-dependency-override": "error",
     "route-collision": "error",
     "unresolved-catalog-reference": "error",
