@@ -42,10 +42,9 @@ const UPLOAD_ATTEMPTS = 3;
 const FIRST_SERVER_ERROR = 500;
 // Gives a dashboard that answers with a server error time to recover.
 const UPLOAD_RETRY_DELAY_MS = 15_000;
-// An upload takes 6 to 14 s alone, and took up to 140 s when 13 ran at once.
-// A dashboard that never answers holds the job for 9.5 minutes at most: three
-// attempts of 3 minutes and two pauses.
-const UPLOAD_TIMEOUT_MS = 180_000;
+// An upload takes 6 to 14 s when few run at once. A dashboard that never answers
+// holds the job for 3.5 minutes at most: three attempts of 60 s and two pauses.
+const UPLOAD_TIMEOUT_MS = 60_000;
 // Each would be read as glob syntax in a `mutate` pattern. `?` matches any one
 // character, so the file still matches; `merge` drops what else it may match.
 const GLOB_CHARACTERS = /[*?[\]{}()!+@|]/g;
