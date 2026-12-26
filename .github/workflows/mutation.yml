@@ -139,7 +139,6 @@ jobs:
           path: ${{ runner.temp }}/shard-${{ matrix.shard }}.pending
           if-no-files-found: error
           overwrite: true
-          retention-days: 7
 
       - name: Setup environment
         uses: $/.github/actions/setup
@@ -211,7 +210,6 @@ jobs:
           path: packages/${{ matrix.package }}/reports/mutation/shard-${{ matrix.shard }}.json
           if-no-files-found: error
           overwrite: true
-          retention-days: 7
 
   # One score per package: merges the reports of its shards, fails if one is
   # missing, then applies the threshold. It runs after a failed shard too.
