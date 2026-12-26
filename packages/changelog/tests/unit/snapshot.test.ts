@@ -1,13 +1,16 @@
 import { createHash } from "node:crypto";
-import type { Stats } from "node:fs";
+import type { BigIntStats } from "node:fs";
 import type * as FsPromises from "node:fs/promises";
 import {
+  copyFile,
+  lstat,
   mkdir,
   mkdtemp,
   open,
   symlink,
   readFile,
   readdir,
+  rename,
   rm,
   stat,
   truncate,
@@ -31,6 +34,7 @@ vi.mock("node:fs/promises", async (importOriginal) => {
   const actual = await importOriginal<typeof FsPromises>();
   return {
     ...actual,
+    lstat: vi.fn(actual.lstat),
     open: vi.fn(actual.open),
     readdir: vi.fn(actual.readdir),
     writeFile: vi.fn(actual.writeFile),
@@ -79,6 +83,9 @@ const HASH_LENGTH = 12;
 
 /** Timeout of the tests handling large data, slow on a loaded machine. */
 const LARGE_DATA_TIMEOUT_MS = 30_000;
+
+/** Content which is not JSON and must never be shown. */
+const SECRET = "s3cr3t";
 
 const change = {
   type: "FIELD_ADDED",
@@ -178,14 +185,34 @@ describe("snapshot", () => {
       );
     });
 
-    test("reports unparseable JSON with the parser message", async () => {
-      await writeFile(join(dir, "bad.json"), "{ nope");
+    test("never logs the content of a file which is not JSON", async () => {
+      await writeFile(join(dir, "bad.json"), SECRET);
       await readSnapshotEntries(dir);
       expect(logMock).toHaveBeenCalledWith(
-        expect.stringMatching(
-          /^The snapshot entry "bad\.json" could not be read \(.+\)\. It is skipped\.$/,
-        ),
+        'The snapshot entry "bad.json" could not be read (invalid JSON). It is skipped.',
         "warn",
+      );
+      expect(JSON.stringify(logMock.mock.calls)).not.toContain(SECRET);
+    });
+
+    test("never quotes the content of an unusable baseline", async () => {
+      await writeFile(
+        join(dir, "2026-01-02T03-04-05.000Z-0123456789ab.json"),
+        SECRET,
+      );
+      const error = await updateSnapshot(
+        buildSchema("type Query { a: Int }"),
+        dir,
+      ).catch((reason: unknown) => {
+        return reason as Error;
+      });
+      expect(error).toHaveProperty(
+        "message",
+        expect.stringContaining("(invalid JSON)"),
+      );
+      expect(error).not.toHaveProperty(
+        "message",
+        expect.stringContaining(SECRET),
       );
     });
 
@@ -284,13 +311,13 @@ describe("snapshot", () => {
         await vi.importActual<typeof FsPromises>("node:fs/promises");
       vi.mocked(open).mockImplementationOnce(async (...args) => {
         const handle = await actual.open(...args);
+        const { dev, ino } = await handle.stat({ bigint: true });
         // Report the size the file had before it changed.
         vi.spyOn(handle, "stat").mockResolvedValue({
-          isFile: () => {
-            return true;
-          },
-          size: content.length + offset,
-        } as Stats);
+          dev,
+          ino,
+          size: BigInt(content.length + offset),
+        } as BigIntStats);
         return handle;
       });
       expect(await readSnapshotEntries(dir)).toEqual([]);
@@ -392,6 +419,55 @@ describe("snapshot", () => {
       expect(entry.changes).toEqual([change]);
     });
 
+    describe("file identity", () => {
+      const INODE = 42n;
+      /** A volume serial number wider than 32 bits, as `lstat` gives it. */
+      const WIDE_DEVICE = 0x1234_5678_9abc_def0n;
+      /** Its lower 32 bits, as `fstat` gives it on some Node.js versions. */
+      const TRUNCATED_DEVICE = 0x9abc_def0n;
+
+      const mockIdentities = async (openedInode: bigint): Promise<void> => {
+        const content = entryFile();
+        await writeFile(join(dir, "a.json"), content);
+        const actual =
+          await vi.importActual<typeof FsPromises>("node:fs/promises");
+        vi.mocked(lstat).mockResolvedValueOnce({
+          dev: WIDE_DEVICE,
+          ino: INODE,
+          isFile: () => {
+            return true;
+          },
+          isSymbolicLink: () => {
+            return false;
+          },
+        } as BigIntStats);
+        vi.mocked(open).mockImplementationOnce(async (...args) => {
+          const handle = await actual.open(...args);
+          vi.spyOn(handle, "stat").mockResolvedValue({
+            dev: TRUNCATED_DEVICE,
+            ino: openedInode,
+            size: BigInt(content.length),
+          } as BigIntStats);
+          return handle;
+        });
+      };
+
+      test("reads a file whose device number is truncated once open", async () => {
+        await mockIdentities(INODE);
+        expect(await refs()).toEqual(["a"]);
+        expect(logMock).not.toHaveBeenCalled();
+      });
+
+      test("still rejects another file of the same device", async () => {
+        await mockIdentities(INODE + 1n);
+        expect(await refs()).toEqual([]);
+        expect(logMock).toHaveBeenCalledWith(
+          'The snapshot entry "a.json" could not be read (file changed while being read). It is skipped.',
+          "warn",
+        );
+      });
+    });
+
     test("skips an entry that is a symlink to a non-regular file", async () => {
       await writeFile(join(dir, "a.json"), entryFile());
       await mkdir(join(dir, "target-dir"));
@@ -405,6 +481,113 @@ describe("snapshot", () => {
       expect(logMock).toHaveBeenCalledWith(
         expect.stringContaining('"b.json" could not be read'),
         "warn",
+      );
+    });
+
+    describe("symbolic links", () => {
+      let outside: string;
+
+      beforeEach(async () => {
+        outside = await mkdtemp(join(tmpdir(), "changelog-outside-"));
+        await writeFile(join(outside, "secret"), SECRET);
+      });
+
+      afterEach(async () => {
+        await rm(outside, { recursive: true, force: true });
+      });
+
+      test.each([
+        [
+          "a file outside the folder",
+          () => {
+            return join(outside, "secret");
+          },
+        ],
+        [
+          "a valid entry of the folder",
+          () => {
+            return join(dir, "a.json");
+          },
+        ],
+        [
+          "nothing",
+          () => {
+            return join(dir, "nowhere");
+          },
+        ],
+      ])("skips a link to %s without opening it", async (_name, target) => {
+        await writeFile(join(dir, "a.json"), entryFile());
+        await symlink(target(), join(dir, "b.json"));
+        expect(await refs()).toEqual(["a"]);
+        expect(logMock).toHaveBeenCalledWith(
+          'The snapshot entry "b.json" could not be read (symbolic link). It is skipped.',
+          "warn",
+        );
+        expect(open).not.toHaveBeenCalledWith(
+          join(dir, "b.json"),
+          expect.anything(),
+        );
+        expect(JSON.stringify(logMock.mock.calls)).not.toContain(SECRET);
+      });
+
+      test("does not count a link as an entry left unread", async () => {
+        await writeFile(join(dir, "b.json"), entryFile());
+        await symlink(join(dir, "b.json"), join(dir, "a.json"));
+        await readSnapshotEntries(dir, 1);
+        expect(logMock).not.toHaveBeenCalled();
+      });
+
+      test("never uses a link as the baseline of an update", async () => {
+        const name = "2026-01-02T03-04-05.000Z-0123456789ab.json";
+        await writeFile(join(outside, "entry"), entryFile());
+        await symlink(join(outside, "entry"), join(dir, name));
+        await expect(
+          updateSnapshot(buildSchema("type Query { a: Int }"), dir),
+        ).rejects.toThrow(
+          /\(symbolic link\).*Nothing was written\. Replace the link with a copy of the file, or delete it so that the next update compares with the entry before it\.$/,
+        );
+        await expect(readdir(dir)).resolves.toEqual([name]);
+      });
+
+      test.each([
+        [
+          "a link",
+          async (file: string) => {
+            await rm(file);
+            await symlink(join(outside, "entry"), file);
+          },
+        ],
+        [
+          "another file",
+          async (file: string) => {
+            await copyFile(join(outside, "entry"), `${file}.new`);
+            await rename(`${file}.new`, file);
+          },
+        ],
+      ])(
+        "reads nothing of %s taking the place of the entry before the open",
+        async (_name, replace) => {
+          const file = join(dir, "a.json");
+          await writeFile(file, entryFile());
+          // Valid, so that only the guard keeps it out.
+          await writeFile(join(outside, "entry"), entryFile());
+          const actual =
+            await vi.importActual<typeof FsPromises>("node:fs/promises");
+          vi.mocked(open).mockImplementationOnce(async (...args) => {
+            await replace(file);
+            return actual.open(...args);
+          });
+          // A link fails the open itself where `O_NOFOLLOW` exists, which
+          // leaves the history unknown.
+          const entries = await readSnapshotEntries(dir).catch(() => {
+            return [];
+          });
+          expect(entries).toEqual([]);
+          expect(logMock).toHaveBeenCalledWith(
+            expect.stringContaining('"a.json" could not be read'),
+            "warn",
+          );
+        },
       );
     });
 

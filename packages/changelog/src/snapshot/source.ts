@@ -15,6 +15,7 @@
  */
 
 import { createHash } from "node:crypto";
+import { constants } from "node:fs";
 import { lstat, open, readdir, stat, type FileHandle } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
@@ -102,11 +103,33 @@ const GENERATED_ENTRY_NAME: RegExp = new RegExp(
   String.raw`^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}\.\d{3}Z-[\da-f]{${SNAPSHOT_HASH_LENGTH}}\.json$`,
 );
 
+/**
+ * Flags opening an entry file without following a symbolic link. Windows has no
+ * `O_NOFOLLOW` (it counts as 0 here): the identity check after the open covers
+ * it.
+ */
+const ENTRY_OPEN_FLAGS: number = constants.O_RDONLY | constants.O_NOFOLLOW;
+
+/**
+ * Number of low bits of a device identifier compared between `lstat` and
+ * `fstat`. On Windows with libuv 1.49 and 1.50 (Node.js 23.x, 24.0 and 24.1),
+ * `lstat` reports the 64-bit volume serial number and `fstat` its lower 32 bits.
+ */
+const DEVICE_ID_BITS: number = 32;
+
 /** Reading an entry file would exceed the total read limit. */
 class SnapshotBudgetExceededError extends Error {
   constructor() {
     super(`more than ${MAX_SNAPSHOT_TOTAL_BYTES} bytes of entries`);
     this.name = "SnapshotBudgetExceededError";
+  }
+}
+
+/** An entry file is a symbolic link, which is never followed. */
+class SnapshotLinkError extends Error {
+  constructor() {
+    super("symbolic link");
+    this.name = "SnapshotLinkError";
   }
 }
 
@@ -217,37 +240,74 @@ const readWholeFile = async (
 };
 
 /**
+ * Makes the device identifiers reported by `lstat` and `fstat` comparable, see
+ * {@link DEVICE_ID_BITS}.
+ *
+ * @param dev - The device identifier
+ * @returns The compared part of the identifier
+ */
+const normalizeDeviceId = (dev: bigint): bigint => {
+  return BigInt.asUintN(DEVICE_ID_BITS, dev);
+};
+
+/**
  * Reads a snapshot entry file, never loading more than
- * {@link MAX_SNAPSHOT_FILE_BYTES}.
+ * {@link MAX_SNAPSHOT_FILE_BYTES}. A symbolic link is never opened: it can lead
+ * anywhere on the machine.
  *
  * @param filePath - The entry file path
  * @param budget - The number of bytes still allowed by the total read limit
  * @returns A promise resolving to the file content and its size in bytes
- * @throws Error if the file is unreadable, not a regular file, too large, or
- *   over the remaining budget
+ * @throws Error if the file is unreadable, a symbolic link, not a regular file,
+ *   replaced while being opened, too large, or over the remaining budget
  */
 const readBoundedFile = async (
   filePath: string,
   budget: number,
 ): Promise<{ content: string; size: number }> => {
-  const handle = await open(filePath, "r");
+  // `bigint` keeps the file identifiers exact.
+  const entry = await lstat(filePath, { bigint: true });
+  if (entry.isSymbolicLink()) {
+    throw new SnapshotLinkError();
+  }
+  if (!entry.isFile()) {
+    throw new Error("not a regular file");
+  }
+  const handle = await open(filePath, ENTRY_OPEN_FLAGS);
   try {
-    const stats = await handle.stat();
-    if (!stats.isFile()) {
-      throw new Error("not a regular file");
+    const stats = await handle.stat({ bigint: true });
+    if (
+      normalizeDeviceId(stats.dev) !== normalizeDeviceId(entry.dev) ||
+      stats.ino !== entry.ino
+    ) {
+      throw new Error("file changed while being read");
     }
-    if (stats.size > MAX_SNAPSHOT_FILE_BYTES) {
+    const size = Number(stats.size);
+    if (size > MAX_SNAPSHOT_FILE_BYTES) {
       throw new Error(`file larger than ${MAX_SNAPSHOT_FILE_BYTES} bytes`);
     }
-    if (stats.size > budget) {
+    if (size > budget) {
       throw new SnapshotBudgetExceededError();
     }
-    return {
-      content: await readWholeFile(handle, stats.size),
-      size: stats.size,
-    };
+    return { content: await readWholeFile(handle, size), size };
   } finally {
     await handle.close();
+  }
+};
+
+/**
+ * Parses the content of an entry file. The message of the JSON parser quotes the
+ * content, so it is replaced: a committed directory is untrusted input.
+ *
+ * @param content - The file content
+ * @returns The parsed value
+ * @throws Error if the content is not JSON
+ */
+const parseJson = (content: string): unknown => {
+  try {
+    return JSON.parse(content);
+  } catch {
+    throw new Error("invalid JSON");
   }
 };
 
@@ -265,7 +325,7 @@ const parseSnapshotFile = (
   fileName: string,
   includeSdl: boolean,
 ): SnapshotFile => {
-  const parsed: unknown = JSON.parse(content);
+  const parsed = parseJson(content);
   if (!isSnapshotEntryFile(parsed)) {
     throw new Error("unexpected entry shape");
   }
@@ -294,7 +354,8 @@ const compareSnapshotFiles = (a: SnapshotFile, b: SnapshotFile): number => {
 };
 
 /**
- * Tells whether any of the named entries is a plain file, without reading it.
+ * Tells whether any of the named entries is a plain file (a symbolic link is
+ * not one), without reading it.
  *
  * @param dir - The snapshot directory
  * @param names - The candidate entry file names
@@ -303,7 +364,7 @@ const compareSnapshotFiles = (a: SnapshotFile, b: SnapshotFile): number => {
 const hasPlainFile = async (dir: string, names: string[]): Promise<boolean> => {
   for (const name of names) {
     try {
-      if ((await stat(join(dir, name))).isFile()) {
+      if ((await lstat(join(dir, name))).isFile()) {
         return true;
       }
     } catch {
@@ -384,6 +445,24 @@ const errorMessage = (error: unknown): string => {
 };
 
 /**
+ * Gets the way to recover from a newest entry which cannot serve as baseline.
+ *
+ * @param error - The failure
+ * @returns What to do with the file
+ */
+const baselineAdvice = (error: unknown): string => {
+  // Restoring a committed link from version control brings the link back.
+  if (error instanceof SnapshotLinkError) {
+    return "Replace the link with a copy of the file, or delete it so that the next update compares with the entry before it.";
+  }
+  const { code } = error as NodeJS.ErrnoException;
+  // A file which cannot be opened may be fine: deleting it would lose it.
+  return code === "EACCES" || code === "EPERM"
+    ? "Restore the permissions of the file, then run the command again."
+    : "Restore the file from version control, or delete it so that the next update compares with the entry before it.";
+};
+
+/**
  * Builds the error of an update whose newest entry cannot serve as baseline.
  *
  * @param fileName - The entry file name
@@ -396,14 +475,8 @@ const unusableBaselineError = (
   step: "loaded" | "read",
   error: unknown,
 ): Error => {
-  const { code } = error as NodeJS.ErrnoException;
-  // A file which cannot be opened may be fine: deleting it would lose it.
-  const advice =
-    code === "EACCES" || code === "EPERM"
-      ? "Restore the permissions of the file, then run the command again."
-      : "Restore the file from version control, or delete it so that the next update compares with the entry before it.";
   return new Error(
-    `The newest snapshot entry "${fileName}" could not be ${step} (${describeFailure(error) ?? errorMessage(error)}), so it cannot be used as the baseline of the update. Nothing was written. ${advice}`,
+    `The newest snapshot entry "${fileName}" could not be ${step} (${describeFailure(error) ?? errorMessage(error)}), so it cannot be used as the baseline of the update. Nothing was written. ${baselineAdvice(error)}`,
     { cause: error },
   );
 };

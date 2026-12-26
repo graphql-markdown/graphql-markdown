@@ -1,10 +1,12 @@
 import type * as FsPromises from "node:fs/promises";
 import {
+  lstat,
   mkdtemp,
   readdir,
   readFile,
   rm,
   stat,
+  symlink,
   utimes,
   writeFile,
 } from "node:fs/promises";
@@ -15,15 +17,15 @@ vi.mock("node:fs/promises", async (importOriginal) => {
   const actual = await importOriginal<typeof FsPromises>();
   return {
     ...actual,
+    lstat: vi.fn(actual.lstat),
     readFile: vi.fn(actual.readFile),
     rm: vi.fn(actual.rm),
-    stat: vi.fn(actual.stat),
   };
 });
 
 import { withSnapshotLock } from "../../../src/snapshot/lock";
 
-const statMock = vi.mocked(stat);
+const lstatMock = vi.mocked(lstat);
 const readFileMock = vi.mocked(readFile);
 const rmMock = vi.mocked(rm);
 
@@ -64,8 +66,8 @@ describe("withSnapshotLock", () => {
     const resume = createGate();
     const actual = await vi.importActual<typeof FsPromises>("node:fs/promises");
     // The first contender reads the stale age, then is suspended.
-    statMock.mockImplementationOnce(async (path) => {
-      const stats = await actual.stat(path);
+    lstatMock.mockImplementationOnce(async (path) => {
+      const stats = await actual.lstat(path);
       judged.open();
       await resume.opened;
       return stats;
@@ -107,6 +109,35 @@ describe("withSnapshotLock", () => {
         return "updated";
       }),
     ).resolves.toBe("updated");
+    expect(await readdir(dir)).toEqual([]);
+  });
+
+  test.each([
+    ["nothing", undefined],
+    ["a file", "kept"],
+  ])("replaces a lock which is a link to %s", async (_name, content) => {
+    const target = join(dir, "target");
+    if (content !== undefined) {
+      await writeFile(target, content);
+    }
+    await symlink(target, lock);
+
+    await withSnapshotLock(dir, async () => {
+      expect((await lstat(lock)).isFile()).toBe(true);
+    });
+
+    expect(await readdir(dir)).toEqual(content === undefined ? [] : ["target"]);
+    if (content !== undefined) {
+      expect(await readFile(target, "utf8")).toBe(content);
+    }
+  });
+
+  test("skips and removes a claim which is a link", async () => {
+    await writeAbandoned(lock);
+    await symlink(join(dir, "nowhere"), `${lock}.takeover-0`);
+
+    await withSnapshotLock(dir, async () => {});
+
     expect(await readdir(dir)).toEqual([]);
   });
 

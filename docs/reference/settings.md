@@ -934,7 +934,7 @@ With `source: "git"` (default), the schema must be SDL files committed to the gi
 
 **Cache.** Warnings about skipped commits are logged when the history is computed, not when it is read from the cache; the `HEAD` warning is logged on every run. The committed history is cached in [`tmpDir`](#tmpdir), keyed by HEAD sha, configuration and package versions (changelog, diff, a package `diff.module` and its `@graphql-inspector/core`), so an upgrade of these rebuilds the history. On Deno and with JSR packages, the diff module and `@graphql-inspector/core` versions are only read when the diff package (`@graphql-markdown/diff` by default) is a direct dependency installed in the project's `node_modules` folder. Otherwise, upgrading another diff module or `@graphql-inspector/core` does not rebuild the history: delete the `git-history-cache/` folder in `tmpDir` to do so. The same applies with Yarn PnP to a diff package that does not export its `package.json`. Editing a local diff module (a file path in `diff.module`) also rebuilds the history, but editing a file it imports does not. A shallow clone is detected and logged once with the `fetch-depth: 0` fix, and its history is not cached.
 
-With `source: "snapshot"`, entries are read from the `file` directory: one JSON file per entry (`<date>-<hash>.json`), each holding the changes and the full SDL of that schema version. The next update is compared with the newest entry.
+With `source: "snapshot"`, entries are read from the `file` directory: one JSON file per entry (`<date>-<hash>.json`), each holding the changes and the full SDL of that schema version. The next update is compared with the newest entry. Entry files that are symbolic links are not read.
 
 Where the snapshot folder may be:
 

@@ -3,18 +3,18 @@
  * `updateSnapshot` writers with an exclusively created lock file holding a
  * unique owner token, refreshed while the update runs. A lock left by a crashed
  * process goes stale after {@link STALE_LOCK_MS} and is taken over; a lock is only ever released by
- * its owner.
+ * its owner. A symbolic link is never a lock of ours: it is taken over at once.
  *
  * @module
  */
 
 import { randomUUID } from "node:crypto";
 import {
+  lstat,
   mkdir,
   readdir,
   readFile,
   rm,
-  stat,
   utimes,
   writeFile,
 } from "node:fs/promises";
@@ -78,16 +78,19 @@ const tryCreateLock = async (
 };
 
 /**
- * Tells whether the lock file is older than {@link STALE_LOCK_MS}. A lock
- * that vanished (stat fails) is not stale: the caller retries the creation.
+ * Tells whether the lock file is older than {@link STALE_LOCK_MS}, or is a
+ * symbolic link: a link (a committed one, for example) is never written by an
+ * update, and it is not followed, so removing it leaves its target alone. A
+ * lock that vanished (lstat fails) is not stale: the caller retries the
+ * creation.
  *
  * @param lockPath - The lock file path
  * @returns A promise resolving to `true` when the lock is stale
  */
 const isLockStale = async (lockPath: string): Promise<boolean> => {
   try {
-    const { mtimeMs } = await stat(lockPath);
-    return Date.now() - mtimeMs > STALE_LOCK_MS;
+    const stats = await lstat(lockPath);
+    return stats.isSymbolicLink() || Date.now() - stats.mtimeMs > STALE_LOCK_MS;
   } catch {
     return false;
   }
