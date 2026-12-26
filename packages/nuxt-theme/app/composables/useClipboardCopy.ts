@@ -1,5 +1,3 @@
-import type { ComputedRef, Ref } from "vue";
-
 // Long enough to notice the check icon, short enough not to feel stuck.
 const COPIED_FEEDBACK_MS = 1500;
 

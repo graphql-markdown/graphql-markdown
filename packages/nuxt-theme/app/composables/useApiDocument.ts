@@ -1,5 +1,3 @@
-import type { Ref } from "vue";
-
 /**
  * Splits a queried content document's body into the always-visible lead
  * (everything before the first `h3`) and the collapsible sections after each
