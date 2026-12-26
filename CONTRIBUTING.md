@@ -336,7 +336,7 @@ You can build the documentation locally with the command (run from the repositor
 ./website/scripts/build-docs.sh /tmp/graphql-markdown-docs-build
 ```
 
-CI runs the same build on pull requests that touch the documentation, the website, the packages or `.github/` (see [`.github/workflows/docs-build.yml`](.github/workflows/docs-build.yml)). A broken link, anchor or Markdown link fails it.
+On a pull request, the **Docs Gate** check runs this build in its **Build docs site** job when the documentation, the website, the packages or `.github/` change (see [`.github/workflows/docs-build.yml`](.github/workflows/docs-build.yml)); otherwise the job is skipped, which counts as passed. A broken link or anchor fails the check. The job log names the page and the link: fix it and push again.
 
 You can then serve the built site locally:
 
