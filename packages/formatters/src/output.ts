@@ -14,6 +14,7 @@ import { join } from "node:path";
 import { log, LogLevel } from "@graphql-markdown/logger";
 import type {
   Formatter,
+  GenerateIndexMetafileEventData,
   GenerateIndexMetafileHook,
   Maybe,
   MDXSupportType,
@@ -102,11 +103,12 @@ export const writeOutput = async (
 export const createSectionIndexWriter = (
   fileName: string,
   frontMatter: (label: string) => string[],
-): ((section: {
-  dirPath: string;
-  category: string;
-  outputAdapter?: Maybe<OutputAdapter>;
-}) => Promise<void>) => {
+): ((
+  section: Pick<
+    GenerateIndexMetafileEventData,
+    "category" | "dirPath" | "outputAdapter"
+  >,
+) => Promise<void>) => {
   return async ({ dirPath, category, outputAdapter }): Promise<void> => {
     const filePath = join(dirPath, fileName);
     const label = startCase(category);
