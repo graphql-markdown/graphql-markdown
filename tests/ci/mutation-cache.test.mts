@@ -163,7 +163,7 @@ for (const row of a) {
     "test.each`\n a\n ${1}\n`",
     "test.for`\n a\n ${1}\n`",
     "test.concurrent.each`\n a\n ${1}\n`",
-    "test.skip.each`\n a\n ${1}\n`",
+    "test.sequential.each`\n a\n ${1}\n`",
   ])("sees a change in the body of %s", (callee) => {
     const source = `${callee}("a", () => run(1));`;
     expect(testSetup(source)).toBe(source);
