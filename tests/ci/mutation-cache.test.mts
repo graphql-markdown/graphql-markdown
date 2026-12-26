@@ -70,10 +70,7 @@ describe("hashInputs()", () => {
     [
       "an added test",
       "packages/a/tests/unit/a.test.ts",
-      spec.replace(
-        "  test(",
-        '  // why\n  it.concurrent("more", () => {});\n  test(',
-      ),
+      spec.replace("  test(", '  // why\n  it("more", () => {});\n  test('),
     ],
     ["a readme", "packages/a/README.md", "b"],
     ["a dependency's test", "packages/b/tests/unit/b.test.ts", "changed"],
@@ -123,17 +120,51 @@ describe("hashInputs()", () => {
 describe("testSetup()", () => {
   test("keeps everything but the tests", () => {
     expect(
-      testSetup(`const table = [1];
-test.each(table)("%s", () => {});
+      testSetup(`const a = [1];
+// why
+test("a", () => {});
 test.extend({ a: 1 });
-for (const row of table) {
+for (const row of a) {
   it(row, () => {});
 }`),
-    ).toBe(`const table = [1];
+    ).toBe(`const a = [1];
 test.extend({ a: 1 });
-for (const row of table) {
+for (const row of a) {
 }`);
   });
+
+  test.each([
+    ["test.each([1, 2])", "test.each([1])"],
+    ["it.for([1, 2])", "it.for([1])"],
+    ["test.skipIf(isWindows)", "test.skipIf(true)"],
+    ["it.runIf(isLinux)", "it.runIf(false)"],
+    ["test.concurrent.each([1, 2])", "test.concurrent.each([1])"],
+    ["test.each`\n a\n ${1}\n`", "test.each`\n a\n ${2}\n`"],
+    ["const only = test.skipIf(isWindows);\nonly", "const only = test;\nonly"],
+    ["test.concurrent", "test"],
+  ])("sees a change of %s", (before, after) => {
+    expect(testSetup(`${before}("a", () => {});`)).not.toBe(
+      testSetup(`${after}("a", () => {});`),
+    );
+  });
+
+  test.each(["test", "it.concurrent", "test.each([1])", "it.skipIf(x)"])(
+    "ignores the arguments of %s",
+    (callee) => {
+      expect(
+        testSetup(`${callee}("a", { retry: 2 }, () => {
+  run(1);
+});`),
+      ).toBe(testSetup(`${callee}("b", () => run(2));`));
+    },
+  );
+
+  test.each(["describe.each([1, 2])", "describe.skipIf(isWindows)"])(
+    "keeps %s",
+    (callee) => {
+      expect(testSetup(`${callee}("a", () => {});`)).toContain(callee);
+    },
+  );
 
   test.each(['const a = "x y";', "const a = `x\ny`;"])(
     "sees a change of whitespace in %s",

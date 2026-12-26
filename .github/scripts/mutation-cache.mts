@@ -6,7 +6,8 @@
 // full run. These are
 //   - the package's own helpers, fixtures, snapshots and configs,
 //   - the code of a test file outside its tests (imports, mocks, hooks, shared
-//     constants), which Stryker attributes to no test or to the wrong one,
+//     constants, test tables and conditions), which Stryker attributes to no
+//     test or to the wrong one,
 //   - the workspace packages it depends on, the shared configs and the files
 //     that define the run itself,
 //   - the lockfile entries of everything it installs or imports, transitive
@@ -68,6 +69,8 @@ const TEST_MODIFIERS = new Set([
   "skipIf",
   "todo",
 ]);
+// Calling one of these registers no test: it returns the function that does.
+const TEST_FACTORIES = new Set(["each", "for", "runIf", "skipIf"]);
 
 const IMPORT_SPECIFIER =
   /(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\(\s*|\bvi\.\w+\(\s*)["']((?:@[\w.-]+\/)?[\w.-]+)[^"']*["']/g;
@@ -88,8 +91,12 @@ const dependencyNames = (manifest: Manifest): string[] => {
   });
 };
 
-const isTestCall = (node: ts.Node): boolean => {
-  if (!ts.isCallExpression(node)) {
+const isTestCall = (node: ts.Node): node is ts.CallExpression => {
+  if (
+    !ts.isCallExpression(node) ||
+    (ts.isPropertyAccessExpression(node.expression) &&
+      TEST_FACTORIES.has(node.expression.name.text))
+  ) {
     return false;
   }
   let callee: ts.Expression = node.expression;
@@ -111,7 +118,11 @@ const isTestCall = (node: ts.Node): boolean => {
   return TEST_FUNCTIONS.has(callee.text);
 };
 
-/** The code of a test file without its tests, which Stryker tracks itself. */
+/**
+ * The code of a test file without what Stryker tracks itself. Vitest locates a
+ * test at its final call, so a table or a condition before that call, as in
+ * `test.each(table)("name", fn)`, is kept.
+ */
 export const testSetup = (source: string): string => {
   const file = ts.createSourceFile(
     "test.ts",
@@ -124,8 +135,12 @@ export const testSetup = (source: string): string => {
   const visit = (node: ts.Node): void => {
     const call = ts.isExpressionStatement(node) ? node.expression : node;
     if (isTestCall(call)) {
-      // From the full start, so that the comments of a test go with it.
-      kept.push(source.slice(position, node.getFullStart()));
+      // A plain `test(...)` goes from its full start, comments included. Else
+      // the whole callee is kept, and only the arguments of the final call go.
+      const end = ts.isIdentifier(call.expression)
+        ? node.getFullStart()
+        : call.expression.end;
+      kept.push(source.slice(position, end));
       position = node.end;
     } else {
       ts.forEachChild(node, visit);
