@@ -6,9 +6,11 @@ This section provides documentation of the GraphQL-Markdown API for NodeJS. For 
 
 GraphQL-Markdown is organized into several packages:
 
+- [@graphql-markdown/changelog](/api/category/graphql-markdownchangelog/) - Schema changelog generated from git history or snapshots
 - [@graphql-markdown/cli](/api/category/graphql-markdowncli/) - Command-line interface for generating documentation
 - [@graphql-markdown/core](/api/category/graphql-markdowncore/) - Core functionality and base classes
-- [@graphql-markdown/diff](/api/diff) - Detects schema changes so only changed documentation is regenerated
+- [@graphql-markdown/diff](/api/category/graphql-markdowndiff/) - Detects schema changes so only changed documentation is regenerated
+- [@graphql-markdown/diff-inspector](/api/diff-inspector) - GraphQL Inspector based diff module with configurable rules
 - [@graphql-markdown/docusaurus](/api/category/graphql-markdowndocusaurus/) - Docusaurus plugin integration
 - [@graphql-markdown/formatters](/api/category/graphql-markdownformatters/) - Formatter presets for all supported documentation frameworks
 - [@graphql-markdown/graphql](/api/category/graphql-markdowngraphql/) - GraphQL schema utilities and helpers
