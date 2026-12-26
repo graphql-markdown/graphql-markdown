@@ -141,6 +141,7 @@ describe("afterRenderFilesHook", () => {
   const run = async (
     baseURL: string,
     existing: Record<string, string> = {},
+    dir: string = outputDir,
   ): Promise<Record<string, string>> => {
     const files: Record<string, string> = { ...existing };
     const outputAdapter = {
@@ -153,7 +154,7 @@ describe("afterRenderFilesHook", () => {
       ensureDir: vi.fn(),
     };
     await afterRenderFilesHook({
-      data: { baseURL, outputDir, outputAdapter, pages: [] },
+      data: { baseURL, outputDir: dir, outputAdapter, pages: [] },
     } as never);
     return files;
   };
@@ -192,14 +193,29 @@ describe("afterRenderFilesHook", () => {
     },
   );
 
-  test("warns instead of clashing with a sibling page", async () => {
-    const sibling = { [`${outputDir}.md`]: "page" };
+  describe.each([
+    ["a sibling page", `${outputDir}.md`],
+    ["an index.md page", `${outputDir}/index.md`],
+  ])("with %s", (_name, page) => {
+    test.each([outputDir, `${outputDir}/`])(
+      "warns instead of writing _index.md (outputDir %j)",
+      async (dir) => {
+        const existing = { [page]: "page" };
 
-    await expect(run("graphql", sibling)).resolves.toEqual(sibling);
-    expect(log).toHaveBeenCalledExactlyOnceWith(
-      expect.stringContaining(`${outputDir}.md`),
-      LogLevel.warn,
+        await expect(run("graphql/", existing, dir)).resolves.toEqual(existing);
+        expect(log).toHaveBeenCalledExactlyOnceWith(
+          expect.stringContaining(`"${page}"`),
+          LogLevel.warn,
+        );
+      },
     );
+
+    test("stays silent when _index.md exists", async () => {
+      const existing = { [page]: "page", [indexPath]: "mine" };
+
+      await expect(run("graphql", existing)).resolves.toEqual(existing);
+      expect(log).not.toHaveBeenCalled();
+    });
   });
 });
 

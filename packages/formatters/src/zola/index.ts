@@ -11,7 +11,7 @@
  * @packageDocumentation
  */
 
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 
 import type {
   AdmonitionType,
@@ -219,8 +219,8 @@ const writeSectionIndex = createSectionIndexWriter(
  * - `_index.md` already exists (hand-written, or `homepage: _index.md`);
  * - `baseURL` is empty: the output folder is Zola's content root, where
  *   `_index.md` would redefine the site homepage;
- * - a `<folder>.md` page sits next to the output folder: both would have the
- *   same address, which fails the Zola build.
+ * - a `<folder>.md` page sits next to the output folder, or an `index.md` page
+ *   inside it: either one fails the Zola build together with `_index.md`.
  * @param event - Hook event with `baseURL`, `outputDir` and `outputAdapter`
  */
 export const afterRenderFilesHook: RenderFilesHook = async (
@@ -240,13 +240,19 @@ export const afterRenderFilesHook: RenderFilesHook = async (
     return;
   }
 
-  const siblingPage = `${outputDir}${mdxExtension}`;
-  if ((await readOptionalOutput(siblingPage, outputAdapter)) !== undefined) {
-    log(
-      `"${indexPath}" is not written: "${siblingPage}" has the same address, and Zola would fail to build.`,
-      LogLevel.warn,
-    );
-    return;
+  // `dirname` and `basename` ignore the trailing slash `outputDir` may have.
+  const conflictingPages = [
+    join(dirname(outputDir), `${basename(outputDir)}${mdxExtension}`),
+    join(outputDir, `index${mdxExtension}`),
+  ];
+  for (const page of conflictingPages) {
+    if ((await readOptionalOutput(page, outputAdapter)) !== undefined) {
+      log(
+        `"${indexPath}" is not written: Zola would fail to build with it and "${page}".`,
+        LogLevel.warn,
+      );
+      return;
+    }
   }
 
   await writeSectionIndex({ dirPath: outputDir, category, outputAdapter });
