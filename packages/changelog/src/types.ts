@@ -55,6 +55,8 @@ export interface GitCommit {
 export interface GitContext {
   /** Absolute path of the repository root. */
   repoRoot: string;
+  /** The folder relative schema locations start from. */
+  cwd: string;
   /** The schema paths, compiled once per run. */
   matcher: SchemaMatcher;
   /** Resolved `since` commit sha, when configured. */

@@ -990,7 +990,7 @@ describe("git source history", () => {
       });
 
       await expect(run({ location: "s" })).rejects.toThrow(
-        'adding "!s/t.graphql" (',
+        'adding "!s/t.graphql" to it.',
       );
       await expect(
         generateChangelog(
@@ -1005,6 +1005,67 @@ describe("git source history", () => {
         ),
       ).resolves.toHaveLength(1);
     });
+
+    test.each([
+      ["at the root", "", ["s"], "s/dl", "!s/dl/**"],
+      ["in a sub-folder", "pkg", ["s"], "pkg/s/dl", "!s/dl/**"],
+      [
+        "above the working folder",
+        "pkg",
+        ["s", "../shared"],
+        "shared/dl",
+        "!../shared/dl/**",
+      ],
+      [
+        "to a file, in a sub-folder",
+        "pkg",
+        ["s"],
+        "pkg/s/t.graphql",
+        "!s/t.graphql",
+      ],
+    ])(
+      "advises an exclusion which works for a link %s",
+      async (_name, folder, locations, link, exclusion) => {
+        const cwd = join(dir, folder);
+        const files = Object.fromEntries(
+          locations.map((location, index) => {
+            const fields = `type T${index} { a: Int }\n`;
+            return [join(folder, location, "a.graphql"), fields];
+          }),
+        );
+        await mkdir(dirname(join(dir, link)), { recursive: true });
+        await symlink(join(dir, "real"), join(dir, link));
+        await commit(dir, 1, {
+          ...files,
+          "real/D.graphql": "type D { a: Int }\n",
+        });
+        const read = async (paths: string[]) => {
+          return generateChangelog(
+            {},
+            await loadSchema(join(dir, folder, "s/a.graphql"), {
+              loaders: [new GraphQLFileLoader()],
+            }),
+            paths,
+            tmpDir,
+            undefined,
+            { cwd },
+          );
+        };
+
+        await expect(read(locations)).rejects.toThrow(
+          `adding "${exclusion}" to it.`,
+        );
+
+        const advised = [...locations, exclusion];
+        await expect(read(advised)).resolves.toBeDefined();
+        const loaded = await loadSchema(advised, {
+          cwd,
+          loaders: [new GraphQLFileLoader()],
+        });
+        expect(loaded.getType("D")).toBeUndefined();
+        expect(loaded.getType("T0")).toBeDefined();
+      },
+    );
 
     test("fails on a link to a folder outside the repository", async () => {
       await mkdir(join(dir, "schema"), { recursive: true });

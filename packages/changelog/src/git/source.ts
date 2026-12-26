@@ -334,7 +334,7 @@ export const getGitSource = async (
       : await validateSinceRef(repoRoot, config.since);
   const headSha = await resolveHead(repoRoot);
   const matcher = createSchemaMatcher(resolvedPaths);
-  await assertSchemaFilesAtHead(repoRoot, resolvedPaths, matcher);
+  await assertSchemaFilesAtHead({ cwd, repoRoot }, resolvedPaths, matcher);
 
   const cacheDir = join(tmpDir, CACHE_DIR_NAME);
   await mkdir(cacheDir, { recursive: true });
@@ -378,6 +378,7 @@ export const getGitSource = async (
 
     const ctx: GitContext = {
       repoRoot,
+      cwd,
       matcher,
       sinceSha,
       labels,
