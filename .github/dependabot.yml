@@ -20,6 +20,9 @@ updates:
           - "@tailwindcss/*"
     ignore:
       - dependency-name: "@graphql-markdown/*"
+      # See the npm entry below.
+      - dependency-name: "minimatch"
+        versions: [">=11"]
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
@@ -30,8 +33,9 @@ updates:
     commit-message:
       prefix: "🔧 gha"
       include: "scope"
-  # Security updates only (limit 0), to hold minimatch: 11 matches extglobs
-  # differently from Node's glob, used by the GraphQL file loader.
+  # Hold minimatch >=11: it matches extglobs differently from Node's glob, used by
+  # the GraphQL file loader. The npm entry takes security updates only (limit 0);
+  # the bun entry holds version updates too.
   - package-ecosystem: "npm"
     directory: "/packages/changelog"
     schedule:
