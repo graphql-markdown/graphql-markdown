@@ -380,7 +380,7 @@
         "typedoc": "0.28.20",
         "typedoc-plugin-frontmatter": "1.3.3",
         "typedoc-plugin-markdown": "4.14.1",
-        "vite": "8.3.8",
+        "vite": "8.4.6",
       },
       "optionalPeers": [
         "@stryker-mutator/api",
