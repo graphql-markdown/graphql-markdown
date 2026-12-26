@@ -821,7 +821,7 @@ describe("git source history", () => {
         await linkFolder();
 
         await expect(run({ location })).rejects.toThrow(
-          /folder is a symbolic link.* schema\/dl$/,
+          /folder is a symbolic link.* schema\/dl\. .*"!schema\/dl\/\*\*"/,
         );
       },
     );
@@ -831,7 +831,7 @@ describe("git source history", () => {
       await commit(dir, 1, { "real/a.graphql": query("a") });
 
       await expect(run({ location: "schema" })).rejects.toThrow(
-        /folder is a symbolic link.* schema$/,
+        /folder is a symbolic link.* schema\. .*"!schema\/\*\*"/,
       );
     });
 
@@ -847,9 +847,36 @@ describe("git source history", () => {
       gitAt(dir, 2, "commit", "-qm", "submodule");
 
       await expect(run({ location: "schema" })).rejects.toThrow(
-        /is a submodule.* schema\/sub$/,
+        /is a submodule.* schema\/sub\. .*"!schema\/sub\/\*\*"/,
       );
     });
+
+    test.each([
+      ["schema", "!schema/dl"],
+      ["schema", "!schema/dl/**"],
+      ["schema", "!schema/dl/**/*"],
+      ["schema", "!./schema/dl/**"],
+      ["schema", "!**/dl/**"],
+      ["schema/**/*.graphql", "!schema/dl/**/*.graphql"],
+    ])(
+      "ignores a linked folder that %s with %s leaves out",
+      async (location, exclusion) => {
+        await linkFolder();
+
+        const entries = await generateChangelog(
+          {},
+          await loadSchema(join(dir, "schema/a.graphql"), {
+            loaders: [new GraphQLFileLoader()],
+          }),
+          [location, exclusion],
+          tmpDir,
+          undefined,
+          { cwd: dir },
+        );
+
+        expect(entries).toHaveLength(1);
+      },
+    );
 
     test.each([["schema/*.graphql"], ["other/**/*.graphql"]])(
       "ignores a linked folder %s does not go through",
