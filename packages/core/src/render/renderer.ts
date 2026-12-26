@@ -46,6 +46,8 @@ export {
   CATEGORY_STYLE_CLASS,
   SidebarPosition,
   API_GROUPS,
+  /** @deprecated Use `getApiGroupFolder` from `@graphql-markdown/graphql`. */
+  getApiGroupFolder,
   stripNumericPrefix,
   isHierarchy,
 } from "./helpers.ts";

@@ -47,6 +47,14 @@ import { getGroup } from "./group.ts";
 import { DEPRECATED, ROOT_TYPE_LOCALE } from "./const/strings.ts";
 import { TypeHierarchy } from "./const/options.ts";
 
+// Published by earlier versions, so they stay importable from this module.
+export {
+  /** @deprecated Use `API_GROUPS` from `@graphql-markdown/graphql`. */
+  API_GROUPS,
+  /** @deprecated Use `getApiGroupFolder` from `@graphql-markdown/graphql`. */
+  getApiGroupFolder as getLinkApiGroupFolder,
+} from "@graphql-markdown/graphql";
+
 /**
  * Checks if a type has printable directives based on the provided options.
  *
