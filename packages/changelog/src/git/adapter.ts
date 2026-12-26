@@ -18,7 +18,7 @@ import {
   MAX_SCHEMA_FILES,
   SchemaFileLimitError,
   MAX_TREE_DEPTH,
-  NON_SCHEMA_FILE_NAME,
+  isNonSchemaFileName,
 } from "../schema/files.ts";
 import type { SchemaMatcher } from "../schema/matcher.ts";
 
@@ -274,7 +274,7 @@ const classifyEntry = (
     return isLink ? "link" : "file";
   }
   const mayBeFolder =
-    isLink && !NON_SCHEMA_FILE_NAME.test(posix.basename(entry.path));
+    isLink && !isNonSchemaFileName(posix.basename(entry.path));
   return mayBeFolder && matcher.mayReach(entry.path) ? "link" : undefined;
 };
 
