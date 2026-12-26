@@ -54,9 +54,11 @@ An adapter receives the paths the filesystem writer would use. Two properties ma
 
 A key derived from a relative path depends on the working directory the generator started from. Resolve both sides before comparing them. Mixing the two forms, such as a relative `rootPath` against an absolute path, yields a key that climbs out of the tree with `..`.
 
-**One path sits outside the output directory.** mdBook requires `SUMMARY.md` one level above the generated pages, so an adapter computing keys with `path.relative(outputDir, filePath)` gets a leading `..` for that one file, which many object stores reject.
+**One written path sits outside the output directory.** mdBook requires `SUMMARY.md` one level above the generated pages, so an adapter computing keys with `path.relative(outputDir, filePath)` gets a leading `..` for that one file, which many object stores reject.
 
 Do not strip the `..`. That moves `SUMMARY.md` in among the pages, and its links, such as `schema/index.md`, then resolve one level too deep. Key off [`rootPath`](/docs/reference/settings#rootpath) instead. It keeps every path inside the tree and preserves the layout.
+
+The Zola preset also reads, and never writes, one path outside the output directory: `<folder>.md` next to it (for example `docs/schema.md`).
 
 This helper computes such a key:
 
