@@ -14,7 +14,6 @@ import type {
   PrintTypeOptions,
   TypeLocale,
   GraphQLNamedType,
-  ApiGroupOverrideType,
 } from "@graphql-markdown/types";
 
 import * as Utils from "@graphql-markdown/utils";
@@ -29,12 +28,21 @@ const mockUtils = vi.mocked(Utils);
 
 import * as GraphQL from "@graphql-markdown/graphql";
 vi.mock("@graphql-markdown/graphql", () => {
+  const isApiType = vi.fn();
   return {
+    // decides with the mocked `isApiType`, as the tests below set it
+    getApiGroupFolder: (
+      type: unknown,
+      groups?: { operations?: string; types?: string },
+    ): string => {
+      const folders = { operations: "operations", types: "types", ...groups };
+      return isApiType(type) ? folders.operations : folders.types;
+    },
     executableDirectiveLocation: vi.fn(),
     getNamedType: vi.fn(),
     getTypeName: vi.fn(),
     hasDirective: vi.fn(),
-    isApiType: vi.fn(),
+    isApiType,
     isDeprecated: vi.fn(),
     isDirective: vi.fn(),
     isDirectiveType: vi.fn(),
@@ -333,7 +341,7 @@ describe("link", () => {
         entityName as unknown as GraphQLNamedType,
       );
       mockGraphQL.isDirectiveType.mockReturnValueOnce(true);
-      mockGraphQL.isApiType.mockReturnValueOnce(true);
+      mockGraphQL.isApiType.mockReturnValue(true);
       mockUtils.slugify.mockReturnValue(slug);
       mockGroup.getGroup.mockReturnValueOnce("group");
 
@@ -452,7 +460,7 @@ describe("link", () => {
         entityName as unknown as GraphQLNamedType,
       );
       mockGraphQL.isDirectiveType.mockReturnValueOnce(true);
-      mockGraphQL.isApiType.mockReturnValueOnce(true);
+      mockGraphQL.isApiType.mockReturnValue(true);
       mockUtils.slugify.mockReturnValue(slug);
       mockGraphQL.isDeprecated.mockReturnValue(true);
 
@@ -928,39 +936,47 @@ describe("link", () => {
     });
   });
 
-  describe("getLinkApiGroupFolder()", () => {
-    test.each([[null], [undefined], [false], [{}], [true]])(
-      "returns default folders if %s",
-      (apiGroupOption) => {
-        expect.hasAssertions();
+  describe("toLink() with custom api folder names", () => {
+    const options = {
+      ...DEFAULT_OPTIONS,
+      basePath: "docs",
+      hierarchy: { [TypeHierarchy.API]: { types: "My Types" } },
+    };
+    const scalar = new GraphQLScalarType({ name: "Date" });
 
-        vi.spyOn(GraphQL, "isApiType").mockReturnValueOnce(true);
-        expect(Link.getLinkApiGroupFolder({}, apiGroupOption)).toBe(
-          Link.API_GROUPS.operations,
-        );
+    beforeEach(() => {
+      mockPrintableDirective(true);
+      mockGraphQL.isApiType.mockReturnValue(false);
+      mockGraphQL.getNamedType.mockReturnValue(scalar);
+      mockGraphQL.isScalarType.mockReturnValue(true);
+      mockUtils.slugify.mockImplementation((value: string) => {
+        return value.toLowerCase().replace(" ", "-");
+      });
+    });
 
-        vi.spyOn(GraphQL, "isApiType").mockReturnValueOnce(false);
-        expect(Link.getLinkApiGroupFolder({}, apiGroupOption)).toBe(
-          Link.API_GROUPS.types,
-        );
-      },
-    );
-    test("overrides default names", () => {
+    test("links to the custom folder", () => {
       expect.hasAssertions();
 
-      const apiGroupOption: ApiGroupOverrideType = {
-        operations: "api",
-        types: "entities",
-      };
+      const link = Link.toLink(scalar, "Date", undefined, options);
 
-      vi.spyOn(GraphQL, "isApiType").mockReturnValueOnce(true);
-      expect(Link.getLinkApiGroupFolder({}, apiGroupOption)).toBe(
-        apiGroupOption.operations,
-      );
+      expect(link.url).toBe("docs/my-types/scalars/date");
+    });
 
-      vi.spyOn(GraphQL, "isApiType").mockReturnValueOnce(false);
-      expect(Link.getLinkApiGroupFolder({}, apiGroupOption)).toBe(
-        apiGroupOption.types,
+    test("asks the formatter for the folder, with its default name", () => {
+      expect.hasAssertions();
+
+      const formatCategoryFolderName = vi.fn((name: string) => {
+        return name;
+      });
+
+      Link.toLink(scalar, "Date", undefined, {
+        ...options,
+        formatCategoryFolderName,
+      });
+
+      expect(formatCategoryFolderName).toHaveBeenCalledWith(
+        "My Types",
+        "types",
       );
     });
   });

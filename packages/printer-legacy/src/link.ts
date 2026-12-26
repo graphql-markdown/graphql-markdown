@@ -5,7 +5,6 @@
  */
 
 import type {
-  ApiGroupOverrideType,
   MDXString,
   Maybe,
   PrintLinkOptions,
@@ -19,10 +18,10 @@ import type {
 } from "@graphql-markdown/types";
 
 import {
+  getApiGroupFolder,
   getNamedType,
   getTypeName,
   hasDirective,
-  isApiType,
   isDeprecated,
   isDirectiveType,
   isEnumType,
@@ -47,12 +46,6 @@ import {
 import { getGroup } from "./group.ts";
 import { DEPRECATED, ROOT_TYPE_LOCALE } from "./const/strings.ts";
 import { TypeHierarchy } from "./const/options.ts";
-
-// Used only by unit tests for direct whitebox coverage; not part of the production public API.
-export const API_GROUPS: Required<ApiGroupOverrideType> = {
-  operations: "operations",
-  types: "types",
-} as const;
 
 /**
  * Checks if a type has printable directives based on the provided options.
@@ -183,25 +176,6 @@ export const hasOptionParentType = (options: PrintLinkOptions): boolean => {
 };
 
 /**
- * Gets the folder name for an API group based on the GraphQL type and group options.
- *
- * @param type - The GraphQL type to get the folder name for
- * @param groups - The group options
- * @returns The folder name for the API group
- */
-// Used only by unit tests for direct whitebox coverage; not part of the production public API.
-export const getLinkApiGroupFolder = (
-  type: unknown,
-  groups?: Maybe<ApiGroupOverrideType | boolean>,
-): string => {
-  let folderNames = API_GROUPS;
-  if (groups && typeof groups === "object") {
-    folderNames = { ...API_GROUPS, ...groups };
-  }
-  return isApiType(type) ? folderNames.operations : folderNames.types;
-};
-
-/**
  * Gets the folder name for deprecated types based on the GraphQL type and deprecation option.
  *
  * @param type - The GraphQL type to get the folder name for
@@ -274,14 +248,14 @@ const getQualifiedName = (name: string, options: PrintLinkOptions): string => {
 };
 
 /**
- * Resolves the deprecated, custom group and API group folders of a link.
+ * Resolves the deprecated and custom group folders of a link.
  * Flat hierarchy has no folders, so every segment is empty.
  *
  * @param type - The GraphQL type the link points to
  * @param category - The resolved category folder of the type
  * @param isFlat - Whether the flat hierarchy option is active
  * @param options - Configuration options for link generation
- * @returns The three optional folder segments, in URL order
+ * @returns The two optional folder segments, in URL order
  */
 const getLinkFolders = (
   type: unknown,
@@ -291,19 +265,15 @@ const getLinkFolders = (
 ): {
   deprecatedFolder: string;
   groupFolder: string;
-  apiGroupFolder: string;
 } => {
   if (isFlat) {
-    return { deprecatedFolder: "", groupFolder: "", apiGroupFolder: "" };
+    return { deprecatedFolder: "", groupFolder: "" };
   }
 
   return {
     deprecatedFolder: getLinkDeprecatedFolder(type, options.deprecated),
     groupFolder: options.groups
       ? getGroup(type, options.groups, category as SchemaEntity)
-      : "",
-    apiGroupFolder: isHierarchy(options, TypeHierarchy.API)
-      ? getLinkApiGroupFolder(type)
       : "",
   };
 };
@@ -322,6 +292,37 @@ const formatLinkFolder = (
   return folder && options.formatCategoryFolderName
     ? options.formatCategoryFolderName(folder)
     : folder;
+};
+
+/**
+ * Resolves the folder of the `api` hierarchy, custom names included. The default
+ * name is passed to the formatter so that it positions a renamed folder like the
+ * default one.
+ *
+ * @param type - The GraphQL type the link points to
+ * @param options - Configuration options for link generation
+ * @returns The folder segment, or an empty string outside the `api` hierarchy
+ */
+const getFormattedApiGroupFolder = (
+  type: unknown,
+  options: PrintLinkOptions,
+): string => {
+  if (
+    isHierarchy(options, TypeHierarchy.FLAT) ||
+    !isHierarchy(options, TypeHierarchy.API)
+  ) {
+    return "";
+  }
+
+  const folder = getApiGroupFolder(type, options.hierarchy[TypeHierarchy.API]);
+  const defaultFolder = getApiGroupFolder(type);
+
+  if (options.formatCategoryFolderName) {
+    return options.formatCategoryFolderName(folder, defaultFolder);
+  }
+
+  // Default names are path segments already; custom ones may not be
+  return folder === defaultFolder ? folder : slugify(folder);
 };
 
 /**
@@ -385,7 +386,7 @@ export const toLink = (
     return fallback;
   }
 
-  const { deprecatedFolder, groupFolder, apiGroupFolder } = getLinkFolders(
+  const { deprecatedFolder, groupFolder } = getLinkFolders(
     type,
     category,
     isFlat,
@@ -411,7 +412,7 @@ export const toLink = (
     options.basePath,
     formatLinkFolder(deprecatedFolder, options),
     formatLinkFolder(groupFolder, options),
-    formatLinkFolder(apiGroupFolder, options),
+    getFormattedApiGroupFolder(type, options),
     isFlat ? "" : formatLinkFolder(category, options),
     ...namespaceFolders,
     leafSegment,

@@ -4,7 +4,6 @@ import { GraphQLScalarType } from "graphql/type";
 import { Kind } from "graphql/language";
 
 import type {
-  ApiGroupOverrideType,
   IPrinter,
   MDXString,
   OutputAdapter,
@@ -79,7 +78,6 @@ import type { Renderer } from "../../../src/render/renderer";
 import {
   API_GROUPS,
   getRenderer,
-  getApiGroupFolder,
   getMaxConcurrentWrites,
   writePageOutput,
 } from "../../../src/render/renderer";
@@ -1530,10 +1528,8 @@ describe("renderer", () => {
           hierarchy: { [TypeHierarchy.API]: {} },
         });
 
-        vi.spyOn(GraphQL, "isApiType").mockReturnValueOnce(true);
-
         const dirPath = await rendererInstance.generateCategoryMetafileType(
-          {},
+          { type: "Query" },
           "Foo",
           "queries",
         );
@@ -1608,10 +1604,9 @@ describe("renderer", () => {
           },
         });
 
-        vi.spyOn(GraphQL, "isApiType").mockReturnValueOnce(true);
-
         const dirPath = await rendererInstance.generateCategoryMetafileType(
-          {},
+          // an object with a `type` property is an operation
+          { type: "Query" },
           "Foo",
           "queries",
         );
@@ -1665,15 +1660,14 @@ describe("renderer", () => {
         });
 
         // Test with valid API type
-        vi.spyOn(GraphQL, "isApiType").mockReturnValueOnce(true);
         const apiPath = await rendererInstance.generateCategoryMetafileType(
-          {},
+          // an object with a `type` property is an operation
+          { type: "Query" },
           "Query",
           "queries",
         );
 
         // Test with non-API type for comparison
-        vi.spyOn(GraphQL, "isApiType").mockReturnValueOnce(false);
         const nonApiPath = await rendererInstance.generateCategoryMetafileType(
           {},
           "User",
@@ -1744,42 +1738,6 @@ describe("renderer", () => {
           );
         },
       );
-    });
-
-    describe("getApiGroupFolder()", () => {
-      test.each([[null], [undefined], [false], [{}], [true]])(
-        "returns default folders if %s",
-        (apiGroupOption) => {
-          expect.hasAssertions();
-
-          vi.spyOn(GraphQL, "isApiType").mockReturnValueOnce(true);
-          expect(getApiGroupFolder({}, apiGroupOption)).toBe(
-            API_GROUPS.operations,
-          );
-
-          vi.spyOn(GraphQL, "isApiType").mockReturnValueOnce(false);
-          expect(getApiGroupFolder({}, apiGroupOption)).toBe(API_GROUPS.types);
-        },
-      );
-
-      test("overrides default names", () => {
-        expect.hasAssertions();
-
-        const apiGroupOption: ApiGroupOverrideType = {
-          operations: "api",
-          types: "entities",
-        };
-
-        vi.spyOn(GraphQL, "isApiType").mockReturnValueOnce(true);
-        expect(getApiGroupFolder({}, apiGroupOption)).toBe(
-          apiGroupOption.operations,
-        );
-
-        vi.spyOn(GraphQL, "isApiType").mockReturnValueOnce(false);
-        expect(getApiGroupFolder({}, apiGroupOption)).toBe(
-          apiGroupOption.types,
-        );
-      });
     });
 
     describe("getRenderer()", () => {
