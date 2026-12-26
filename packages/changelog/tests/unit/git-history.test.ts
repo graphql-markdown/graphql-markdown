@@ -1128,6 +1128,75 @@ describe("git source history", () => {
     });
   });
 
+  describe("linked worktree", () => {
+    let linked: string;
+
+    beforeEach(async () => {
+      linked = `${dir}-linked`;
+    });
+
+    afterEach(async () => {
+      await rm(linked, { recursive: true, force: true });
+    });
+
+    test("walks globbed and renamed schema files", async () => {
+      await commit(dir, 1, { "s/a.graphql": query("a") });
+      git(dir, "worktree", "add", "-q", "-b", "feature", linked);
+      git(linked, "mv", "s/a.graphql", "s/b.graphql");
+      const renamed = await commit(linked, 2, {
+        "s/b.graphql": query("a", "b"),
+      });
+      const extended = await commit(linked, 3, {
+        "s/more.graphql": "extend type Query { c: Int }\n",
+        "s/internal.graphql": "type Secret { s: Int }\n",
+      });
+      // The main working tree moves elsewhere: its history must not be read.
+      await commit(dir, 4, { "s/a.graphql": query("z") });
+
+      const entries = await generateChangelog(
+        {},
+        await loadSchema(join(linked, "s/{b,more}.graphql"), {
+          loaders: [new GraphQLFileLoader()],
+        }),
+        ["s/*.graphql", "!s/internal.graphql"],
+        tmpDir,
+        undefined,
+        { cwd: linked },
+      );
+
+      expect(summary(entries).slice(0, 2)).toStrictEqual([
+        [extended, [added("c")]],
+        [renamed, [added("b")]],
+      ]);
+      expect(entries).toHaveLength(3);
+    });
+
+    test("reads linked folders and literal paths", async () => {
+      await mkdir(join(dir, "s"), { recursive: true });
+      await symlink("../real", join(dir, "s/dl"));
+      await commit(dir, 1, {
+        "s/p[1].graphql": query("a"),
+        "real/D.graphql": "type D { a: Int }\n",
+      });
+      git(dir, "worktree", "add", "-q", "-b", "feature", linked);
+      const read = async (location: string) => {
+        return generateChangelog(
+          {},
+          await loadSchema(join(linked, "s/p[1].graphql"), {
+            loaders: [new GraphQLFileLoader()],
+          }),
+          location,
+          tmpDir,
+          undefined,
+          { cwd: linked },
+        );
+      };
+
+      await expect(read("s/p[1].graphql")).resolves.toHaveLength(1);
+      await expect(read("s")).rejects.toThrow("symbolic link");
+    });
+  });
+
   describe("shallow clone", () => {
     test("reads the whole history once the missing commits are fetched", async () => {
       await commit(dir, 1, { "schema.graphql": query("a") });

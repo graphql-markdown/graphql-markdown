@@ -9,7 +9,7 @@
 
 import * as fs from "node:fs";
 import { access } from "node:fs/promises";
-import { isAbsolute, join, posix, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, posix, resolve } from "node:path";
 
 import git from "isomorphic-git";
 
@@ -21,6 +21,18 @@ import {
   isNonSchemaFileName,
 } from "../schema/files.ts";
 import type { SchemaMatcher } from "../schema/matcher.ts";
+
+/** Prefix of a symbolic ref, as written in a `HEAD` file. */
+const SYMREF_PREFIX: string = "ref:";
+
+/** File of a linked worktree's git directory naming the shared one. */
+const COMMON_DIR_FILE: string = "commondir";
+
+/** Folder of the shared git directory holding those of the linked worktrees. */
+const WORKTREES_DIR: string = "worktrees";
+
+/** Maximum number of symbolic refs followed to reach an object. */
+const MAX_REF_DEPTH: number = 10;
 
 /** Prefix of the pointer line in a `.git` file (worktree/submodule). */
 const GITDIR_PREFIX = "gitdir:";
@@ -86,8 +98,69 @@ const resolveGitDir = async (repoRoot: string): Promise<string> => {
 };
 
 /**
+ * Resolves the directory holding the objects and refs. A linked worktree has
+ * its own git directory, whose `commondir` file points to the shared one.
+ *
+ * @param gitDir - The git directory of the working tree
+ * @returns A promise resolving to the absolute shared git directory path
+ */
+const resolveCommonDir = async (gitDir: string): Promise<string> => {
+  try {
+    const content = await fs.promises.readFile(
+      join(gitDir, COMMON_DIR_FILE),
+      "utf8",
+    );
+    return resolve(gitDir, content.trim());
+  } catch {
+    // No `commondir` file: the git directory is the shared one.
+    return gitDir;
+  }
+};
+
+/**
+ * Builds the options isomorphic-git needs to read the repository. It does not
+ * follow `.git` pointer files, so it is given the shared git directory.
+ *
+ * @param repoRoot - The repository root
+ * @returns A promise resolving to the file system and git directory
+ */
+export const openRepository = async (
+  repoRoot: string,
+): Promise<{ fs: typeof fs; gitdir: string }> => {
+  return { fs, gitdir: await resolveCommonDir(await resolveGitDir(repoRoot)) };
+};
+
+/**
+ * Resolves a ref to an object sha. `HEAD` belongs to the working tree, so it
+ * is read from its own git directory rather than from the shared one.
+ *
+ * @param repoRoot - The repository root
+ * @param ref - The ref to resolve
+ * @returns A promise resolving to the object sha
+ */
+const resolveRevision = async (
+  repoRoot: string,
+  ref: string,
+): Promise<string> => {
+  const repository = await openRepository(repoRoot);
+  let target = ref;
+  if (ref === "HEAD") {
+    const head = await fs.promises.readFile(
+      join(await resolveGitDir(repoRoot), "HEAD"),
+      "utf8",
+    );
+    target = head.trim();
+    if (!target.startsWith(SYMREF_PREFIX)) {
+      return target;
+    }
+    target = target.slice(SYMREF_PREFIX.length).trim();
+  }
+  return git.resolveRef({ ...repository, ref: target, depth: MAX_REF_DEPTH });
+};
+
+/**
  * Tells whether the repository is a shallow clone. Checks for the `shallow`
- * file in the real git directory (resolved through the `.git` pointer file
+ * file in the shared git directory (resolved through the `.git` pointer file
  * in worktrees and submodules).
  *
  * @param repoRoot - The repository root
@@ -95,8 +168,8 @@ const resolveGitDir = async (repoRoot: string): Promise<string> => {
  */
 export const isShallowClone = async (repoRoot: string): Promise<boolean> => {
   try {
-    const gitDir = await resolveGitDir(repoRoot);
-    await access(join(gitDir, "shallow"));
+    const { gitdir } = await openRepository(repoRoot);
+    await access(join(gitdir, "shallow"));
     return true;
   } catch {
     return false;
@@ -157,16 +230,17 @@ export const resolveCommitRef = async (
       `Invalid ref "${ref}": expected a tag or a commit sha (dates are not supported).`,
     );
   }
+  const repository = await openRepository(repoRoot);
   try {
     // Try as a ref first (branch, tag); fall back to expandOid for abbreviated shas.
     let oid: string;
     try {
-      oid = await git.resolveRef({ fs, dir: repoRoot, ref, depth: 10 });
+      oid = await resolveRevision(repoRoot, ref);
     } catch {
-      oid = await git.expandOid({ fs, dir: repoRoot, oid: ref });
+      oid = await git.expandOid({ ...repository, oid: ref });
     }
     // readCommit peels annotated tag objects to their target commit.
-    const commit = await git.readCommit({ fs, dir: repoRoot, oid });
+    const commit = await git.readCommit({ ...repository, oid });
     return commit.oid;
   } catch {
     throw new Error(
@@ -176,16 +250,44 @@ export const resolveCommitRef = async (
 };
 
 /**
+ * Tells whether a path exists.
+ *
+ * @param path - The path
+ * @returns A promise resolving to `true` when it can be accessed
+ */
+const isPresent = async (path: string): Promise<boolean> => {
+  try {
+    await access(path);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/**
  * Resolves HEAD to a commit sha, equivalent to `git rev-parse HEAD`.
  *
  * @param repoRoot - The repository root
  * @returns A promise resolving to the HEAD commit sha
- * @throws Error when HEAD is unborn (empty repository)
+ * @throws Error when HEAD is unborn (empty repository), or when the git folder
+ *   of the worktree is missing
  */
 export const resolveHead = async (repoRoot: string): Promise<string> => {
   try {
-    return await git.resolveRef({ fs, dir: repoRoot, ref: "HEAD" });
+    return await resolveRevision(repoRoot, "HEAD");
   } catch (error: unknown) {
+    const gitDir = await resolveGitDir(repoRoot);
+    if (!(await isPresent(gitDir))) {
+      // A submodule points to a git folder too, under "modules".
+      const missing =
+        basename(dirname(gitDir)) === WORKTREES_DIR
+          ? 'the git folder of this worktree is missing. Run "git worktree repair" in the main repository, or create the worktree again.'
+          : "the git folder this repository points to is missing.";
+      throw new Error(
+        `The "git" changelog source could not resolve HEAD: ${missing}`,
+        { cause: error },
+      );
+    }
     throw new Error(
       'The "git" changelog source could not resolve HEAD: the repository has no commits yet. Commit the schema files first, or use "source: snapshot" for schemas without git history.',
       { cause: error },
@@ -202,19 +304,19 @@ export const resolveHead = async (repoRoot: string): Promise<string> => {
  * @returns A promise resolving to the tag refs
  */
 export const listTagRefs = async (repoRoot: string): Promise<TagRef[]> => {
-  const tagNames = await git.listTags({ fs, dir: repoRoot });
+  const repository = await openRepository(repoRoot);
+  const tagNames = await git.listTags({ ...repository });
   const tags: TagRef[] = [];
   for (const name of tagNames) {
     try {
       const objectName = await git.resolveRef({
-        fs,
-        dir: repoRoot,
+        ...repository,
         ref: `refs/tags/${name}`,
       });
       // Peel annotated tags to their target commit.
       let target = objectName;
       try {
-        const tag = await git.readTag({ fs, dir: repoRoot, oid: objectName });
+        const tag = await git.readTag({ ...repository, oid: objectName });
         target = tag.tag.object;
       } catch {
         // Lightweight tag: the ref points directly at a commit.
@@ -307,7 +409,8 @@ const hasBlob = async (
   filepath: string,
 ): Promise<boolean> => {
   try {
-    await git.readBlob({ fs, dir: repoRoot, oid, filepath });
+    const repository = await openRepository(repoRoot);
+    await git.readBlob({ ...repository, oid, filepath });
     return true;
   } catch (error: unknown) {
     if (
@@ -336,13 +439,9 @@ export const listSchemaBlobsAtRef = async (
   matcher: SchemaMatcher,
 ): Promise<SchemaBlob[]> => {
   // Resolve the ref to a commit, then read its tree.
-  const commitOid = await git.resolveRef({
-    fs,
-    dir: repoRoot,
-    ref,
-    depth: 10,
-  });
-  const commit = await git.readCommit({ fs, dir: repoRoot, oid: commitOid });
+  const repository = await openRepository(repoRoot);
+  const commitOid = await resolveRevision(repoRoot, ref);
+  const commit = await git.readCommit({ ...repository, oid: commitOid });
   const result: SchemaBlob[] = [];
   const revisionMatcher = await matcher.atRevision(async (path) => {
     return hasBlob(repoRoot, commit.commit.tree, path);
@@ -356,7 +455,7 @@ export const listSchemaBlobsAtRef = async (
     if (depth > MAX_TREE_DEPTH) {
       return;
     }
-    const { tree } = await git.readTree({ fs, dir: repoRoot, oid: treeOid });
+    const { tree } = await git.readTree({ ...repository, oid: treeOid });
     for (const entry of tree) {
       const entryPath = prefix === "" ? entry.path : `${prefix}/${entry.path}`;
       if (entry.type === "tree") {
@@ -388,7 +487,10 @@ export const readBlobContent = async (
   repoRoot: string,
   oid: string,
 ): Promise<Uint8Array> => {
-  const { blob } = await git.readBlob({ fs, dir: repoRoot, oid });
+  const { blob } = await git.readBlob({
+    ...(await openRepository(repoRoot)),
+    oid,
+  });
   return blob;
 };
 
@@ -415,7 +517,11 @@ const readTreeEntries = async (
   if (oid === undefined) {
     return new Map<string, TreeItem>();
   }
-  const { tree } = await git.readTree({ fs, dir: repoRoot, oid, cache });
+  const { tree } = await git.readTree({
+    ...(await openRepository(repoRoot)),
+    oid,
+    cache,
+  });
   return new Map(
     tree.map((entry) => {
       const { type, mode, oid: entryOid } = entry;

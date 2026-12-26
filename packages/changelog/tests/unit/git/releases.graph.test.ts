@@ -7,6 +7,9 @@ const { log, listTagsByCommit } = vi.hoisted(() => {
 vi.mock("isomorphic-git", () => {
   return { default: { log } };
 });
+vi.mock("../../../src/git/adapter.ts", () => {
+  return { openRepository: vi.fn(), resolveHead: vi.fn() };
+});
 vi.mock("../../../src/git/tags.ts", () => {
   return { listTagsByCommit };
 });

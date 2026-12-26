@@ -138,6 +138,39 @@ describe("git source edge cases", () => {
     return `history-${prefix}-${prefix}-${String(index).padStart(12, "0")}.json`;
   };
 
+  test.each([
+    ["on its own branch", ["-b", "feature"]],
+    ["with a detached HEAD", ["--detach"]],
+  ])("reads the history of a linked worktree %s", async (_name, args) => {
+    const dir = await track(initRepo());
+    await commitSchema(dir, "schema.graphql", "type Query { a: Int }\n");
+    git(dir, "tag", "-am", "v1", "v1.0.0");
+    const linked = join(await track(newTmpDir()), "linked");
+    git(dir, "worktree", "add", "-q", ...args, linked);
+    const sha = await commitSchema(
+      linked,
+      "schema.graphql",
+      "type Query { a: Int b: Int }\n",
+    );
+    // The main working tree moves elsewhere: its HEAD must not be read.
+    await commitSchema(dir, "schema.graphql", "type Query { c: Int }\n");
+
+    const entries = await run(linked, await newTmpDir(), {
+      config: { since: "v1.0.0" },
+    });
+
+    expect(
+      entries.map(({ ref, changes }) => {
+        return [
+          ref,
+          changes.map(({ path }) => {
+            return path;
+          }),
+        ];
+      }),
+    ).toStrictEqual([[sha, ["Query.b"]]]);
+  });
+
   const historyFiles = async (tmpDir: string): Promise<string[]> => {
     return (await readdir(cacheDirOf(tmpDir))).filter((name) => {
       return name.startsWith("history-");
@@ -291,6 +324,28 @@ describe("git source edge cases", () => {
         paths: ["schema.graphql", "docs/https://example.com/x.graphql"],
       });
       expect(entries).toHaveLength(1);
+    });
+
+    test("says the git folder of a pruned worktree is missing", async () => {
+      const dir = await track(initRepo());
+      await commitSchema(dir, "schema.graphql", "type Query { a: Int }\n");
+      const linked = join(await track(newTmpDir()), "linked");
+      git(dir, "worktree", "add", "-q", "-b", "feature", linked);
+      await rm(join(dir, ".git", "worktrees", "linked"), { recursive: true });
+
+      await expect(run(linked, await newTmpDir())).rejects.toThrow(
+        'the git folder of this worktree is missing. Run "git worktree repair"',
+      );
+    });
+
+    test("does not suggest a repair for the missing git folder of a submodule", async () => {
+      const dir = await track(newTmpDir());
+      await writeFile(join(dir, ".git"), "gitdir: ../gone/.git/modules/sub\n");
+      await writeFile(join(dir, "schema.graphql"), "type Query { a: Int }\n");
+
+      await expect(run(dir, await newTmpDir())).rejects.toThrow(
+        /the git folder this repository points to is missing\.$/,
+      );
     });
 
     test("rejects an unborn HEAD with an actionable message", async () => {

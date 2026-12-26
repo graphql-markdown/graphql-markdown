@@ -6,10 +6,9 @@
  * @module
  */
 
-import * as fs from "node:fs";
-
 import git from "isomorphic-git";
 
+import { openRepository, resolveHead } from "./adapter.ts";
 import { WALK_BOUND } from "./log.ts";
 import { listTagsByCommit } from "./tags.ts";
 
@@ -215,6 +214,25 @@ const propagateRanks = (
 };
 
 /**
+ * Walks the commits reachable from `HEAD`.
+ *
+ * @param repoRoot - The repository root
+ * @param walkBound - The maximum number of commits walked
+ * @returns A promise resolving to the walked commits
+ */
+const walkHistory = async (
+  repoRoot: string,
+  walkBound: number,
+): ReturnType<typeof git.log> => {
+  return git.log({
+    ...(await openRepository(repoRoot)),
+    ref: await resolveHead(repoRoot),
+    depth: walkBound,
+    force: true,
+  });
+};
+
+/**
  * Computes the release membership of every commit reachable from HEAD.
  *
  * Tagged commits are ranked by a topological order of the walked history
@@ -240,7 +258,7 @@ export const computeReleaseInfo = async (
   walkBound: number = WALK_BOUND,
 ): Promise<ReleaseInfo> => {
   const [walked, tagsByCommit] = await Promise.all([
-    git.log({ fs, dir: repoRoot, ref: "HEAD", depth: walkBound, force: true }),
+    walkHistory(repoRoot, walkBound),
     listTagsByCommit(repoRoot),
   ]);
   const graph = buildGraph(walked);
