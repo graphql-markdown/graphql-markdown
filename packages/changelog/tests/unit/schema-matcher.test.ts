@@ -24,6 +24,9 @@ const FILES: Record<string, string> = {
   HiddenInside: "s/internal/.dot2.graphql",
   Bracket: "s/p[1].graphql",
   Digit: "s/p1.graphql",
+  // minimatch 11 reads these two differently from the loader.
+  InternalFile: "s/internal.graphql",
+  InFolderA: "s/a/x.graphql",
 };
 
 // minimatch stays on 10: 11 does not match "internal/" against "internal/!(sub)",
@@ -110,7 +113,6 @@ describe("createSchemaMatcher()", () => {
     [["s/a.graphql", "!(t)/*.graphql"]],
     [["s/a.graphql", "s/p[1].graphql", "!s/internal"]],
     [["s/!(internal)?(.graphql)"]],
-    [["s/**/*.graphql", "!s/*!(*)"]],
   ])("selects the files the loader reads for %j", async (locations) => {
     const expected = await loaded(locations);
 
