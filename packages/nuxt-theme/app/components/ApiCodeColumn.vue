@@ -15,8 +15,6 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
-
 import type { CodeCard } from "~/composables/useApiCodeCards";
 
 const props = withDefaults(

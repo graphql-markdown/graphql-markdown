@@ -1,5 +1,4 @@
 import { codeToHtml, type ShikiTransformer } from "shiki";
-import type { Ref } from "vue";
 import {
   CODE_COLUMN_SECTIONS,
   definitionCode,
