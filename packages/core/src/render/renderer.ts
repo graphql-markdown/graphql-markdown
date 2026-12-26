@@ -46,6 +46,7 @@ export {
   CATEGORY_STYLE_CLASS,
   SidebarPosition,
   API_GROUPS,
+  /** @deprecated Use `getApiGroupFolder` from `@graphql-markdown/graphql`. */
   getApiGroupFolder,
   stripNumericPrefix,
   isHierarchy,
@@ -463,9 +464,18 @@ export class Renderer {
    * page: call {@link Renderer.preCollectCategories} first.
    *
    * @param categoryName - The raw or slugified category name
+   * @param apiGroupKey - Default name of the `api` hierarchy folder, set when
+   * `categoryName` is such a folder: it is then positioned like that folder
    * @returns The formatted category folder name
    */
-  resolvePrintedCategoryFolder(categoryName: string): string {
+  resolvePrintedCategoryFolder(
+    categoryName: string,
+    apiGroupKey?: string,
+  ): string {
+    if (apiGroupKey !== undefined) {
+      return this.formatApiGroupFolderName(categoryName, apiGroupKey);
+    }
+
     // Resolve root-level category names first. Group names can be stored in
     // their original case in pre-collected categories, while link generation
     // may provide slugified lowercase variants.
@@ -870,10 +880,9 @@ export class Renderer {
     dirPath: string,
   ): Promise<string> {
     const typeCat = getApiGroupFolder(type, useApiGroup);
-    // API groups are root-level if no custom groups exist, nested if custom groups exist
     const apiDirPath = join(
       dirPath,
-      this.formatCategoryFolderName(typeCat, !this.group),
+      this.formatApiGroupFolderName(typeCat, getApiGroupFolder(type)),
     );
     await this.generateIndexMetafile(apiDirPath, typeCat, {
       collapsible: false,
@@ -904,8 +913,11 @@ export class Renderer {
     try {
       const printOptions = {
         ...this.options,
-        formatCategoryFolderName: (categoryName: string): string => {
-          return this.resolvePrintedCategoryFolder(categoryName);
+        formatCategoryFolderName: (
+          categoryName: string,
+          apiGroupKey?: string,
+        ): string => {
+          return this.resolvePrintedCategoryFolder(categoryName, apiGroupKey);
         },
         ...(operationNamespaceParts === undefined
           ? {}
@@ -1261,6 +1273,22 @@ export class Renderer {
   }
 
   /**
+   * Formats an `api` hierarchy folder name. Its order prefix is the one of the
+   * default name, so custom names do not change the folder order.
+   *
+   * @param folderName - The configured folder name
+   * @param apiGroupKey - The default name of the folder
+   * @returns The formatted folder name
+   */
+  private formatApiGroupFolderName(
+    folderName: string,
+    apiGroupKey: string,
+  ): string {
+    // API groups are root-level if no custom groups exist, nested otherwise
+    return this.formatCategoryFolderName(folderName, !this.group, apiGroupKey);
+  }
+
+  /**
    * Formats a category folder name, optionally prefixing with an order number.
    *
    * Supports hierarchical numbering:
@@ -1269,12 +1297,14 @@ export class Renderer {
    *
    * @param categoryName - The category name to format
    * @param isRootLevel - Whether this category is at the root level (default: false for nested)
+   * @param positionKey - Registered name giving the order number, when it is not `categoryName`
    * @returns The formatted folder name (e.g., "01-objects" if prefix is enabled)
    * @private
    */
   private formatCategoryFolderName(
     categoryName: string,
     isRootLevel: boolean = false,
+    positionKey: string = categoryName,
   ): string {
     const hasCategorySort = this.options?.categorySort !== undefined;
 
@@ -1288,7 +1318,7 @@ export class Renderer {
         ? this.rootLevelPositionManager
         : this.categoryPositionManager;
 
-      const position = manager.getPosition(categoryName);
+      const position = manager.getPosition(positionKey);
 
       if (!position) {
         return slugify(categoryName);

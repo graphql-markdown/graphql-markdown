@@ -241,7 +241,9 @@ export type PrintTypeOptions = Partial<Formatter> & {
   /** The schema entity kind being printed, when known by the caller. */
   entity?: Maybe<SchemaEntity>;
   exampleSection?: Maybe<TypeExampleSectionOption>;
-  formatCategoryFolderName?: Maybe<(categoryName: string) => string>;
+  formatCategoryFolderName?: Maybe<
+    (categoryName: string, apiGroupKey?: string) => string
+  >;
   frontMatter?: Maybe<FrontMatterOptions>;
   groups?: Maybe<SchemaEntitiesGroupMap>;
   hierarchy?: Maybe<TypeHierarchyObjectType>;

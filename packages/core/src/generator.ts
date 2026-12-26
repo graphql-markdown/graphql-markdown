@@ -845,8 +845,14 @@ const runGeneration = async (
       schema,
       printerOptions && {
         ...printerOptions,
-        formatCategoryFolderName: (categoryName: string): string => {
-          return renderer.resolvePrintedCategoryFolder(categoryName);
+        formatCategoryFolderName: (
+          categoryName: string,
+          apiGroupKey?: string,
+        ): string => {
+          return renderer.resolvePrintedCategoryFolder(
+            categoryName,
+            apiGroupKey,
+          );
         },
       },
     );

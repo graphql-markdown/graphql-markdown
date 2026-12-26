@@ -1,12 +1,11 @@
 import type {
-  ApiGroupOverrideType,
   Maybe,
   RendererDocOptions,
   TypeHierarchyObjectType,
   TypeHierarchyValueType,
 } from "@graphql-markdown/types";
-import { isApiType } from "@graphql-markdown/graphql";
-import { isGroupsObject } from "../directives/validation.ts";
+
+export { API_GROUPS, getApiGroupFolder } from "@graphql-markdown/graphql";
 
 /**
  * Constant representing the string literal for deprecated entities.
@@ -70,58 +69,6 @@ export enum SidebarPosition {
    */
   LAST = 999,
 }
-
-/**
- * Default group names for API types and non-API types.
- * This constant provides the base folder structure for organizing GraphQL schema entities.
- * Can be overridden via ApiGroupOverrideType in configuration.
- *
- * @property operations Folder name for GraphQL operations (queries, mutations, subscriptions)
- * @property types Folder name for GraphQL type definitions
- *
- * @example
- * ```typescript
- * // Default structure
- * const defaultGroups = API_GROUPS;
- * // { operations: "operations", types: "types" }
- *
- * // With custom override
- * const customGroups = { ...API_GROUPS, operations: "queries-and-mutations" };
- * ```
- *
- * @see {@link getApiGroupFolder} For usage with type categorization
- */
-export const API_GROUPS: Required<ApiGroupOverrideType> = {
-  operations: "operations",
-  types: "types",
-} as const;
-
-/**
- * Determines the appropriate folder for a GraphQL schema entity based on its type.
- *
- * @param type - The GraphQL schema entity to categorize
- * @param groups - Optional custom group naming configuration
- * @returns The folder name where the entity should be placed
- *
- * @example
- * ```typescript
- * // With default groups
- * const folder = getApiGroupFolder(queryType); // Returns "operations"
- *
- * // With custom groups
- * const folder = getApiGroupFolder(objectType, { operations: "queries" }); // Returns appropriate folder
- * ```
- */
-export const getApiGroupFolder = (
-  type: unknown,
-  groups?: Maybe<ApiGroupOverrideType | boolean>,
-): string => {
-  let folderNames = API_GROUPS;
-  if (isGroupsObject(groups)) {
-    folderNames = { ...API_GROUPS, ...groups };
-  }
-  return isApiType(type) ? folderNames.operations : folderNames.types;
-};
 
 /**
  * Strips numeric prefix from a folder name if categorySort is enabled.
