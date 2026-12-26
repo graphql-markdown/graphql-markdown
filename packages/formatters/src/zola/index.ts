@@ -5,8 +5,8 @@
  * Zola only accepts a fixed set of top-level front matter keys, so any other
  * key is moved under `extra:`. Internal links use Zola's build-checked
  * `@/path/to/page.md` form, and admonitions are plain blockquotes with a bold
- * title. Section pages are written as `_index.md` with `sort_by = "title"`; the
- * one of the output folder is only written when missing.
+ * title. Section pages are written as `_index.md` with `sort_by = "title"`. The
+ * `_index.md` of the output folder is only written when it is missing.
  *
  * @packageDocumentation
  */
