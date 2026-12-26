@@ -7,5 +7,6 @@ import config from "@graphql-markdown/tooling-config/stryker";
 
 export default {
   ...config,
-  thresholds: { high: 80, low: 65, break: 60 },
+  // The shared config has no `break` threshold on a shard: keep it that way.
+  thresholds: { high: 80, low: 65, break: config.thresholds?.break && 60 },
 };
