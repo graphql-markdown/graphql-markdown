@@ -373,6 +373,20 @@
         "deno": "2.9.10",
         "jsr": "0.16.1",
       },
+      "peerDependencies": {
+        "@stryker-mutator/api": "10.2.0",
+        "typedoc": "0.28.20",
+        "typedoc-plugin-frontmatter": "1.3.3",
+        "typedoc-plugin-markdown": "4.14.1",
+        "vite": "8.3.5",
+      },
+      "optionalPeers": [
+        "@stryker-mutator/api",
+        "typedoc",
+        "typedoc-plugin-frontmatter",
+        "typedoc-plugin-markdown",
+        "vite",
+      ],
     },
     "packages/types": {
       "name": "@graphql-markdown/types",
