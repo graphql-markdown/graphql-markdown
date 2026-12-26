@@ -109,6 +109,8 @@ describe("createSchemaMatcher()", () => {
     // Once a file is selected, the loader reads "!(" as the start of a pattern.
     [["s/a.graphql", "!(t)/*.graphql"]],
     [["s/a.graphql", "s/p[1].graphql", "!s/internal"]],
+    [["s/!(internal)?(.graphql)"]],
+    [["s/**/*.graphql", "!s/*!(*)"]],
   ])("selects the files the loader reads for %j", async (locations) => {
     const expected = await loaded(locations);
 
@@ -120,6 +122,7 @@ describe("createSchemaMatcher()", () => {
     [["s/**/*.graphql", "!s/**"]],
     [["s/.hidden/*.graphql", "s/a.graphql", "!s/**"]],
     [["s/(a|B).graphql"]],
+    [["s/**/*.graphql", "!s/!(a|)"]],
   ])("selects nothing for %j, as the loader does", async (locations) => {
     await expect(loaded(locations)).rejects.toThrow("Unable to find any");
     expect(matched(locations)).toStrictEqual([]);
