@@ -153,6 +153,7 @@ const config = {
           },
           { from: "/docs/settings", to: "/docs/reference/settings" },
           { from: "/docs/telemetry", to: "/docs/reference/telemetry" },
+          { from: "/api/diff", to: "/api/category/graphql-markdowndiff/" },
         ],
       },
     ],
