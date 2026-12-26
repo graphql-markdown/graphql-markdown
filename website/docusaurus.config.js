@@ -16,6 +16,7 @@ const config = {
   url: "https://graphql-markdown.dev",
   baseUrl: "/",
   onBrokenLinks: "throw",
+  onBrokenAnchors: "throw",
   favicon: "img/favicon.ico",
   trailingSlash: false,
   // GitHub pages deployment config.
@@ -24,6 +25,9 @@ const config = {
 
   markdown: {
     mermaid: true,
+    hooks: {
+      onBrokenMarkdownLinks: "throw",
+    },
   },
   themes: ["@docusaurus/theme-mermaid"],
 

@@ -1,0 +1,71 @@
+name: Docs
+
+env:
+  HUSKY: 0
+  GRAPHQL_MARKDOWN_TELEMETRY_DISABLED: "1"
+
+# Builds the documentation site the way publish-docs.yaml does, without
+# deploying it, so that a broken page, link or anchor fails before the merge and
+# not at the next release.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  # Two PRs that are fine on their own can break the site together (one renames a
+  # heading, the other links to it): only the queued group shows it.
+  merge_group:
+    types: [checks_requested]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    name: Changes
+    uses: ./.github/workflows/changes.yml
+
+  build:
+    name: Build docs site
+    runs-on: ubuntu-latest
+    needs: changes
+    timeout-minutes: 20
+    # `smoke_docusaurus` covers the workspace packages and the example schemas
+    # under tests/e2e, `workflows` covers this file and anything else in .github/.
+    # See smoke.yml for why a broken gate runs the job.
+    if: >-
+      !cancelled()
+      && (needs.changes.result != 'success'
+        || needs.changes.outputs.docs == 'true'
+        || needs.changes.outputs.website == 'true'
+        || needs.changes.outputs.smoke_docusaurus == 'true'
+        || needs.changes.outputs.workflows == 'true')
+    steps:
+      - name: Checkout Code Base
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup environment
+        uses: $/.github/actions/setup
+
+      - name: Build docs
+        run: ./website/scripts/build-docs.sh "$RUNNER_TEMP/docs-build"
+
+  # See test.yml's `gate` job: one stable check name for the ruleset.
+  gate:
+    name: Docs Gate
+    runs-on: ubuntu-latest
+    needs: build
+    if: always()
+    steps:
+      - name: Require the build to have passed or been skipped
+        env:
+          RESULT: ${{ needs.build.result }}
+        run: |
+          if [ "$RESULT" != "success" ] && [ "$RESULT" != "skipped" ]; then
+            echo "::error::required job result was '$RESULT'"
+            exit 1
+          fi
