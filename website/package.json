@@ -48,7 +48,8 @@
       "argparse": "^2.0.1"
     },
     "katex": "^0.18.2",
-    "postcss-selector-parser": "^7.1.6",
+    "parse5": "^8.1.1",
+    "postcss-selector-parser": "^7.1.8",
     "serve-handler": {
       "minimatch": "3.1.5"
     },
