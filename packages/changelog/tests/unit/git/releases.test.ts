@@ -165,7 +165,7 @@ describe("release membership", () => {
     const map = releases(result.entries);
     expect(map[main]).toBe("v2");
     expect(map[after]).toBeUndefined();
-    const info = await computeReleaseInfo(dir);
+    const info = await computeReleaseInfo(dir, {});
     expect(info.releaseByCommit.get(side)).toBe("v2");
     expect(info.latestRelease).toBe("v2");
   });
@@ -251,7 +251,7 @@ describe("release membership", () => {
     git(dir, "tag", "v1");
     const tip = datedDocsCommit("2024-07-01T00:00:00Z");
     git(dir, "tag", "v2");
-    const info = await computeReleaseInfo(dir);
+    const info = await computeReleaseInfo(dir, {});
     expect(info.releaseByCommit.get(parent)).toBe("v1");
     expect(info.releaseByCommit.get(child)).toBe("v1");
     expect(info.releaseByCommit.get(tip)).toBe("v2");
@@ -265,7 +265,7 @@ describe("release membership", () => {
     const c = await docsCommit();
     git(dir, "tag", "v2");
     const d = await docsCommit();
-    const info = await computeReleaseInfo(dir, 2);
+    const info = await computeReleaseInfo(dir, {}, 2);
     expect(info.releaseByCommit.get(c)).toBe("v2");
     expect(info.releaseByCommit.get(d)).toBeUndefined();
     expect(info.releaseByCommit.get(b)).toBeUndefined();
@@ -286,7 +286,7 @@ describe("release membership", () => {
     const main = await docsCommit();
     git(dir, "tag", "v-main");
     git(dir, "merge", "-q", "--no-ff", "-m", "merge", "side");
-    const info = await computeReleaseInfo(dir);
+    const info = await computeReleaseInfo(dir, {});
     expect(info.releaseByCommit.get(side)).toBe("v-side");
     expect(info.releaseByCommit.get(main)).toBe("v-main");
     // Rule: the tag later in the children-first order (ties by log position)
@@ -299,7 +299,7 @@ describe("release membership", () => {
     const a = await docsCommit();
     git(dir, "tag", "-a", "v1", "-m", "release one");
     const b = await docsCommit();
-    const info = await computeReleaseInfo(dir);
+    const info = await computeReleaseInfo(dir, {});
     expect(info.releaseByCommit.get(a)).toBe("v1");
     expect(info.releaseByCommit.has(b)).toBe(false);
     expect(info.latestRelease).toBe("v1");

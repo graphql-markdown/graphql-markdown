@@ -71,4 +71,10 @@ export interface GitContext {
   compare: CompareSchemasFn;
   /** Options forwarded to `compare`. */
   compareOptions: Record<string, unknown> | undefined;
+  /**
+   * isomorphic-git's object cache, shared by every read of one run so that pack
+   * files are parsed once. It is never reused by another run: the repository
+   * may have changed.
+   */
+  cache: object;
 }

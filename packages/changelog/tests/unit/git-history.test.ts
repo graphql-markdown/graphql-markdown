@@ -44,7 +44,7 @@ vi.mock("../../src/git/log", async (importOriginal) => {
     walkSchemaCommits: (
       ...args: Parameters<typeof actual.walkSchemaCommits>
     ) => {
-      args[3] ??= lowered.walkBound;
+      args[4] ??= lowered.walkBound;
       return actual.walkSchemaCommits(...args);
     },
   };
@@ -945,7 +945,7 @@ describe("git source history", () => {
       });
       const matcher = createSchemaMatcher(resolveRepoPaths(dir, dir, ["s"]));
 
-      const blobs = await listSchemaBlobsAtRef(dir, "HEAD", matcher);
+      const blobs = await listSchemaBlobsAtRef(dir, "HEAD", matcher, {});
 
       expect(
         blobs

@@ -102,13 +102,19 @@ const findUnfollowedError = (
  * source can only diff `.gql`, `.gqls`, `.graphql` and `.graphqls` files, so other
  * schema formats (introspection JSON, code-first modules) would otherwise
  * produce an empty history and an "Unreleased" entry listing every type.
+ *
+ * @param folders - The repository root and the folder locations start from
+ * @param schemaPaths - The schema paths, as shown in the error
+ * @param matcher - The compiled schema paths
+ * @param cache - isomorphic-git's object cache
  */
 export const assertSchemaFilesAtHead = async (
   { cwd, repoRoot }: Folders,
   schemaPaths: SchemaPath[],
   matcher: SchemaMatcher,
+  cache: object,
 ): Promise<void> => {
-  const blobs = await listSchemaBlobsAtRef(repoRoot, "HEAD", matcher);
+  const blobs = await listSchemaBlobsAtRef(repoRoot, "HEAD", matcher, cache);
   if (blobs.length === 0) {
     const shown = schemaPaths
       .map((path) => {
@@ -165,7 +171,7 @@ const readSchemaFiles = async (
     if (isUpwardRelative(posix.normalize(path)) || isAbsolute(path)) {
       continue;
     }
-    const content = await readBlobContent(ctx.repoRoot, oid);
+    const content = await readBlobContent(ctx.repoRoot, oid, ctx.cache);
     if (content.byteLength > MAX_SCHEMA_FILE_BYTES) {
       log(
         `The schema file "${path}" is larger than ${MAX_SCHEMA_FILE_BYTES} bytes at revision ${ref.slice(0, SHORT_REF_LENGTH)} and is skipped by the changelog.`,
@@ -218,7 +224,12 @@ export const loadSchemaAtRef = async (
   const extractDir = join(ctx.workDir, ref.replaceAll(/[^a-zA-Z0-9._-]/g, "_"));
   await mkdir(extractDir, { recursive: true });
   try {
-    const blobs = await listSchemaBlobsAtRef(ctx.repoRoot, ref, ctx.matcher);
+    const blobs = await listSchemaBlobsAtRef(
+      ctx.repoRoot,
+      ref,
+      ctx.matcher,
+      ctx.cache,
+    );
     const unfollowed = findUnfollowedError(blobs, ctx);
     if (unfollowed !== undefined) {
       throw new InvalidRevisionError(unfollowed);
