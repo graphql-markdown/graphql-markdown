@@ -129,8 +129,65 @@ jobs:
       - name: Build packages
         run: bun run build
 
+      # Incremental mode does not see every change; the hash covers the others,
+      # see the script.
+      - name: Hash the inputs Stryker does not track
+        id: inputs
+        env:
+          PACKAGE: ${{ matrix.package }}
+        run: |
+          hash=$(node .github/scripts/mutation-cache.mts hash "$PACKAGE")
+          echo "hash=$hash" >> "$GITHUB_OUTPUT"
+
+      # A run can only read the caches of its own ref and of the base branch:
+      # a PR starts from its previous push, else from the last run on main that
+      # tested every mutant. A cache cannot be overwritten, hence the run id.
+      # Only PRs restore: the other runs test everything anyway.
+      - name: Restore incremental report
+        if: github.event_name == 'pull_request'
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: packages/${{ matrix.package }}/reports/stryker-incremental.json
+          key: mutation-${{ matrix.package }}-${{ steps.inputs.outputs.hash }}-pr-${{ github.event.pull_request.number }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            mutation-${{ matrix.package }}-${{ steps.inputs.outputs.hash }}-pr-${{ github.event.pull_request.number }}-
+            mutation-${{ matrix.package }}-${{ steps.inputs.outputs.hash }}-full-
+
+      # `--force` outside of PRs: the weekly and manual runs test every mutant,
+      # which bounds how long a wrongly reused result can live.
       - name: Run Mutations Tests
-        run: bun run --filter '@graphql-markdown/${{ matrix.package }}' stryker --allowEmpty --reporters dashboard,json --dashboard.module ${{matrix.package}}
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PACKAGE: ${{ matrix.package }}
+        run: |
+          # Stryker crashes on a damaged report; without one it tests everything.
+          node .github/scripts/mutation-cache.mts check "packages/$PACKAGE/reports/stryker-incremental.json" || true
+          force=()
+          if [ "$EVENT_NAME" != "pull_request" ]; then
+            force=(--force)
+          fi
+          bun run --filter "@graphql-markdown/$PACKAGE" stryker --allowEmpty --reporters dashboard,json --dashboard.module "$PACKAGE" --incremental "${force[@]}"
+
+      # Stryker writes the JSON report only when it has tested everything, also
+      # below the threshold. An interrupted run leaves a partial incremental
+      # report, or the restored one, and neither must be saved.
+      - name: Check incremental report
+        id: report
+        if: ${{ !cancelled() }}
+        env:
+          PACKAGE: ${{ matrix.package }}
+        run: |
+          if [ -f "packages/$PACKAGE/reports/mutation/mutation.json" ] \
+            && node .github/scripts/mutation-cache.mts check "packages/$PACKAGE/reports/stryker-incremental.json"; then
+            echo "complete=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Save incremental report
+        if: ${{ !cancelled() && steps.report.outputs.complete == 'true' }}
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: packages/${{ matrix.package }}/reports/stryker-incremental.json
+          key: mutation-${{ matrix.package }}-${{ steps.inputs.outputs.hash }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'full' }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Mutation summary
         if: always()

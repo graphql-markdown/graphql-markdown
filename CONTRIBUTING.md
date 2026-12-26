@@ -310,6 +310,10 @@ Mutation testing can be run locally with the command:
 bun run stryker
 ```
 
+On a pull request, CI uses Stryker's [incremental mode](https://stryker-mutator.io/docs/stryker-js/incremental/): it reuses the results of an earlier run and only tests the mutants affected by your change. Changing something Stryker cannot track, such as a test helper, the setup of a test file or a dependency, tests every mutant again.
+
+A reused result can be outdated when a change in one source file alters what the tests detect in another one. The weekly run on `main` tests every mutant, and so does a manual run of the `Mutation Test` workflow on your branch.
+
 You can read more about [mutation testing here](https://stryker-mutator.io/docs/).
 
 #### Performance benchmarks
