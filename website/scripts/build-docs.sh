@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Builds the production Docusaurus site, mirroring the old website/Earthfile
 # `build-api-docs` + `build-docs` targets.
+# The version defaults below are what both the publish and the pull request
+# workflows build with.
 set -euo pipefail
 
 WORK_DIR="${1:?usage: build-docs.sh <work-dir> [docusaurus-version] [graphql-version]}"
 DOCUSAURUS_VERSION="${2:-3}"
-GRAPHQL_VERSION="${3:-16}"
+GRAPHQL_VERSION="${3:-17}"
 export REPO_ROOT="${REPO_ROOT:-$PWD}"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
