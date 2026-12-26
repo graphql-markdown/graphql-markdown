@@ -225,6 +225,9 @@ jobs:
       && needs.mutation.result != 'skipped'
     strategy:
       fail-fast: false
+      # These jobs all start together, once the last shard is done. The Stryker
+      # dashboard answered 500 or 502 to some of the 13 uploads sent at once.
+      max-parallel: 2
       matrix:
         package: ${{ fromJSON(needs.mutation-matrix.outputs.packages) }}
 

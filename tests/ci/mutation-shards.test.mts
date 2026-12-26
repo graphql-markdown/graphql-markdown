@@ -1,7 +1,15 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, matchesGlob } from "node:path";
-import { afterAll, describe, expect, test } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  test,
+  vi,
+} from "vitest";
 
 import {
   assignShards,
@@ -9,7 +17,9 @@ import {
   mergeReports,
   mutableFiles,
   readShardReports,
+  sendReport,
   toPatterns,
+  upload,
   type SourceFile,
 } from "../../.github/scripts/mutation-shards.mts";
 
@@ -178,4 +188,91 @@ test.each([
   ["refs/heads/feat/shards", "feat/shards"],
 ])("dashboardVersion of %s is %s", (ref, version) => {
   expect(dashboardVersion(ref)).toBe(version);
+});
+
+describe("upload to the dashboard", () => {
+  const url = "https://dashboard.test/report";
+  const apiKey = "secret-key";
+  const request = vi.fn<typeof fetch>();
+  const log = vi.spyOn(console, "log");
+
+  const answer = (status: number): Response => {
+    return new Response(`no, ${apiKey}`, { status });
+  };
+  const send = async (): Promise<string> => {
+    const sent = sendReport(url, apiKey, "{}");
+    await vi.runAllTimersAsync();
+    await sent;
+    return log.mock.calls.join("\n");
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", request);
+    log.mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    request.mockReset();
+    log.mockReset();
+  });
+
+  test("sends the report once when it is accepted", async () => {
+    request.mockResolvedValue(new Response());
+
+    const output = await send();
+
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(output).toBe(`Report sent to ${url}`);
+  });
+
+  test.each([
+    [
+      "a server error",
+      (): void => {
+        request.mockResolvedValueOnce(answer(500));
+      },
+    ],
+    [
+      "a network error",
+      (): void => {
+        request.mockRejectedValueOnce(new TypeError("fetch failed"));
+      },
+    ],
+  ])("tries again after %s", async (_, fail) => {
+    fail();
+    request.mockResolvedValueOnce(new Response());
+
+    const output = await send();
+
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(output).toContain(`Report sent to ${url}`);
+    expect(output).not.toContain("::warning::");
+  });
+
+  test.each([
+    [502, 3],
+    [401, 1],
+  ])("warns about a %s after %s attempt(s)", async (status, attempts) => {
+    request.mockImplementation(async () => {
+      return answer(status);
+    });
+
+    const output = await send();
+
+    expect(request).toHaveBeenCalledTimes(attempts);
+    expect(output).toContain(`::warning::Could not upload report to ${url}`);
+    expect(output).not.toContain(apiKey);
+  });
+
+  test("sends nothing without an API key", async () => {
+    vi.stubEnv("STRYKER_DASHBOARD_API_KEY", "");
+
+    await upload("changelog");
+
+    expect(request).not.toHaveBeenCalled();
+  });
 });

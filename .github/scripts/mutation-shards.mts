@@ -37,6 +37,15 @@ const REPORT = "reports/mutation/mutation.json";
 const INCREMENTAL_REPORT = "reports/stryker-incremental.json";
 // The default of Stryker's `dashboard.baseUrl`.
 const DASHBOARD_URL = "https://dashboard.stryker-mutator.io/api/reports";
+const UPLOAD_ATTEMPTS = 3;
+// The first status of the server errors: 4xx answers will not get better.
+const FIRST_SERVER_ERROR = 500;
+// Gives a dashboard that answers with a server error time to recover.
+const UPLOAD_RETRY_DELAY_MS = 15_000;
+// An upload takes 6 to 14 s alone, and took up to 140 s when 13 ran at once.
+// A dashboard that never answers holds the job for 9.5 minutes at most: three
+// attempts of 3 minutes and two pauses.
+const UPLOAD_TIMEOUT_MS = 180_000;
 // Each would be read as glob syntax in a `mutate` pattern. `?` matches any one
 // character, so the file still matches; `merge` drops what else it may match.
 const GLOB_CHARACTERS = /[*?[\]{}()!+@|]/g;
@@ -316,8 +325,62 @@ const score = async (packageName: string): Promise<void> => {
   }
 };
 
+interface UploadFailure {
+  reason: string;
+  retry: boolean;
+}
+
+/** One attempt. A network error or a 5xx answer is worth another one. */
+const putReport = async (
+  url: string,
+  apiKey: string,
+  body: string,
+): Promise<UploadFailure | undefined> => {
+  try {
+    const response = await fetch(url, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", "X-Api-Key": apiKey },
+      body,
+      signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS),
+    });
+    if (response.ok) {
+      return undefined;
+    }
+    return {
+      reason: `${response.status} ${await response.text()}`,
+      retry: response.status >= FIRST_SERVER_ERROR,
+    };
+  } catch (error) {
+    return { reason: String(error), retry: true };
+  }
+};
+
 /** As with Stryker's reporter, a failed upload does not fail the run. */
-const upload = async (packageName: string): Promise<void> => {
+export const sendReport = async (
+  url: string,
+  apiKey: string,
+  body: string,
+): Promise<void> => {
+  for (let attempt = 1; attempt <= UPLOAD_ATTEMPTS; attempt++) {
+    const failure = await putReport(url, apiKey, body);
+    if (!failure) {
+      console.log(`Report sent to ${url}`);
+      return;
+    }
+    // An error of `fetch` can quote a header value.
+    const reason = failure.reason.replaceAll(apiKey, "***");
+    if (!failure.retry || attempt === UPLOAD_ATTEMPTS) {
+      console.log(`::warning::Could not upload report to ${url}: ${reason}`);
+      return;
+    }
+    console.log(`Attempt ${attempt} to upload the report failed: ${reason}`);
+    await new Promise((done) => {
+      setTimeout(done, UPLOAD_RETRY_DELAY_MS);
+    });
+  }
+};
+
+export const upload = async (packageName: string): Promise<void> => {
   const apiKey = process.env.STRYKER_DASHBOARD_API_KEY;
   const { GITHUB_REPOSITORY: repository, GITHUB_REF: ref } = process.env;
   if (!apiKey || !repository || !ref) {
@@ -325,19 +388,11 @@ const upload = async (packageName: string): Promise<void> => {
     return;
   }
   const url = `${DASHBOARD_URL}/github.com/${repository}/${encodeURIComponent(dashboardVersion(ref))}?module=${encodeURIComponent(packageName)}`;
-  try {
-    const response = await fetch(url, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json", "X-Api-Key": apiKey },
-      body: readFileSync(join(packageDirectory(packageName), REPORT), "utf-8"),
-    });
-    if (!response.ok) {
-      throw new Error(`${response.status} ${await response.text()}`);
-    }
-    console.log(`Report sent to ${url}`);
-  } catch (error) {
-    console.log(`::warning::Could not upload report to ${url}: ${error}`);
-  }
+  await sendReport(
+    url,
+    apiKey,
+    readFileSync(join(packageDirectory(packageName), REPORT), "utf-8"),
+  );
 };
 
 const printFiles = async (
