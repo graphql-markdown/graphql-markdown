@@ -133,7 +133,8 @@ export const testSetup = (source: string): string => {
   };
   visit(file);
   kept.push(source.slice(position));
-  return kept.join("").replaceAll(/\s+/g, " ").trim();
+  // Whitespace is left as it is: it can be part of a string or a template.
+  return kept.join("");
 };
 
 /** What of a file of the mutated package is hashed, if anything. */

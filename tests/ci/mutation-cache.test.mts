@@ -126,11 +126,23 @@ describe("testSetup()", () => {
       testSetup(`const table = [1];
 test.each(table)("%s", () => {});
 test.extend({ a: 1 });
-for (const row of table) { it(row, () => {}); }`),
-    ).toBe(
-      "const table = [1]; test.extend({ a: 1 }); for (const row of table) { }",
-    );
+for (const row of table) {
+  it(row, () => {});
+}`),
+    ).toBe(`const table = [1];
+test.extend({ a: 1 });
+for (const row of table) {
+}`);
   });
+
+  test.each(['const a = "x y";', "const a = `x\ny`;"])(
+    "sees a change of whitespace in %s",
+    (code) => {
+      expect(testSetup(code)).not.toBe(
+        testSetup(code.replace(/[ \n]y/, "  y")),
+      );
+    },
+  );
 });
 
 describe("lockEntries()", () => {
