@@ -59,6 +59,10 @@ const CONCLUSION_ICON: Record<string, string> = {
   neutral: "➖",
 };
 
+// The API maximum. `--paginate` prints one JSON object per page, which
+// `JSON.parse` cannot read, so a run's jobs have to fit in one page.
+const JOBS_PER_PAGE = 100;
+
 interface GateConfig {
   repo: string;
   runId: string;
@@ -103,7 +107,7 @@ const dedupeByLatestStart = (jobs: RunJob[]): RunJob[] => {
 /** This gate's matrix jobs from the run, one entry per job name. */
 const fetchMatrixJobs = (config: GateConfig): RunJob[] => {
   const { jobs } = ghApiJson<{ jobs: RunJob[] }>([
-    `repos/${config.repo}/actions/runs/${config.runId}/jobs`,
+    `repos/${config.repo}/actions/runs/${config.runId}/jobs?per_page=${JOBS_PER_PAGE}`,
     "--paginate",
   ]);
 
