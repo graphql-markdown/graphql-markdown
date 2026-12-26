@@ -310,9 +310,9 @@ Mutation testing can be run locally with the command:
 bun run stryker
 ```
 
-On a pull request, CI uses Stryker's [incremental mode](https://stryker-mutator.io/docs/stryker-js/incremental/): it reuses the results of an earlier run and only tests the mutants affected by your change. Changing something Stryker cannot track, such as a test helper, the setup of a test file or a dependency, tests every mutant again.
+A mutant is a small deliberate change of the code that the tests should catch. On a pull request, CI uses Stryker's [incremental mode](https://stryker-mutator.io/docs/stryker-js/incremental/): it reuses the results of an earlier run and only tests the mutants affected by your change. Changing something Stryker cannot track, such as a test helper, the setup of a test file, a test table or a dependency, tests every mutant again, which can take 28 to 41 minutes.
 
-A reused result can be outdated when a change in one source file alters what the tests detect in another one. The weekly run on `main` tests every mutant, and so does a manual run of the `Mutation Test` workflow on your branch.
+A reused result can be outdated when a change in one source file alters what the tests detect in another one, and it can stay so for as long as the pull request is open. Re-running the mutation job on GitHub tests every mutant again. After the merge, the weekly run on `main` tests everything.
 
 You can read more about [mutation testing here](https://stryker-mutator.io/docs/).
 

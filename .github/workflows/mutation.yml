@@ -153,17 +153,20 @@ jobs:
             mutation-${{ matrix.package }}-${{ steps.inputs.outputs.hash }}-pr-${{ github.event.pull_request.number }}-
             mutation-${{ matrix.package }}-${{ steps.inputs.outputs.hash }}-full-
 
-      # `--force` outside of PRs: the weekly and manual runs test every mutant,
-      # which bounds how long a wrongly reused result can live.
+      # `--force` tests every mutant: in the weekly and manual runs, and when a
+      # job is re-run. A PR restores its own reports before those of main, so a
+      # wrongly reused result can live as long as the PR. Re-running its job
+      # replaces them: later pushes restore the most recent report.
       - name: Run Mutations Tests
         env:
           EVENT_NAME: ${{ github.event_name }}
           PACKAGE: ${{ matrix.package }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
         run: |
           # Stryker crashes on a damaged report; without one it tests everything.
           node .github/scripts/mutation-cache.mts check "packages/$PACKAGE/reports/stryker-incremental.json" || true
           force=()
-          if [ "$EVENT_NAME" != "pull_request" ]; then
+          if [ "$EVENT_NAME" != "pull_request" ] || [ "$RUN_ATTEMPT" -gt 1 ]; then
             force=(--force)
           fi
           bun run --filter "@graphql-markdown/$PACKAGE" stryker --allowEmpty --reporters dashboard,json --dashboard.module "$PACKAGE" --incremental "${force[@]}"
