@@ -113,8 +113,8 @@ The git source reads the files your [`schema`](/docs/reference/settings#schema) 
 - The case of a path must be exact. Parts holding wildcards ignore case on macOS and Windows but not on Linux, so match the case of your file names there too to get the same page everywhere.
 - Symbolic links and submodules are not followed. A schema file or folder that is a link, or a submodule inside what `schema` selects, stops the changelog with a message: select the real files instead, or leave the submodule out. Old commits holding one are skipped with a warning.
 - An `#import` must be a relative path to a file that `schema` also selects. A commit with any other import (a missing or unselected file, an absolute path, a module name) is skipped with a warning.
-- `#import` of a file excluded with `!` is not supported by the git source: the documentation is generated, but every such commit is skipped, `HEAD` included, and the page says "No schema changes recorded.". Remove the exclusion or use the [snapshot source](#snapshot-source-remote-schemas).
-- A schema file renamed within what `schema` selects is followed: its history before the rename is kept. If you renamed the folder itself, the history starts at the rename. To keep the older history, add the old path to `schema`, even if it no longer exists: `schema: ["./schema/**/*.graphql", "./old-schema/**/*.graphql"]`.
+- `#import` of a file excluded with `!` is not supported by the git source: the documentation is generated, but every such commit is skipped, `HEAD` included, and the page stays empty ("No schema changes recorded"). Remove the exclusion or use the [snapshot source](#snapshot-source-remote-schemas).
+- A schema file renamed within what `schema` selects is followed: its history before the rename is kept. If you renamed the folder itself, the history starts at the rename, and its first entry lists the whole schema. To keep the older history, add the old path to `schema`, even if it no longer exists: `schema: ["./schema/**/*.graphql", "./old-schema/**/*.graphql"]`. Repeat your exclusions for the old path, for example `!./old-schema/internal.graphql`. Otherwise, the excluded types show in the older entries.
 
 ### Which commits get an entry
 
@@ -130,11 +130,11 @@ Each run lists the main-line commits changing your schema files (newest first, a
 
 ### When an old commit has an invalid schema
 
-A commit whose schema is invalid (its SDL cannot be parsed or built, an `#import` points to a file that is missing or that `schema` does not select, or `schema` goes through a symbolic link or a submodule) is skipped with a warning such as `The changelog skips the revision 1a2b3c4, whose schema cannot be loaded: ...`. There is nothing to fix for an old commit: the next entry is compared with the last valid schema, so it also lists the changes of the skipped commit.
+A commit whose schema is invalid (its SDL cannot be parsed or built, an `#import` points to a file that is missing or that `schema` does not select, or `schema` goes through a symbolic link or a submodule) is skipped with a warning such as `The changelog skips the revision 1a2b3c4, whose schema cannot be loaded: ...`. There is usually nothing to fix for an old commit: the next entry is compared with the last valid schema, so it also lists the changes of the skipped commit.
 
 - To stop the warning, set `since` to a later valid commit. Earlier entries are then no longer listed.
 - To find the cause, run `git show <commit>:<path to your schema>`.
-- If the cause is an `#import`, add the imported file to `schema`: this also applies to old commits.
+- If the cause is an `#import` of a file that `schema` does not select, add that file to `schema`: this also repairs old commits. For other imports, see [Which files are read](#which-files-are-read).
 - If `HEAD` is invalid, fix the schema. Until then, uncommitted changes are compared with the last valid schema.
 - If a skipped commit has a release tag, no entry has that title. Its changes count for the next release, and the valid commits before it still belong to the tagged release.
 - If the commit `since` points at is invalid, the first valid commit after it becomes the starting point and its changes are not listed.
