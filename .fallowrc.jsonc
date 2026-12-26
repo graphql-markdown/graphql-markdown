@@ -307,10 +307,10 @@
 
   "production": false,
 
-  "duplicates": {
-    // mild is the default; raising minLines reduces formatter-preset noise
+  "duplication": {
+    // exact is the default; raising minLines reduces formatter-preset noise
     // (8 formatters share intentionally similar structure in packages/formatters).
-    "mode": "mild",
+    "mode": "exact",
     "minLines": 8,
     // packages/formatters/src/**  — 8 preset implementations intentionally share structure
     // packages/formatters/tests/** — each formatter test file tests the same Formatter
@@ -337,9 +337,22 @@
   ],
 
   "rules": {
-    // unlisted-dependencies: tooling-config's ESLint/TypeDoc plugins are used
+    // These fail the gate: fallow only warns on them by default.
+    "duplicate-export": "error",
+    "dynamic-segment-name-conflict": "error",
+    "high-cognitive-complexity": "error",
+    "high-crap-score": "error",
+    "high-cyclomatic-complexity": "error",
+    "long-file": "error",
+    "misconfigured-dependency-override": "error",
+    "route-collision": "error",
+    "unresolved-catalog-reference": "error",
+    "unresolved-import": "error",
+    "unused-class-member": "error",
+    "unused-enum-member": "error",
+    // unlisted-dependency: tooling-config's ESLint/TypeDoc plugins are used
     //   transitively across all packages but listed only in tooling-config.
-    "unlisted-dependencies": "warn",
+    "unlisted-dependency": "warn",
     // package-cycle: nuxt-theme tests/fixture* extend the layer, and the layer's
     //   reference.vue resolves <SiteHeader> to the fixture's override. That is
     //   Nuxt layer resolution, not a real build-order dependency.

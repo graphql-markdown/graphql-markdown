@@ -204,27 +204,35 @@ describe("changelog", () => {
 
       // 3 committed entries; the working tree is clean, so no Unreleased.
       expect(entries).toHaveLength(3);
-      expect(
-        entries.map((entry) => {
-          return entry.ref;
-        }),
-      ).toEqual([repo.sha3, repo.sha2, repo.sha1]);
+      const refs = entries.map((entry) => {
+        return entry.ref;
+      });
+      expect(refs).toEqual([repo.sha3, repo.sha2, repo.sha1]);
+      const [newestDate, middleDate, oldestDate] = entries.map((entry) => {
+        return entry.date;
+      });
+      const [newestLabel, middleLabel, oldestLabel] = entries.map((entry) => {
+        return entry.label;
+      });
+      const [newestChanges, middleChanges] = entries.map((entry) => {
+        return entry.changes;
+      });
       // Newest first: dates are non-increasing.
-      expect(entries[0]?.date >= entries[1]?.date).toBe(true);
+      expect(newestDate >= middleDate).toBe(true);
       // Label: the tag pointing at c2, the commit date elsewhere.
-      expect(entries[1]?.label).toBe("v1.0.0");
-      expect(entries[0]?.label).toBe(entries[0]?.date.slice(0, 10));
-      expect(entries[2]?.label).toBe(entries[2]?.date.slice(0, 10));
+      expect(middleLabel).toBe("v1.0.0");
+      expect(newestLabel).toBe(newestDate.slice(0, 10));
+      expect(oldestLabel).toBe(oldestDate.slice(0, 10));
       // c3 removed field `a`: a breaking change is reported.
       expect(
-        entries[0]?.changes.some((c) => {
+        newestChanges.some((c) => {
           return c.criticality.level === "BREAKING";
         }),
       ).toBe(true);
       // c2 added field `b` on top of c1: a safe, non-empty diff.
-      expect(entries[1]?.changes.length).toBeGreaterThan(0);
+      expect(middleChanges.length).toBeGreaterThan(0);
       expect(
-        entries[1]?.changes.every((c) => {
+        middleChanges.every((c) => {
           return c.criticality.level === "SAFE";
         }),
       ).toBe(true);

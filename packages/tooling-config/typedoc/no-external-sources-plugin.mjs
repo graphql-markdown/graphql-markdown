@@ -9,6 +9,22 @@ import { Converter } from "typedoc";
 const DEPENDENCY_PATH_SEGMENT = "node_modules";
 
 /**
+ * Remove the sources of one reflection that point into installed dependencies.
+ * `sources` becomes `undefined` when none is left.
+ *
+ * @param {import('typedoc').Reflection} reflection
+ */
+function dropDependencySources(reflection) {
+  if (!("sources" in reflection) || !reflection.sources) {
+    return;
+  }
+  const sources = reflection.sources.filter(
+    (source) => !source.fileName.includes(DEPENDENCY_PATH_SEGMENT),
+  );
+  reflection.sources = sources.length > 0 ? sources : undefined;
+}
+
+/**
  * Drop "Defined in" source references that point into installed dependencies.
  *
  * Members inherited from dependency types (for example the `EventEmitter`
@@ -21,13 +37,7 @@ const DEPENDENCY_PATH_SEGMENT = "node_modules";
 export function load(app) {
   app.converter.on(Converter.EVENT_RESOLVE_END, (context) => {
     for (const reflection of Object.values(context.project.reflections)) {
-      if (!("sources" in reflection) || !reflection.sources) {
-        continue;
-      }
-      const sources = reflection.sources.filter(
-        (source) => !source.fileName.includes(DEPENDENCY_PATH_SEGMENT),
-      );
-      reflection.sources = sources.length > 0 ? sources : undefined;
+      dropDependencySources(reflection);
     }
   });
 }
