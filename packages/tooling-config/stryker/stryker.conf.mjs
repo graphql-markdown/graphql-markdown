@@ -5,6 +5,9 @@
 // applies the `break` threshold to the merged report instead.
 const shardFiles = process.env.MUTATION_SHARD_FILES;
 
+// Minimum mutation score (percent) of a full, unsharded run before Stryker fails.
+const BREAK_THRESHOLD = 70;
+
 /**
  * @type {import('@stryker-mutator/api/core').PartialStrykerOptions}
  */
@@ -43,7 +46,7 @@ const config = {
   thresholds: {
     high: 85,
     low: 75,
-    break: shardFiles === undefined ? 70 : null,
+    break: shardFiles === undefined ? BREAK_THRESHOLD : null,
   },
   tsconfigFile: "tsconfig.json",
   typescriptChecker: {
