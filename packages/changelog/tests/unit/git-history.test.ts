@@ -50,8 +50,14 @@ vi.mock("../../src/git/log", async (importOriginal) => {
   };
 });
 
+// A short lookup keeps the histories that exceed it, and their tests, small.
+vi.mock("../../src/git/limits", async (importOriginal) => {
+  return { ...(await importOriginal<object>()), MAX_BASELINE_LOOKBACK: 5 };
+});
+
 import { selectBadgedEntries } from "../../src/badges";
 import { listSchemaBlobsAtRef } from "../../src/git/adapter";
+import { MAX_BASELINE_LOOKBACK } from "../../src/git/limits";
 import { getGitSource } from "../../src/git/source";
 import { createSchemaMatcher } from "../../src/schema/matcher";
 import { resolveRepoPaths } from "../../src/schema/repo-paths";
@@ -460,7 +466,7 @@ describe("git source history", () => {
 
     test("does not count the invalid commit at the cap in the lookup", async () => {
       await commit(dir, 1, { "schema.graphql": query("a") });
-      commitInvalid(100);
+      commitInvalid(MAX_BASELINE_LOOKBACK);
       const third = await commit(dir, 2, {
         "schema.graphql": query("a", "b"),
       });
@@ -476,7 +482,7 @@ describe("git source history", () => {
 
     test("does not count an invalid HEAD twice in the lookup", async () => {
       await commit(dir, 1, { "schema.graphql": query("a") });
-      commitInvalid(100);
+      commitInvalid(MAX_BASELINE_LOOKBACK);
       await writeFile(join(dir, "schema.graphql"), query("a", "b"));
 
       const entries = await run({ maxEntries: 1 });
@@ -498,7 +504,7 @@ describe("git source history", () => {
 
     test("does not count the commit behind an invalid HEAD twice", async () => {
       await commit(dir, 1, { "schema.graphql": query("a") });
-      commitInvalid(100);
+      commitInvalid(MAX_BASELINE_LOOKBACK);
       await commit(dir, 2, { "other.txt": "unrelated" });
       await writeFile(join(dir, "schema.graphql"), query("a", "b"));
 
@@ -510,7 +516,7 @@ describe("git source history", () => {
 
     test("does not count the commit behind the walk bound twice", async () => {
       await commit(dir, 1, { "schema.graphql": query("a") });
-      commitInvalid(100);
+      commitInvalid(MAX_BASELINE_LOOKBACK);
       await commit(dir, 2, { "other.txt": "unrelated" });
       const head = await commit(dir, 3, {
         "schema.graphql": query("a", "b"),
@@ -521,9 +527,9 @@ describe("git source history", () => {
       expect(summary(await run())).toStrictEqual([[head, [added("b")]]]);
     });
 
-    test("walks past more than 100 invalid commits to the entry before the cap", async () => {
+    test("walks past more invalid commits than a lookup loads to the entry before the cap", async () => {
       await commit(dir, 1, { "schema.graphql": query("a") });
-      commitInvalid(101);
+      commitInvalid(MAX_BASELINE_LOOKBACK + 1);
       const third = await commit(dir, 2, {
         "schema.graphql": query("a", "b"),
       });
