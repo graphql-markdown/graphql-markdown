@@ -286,13 +286,23 @@ jobs:
       pull-requests: write
     steps:
       - name: Require every job to have passed or been skipped
+        env:
+          MATRIX_RESULT: ${{ needs.mutation-matrix.result }}
+          MUTATION_RESULT: ${{ needs.mutation.result }}
+          REPORT_RESULT: ${{ needs.report.result }}
         run: |
-          for result in "${{ needs.mutation-matrix.result }}" "${{ needs.mutation.result }}" "${{ needs.report.result }}"; do
+          for result in "$MATRIX_RESULT" "$MUTATION_RESULT" "$REPORT_RESULT"; do
             if [ "$result" != "success" ] && [ "$result" != "skipped" ]; then
               echo "::error::required job result was '$result'"
               exit 1
             fi
           done
+          # `report` applies the thresholds: once the shards have passed, it
+          # cannot be skipped, which a run cancelled in between would do.
+          if [ "$MUTATION_RESULT" = "success" ] && [ "$REPORT_RESULT" != "success" ]; then
+            echo "::error::the shards passed but the score job was '$REPORT_RESULT'"
+            exit 1
+          fi
 
       # `continue-on-error: true` on both: the comment is informational, so a
       # transient `gh api` failure here must not turn an otherwise-green
