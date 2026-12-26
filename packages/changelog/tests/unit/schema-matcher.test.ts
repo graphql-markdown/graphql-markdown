@@ -24,6 +24,7 @@ const FILES: Record<string, string> = {
   HiddenInside: "s/internal/.dot2.graphql",
   Bracket: "s/p[1].graphql",
   Digit: "s/p1.graphql",
+  Deeper: "s/internal/.hidden/sub/e.graphql",
 };
 
 // minimatch stays on 10: 11 does not match "internal/" against "internal/!(sub)",
@@ -109,10 +110,34 @@ describe("createSchemaMatcher()", () => {
     // Once a file is selected, the loader reads "!(" as the start of a pattern.
     [["s/a.graphql", "!(t)/*.graphql"]],
     [["s/a.graphql", "s/p[1].graphql", "!s/internal"]],
+    [["s/**/*.graphql", "!s/!(internal)/**/*"]],
+    [["s", "!s/!(internal)/**"]],
+    [["s/**/.hidden/*.graphql"]],
+    [["s/**/.*/**/*.graphql"]],
+    [["s/.hidden/*.graphql", "!s/**/*"]],
+    [["s/.*/**/*.graphql", "!**/**/*.graphql"]],
+    [["s/.*.graphql", "!s/**/*.graphql"]],
   ])("selects the files the loader reads for %j", async (locations) => {
     const expected = await loaded(locations);
+    const matcher = matcherOf(locations);
 
     expect(matched(locations)).toStrictEqual(expected);
+    // No folder of a selected file may be left out of the walk.
+    const folders = Object.values(FILES)
+      .filter((file) => {
+        return matcher.matchesFile(file);
+      })
+      .flatMap((file) => {
+        const segments = file.split("/").slice(0, -1);
+        return segments.map((_segment, index) => {
+          return segments.slice(0, index + 1).join("/");
+        });
+      });
+    expect(
+      folders.filter((folder) => {
+        return !matcher.mayContain(folder) || !matcher.mayReach(folder);
+      }),
+    ).toStrictEqual([]);
   });
 
   test.each([
@@ -133,6 +158,13 @@ describe("createSchemaMatcher()", () => {
         return matcher.mayContain(folder);
       }),
     ).toStrictEqual(["s", "s/internal"]);
+  });
+
+  test.each([
+    [["s/**/*.graphql", "!**/node_modules/**"], "s/node_modules"],
+    [["s/**/*.graphql", "!s/!(internal)/**"], "s/public"],
+  ])("does not reach the tree %j excludes", (locations, folder) => {
+    expect(matcherOf(locations).mayReach(folder)).toBe(false);
   });
 
   test.each([["apps/(site)"], ["apps/[docs]"], ["apps/{y}"], ["apps/!z"]])(
