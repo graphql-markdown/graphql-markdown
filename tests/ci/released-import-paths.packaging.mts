@@ -159,70 +159,89 @@ describe.each(Object.keys(released))("%s types targets", (name) => {
   });
 });
 
-// Only the files listed in the exports map of core are public, so a new internal
-// file stays private. The map itself is checked: a key with `*` would expose
-// files nobody listed, and the three conditions of an entry must not diverge.
-describe("@graphql-markdown/core exposes only its listed files", () => {
-  const core = "@graphql-markdown/core";
-  const dir = packageDir(core);
-  const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as {
-    exports: Record<string, unknown>;
-  };
-  const entries = Object.entries(pkg.exports).filter(([key]) => {
-    return key !== "./package.json";
-  });
+// Only the files listed in the exports map of these packages are public, so a new
+// internal file stays private. The map itself is checked: a key with `*` would
+// expose files nobody listed, and the three conditions of an entry must not
+// diverge.
+//
+// Each package comes with the pattern keys it may have, and the file each one
+// points to. diff 1.2.0 is published with `./*` resolving any subpath to the
+// package root, so this pattern must stay and must not point anywhere else.
+const LISTED_FILES_PACKAGES: Record<string, Record<string, string>> = {
+  "@graphql-markdown/core": {},
+  "@graphql-markdown/diff": { "./*": "./dist/index.js" },
+  "@graphql-markdown/utils": {},
+};
 
-  test("no exports key is a pattern", () => {
-    const patterns = Object.keys(pkg.exports).filter((key) => {
-      return key.includes("*");
-    });
-    expect(patterns).toEqual([]);
-  });
-
-  test.each(entries)(
-    "%s has the same types and file for every condition",
-    (_key, entry) => {
-      const file = (entry as { default?: { default?: string } }).default
-        ?.default;
-      const target = {
-        types: file?.replace(/\.js$/, ".d.ts"),
-        default: file,
-      };
-      expect(entry).toStrictEqual({
-        require: target,
-        import: target,
-        default: target,
-      });
-    },
-  );
-
-  // Sanity check of what Node does with the map: among the compiled files, the
-  // ones whose own subpath (the file path without `.js`) resolves are exactly the
-  // ones the map targets.
-  test("a compiled file resolves by its own subpath only when it is listed", () => {
-    const targets = new Set(
-      JSON.stringify(pkg.exports).match(/"\.\/dist\/[^"]+\.js"/g) ?? [],
-    );
-    const load = requireFrom(core);
-    const compiled = readdirSync(join(dir, "dist"), { recursive: true })
-      .map((entry) => {
-        return String(entry).split(sep).join("/");
-      })
-      .filter((file) => {
-        return file.endsWith(".js");
-      });
-
-    const isImportable = (file: string): boolean => {
-      try {
-        load.resolve(`${core}/${file.replace(/\.js$/, "")}`);
-        return true;
-      } catch {
-        return false;
-      }
+describe.each(Object.entries(LISTED_FILES_PACKAGES))(
+  "%s exposes only its listed files",
+  (name, allowedPatterns) => {
+    const dir = packageDir(name);
+    const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as {
+      exports: Record<string, { default?: { default?: string } }>;
     };
-    const mismatches = compiled.filter((file) => {
-      return isImportable(file) !== targets.has(`"./dist/${file}"`);
+    const entries = Object.entries(pkg.exports).filter(([key]) => {
+      return key !== "./package.json";
     });
-    expect(mismatches).toEqual([]);
-  });
-});
+
+    test("no exports key is an unexpected pattern", () => {
+      const patterns = entries
+        .filter(([key]) => {
+          return key.includes("*");
+        })
+        .map(([key, entry]) => {
+          return [key, entry.default?.default];
+        });
+      expect(Object.fromEntries(patterns)).toEqual(allowedPatterns);
+    });
+
+    test.each(entries)(
+      "%s has the same types and file for every condition",
+      (_key, entry) => {
+        const file = entry.default?.default;
+        const target = {
+          types: file?.replace(/\.js$/, ".d.ts"),
+          default: file,
+        };
+        expect(entry).toStrictEqual({
+          require: target,
+          import: target,
+          default: target,
+        });
+      },
+    );
+
+    // Sanity check of what Node does with the map: a compiled file is reached by
+    // its own subpath (the file path without `.js`) only when the map has this
+    // subpath as a key, or when an allowed pattern points to that very file.
+    test("a compiled file resolves by its own subpath only when it is listed", () => {
+      const load = requireFrom(name);
+      const compiled = readdirSync(join(dir, "dist"), { recursive: true })
+        .map((entry) => {
+          return String(entry).split(sep).join("/");
+        })
+        .filter((file) => {
+          return file.endsWith(".js");
+        });
+
+      const resolvesToItself = (file: string): boolean => {
+        try {
+          const resolved = load.resolve(`${name}/${file.replace(/\.js$/, "")}`);
+          return resolved === join(dir, "dist", file);
+        } catch {
+          return false;
+        }
+      };
+      const isListed = (file: string): boolean => {
+        return (
+          Object.hasOwn(pkg.exports, `./${file.replace(/\.js$/, "")}`) ||
+          Object.values(allowedPatterns).includes(`./dist/${file}`)
+        );
+      };
+      const mismatches = compiled.filter((file) => {
+        return resolvesToItself(file) !== isListed(file);
+      });
+      expect(mismatches).toEqual([]);
+    });
+  },
+);

@@ -11,11 +11,8 @@
     "./guards": "./src/guards.ts",
     "./markdown": "./src/text/markdown.ts",
     "./module": "./src/module/module.ts",
-    "./module-specifier": "./src/module/module-specifier.ts",
     "./object": "./src/object.ts",
     "./prettier": "./src/text/prettier.ts",
-    "./safe-storage": "./src/fs/safe-storage.ts",
-    "./settings": "./src/settings.ts",
     "./string": "./src/text/string.ts",
     "./url": "./src/text/url.ts"
   },
