@@ -43,6 +43,5 @@ cp -R "$REPO_ROOT/docs" ./docs
 cp -R "$REPO_ROOT/api" ./api
 test -n "$(ls -A ./docs)" || { echo "website/docs is empty after copy" >&2; exit 1; }
 npm ci
-npx --yes update-browserslist-db@latest
 NODE_OPTIONS="--max-old-space-size=4096" DOCUSAURUS_IGNORE_SSG_WARNINGS=true DOCUSAURUS_DISABLE_GIT_METADATA=true npm run build
 echo "::endgroup::"
