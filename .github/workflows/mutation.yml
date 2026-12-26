@@ -124,6 +124,23 @@ jobs:
         with:
           persist-credentials: false
 
+      # "Re-run all jobs" keeps the artifacts of the earlier attempt. Replacing
+      # this shard's one first stops `report` from merging an outdated report
+      # when the shard crashes, times out or loses its runner.
+      - name: Write the placeholder report
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: echo "not finished" > "$RUNNER_TEMP/shard-$SHARD.pending"
+
+      - name: Replace the report of an earlier attempt
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: mutation-${{ matrix.package }}-shard-${{ matrix.shard }}
+          path: ${{ runner.temp }}/shard-${{ matrix.shard }}.pending
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
       - name: Setup environment
         uses: $/.github/actions/setup
 
@@ -186,7 +203,7 @@ jobs:
           cp "packages/$PACKAGE/reports/mutation/mutation.json" "packages/$PACKAGE/reports/mutation/shard-$SHARD.json"
 
       # Stryker writes the JSON report only when it has tested everything, so an
-      # interrupted shard uploads nothing. `overwrite` allows a re-run.
+      # interrupted shard leaves the placeholder. `overwrite` replaces it.
       - name: Upload shard report
         uses: actions/upload-artifact@v7.0.2
         with:

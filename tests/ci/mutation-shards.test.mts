@@ -8,6 +8,7 @@ import {
   dashboardVersion,
   mergeReports,
   mutableFiles,
+  readShardReports,
   toPatterns,
   type SourceFile,
 } from "../../.github/scripts/mutation-shards.mts";
@@ -154,6 +155,21 @@ describe("mergeReports", () => {
       return mergeReports(assignment, [reports[0]!, reports[0]!]);
     }).toThrow("shard 2");
   });
+});
+
+test("readShardReports names the shard whose report is missing", () => {
+  const directory = mkdtempSync(join(tmpdir(), "mutation-shards-"));
+  writeFileSync(join(directory, "shard-1.json"), "{}");
+  // What a shard that did not finish leaves behind.
+  writeFileSync(join(directory, "shard-2.pending"), "not finished");
+
+  try {
+    expect(() => {
+      return readShardReports(directory, 2);
+    }).toThrow("report of shard 2 of 2 is missing");
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 test.each([

@@ -20,6 +20,7 @@
 // within erasable syntax: no enums, no parameter properties, no namespaces.
 
 import {
+  existsSync,
   globSync,
   mkdirSync,
   readFileSync,
@@ -259,16 +260,32 @@ const readReport = (path: string): Report => {
   return JSON.parse(readFileSync(path, "utf-8")) as Report;
 };
 
+/**
+ * The reports that the shards left in `directory`. A shard that did not finish
+ * has none: it never counts as "no mutants".
+ */
+export const readShardReports = (
+  directory: string,
+  count: number,
+): Report[] => {
+  return Array.from({ length: count }, (_, index) => {
+    const path = join(directory, `shard-${index + 1}.json`);
+    if (!existsSync(path)) {
+      throw new Error(
+        `the report of shard ${index + 1} of ${count} is missing: read the log of that job`,
+      );
+    }
+    return readReport(path);
+  });
+};
+
 const merge = async (
   packageName: string,
   count: number,
   directory: string,
 ): Promise<void> => {
   const assignment = await shardsOf(packageName, count);
-  // A shard without a report throws here: it never counts as "no mutants".
-  const reports = assignment.map((_, index) => {
-    return readReport(join(directory, `shard-${index + 1}.json`));
-  });
+  const reports = readShardReports(directory, count);
   const { mutate, thresholds } = await readConfig(packageName);
   const merged = mergeReports(assignment, reports);
   const content = JSON.stringify({
