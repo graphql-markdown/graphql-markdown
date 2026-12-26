@@ -187,7 +187,7 @@ describe("changelog", () => {
 
   describe("git source", () => {
     test("builds entries from a 3-commit repo with one tag, newest first", async () => {
-      expect.assertions(9);
+      expect.assertions(7);
       const repo = await createRepo();
       cleanup.push(repo.dir);
       const tmpDir = await mkdtemp(join(tmpdir(), "gqlmd-changelog-cache-"));
@@ -209,12 +209,19 @@ describe("changelog", () => {
           return entry.ref;
         }),
       ).toEqual([repo.sha3, repo.sha2, repo.sha1]);
-      // Newest first: dates are non-increasing.
-      expect(entries[0]?.date >= entries[1]?.date).toBe(true);
+      const dates = entries.map((entry) => {
+        return entry.date;
+      });
+      expect(dates).toEqual([...dates].sort().reverse());
       // Label: the tag pointing at c2, the commit date elsewhere.
-      expect(entries[1]?.label).toBe("v1.0.0");
-      expect(entries[0]?.label).toBe(entries[0]?.date.slice(0, 10));
-      expect(entries[2]?.label).toBe(entries[2]?.date.slice(0, 10));
+      const [newest, , oldest] = dates.map((date) => {
+        return date.slice(0, 10);
+      });
+      expect(
+        entries.map((entry) => {
+          return entry.label;
+        }),
+      ).toEqual([newest, "v1.0.0", oldest]);
       // c3 removed field `a`: a breaking change is reported.
       expect(
         entries[0]?.changes.some((c) => {
