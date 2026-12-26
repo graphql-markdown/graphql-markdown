@@ -65,6 +65,8 @@ export interface SchemaPath {
   pattern: string;
   /** Whether the location is a `!` exclusion. */
   excluded: boolean;
+  /** Set on a pattern written with a leading `!`, such as `!(a)`. */
+  negated?: boolean;
 }
 
 /** Tells which repository-relative paths belong to the schema. */
@@ -349,8 +351,9 @@ export const createSchemaMatcher = (
     return path.excluded;
   });
   const bases = locations.map(staticBase);
-  const globbed = schemaPaths.some(({ excluded, pattern }) => {
-    return excluded || pattern.startsWith(NEGATION_PREFIX);
+  // As the loader does, look at how each location is written.
+  const globbed = schemaPaths.some(({ excluded, negated }) => {
+    return excluded || negated === true;
   });
   return {
     matchesFile: (file: string): boolean => {

@@ -148,7 +148,8 @@ export const resolveRepoPaths = (
     }
     const split = splitLocation(repoRoot, cwd, location);
     if (split !== undefined) {
-      return [{ ...split, excluded }];
+      const negated = !excluded && schemaPath.startsWith(NEGATION_PREFIX);
+      return [{ ...split, excluded, ...(negated ? { negated } : {}) }];
     }
     // An exclusion outside the repository removes nothing from it.
     if (excluded) {
