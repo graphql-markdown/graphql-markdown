@@ -28,6 +28,14 @@
   ],
   "packageRules": [
     {
+      "description": "Move the fallow CLI and its GitHub action together",
+      "groupName": "fallow",
+      "matchPackageNames": [
+        "fallow",
+        "fallow-rs/fallow"
+      ]
+    },
+    {
       "enabled": false,
       "matchPackageNames": [
         "/^@graphql-markdown/"

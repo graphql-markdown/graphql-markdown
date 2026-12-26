@@ -63,13 +63,15 @@ const compareTagNames = (a: string, b: string): number => {
  * `git tag --points-at` walk.
  *
  * @param repoRoot - The repository root
+ * @param cache - isomorphic-git's object cache
  * @returns A promise resolving to a map of commit sha to its tag names,
  *   sorted so the first name is the preferred label (see {@link compareTagNames})
  */
 export const listTagsByCommit = async (
   repoRoot: string,
+  cache: object,
 ): Promise<Map<string, string[]>> => {
-  const tags = await listTagRefs(repoRoot);
+  const tags = await listTagRefs(repoRoot, cache);
   const tagsByCommit = new Map<string, string[]>();
   for (const tag of tags) {
     const names = tagsByCommit.get(tag.target) ?? [];
@@ -91,10 +93,14 @@ export const listTagsByCommit = async (
  * of those.
  *
  * @param repoRoot - The repository root
+ * @param cache - isomorphic-git's object cache
  * @returns A promise resolving to the hex hash of the tag list
  */
-export const hashTagRefs = async (repoRoot: string): Promise<string> => {
-  const tags = await listTagRefs(repoRoot);
+export const hashTagRefs = async (
+  repoRoot: string,
+  cache: object,
+): Promise<string> => {
+  const tags = await listTagRefs(repoRoot, cache);
   const serialized = tags
     .map((tag) => {
       return `refs/tags/${tag.name} ${tag.objectName}`;

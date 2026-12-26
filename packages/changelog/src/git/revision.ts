@@ -127,6 +127,7 @@ export const findValidSchema = async (
     ctx.repoRoot,
     ctx.matcher,
     undefined,
+    ctx.cache,
     WALK_BOUND,
     fromSha,
   );

@@ -119,16 +119,19 @@ const readCommitIfPresent = async (
  *
  * @param repoRoot - The repository root
  * @param ref - The revision to walk from
+ * @param cache - isomorphic-git's object cache
  * @returns A promise resolving to the reachable shas
  */
 const listReachable = async (
   repoRoot: string,
   ref: string,
+  cache: object,
 ): Promise<Set<string>> => {
   const walked = await git.log({
     ...(await openRepository(repoRoot)),
     ref,
     depth: WALK_BOUND,
+    cache,
   });
   return new Set(
     walked.map((entry) => {
@@ -144,23 +147,29 @@ const listReachable = async (
  *
  * @param repoRoot - The repository root
  * @param sinceSha - The `since` commit sha, when set
+ * @param cache - isomorphic-git's object cache
  * @returns A promise resolving to the excluded shas
  * @throws Error when `sinceSha` is not an ancestor of HEAD
  */
 const listExcluded = async (
   repoRoot: string,
   sinceSha: string | undefined,
+  cache: object,
 ): Promise<Set<string>> => {
   if (sinceSha === undefined) {
     return new Set();
   }
-  const fromHead = await listReachable(repoRoot, await resolveHead(repoRoot));
+  const fromHead = await listReachable(
+    repoRoot,
+    await resolveHead(repoRoot),
+    cache,
+  );
   if (!fromHead.has(sinceSha) && fromHead.size < WALK_BOUND) {
     throw new Error(
       `The "changelog.since" commit ${sinceSha.slice(0, SHORT_SHA_LENGTH)} is not an ancestor of HEAD.`,
     );
   }
-  return listReachable(repoRoot, sinceSha);
+  return listReachable(repoRoot, sinceSha, cache);
 };
 
 /**
@@ -172,6 +181,7 @@ const listExcluded = async (
  * @param repoRoot - The repository root
  * @param matcher - The compiled schema paths
  * @param sinceSha - The exclusive lower bound commit sha, when set
+ * @param cache - isomorphic-git's object cache
  * @param walkBound - The walk bound (defaults to {@link WALK_BOUND})
  * @param fromSha - The commit the walk starts at (defaults to `HEAD`)
  * @returns A generator of the commits, returning where the walk stopped
@@ -180,11 +190,11 @@ export const walkSchemaCommits = async function* (
   repoRoot: string,
   matcher: SchemaMatcher,
   sinceSha: string | undefined,
+  cache: object,
   walkBound: number = WALK_BOUND,
   fromSha?: string,
 ): AsyncGenerator<GitCommit, WalkEnd> {
-  const excluded = await listExcluded(repoRoot, sinceSha);
-  const cache = {};
+  const excluded = await listExcluded(repoRoot, sinceSha, cache);
   const startSha = fromSha ?? (await resolveHead(repoRoot));
   let entry = await readCommitIfPresent(repoRoot, startSha, cache);
   let walked = 0;

@@ -42,6 +42,7 @@ describe("walkSchemaCommits()", () => {
         }),
       ),
       undefined,
+      {},
       walkBound,
     );
     const shas: string[] = [];

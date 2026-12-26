@@ -34,6 +34,30 @@
     "prettier:fix": "prettier \"**/*.{ts,mts,mjs,js,json}\" --write",
     "ts:check": "tsgo --noEmit"
   },
+  "peerDependencies": {
+    "@stryker-mutator/api": "10.2.0",
+    "typedoc": "0.28.20",
+    "typedoc-plugin-frontmatter": "1.3.3",
+    "typedoc-plugin-markdown": "4.14.1",
+    "vite": "8.3.8"
+  },
+  "peerDependenciesMeta": {
+    "@stryker-mutator/api": {
+      "optional": true
+    },
+    "typedoc": {
+      "optional": true
+    },
+    "typedoc-plugin-frontmatter": {
+      "optional": true
+    },
+    "typedoc-plugin-markdown": {
+      "optional": true
+    },
+    "vite": {
+      "optional": true
+    }
+  },
   "devDependencies": {
     "@codspeed/vitest-plugin": "6.1.1",
     "deno": "2.9.10",

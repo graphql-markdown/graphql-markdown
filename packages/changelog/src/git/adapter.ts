@@ -218,12 +218,14 @@ const isSafeRef = (ref: string): boolean => {
  *
  * @param repoRoot - The repository root
  * @param ref - The ref to resolve
+ * @param cache - isomorphic-git's object cache
  * @returns A promise resolving to the commit sha
  * @throws Error when the ref cannot be resolved to a commit
  */
 export const resolveCommitRef = async (
   repoRoot: string,
   ref: string,
+  cache: object,
 ): Promise<string> => {
   if (!isSafeRef(ref)) {
     throw new Error(
@@ -237,10 +239,10 @@ export const resolveCommitRef = async (
     try {
       oid = await resolveRevision(repoRoot, ref);
     } catch {
-      oid = await git.expandOid({ ...repository, oid: ref });
+      oid = await git.expandOid({ ...repository, oid: ref, cache });
     }
     // readCommit peels annotated tag objects to their target commit.
-    const commit = await git.readCommit({ ...repository, oid });
+    const commit = await git.readCommit({ ...repository, oid, cache });
     return commit.oid;
   } catch {
     throw new Error(
@@ -301,9 +303,13 @@ export const resolveHead = async (repoRoot: string): Promise<string> => {
  * Annotated tags are peeled to their target commit.
  *
  * @param repoRoot - The repository root
+ * @param cache - isomorphic-git's object cache
  * @returns A promise resolving to the tag refs
  */
-export const listTagRefs = async (repoRoot: string): Promise<TagRef[]> => {
+export const listTagRefs = async (
+  repoRoot: string,
+  cache: object,
+): Promise<TagRef[]> => {
   const repository = await openRepository(repoRoot);
   const tagNames = await git.listTags({ ...repository });
   const tags: TagRef[] = [];
@@ -316,7 +322,11 @@ export const listTagRefs = async (repoRoot: string): Promise<TagRef[]> => {
       // Peel annotated tags to their target commit.
       let target = objectName;
       try {
-        const tag = await git.readTag({ ...repository, oid: objectName });
+        const tag = await git.readTag({
+          ...repository,
+          oid: objectName,
+          cache,
+        });
         target = tag.tag.object;
       } catch {
         // Lightweight tag: the ref points directly at a commit.
@@ -401,16 +411,18 @@ const collectSchemaBlob = (result: SchemaBlob[], blob: SchemaBlob): void => {
  * @param repoRoot - The repository root
  * @param oid - The root tree sha
  * @param filepath - The repository-relative path
+ * @param cache - isomorphic-git's object cache
  * @returns A promise resolving to `true` for an existing file
  */
 const hasBlob = async (
   repoRoot: string,
   oid: string,
   filepath: string,
+  cache: object,
 ): Promise<boolean> => {
   try {
     const repository = await openRepository(repoRoot);
-    await git.readBlob({ ...repository, oid, filepath });
+    await git.readBlob({ ...repository, oid, filepath, cache });
     return true;
   } catch (error: unknown) {
     if (
@@ -431,20 +443,26 @@ const hasBlob = async (
  * @param repoRoot - The repository root
  * @param ref - The revision (commit sha or "HEAD")
  * @param matcher - The compiled schema paths
+ * @param cache - isomorphic-git's object cache
  * @returns A promise resolving to the {@link SchemaBlob} list
  */
 export const listSchemaBlobsAtRef = async (
   repoRoot: string,
   ref: string,
   matcher: SchemaMatcher,
+  cache: object,
 ): Promise<SchemaBlob[]> => {
   // Resolve the ref to a commit, then read its tree.
   const repository = await openRepository(repoRoot);
   const commitOid = await resolveRevision(repoRoot, ref);
-  const commit = await git.readCommit({ ...repository, oid: commitOid });
+  const commit = await git.readCommit({
+    ...repository,
+    oid: commitOid,
+    cache,
+  });
   const result: SchemaBlob[] = [];
   const revisionMatcher = await matcher.atRevision(async (path) => {
-    return hasBlob(repoRoot, commit.commit.tree, path);
+    return hasBlob(repoRoot, commit.commit.tree, path, cache);
   });
 
   const walkTree = async (
@@ -455,7 +473,7 @@ export const listSchemaBlobsAtRef = async (
     if (depth > MAX_TREE_DEPTH) {
       return;
     }
-    const { tree } = await git.readTree({ ...repository, oid: treeOid });
+    const { tree } = await git.readTree({ ...repository, oid: treeOid, cache });
     for (const entry of tree) {
       const entryPath = prefix === "" ? entry.path : `${prefix}/${entry.path}`;
       if (entry.type === "tree") {
@@ -481,15 +499,19 @@ export const listSchemaBlobsAtRef = async (
  *
  * @param repoRoot - The repository root
  * @param oid - The blob sha
- * @returns A promise resolving to the blob content as a Uint8Array
+ * @param cache - isomorphic-git's object cache
+ * @returns A promise resolving to the blob content as a Uint8Array. It can be
+ *   held by the cache, so it must not be modified
  */
 export const readBlobContent = async (
   repoRoot: string,
   oid: string,
+  cache: object,
 ): Promise<Uint8Array> => {
   const { blob } = await git.readBlob({
     ...(await openRepository(repoRoot)),
     oid,
+    cache,
   });
   return blob;
 };

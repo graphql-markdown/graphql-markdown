@@ -71,6 +71,13 @@ const CODE_EXTENSIONS = new Set([
 const DATA_CONFIG_EXTENSIONS = new Set([".yaml", ".yml", ".json", ".toml", ""]);
 const GLOB_CHARS = /[*?[\]{}!]/;
 const SCHEME = /^([a-z][a-z0-9+.-]*):/i;
+// remote schemes with their own kind; any other one is "other"
+const REMOTE_KINDS = new Map<string, PolledKind>([
+  ["http", "url"],
+  ["https", "url"],
+  ["github", "github"],
+  ["git", "git"],
+]);
 
 const toAbsolute = (value: string): string => {
   return value.startsWith("file:") ? fileURLToPath(value) : resolve(value);
@@ -82,10 +89,7 @@ const classifyRemote = (pointer: string): PolledKind | undefined => {
   if (!scheme || scheme.length === 1 || scheme === "file") {
     return undefined;
   }
-  if (scheme === "http" || scheme === "https") return "url";
-  if (scheme === "github") return "github";
-  if (scheme === "git") return "git";
-  return "other";
+  return REMOTE_KINDS.get(scheme) ?? "other";
 };
 
 const toGlob = (pointer: string): WatchedGlob => {

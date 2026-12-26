@@ -1,4 +1,3 @@
-import type { ComputedRef, Ref } from "vue";
 import { anchorIdFor } from "~/composables/useApiSinglePage";
 import { referencePageTitle } from "~/utils/page-title";
 import {
