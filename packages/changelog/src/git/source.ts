@@ -117,15 +117,17 @@ const warnIfShallowClone = async (repoRoot: string): Promise<boolean> => {
  *
  * @param repoRoot - The repository root
  * @param since - The user-declared `since` value
+ * @param cache - isomorphic-git's object cache
  * @returns A promise resolving to the commit sha `since` points at
  * @throws Error when `since` is not a valid ref
  */
 const validateSinceRef = async (
   repoRoot: string,
   since: string,
+  cache: object,
 ): Promise<string> => {
   try {
-    return await resolveCommitRef(repoRoot, since);
+    return await resolveCommitRef(repoRoot, since, cache);
   } catch (error: unknown) {
     throw new Error(
       `Invalid "changelog.since" ref "${since}": expected a tag or a commit sha (dates are not supported).`,
@@ -242,6 +244,7 @@ const loadHistory = async (
   }
   const { releaseByCommit, latestRelease, hasTags } = await computeReleaseInfo(
     ctx.repoRoot,
+    ctx.cache,
   );
   const { entries, truncatedBy } = await computeCommittedEntries(
     ctx,
@@ -327,14 +330,21 @@ export const getGitSource = async (
   } = options;
   const repoRoot = await getRepoRoot(cwd);
   const shallow = await warnIfShallowClone(repoRoot);
+  // One per run, never kept: the repository may change before the next one.
+  const cache = {};
   const resolvedPaths = resolveRepoPaths(repoRoot, cwd, schemaPaths);
   const sinceSha =
     config.since === undefined
       ? undefined
-      : await validateSinceRef(repoRoot, config.since);
+      : await validateSinceRef(repoRoot, config.since, cache);
   const headSha = await resolveHead(repoRoot);
   const matcher = createSchemaMatcher(resolvedPaths);
-  await assertSchemaFilesAtHead({ cwd, repoRoot }, resolvedPaths, matcher);
+  await assertSchemaFilesAtHead(
+    { cwd, repoRoot },
+    resolvedPaths,
+    matcher,
+    cache,
+  );
 
   const cacheDir = join(tmpDir, CACHE_DIR_NAME);
   await mkdir(cacheDir, { recursive: true });
@@ -361,7 +371,7 @@ export const getGitSource = async (
     // Labels come from tags: hash the tag list into the cache key so adding,
     // removing, or moving a tag (even at an unchanged HEAD) invalidates the
     // cached history and relabels the entries.
-    const tagsHash = await hashTagRefs(repoRoot);
+    const tagsHash = await hashTagRefs(repoRoot, cache);
     const configHash = hashConfig({
       repoRoot,
       sinceSha,
@@ -386,6 +396,7 @@ export const getGitSource = async (
       workDir,
       compare,
       compareOptions,
+      cache,
     };
 
     const history = await loadHistory(ctx, {

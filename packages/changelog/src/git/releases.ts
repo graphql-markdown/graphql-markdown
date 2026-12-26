@@ -217,11 +217,13 @@ const propagateRanks = (
  * Walks the commits reachable from `HEAD`.
  *
  * @param repoRoot - The repository root
+ * @param cache - isomorphic-git's object cache
  * @param walkBound - The maximum number of commits walked
  * @returns A promise resolving to the walked commits
  */
 const walkHistory = async (
   repoRoot: string,
+  cache: object,
   walkBound: number,
 ): ReturnType<typeof git.log> => {
   return git.log({
@@ -229,6 +231,7 @@ const walkHistory = async (
     ref: await resolveHead(repoRoot),
     depth: walkBound,
     force: true,
+    cache,
   });
 };
 
@@ -250,16 +253,18 @@ const walkHistory = async (
  * outside the walked set are not seen.
  *
  * @param repoRoot - The repository root
+ * @param cache - isomorphic-git's object cache
  * @param walkBound - The maximum number of commits walked from HEAD
  * @returns A promise resolving to the {@link ReleaseInfo}
  */
 export const computeReleaseInfo = async (
   repoRoot: string,
+  cache: object,
   walkBound: number = WALK_BOUND,
 ): Promise<ReleaseInfo> => {
   const [walked, tagsByCommit] = await Promise.all([
-    walkHistory(repoRoot, walkBound),
-    listTagsByCommit(repoRoot),
+    walkHistory(repoRoot, cache, walkBound),
+    listTagsByCommit(repoRoot, cache),
   ]);
   const graph = buildGraph(walked);
   const order = orderChildrenFirst(graph);

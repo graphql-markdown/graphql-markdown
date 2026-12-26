@@ -146,9 +146,14 @@ export const computeCommittedEntries = async (
   // One batched tag listing for all entries.
   const info: TagInfo = {
     releaseByCommit,
-    tagsByCommit: await listTagsByCommit(ctx.repoRoot),
+    tagsByCommit: await listTagsByCommit(ctx.repoRoot, ctx.cache),
   };
-  const walk = walkSchemaCommits(ctx.repoRoot, ctx.matcher, ctx.sinceSha);
+  const walk = walkSchemaCommits(
+    ctx.repoRoot,
+    ctx.matcher,
+    ctx.sinceSha,
+    ctx.cache,
+  );
   const entries: ChangelogEntry[] = [];
   const keep = (entry: ChangelogEntry | undefined): void => {
     if (entry !== undefined) {
