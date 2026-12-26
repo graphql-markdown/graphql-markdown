@@ -12,6 +12,13 @@
  */
 export const GRAPHQL_FILE_PATTERN: RegExp = /\.(gql|gqls|graphql|graphqls)$/;
 
+/**
+ * Names that are clearly those of a file without a schema: a symbolic link so
+ * named is not taken for a folder.
+ */
+export const NON_SCHEMA_FILE_NAME: RegExp =
+  /^(?:license|readme)$|\.(?:cjs|css|cts|gif|html|jpeg|jpg|js|json|md|mdx|mjs|mts|png|svg|toml|ts|txt|yaml|yml)$/i;
+
 /** Maximum number of schema files extracted for a single revision. */
 export const MAX_SCHEMA_FILES: number = 1000;
 

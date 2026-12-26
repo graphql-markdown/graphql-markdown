@@ -51,13 +51,12 @@ vi.mock("../../src/git/log", async (importOriginal) => {
 });
 
 import { selectBadgedEntries } from "../../src/badges";
-import { findValidSchema } from "../../src/git/revision";
+import { listSchemaBlobsAtRef } from "../../src/git/adapter";
 import { getGitSource } from "../../src/git/source";
 import { createSchemaMatcher } from "../../src/schema/matcher";
 import { resolveRepoPaths } from "../../src/schema/repo-paths";
 import { generateChangelog } from "../../src/index";
 import type { ChangelogEntry } from "../../src/index";
-import type { GitContext } from "../../src/types";
 
 const logMock = vi.mocked(log);
 
@@ -784,27 +783,6 @@ describe("git source history", () => {
   });
 
   describe("unsupported schema files", () => {
-    test("loads the commit behind HEAD when its link target appeared since", async () => {
-      await commit(dir, 1, { "schema/a.graphql": query("a") });
-      await symlink("../real", join(dir, "schema/dl"));
-      await commit(dir, 2, { "schema/a.graphql": query("a", "b") });
-      // The folder the link points to is not a schema change on its own.
-      await commit(dir, 3, { "real/D.graphql": "type D { a: Int }\n" });
-      const matcher = createSchemaMatcher(
-        resolveRepoPaths(dir, dir, ["schema"]),
-      );
-
-      const { schema } = await findValidSchema({
-        repoRoot: dir,
-        workDir: tmpDir,
-        matcher,
-      } as GitContext);
-
-      expect(
-        Object.keys(schema?.getQueryType()?.getFields() ?? {}),
-      ).toStrictEqual(["a", "b"]);
-    });
-
     /** Commits `real/D.graphql` and the link `schema/dl` to that folder. */
     const linkFolder = async (): Promise<void> => {
       await mkdir(join(dir, "schema"), { recursive: true });
@@ -821,7 +799,7 @@ describe("git source history", () => {
         await linkFolder();
 
         await expect(run({ location })).rejects.toThrow(
-          /folder is a symbolic link.* schema\/dl\. .*"!schema\/dl\/\*\*"/,
+          /symbolic link.* schema\/dl\. .*"!schema\/dl\/\*\*"/,
         );
       },
     );
@@ -831,7 +809,7 @@ describe("git source history", () => {
       await commit(dir, 1, { "real/a.graphql": query("a") });
 
       await expect(run({ location: "schema" })).rejects.toThrow(
-        /folder is a symbolic link.* schema\. .*"!schema\/\*\*"/,
+        /symbolic link.* schema\. .*"!schema\/\*\*"/,
       );
     });
 
@@ -847,7 +825,7 @@ describe("git source history", () => {
       gitAt(dir, 2, "commit", "-qm", "submodule");
 
       await expect(run({ location: "schema" })).rejects.toThrow(
-        /is a submodule.* schema\/sub\. .*"!schema\/sub\/\*\*"/,
+        /through a submodule.* schema\/sub\. .*"!schema\/sub\/\*\*"/,
       );
     });
 
@@ -900,7 +878,6 @@ describe("git source history", () => {
     });
 
     test.each([
-      ["a folder without any schema file", "../docs", "dl"],
       ["a file outside the repository", "/etc/hosts", "h.txt"],
       ["a missing file of another folder", "../dl/R.md", "R.md"],
       ["a link leading outside the repository", "../other/h.md", "R.md"],
@@ -919,13 +896,117 @@ describe("git source history", () => {
       ).resolves.toHaveLength(1);
     });
 
+    test.each([
+      ["a folder without any schema file", "../docs", "dl"],
+      ["a name with an unknown extension", "../docs", "v.next"],
+    ])("fails on a link to %s", async (_name, target, name) => {
+      await mkdir(join(dir, "schema"), { recursive: true });
+      await symlink(target, join(dir, "schema", name));
+      await commit(dir, 1, {
+        "schema/a.graphql": query("a"),
+        "docs/notes.md": "notes\n",
+      });
+
+      await expect(run({ location: "schema" })).rejects.toThrow(
+        `"!schema/${name}/**"`,
+      );
+    });
+
+    test.each([
+      [
+        "a link to a folder holding a link",
+        { "s/x": "../mid", "mid/k": "../real" },
+        ["s/x"],
+      ],
+      [
+        "links to its own folder",
+        { "s/a": ".", "s/b": ".", "s/c": "." },
+        ["s/a", "s/b", "s/c"],
+      ],
+      [
+        "folders linking to each other",
+        { "s/x": "../t", "t/y": "../s" },
+        ["s/x"],
+      ],
+    ])("lists %s without reading the targets", async (_name, links, listed) => {
+      for (const [path, target] of Object.entries(links)) {
+        await mkdir(dirname(join(dir, path)), { recursive: true });
+        await symlink(target, join(dir, path));
+      }
+      await commit(dir, 1, {
+        "s/q.graphql": query("a"),
+        "real/D.graphql": "type D { a: Int }\n",
+      });
+      const matcher = createSchemaMatcher(resolveRepoPaths(dir, dir, ["s"]));
+
+      const blobs = await listSchemaBlobsAtRef(dir, "HEAD", matcher);
+
+      expect(
+        blobs
+          .filter(({ kind }) => {
+            return kind === "link";
+          })
+          .map(({ path }) => {
+            return path;
+          }),
+      ).toStrictEqual(listed);
+      await expect(run({ location: "s/q.graphql" })).resolves.toHaveLength(1);
+      await expect(
+        generateChangelog(
+          {},
+          await loadSchema(join(dir, "s/q.graphql"), {
+            loaders: [new GraphQLFileLoader()],
+          }),
+          "s",
+          tmpDir,
+          undefined,
+          { cwd: dir },
+        ),
+      ).rejects.toThrow("symbolic link");
+    });
+
+    test("only asks to select the real files for a name read as a pattern", async () => {
+      await mkdir(join(dir, "schema"), { recursive: true });
+      await symlink("../docs", join(dir, "schema/(d)"));
+      await commit(dir, 1, { "schema/a.graphql": query("a") });
+
+      await expect(run({ location: "schema" })).rejects.toThrow(
+        /schema\/\(d\)\. Select the real files in "schema" instead\.$/,
+      );
+    });
+
+    test("leaves a linked schema file out with the advised exclusion", async () => {
+      await mkdir(join(dir, "s"), { recursive: true });
+      await symlink("../lib/t.graphql", join(dir, "s/t.graphql"));
+      await commit(dir, 1, {
+        "s/a.graphql": query("a"),
+        "lib/t.graphql": "type T { a: Int }\n",
+      });
+
+      await expect(run({ location: "s" })).rejects.toThrow(
+        'adding "!s/t.graphql" (',
+      );
+      await expect(
+        generateChangelog(
+          {},
+          await loadSchema(join(dir, "s/a.graphql"), {
+            loaders: [new GraphQLFileLoader()],
+          }),
+          ["s", "!s/t.graphql"],
+          tmpDir,
+          undefined,
+          { cwd: dir },
+        ),
+      ).resolves.toHaveLength(1);
+    });
+
     test("fails on a link to a folder outside the repository", async () => {
       await mkdir(join(dir, "schema"), { recursive: true });
       await symlink("../../elsewhere", join(dir, "schema/dl"));
       await commit(dir, 1, { "schema/a.graphql": query("a") });
 
       await expect(run({ location: "schema" })).rejects.toThrow(
-        "folder is a symbolic link",
+        "symbolic link",
       );
     });
 
@@ -961,7 +1042,7 @@ describe("git source history", () => {
       await commit(dir, 2, {});
 
       await expect(run({ location: "s/*.graphql" })).rejects.toThrow(
-        "is a symbolic link",
+        "symbolic link",
       );
     });
 

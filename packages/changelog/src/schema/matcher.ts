@@ -91,6 +91,16 @@ export interface SchemaMatcher {
 }
 
 /**
+ * Tells whether a path holds characters a location would read as a pattern.
+ *
+ * @param path - A repository-relative path
+ * @returns `true` when a location cannot name the path literally
+ */
+export const hasPatternCharacters = (path: string): boolean => {
+  return DYNAMIC_SEGMENT.test(path);
+};
+
+/**
  * Formats a schema location for messages.
  *
  * @param path - The schema location

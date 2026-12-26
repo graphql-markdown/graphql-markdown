@@ -9,7 +9,7 @@
 
 import * as fs from "node:fs";
 import { access } from "node:fs/promises";
-import { isAbsolute, join, resolve } from "node:path";
+import { isAbsolute, join, posix, resolve } from "node:path";
 
 import git from "isomorphic-git";
 
@@ -18,8 +18,8 @@ import {
   MAX_SCHEMA_FILES,
   SchemaFileLimitError,
   MAX_TREE_DEPTH,
+  NON_SCHEMA_FILE_NAME,
 } from "../schema/files.ts";
-import { holdsSchemaFiles, SYMLINK_MODE } from "./links.ts";
 import type { SchemaMatcher } from "../schema/matcher.ts";
 
 /** Prefix of the pointer line in a `.git` file (worktree/submodule). */
@@ -241,6 +241,9 @@ const isSchemaBlobPath = (
   return GRAPHQL_FILE_PATTERN.test(entryPath) && matcher.matchesFile(entryPath);
 };
 
+/** Git tree entry mode of a symbolic link. */
+const SYMLINK_MODE: string = "120000";
+
 /**
  * What a schema location meets and the git source does not follow, or a
  * schema file.
@@ -248,37 +251,31 @@ const isSchemaBlobPath = (
 export interface SchemaBlob {
   path: string;
   oid: string;
-  kind: "file" | "linked-file" | "linked-folder" | "submodule";
+  kind: "file" | "link" | "submodule";
 }
 
 /**
- * Tells how a tree entry is part of the schema.
+ * Tells how a tree entry is part of the schema, from its path only: a link is
+ * not followed.
  *
- * @param repoRoot - The repository root
- * @param rootOid - The root tree of the revision
  * @param entry - The entry, with its repository-relative path
  * @param matcher - The compiled schema paths
- * @returns A promise resolving to the kind, or `undefined` when it is not part
- *   of the schema
+ * @returns The kind, or `undefined` when it is not part of the schema
  */
-const classifyEntry = async (
-  repoRoot: string,
-  rootOid: string,
-  entry: { type: string; mode: string; path: string; oid: string },
+const classifyEntry = (
+  entry: { type: string; mode: string; path: string },
   matcher: SchemaMatcher,
-): Promise<SchemaBlob["kind"] | undefined> => {
+): SchemaBlob["kind"] | undefined => {
   if (entry.type === "commit") {
     return matcher.mayReach(entry.path) ? "submodule" : undefined;
   }
   const isLink = entry.mode === SYMLINK_MODE;
   if (isSchemaBlobPath(entry.path, matcher)) {
-    return isLink ? "linked-file" : "file";
+    return isLink ? "link" : "file";
   }
-  return isLink &&
-    matcher.mayReach(entry.path) &&
-    (await holdsSchemaFiles({ repoRoot, rootOid, matcher }, entry))
-    ? "linked-folder"
-    : undefined;
+  const mayBeFolder =
+    isLink && !NON_SCHEMA_FILE_NAME.test(posix.basename(entry.path));
+  return mayBeFolder && matcher.mayReach(entry.path) ? "link" : undefined;
 };
 
 /**
@@ -326,7 +323,7 @@ const hasBlob = async (
 /**
  * Lists the blob entries of the schema paths at a revision by walking the
  * tree, equivalent to `git ls-tree -r -z <ref> -- <paths>`. Also returns the
- * linked folders and submodules a location selects files through.
+ * links and submodules a location can select files through.
  *
  * @param repoRoot - The repository root
  * @param ref - The revision (commit sha or "HEAD")
@@ -368,12 +365,7 @@ export const listSchemaBlobsAtRef = async (
         }
       } else {
         const found = { ...entry, path: entryPath };
-        const kind = await classifyEntry(
-          repoRoot,
-          commit.commit.tree,
-          found,
-          revisionMatcher,
-        );
+        const kind = classifyEntry(found, revisionMatcher);
         if (kind !== undefined) {
           collectSchemaBlob(result, { path: entryPath, oid: entry.oid, kind });
         }

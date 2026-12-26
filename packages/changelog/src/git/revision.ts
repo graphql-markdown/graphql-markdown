@@ -10,7 +10,6 @@ import { realpath } from "node:fs/promises";
 import { log, LogLevel } from "@graphql-markdown/logger";
 import type { GraphQLSchema } from "@graphql-markdown/types";
 
-import { listSchemaBlobsAtRef } from "./adapter.ts";
 import { loadSchemaAtRef } from "./extract.ts";
 import { describeLoadError, InvalidRevisionError } from "./load-error.ts";
 import { walkSchemaCommits, WALK_BOUND } from "./log.ts";
@@ -102,46 +101,6 @@ export const loadRevision = async (
   return undefined;
 };
 
-/**
- * Describes the schema files of a revision.
- *
- * @param ctx - The git context
- * @param ref - The revision
- * @returns A promise resolving to the paths and contents of the files, or
- *   `undefined` when there are too many of them
- */
-const describeFiles = async (
-  ctx: GitContext,
-  ref: string,
-): Promise<string | undefined> => {
-  try {
-    const files = await listSchemaBlobsAtRef(ctx.repoRoot, ref, ctx.matcher);
-    return JSON.stringify(files);
-  } catch (error: unknown) {
-    if (error instanceof SchemaFileLimitError) {
-      return undefined;
-    }
-    throw error;
-  }
-};
-
-/**
- * Tells whether two revisions have the same schema files.
- *
- * @param ctx - The git context
- * @param ref - A revision
- * @param other - Another revision
- * @returns A promise resolving to `true` when their files are the same, or
- *   both too many
- */
-const hasSameFiles = async (
-  ctx: GitContext,
-  ref: string,
-  other: string,
-): Promise<boolean> => {
-  return (await describeFiles(ctx, ref)) === (await describeFiles(ctx, other));
-};
-
 /** The result of a lookup of a valid schema. */
 export interface SchemaLookup {
   /** The newest valid schema, when one was found. */
@@ -157,9 +116,9 @@ export interface SchemaLookup {
  * {@link MAX_BASELINE_LOOKBACK} of them.
  *
  * The caller has already found the schema at the starting commit invalid. The
- * first commit the walk lists is neither loaded nor counted when it has the
- * same schema files: it usually does, being the starting commit or only
- * followed by commits leaving them unchanged.
+ * first commit the walk lists has the same schema files (it is the starting
+ * commit, or the walk passed only commits leaving them unchanged), so it is
+ * neither loaded nor counted.
  *
  * @param ctx - The git context
  * @param fromSha - The commit to look back from; `HEAD` when unset
@@ -181,8 +140,7 @@ export const findValidSchema = async (
   let step = await revisions.next();
   while (step.done !== true) {
     const { sha } = step.value;
-    const isStart =
-      isFirst && (await hasSameFiles(ctx, fromSha ?? "HEAD", sha));
+    const isStart = isFirst;
     isFirst = false;
     if (!isStart) {
       // One commit more than may be loaded: the start was not reached.
