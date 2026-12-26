@@ -88,6 +88,7 @@
         "typedoc/root.mjs",
         "typedoc/custom-frontmatter.mjs",
         "typedoc/custom-frontmatter.d.mts",
+        "typedoc/no-external-sources-plugin.d.mts",
         "typedoc/no-media-plugin.mjs"
       ],
       "ignoreDependencies": [
