@@ -3,6 +3,7 @@ import type { BigIntStats } from "node:fs";
 import type * as FsPromises from "node:fs/promises";
 import {
   copyFile,
+  lstat,
   mkdir,
   mkdtemp,
   open,
@@ -33,6 +34,7 @@ vi.mock("node:fs/promises", async (importOriginal) => {
   const actual = await importOriginal<typeof FsPromises>();
   return {
     ...actual,
+    lstat: vi.fn(actual.lstat),
     open: vi.fn(actual.open),
     readdir: vi.fn(actual.readdir),
     writeFile: vi.fn(actual.writeFile),
@@ -415,6 +417,55 @@ describe("snapshot", () => {
       });
       const [entry] = await readSnapshotEntries(dir);
       expect(entry.changes).toEqual([change]);
+    });
+
+    describe("file identity", () => {
+      const INODE = 42n;
+      /** A volume serial number wider than 32 bits, as `lstat` gives it. */
+      const WIDE_DEVICE = 0x1234_5678_9abc_def0n;
+      /** Its lower 32 bits, as `fstat` gives it on some Node.js versions. */
+      const TRUNCATED_DEVICE = 0x9abc_def0n;
+
+      const mockIdentities = async (openedInode: bigint): Promise<void> => {
+        const content = entryFile();
+        await writeFile(join(dir, "a.json"), content);
+        const actual =
+          await vi.importActual<typeof FsPromises>("node:fs/promises");
+        vi.mocked(lstat).mockResolvedValueOnce({
+          dev: WIDE_DEVICE,
+          ino: INODE,
+          isFile: () => {
+            return true;
+          },
+          isSymbolicLink: () => {
+            return false;
+          },
+        } as BigIntStats);
+        vi.mocked(open).mockImplementationOnce(async (...args) => {
+          const handle = await actual.open(...args);
+          vi.spyOn(handle, "stat").mockResolvedValue({
+            dev: TRUNCATED_DEVICE,
+            ino: openedInode,
+            size: BigInt(content.length),
+          } as BigIntStats);
+          return handle;
+        });
+      };
+
+      test("reads a file whose device number is truncated once open", async () => {
+        await mockIdentities(INODE);
+        expect(await refs()).toEqual(["a"]);
+        expect(logMock).not.toHaveBeenCalled();
+      });
+
+      test("still rejects another file of the same device", async () => {
+        await mockIdentities(INODE + 1n);
+        expect(await refs()).toEqual([]);
+        expect(logMock).toHaveBeenCalledWith(
+          'The snapshot entry "a.json" could not be read (file changed while being read). It is skipped.',
+          "warn",
+        );
+      });
     });
 
     test("skips an entry that is a symlink to a non-regular file", async () => {

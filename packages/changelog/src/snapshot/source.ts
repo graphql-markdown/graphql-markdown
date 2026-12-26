@@ -110,6 +110,13 @@ const GENERATED_ENTRY_NAME: RegExp = new RegExp(
  */
 const ENTRY_OPEN_FLAGS: number = constants.O_RDONLY | constants.O_NOFOLLOW;
 
+/**
+ * Number of low bits of a device identifier compared between `lstat` and
+ * `fstat`. On Windows with libuv 1.49 and 1.50 (Node.js 23.x, 24.0 and 24.1),
+ * `lstat` reports the 64-bit volume serial number and `fstat` its lower 32 bits.
+ */
+const DEVICE_ID_BITS: number = 32;
+
 /** Reading an entry file would exceed the total read limit. */
 class SnapshotBudgetExceededError extends Error {
   constructor() {
@@ -225,6 +232,17 @@ const readWholeFile = async (
 };
 
 /**
+ * Makes the device identifiers reported by `lstat` and `fstat` comparable, see
+ * {@link DEVICE_ID_BITS}.
+ *
+ * @param dev - The device identifier
+ * @returns The compared part of the identifier
+ */
+const normalizeDeviceId = (dev: bigint): bigint => {
+  return BigInt.asUintN(DEVICE_ID_BITS, dev);
+};
+
+/**
  * Reads a snapshot entry file, never loading more than
  * {@link MAX_SNAPSHOT_FILE_BYTES}. A symbolic link is never opened: it can lead
  * anywhere on the machine.
@@ -250,7 +268,10 @@ const readBoundedFile = async (
   const handle = await open(filePath, ENTRY_OPEN_FLAGS);
   try {
     const stats = await handle.stat({ bigint: true });
-    if (stats.dev !== entry.dev || stats.ino !== entry.ino) {
+    if (
+      normalizeDeviceId(stats.dev) !== normalizeDeviceId(entry.dev) ||
+      stats.ino !== entry.ino
+    ) {
       throw new Error("file changed while being read");
     }
     const size = Number(stats.size);
