@@ -9,6 +9,7 @@ vi.mock("@graphql-markdown/logger", () => {
 
 import { log } from "@graphql-markdown/logger";
 
+import { assertLocalImports } from "../../src/git/imports";
 import { loadRevision } from "../../src/git/revision";
 import { createSchemaMatcher } from "../../src/schema/matcher";
 import type { GitContext } from "../../src/types";
@@ -94,5 +95,44 @@ describe("an #import of a revision", () => {
     expect(vi.mocked(log).mock.lastCall?.[0]).toContain(
       "An #import must be a relative path",
     );
+  });
+});
+
+describe("assertLocalImports()", () => {
+  const check = (line: string) => {
+    const encode = (text: string): Uint8Array => {
+      return new TextEncoder().encode(text);
+    };
+    return (): void => {
+      assertLocalImports(
+        new Map([
+          ["a.graphql", encode(`${line}\n`)],
+          ["x.graphql", encode("type X { a: Int }\n")],
+        ]),
+      );
+    };
+  };
+
+  it.each([
+    ['#import "x.graphql"'],
+    ['# import * from "x.graphql";'],
+    ["#import A , B.c,* from 'x.graphql' ;"],
+    ['#import from from "x.graphql"'],
+  ])("accepts %s", (line) => {
+    expect(check(line)).not.toThrow();
+  });
+
+  it.each([
+    ['#import from "x.graphql"'],
+    ['#import A from"x.graphql"'],
+    ['#import Afrom "x.graphql"'],
+    ['#import A, from "x.graphql"'],
+    ['#import A B from "x.graphql"'],
+    ['#import "x.graphql";;'],
+    ["#import \"x.graphql'"],
+    ['#import "a" from "x.graphql"'],
+    ["#import x.graphql"],
+  ])("refuses %s", (line) => {
+    expect(check(line)).toThrow("An #import must be a relative path");
   });
 });
