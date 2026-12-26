@@ -13,6 +13,8 @@
 
 import { posix } from "node:path";
 
+// Stay on minimatch 10: 11 matches extglobs differently from the glob of the
+// GraphQL file loader, whose files this module must select.
 import { braceExpand, minimatch } from "minimatch";
 
 /** Prefix of an exclusion pattern. */
