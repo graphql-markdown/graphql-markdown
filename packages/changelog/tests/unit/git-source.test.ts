@@ -338,6 +338,16 @@ describe("git source edge cases", () => {
       );
     });
 
+    test("does not suggest a repair for the missing git folder of a submodule", async () => {
+      const dir = await track(newTmpDir());
+      await writeFile(join(dir, ".git"), "gitdir: ../gone/.git/modules/sub\n");
+      await writeFile(join(dir, "schema.graphql"), "type Query { a: Int }\n");
+
+      await expect(run(dir, await newTmpDir())).rejects.toThrow(
+        /the git folder this repository points to is missing\.$/,
+      );
+    });
+
     test("rejects an unborn HEAD with an actionable message", async () => {
       const dir = await track(initRepo());
       await writeFile(join(dir, "schema.graphql"), "type Query { a: Int }\n");

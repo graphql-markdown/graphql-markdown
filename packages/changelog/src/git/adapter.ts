@@ -9,7 +9,7 @@
 
 import * as fs from "node:fs";
 import { access } from "node:fs/promises";
-import { isAbsolute, join, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 
 import git from "isomorphic-git";
 
@@ -27,6 +27,9 @@ const SYMREF_PREFIX: string = "ref:";
 
 /** File of a linked worktree's git directory naming the shared one. */
 const COMMON_DIR_FILE: string = "commondir";
+
+/** Folder of the shared git directory holding those of the linked worktrees. */
+const WORKTREES_DIR: string = "worktrees";
 
 /** Maximum number of symbolic refs followed to reach an object. */
 const MAX_REF_DEPTH: number = 10;
@@ -273,9 +276,15 @@ export const resolveHead = async (repoRoot: string): Promise<string> => {
   try {
     return await resolveRevision(repoRoot, "HEAD");
   } catch (error: unknown) {
-    if (!(await isPresent(await resolveGitDir(repoRoot)))) {
+    const gitDir = await resolveGitDir(repoRoot);
+    if (!(await isPresent(gitDir))) {
+      // A submodule points to a git folder too, under "modules".
+      const missing =
+        basename(dirname(gitDir)) === WORKTREES_DIR
+          ? 'the git folder of this worktree is missing. Run "git worktree repair" in the main repository, or create the worktree again.'
+          : "the git folder this repository points to is missing.";
       throw new Error(
-        'The "git" changelog source could not resolve HEAD: the git folder of this worktree is missing. Run "git worktree repair" in the main repository, or create the worktree again.',
+        `The "git" changelog source could not resolve HEAD: ${missing}`,
         { cause: error },
       );
     }
