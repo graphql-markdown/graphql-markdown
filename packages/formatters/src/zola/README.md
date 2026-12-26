@@ -40,7 +40,11 @@ Zola section pages (`_index.md`) and pages need templates that render the page c
 
 ## Homepage
 
-The `_index.md` of the output folder (for example `content/graphql/_index.md`) is written when it is missing, and yours is never overwritten. It is recommended to set `homepage` to a file of your own named `_index.md`: without it, the default homepage `generated.md` is published at `/graphql/graphql/`, and `--force`, which empties the output folder, would not keep an `_index.md` written there by hand.
+The `_index.md` of the output folder (for example `content/graphql/_index.md`) is written when it is missing. Normal runs keep yours. Generation is skipped when your schema has not changed, so run once with `--force` to get the file.
+
+`--force` deletes everything in the output folder, including an `_index.md` you wrote there by hand. To keep your own section page, store it outside that folder, name it `_index.md`, and set `homepage` to its path. Without it, the default homepage is published at `/graphql/graphql/`.
+
+The file is not written, and a warning is logged, when `content/graphql.md` or `content/graphql/index.md` (for example with `homepage: index.md`) exists: Zola would fail to build with both.
 
 ## Features
 
