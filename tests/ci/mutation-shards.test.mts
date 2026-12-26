@@ -242,6 +242,14 @@ describe("upload to the dashboard", () => {
         request.mockRejectedValueOnce(new TypeError("fetch failed"));
       },
     ],
+    [
+      "a timeout",
+      (): void => {
+        request.mockRejectedValueOnce(
+          new DOMException("The operation timed out.", "TimeoutError"),
+        );
+      },
+    ],
   ])("tries again after %s", async (_, fail) => {
     fail();
     request.mockResolvedValueOnce(new Response());
@@ -249,6 +257,10 @@ describe("upload to the dashboard", () => {
     const output = await send();
 
     expect(request).toHaveBeenCalledTimes(2);
+    const bodies = request.mock.calls.map(([, init]) => {
+      return init?.body;
+    });
+    expect(bodies).toEqual(["{}", "{}"]);
     expect(output).toContain(`Report sent to ${url}`);
     expect(output).not.toContain("::warning::");
   });
