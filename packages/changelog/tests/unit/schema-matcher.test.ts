@@ -198,6 +198,17 @@ describe("createSchemaMatcher()", () => {
     expect(matcher.matchesFile("s/p[1].graphql")).toBe(!isWrittenNegated);
   });
 
+  test.each([["s/[[a].graphql"], ["s/[a]].graphql"], ["s/[[[[[a].graphql"]])(
+    "reads %s, holding brackets, as a pattern with a ! location",
+    (location) => {
+      const literal = matcherOf([location]);
+      const globbed = matcherOf([location, "!s/none.graphql"]);
+
+      expect(literal.matchesFile(location)).toBe(true);
+      expect(globbed.matchesFile(location)).toBe(false);
+    },
+  );
+
   test("matches a literal folder holding glob characters", () => {
     const matcher = matcherOf(["app/[id]/schema.graphql"]);
 

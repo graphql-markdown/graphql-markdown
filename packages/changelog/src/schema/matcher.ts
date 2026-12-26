@@ -32,7 +32,7 @@ export const isExclusion = (location: string): boolean => {
 const LOADER_GLOB_CHARACTERS: RegExp = /[*?[{\\]/;
 
 /** A character class, which a literal file name may hold too. */
-const CHARACTER_CLASS: RegExp = /\[[^/]*\]/;
+const CHARACTER_CLASS: RegExp = /\[[^/[\]]*\]/;
 
 /**
  * The end of an exclusion removing every file below what precedes it: `**`,
