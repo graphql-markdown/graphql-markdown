@@ -5,9 +5,9 @@ import { join } from "node:path";
 
 import { buildSchema } from "graphql";
 
-/** The cache passed to each isomorphic-git read, by function name. */
+/** The cache and path passed to each isomorphic-git read, by function name. */
 const reads = vi.hoisted(() => {
-  return [] as { name: string; cache: unknown }[];
+  return [] as { name: string; cache: unknown; filepath?: string }[];
 });
 
 vi.mock("isomorphic-git", async (importOriginal) => {
@@ -25,11 +25,12 @@ vi.mock("isomorphic-git", async (importOriginal) => {
     names.map((name) => {
       const read = actual.default[name] as (args: {
         cache?: unknown;
+        filepath?: string;
       }) => unknown;
       return [
         name,
-        (args: { cache?: unknown }) => {
-          reads.push({ name, cache: args.cache });
+        (args: { cache?: unknown; filepath?: string }) => {
+          reads.push({ name, cache: args.cache, filepath: args.filepath });
           return read(args);
         },
       ];
@@ -44,6 +45,12 @@ vi.mock("@graphql-markdown/logger", () => {
 
 import { generateChangelog } from "../../src/index";
 
+/**
+ * A file name that can be read as a pattern, so that a run asks whether the
+ * file exists at each revision.
+ */
+const SCHEMA_FILE = "schema[1].graphql";
+
 describe("git object cache", () => {
   let dir: string;
   let tmpDirs: string[];
@@ -53,7 +60,7 @@ describe("git object cache", () => {
   };
 
   const commit = async (sdl: string): Promise<void> => {
-    await writeFile(join(dir, "schema.graphql"), sdl);
+    await writeFile(join(dir, SCHEMA_FILE), sdl);
     git("add", ".");
     git("commit", "-qm", "schema");
   };
@@ -66,7 +73,7 @@ describe("git object cache", () => {
     const entries = await generateChangelog(
       { since },
       buildSchema("type Query { a: Int b: Int c: Int d: Int }"),
-      "schema.graphql",
+      SCHEMA_FILE,
       tmpDir,
       undefined,
       { cwd: dir },
@@ -130,6 +137,12 @@ describe("git object cache", () => {
       "readTag",
       "readTree",
     ]);
+    // Only the file existence check reads a blob by its path.
+    expect(
+      first.reads.map(({ filepath }) => {
+        return filepath;
+      }),
+    ).toContain(SCHEMA_FILE);
     expect(caches[0]?.size).toBe(1);
     expect(caches[1]?.size).toBe(1);
     const [firstCache] = caches[0] ?? [];
