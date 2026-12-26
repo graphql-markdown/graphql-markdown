@@ -310,9 +310,11 @@ Mutation testing can be run locally with the command:
 bun run stryker
 ```
 
-A mutant is a small deliberate change of the code that the tests should catch. On a pull request, CI uses Stryker's [incremental mode](https://stryker-mutator.io/docs/stryker-js/incremental/): it reuses the results of an earlier run and only tests the mutants affected by your change. Changing something Stryker cannot track, such as a test helper, the setup of a test file, a test table or a dependency, tests every mutant again, which can take 28 to 41 minutes.
+A mutant is a small deliberate change of the code that the tests should catch. On a pull request, CI uses Stryker's [incremental mode](https://stryker-mutator.io/docs/stryker-js/incremental/): it reuses the results of an earlier run and only tests the mutants affected by your change. Changing something Stryker cannot track, such as a test helper, the setup of a test file, a test table or a dependency, tests every mutant again, which takes much longer.
 
-A reused result can be outdated when a change in one source file alters what the tests detect in another one, and it can stay so for as long as the pull request is open. Re-running the mutation job on GitHub tests every mutant again. This needs write access to the repository. Without it, ask a maintainer, or run `bun run stryker` locally, which always tests every mutant. After the merge, the weekly run on `main` tests everything.
+CI splits a slow package (currently `changelog`) into parallel jobs called shards, and one more job, `Mutation tests package <name>`, puts their results together and checks the score. If a shard is red, read its log first. If only the score job is red, the score is too low or a result is missing. "Re-run all jobs" tests everything again, whereas "Re-run failed jobs" after a low score only computes the same score.
+
+A reused result can be outdated when a change in one source file alters what the tests detect in another one, and it can stay so for as long as the pull request is open. Re-running all jobs of the Mutation Test workflow on GitHub tests every mutant again. This needs write access to the repository. Without it, ask a maintainer, or run `bun run stryker` locally, which always tests every mutant. After the merge, the weekly run on `main` tests everything.
 
 You can read more about [mutation testing here](https://stryker-mutator.io/docs/).
 
