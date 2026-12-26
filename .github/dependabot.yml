@@ -30,3 +30,13 @@ updates:
     commit-message:
       prefix: "🔧 gha"
       include: "scope"
+  # Security updates only (limit 0), to hold minimatch: 11 matches extglobs
+  # differently from Node's glob, used by the GraphQL file loader.
+  - package-ecosystem: "npm"
+    directory: "/packages/changelog"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 0
+    ignore:
+      - dependency-name: "minimatch"
+        versions: [">=11"]
