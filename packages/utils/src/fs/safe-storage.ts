@@ -2,7 +2,7 @@
  * Safe storage helpers: folder safety checks ("safe", "tightened", "unsafe"),
  * shared by the diff modules for their reference storage. Schema agnostic.
  *
- * @module \@graphql-markdown/utils/safe-storage
+ * @packageDocumentation
  */
 
 import { chmod, lstat, mkdir, readdir } from "node:fs/promises";

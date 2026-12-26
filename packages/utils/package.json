@@ -74,20 +74,6 @@
         "default": "./dist/fs/staging-adapter.js"
       }
     },
-    "./safe-storage": {
-      "require": {
-        "types": "./dist/fs/safe-storage.d.ts",
-        "default": "./dist/fs/safe-storage.js"
-      },
-      "import": {
-        "types": "./dist/fs/safe-storage.d.ts",
-        "default": "./dist/fs/safe-storage.js"
-      },
-      "default": {
-        "types": "./dist/fs/safe-storage.d.ts",
-        "default": "./dist/fs/safe-storage.js"
-      }
-    },
     "./module": {
       "require": {
         "types": "./dist/module/module.d.ts",
@@ -100,20 +86,6 @@
       "default": {
         "types": "./dist/module/module.d.ts",
         "default": "./dist/module/module.js"
-      }
-    },
-    "./module-specifier": {
-      "require": {
-        "types": "./dist/module/module-specifier.d.ts",
-        "default": "./dist/module/module-specifier.js"
-      },
-      "import": {
-        "types": "./dist/module/module-specifier.d.ts",
-        "default": "./dist/module/module-specifier.js"
-      },
-      "default": {
-        "types": "./dist/module/module-specifier.d.ts",
-        "default": "./dist/module/module-specifier.js"
       }
     },
     "./optional-dependencies": {
@@ -200,18 +172,74 @@
         "default": "./dist/text/prettier.js"
       }
     },
-    "./*": {
+    "./array": {
       "require": {
-        "types": "./dist/*.d.ts",
-        "default": "./dist/*.js"
+        "types": "./dist/array.d.ts",
+        "default": "./dist/array.js"
       },
       "import": {
-        "types": "./dist/*.d.ts",
-        "default": "./dist/*.js"
+        "types": "./dist/array.d.ts",
+        "default": "./dist/array.js"
       },
       "default": {
-        "types": "./dist/*.d.ts",
-        "default": "./dist/*.js"
+        "types": "./dist/array.d.ts",
+        "default": "./dist/array.js"
+      }
+    },
+    "./events": {
+      "require": {
+        "types": "./dist/events.d.ts",
+        "default": "./dist/events.js"
+      },
+      "import": {
+        "types": "./dist/events.d.ts",
+        "default": "./dist/events.js"
+      },
+      "default": {
+        "types": "./dist/events.d.ts",
+        "default": "./dist/events.js"
+      }
+    },
+    "./guards": {
+      "require": {
+        "types": "./dist/guards.d.ts",
+        "default": "./dist/guards.js"
+      },
+      "import": {
+        "types": "./dist/guards.d.ts",
+        "default": "./dist/guards.js"
+      },
+      "default": {
+        "types": "./dist/guards.d.ts",
+        "default": "./dist/guards.js"
+      }
+    },
+    "./index": {
+      "require": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "default": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    },
+    "./object": {
+      "require": {
+        "types": "./dist/object.d.ts",
+        "default": "./dist/object.js"
+      },
+      "import": {
+        "types": "./dist/object.d.ts",
+        "default": "./dist/object.js"
+      },
+      "default": {
+        "types": "./dist/object.d.ts",
+        "default": "./dist/object.js"
       }
     },
     "./package.json": "./package.json"
