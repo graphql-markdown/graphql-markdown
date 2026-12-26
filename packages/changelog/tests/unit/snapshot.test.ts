@@ -543,7 +543,9 @@ describe("snapshot", () => {
         await symlink(join(outside, "entry"), join(dir, name));
         await expect(
           updateSnapshot(buildSchema("type Query { a: Int }"), dir),
-        ).rejects.toThrow("(symbolic link)");
+        ).rejects.toThrow(
+          /\(symbolic link\).*Nothing was written\. Replace the link with a copy of the file, or delete it so that the next update compares with the entry before it\.$/,
+        );
         await expect(readdir(dir)).resolves.toEqual([name]);
       });
 

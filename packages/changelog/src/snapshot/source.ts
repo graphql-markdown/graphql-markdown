@@ -125,6 +125,14 @@ class SnapshotBudgetExceededError extends Error {
   }
 }
 
+/** An entry file is a symbolic link, which is never followed. */
+class SnapshotLinkError extends Error {
+  constructor() {
+    super("symbolic link");
+    this.name = "SnapshotLinkError";
+  }
+}
+
 /** Why older entries were left unread. */
 type Truncation = "bytes" | "entries" | "skipped";
 
@@ -260,7 +268,7 @@ const readBoundedFile = async (
   // `bigint` keeps the file identifiers exact.
   const entry = await lstat(filePath, { bigint: true });
   if (entry.isSymbolicLink()) {
-    throw new Error("symbolic link");
+    throw new SnapshotLinkError();
   }
   if (!entry.isFile()) {
     throw new Error("not a regular file");
@@ -437,6 +445,24 @@ const errorMessage = (error: unknown): string => {
 };
 
 /**
+ * Gets the way to recover from a newest entry which cannot serve as baseline.
+ *
+ * @param error - The failure
+ * @returns What to do with the file
+ */
+const baselineAdvice = (error: unknown): string => {
+  // Restoring a committed link from version control brings the link back.
+  if (error instanceof SnapshotLinkError) {
+    return "Replace the link with a copy of the file, or delete it so that the next update compares with the entry before it.";
+  }
+  const { code } = error as NodeJS.ErrnoException;
+  // A file which cannot be opened may be fine: deleting it would lose it.
+  return code === "EACCES" || code === "EPERM"
+    ? "Restore the permissions of the file, then run the command again."
+    : "Restore the file from version control, or delete it so that the next update compares with the entry before it.";
+};
+
+/**
  * Builds the error of an update whose newest entry cannot serve as baseline.
  *
  * @param fileName - The entry file name
@@ -449,14 +475,8 @@ const unusableBaselineError = (
   step: "loaded" | "read",
   error: unknown,
 ): Error => {
-  const { code } = error as NodeJS.ErrnoException;
-  // A file which cannot be opened may be fine: deleting it would lose it.
-  const advice =
-    code === "EACCES" || code === "EPERM"
-      ? "Restore the permissions of the file, then run the command again."
-      : "Restore the file from version control, or delete it so that the next update compares with the entry before it.";
   return new Error(
-    `The newest snapshot entry "${fileName}" could not be ${step} (${describeFailure(error) ?? errorMessage(error)}), so it cannot be used as the baseline of the update. Nothing was written. ${advice}`,
+    `The newest snapshot entry "${fileName}" could not be ${step} (${describeFailure(error) ?? errorMessage(error)}), so it cannot be used as the baseline of the update. Nothing was written. ${baselineAdvice(error)}`,
     { cause: error },
   );
 };
