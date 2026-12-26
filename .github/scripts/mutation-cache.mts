@@ -109,9 +109,10 @@ const isTestCall = (node: ts.Node): node is ts.CallExpression => {
       TEST_MODIFIERS.has(callee.name.text)
     ) {
       callee = callee.expression;
-    } else if (ts.isTaggedTemplateExpression(callee)) {
-      callee = callee.tag;
     } else {
+      // Among others a template table, as in test.each`...`: Vitest reports a
+      // wrong location for those tests, so Stryker may not notice a change in
+      // their body.
       return false;
     }
   }
@@ -121,7 +122,8 @@ const isTestCall = (node: ts.Node): node is ts.CallExpression => {
 /**
  * The code of a test file without what Stryker tracks itself. Vitest locates a
  * test at its final call, so a table or a condition before that call, as in
- * `test.each(table)("name", fn)`, is kept.
+ * `test.each(table)("name", fn)`, is kept. A test with a template table, as in
+ * test.each`...`("name", fn), is kept whole.
  */
 export const testSetup = (source: string): string => {
   const file = ts.createSourceFile(
