@@ -1,5 +1,8 @@
+import { log, LogLevel } from "@graphql-markdown/logger";
+
 import { createSectionIndexHook } from "../../../src/output";
 import {
+  afterRenderFilesHook,
   beforeGenerateIndexMetafileHook,
   createMDXFormatter,
   formatMDXAdmonition,
@@ -7,6 +10,10 @@ import {
   formatMDXLink,
   mdxExtension,
 } from "../../../src/zola";
+
+vi.mock("@graphql-markdown/logger", () => {
+  return { log: vi.fn(), LogLevel: { warn: "warn" } };
+});
 
 describe("formatMDXFrontmatter", () => {
   test("returns empty string for empty input", () => {
@@ -124,6 +131,75 @@ describe("beforeGenerateIndexMetafileHook", () => {
       '---\ntitle: "My Types"\nsort_by: "title"\n---\n\n# My Types\n\n',
     );
     expect(content).not.toContain("bookCollapseSection");
+  });
+});
+
+describe("afterRenderFilesHook", () => {
+  const outputDir = "/site/content/graphql";
+  const indexPath = `${outputDir}/_index.md`;
+
+  const run = async (
+    baseURL: string,
+    existing: Record<string, string> = {},
+  ): Promise<Record<string, string>> => {
+    const files: Record<string, string> = { ...existing };
+    const outputAdapter = {
+      writeFile: vi.fn(async (path: string, content: string) => {
+        files[path] = content;
+      }),
+      readFile: vi.fn(async (path: string) => {
+        return files[path];
+      }),
+      ensureDir: vi.fn(),
+    };
+    await afterRenderFilesHook({
+      data: { baseURL, outputDir, outputAdapter, pages: [] },
+    } as never);
+    return files;
+  };
+
+  beforeEach(() => {
+    vi.mocked(log).mockClear();
+  });
+
+  test.each([
+    ["graphql", "Graphql"],
+    ["docs/my-api/", "My Api"],
+  ])("writes the missing _index.md titled after %s", async (baseURL, title) => {
+    await expect(run(baseURL)).resolves.toEqual({
+      [indexPath]: `---\ntitle: "${title}"\nsort_by: "title"\n---\n\n# ${title}\n\n`,
+    });
+  });
+
+  test("is idempotent", async () => {
+    const first = await run("graphql");
+    await expect(run("graphql", first)).resolves.toEqual(first);
+  });
+
+  test.each(["mine", ""])(
+    "leaves an existing _index.md (%j) untouched",
+    async (content) => {
+      await expect(run("graphql", { [indexPath]: content })).resolves.toEqual({
+        [indexPath]: content,
+      });
+    },
+  );
+
+  test.each(["", "/", "."])(
+    "writes nothing at the content root (baseURL %j)",
+    async (baseURL) => {
+      await expect(run(baseURL)).resolves.toEqual({});
+    },
+  );
+
+  test("warns instead of clashing with a sibling page", async () => {
+    const sibling = { [`${outputDir}.md`]: "page" };
+
+    await expect(run("graphql", sibling)).resolves.toEqual(sibling);
+    expect(log).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining(`${outputDir}.md`),
+      LogLevel.warn,
+    );
   });
 });
 

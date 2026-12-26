@@ -89,22 +89,25 @@ export const writeOutput = async (
 };
 
 /**
- * Creates a lifecycle hook that writes a section `_index.md` file.
+ * Creates a writer for a section `_index.md` file.
  *
- * The file is written on every run with YAML front matter: a `title` line
- * holding the start-cased category, followed by the lines returned from
- * `frontMatter`, then a matching `# title` heading.
+ * The file has YAML front matter: a `title` line holding the start-cased
+ * category, followed by the lines returned from `frontMatter`, then a matching
+ * `# title` heading.
  *
- * @param fileName - Name of the index file written in each section directory
+ * @param fileName - Name of the index file written in the section directory
  * @param frontMatter - Returns the front matter lines placed after the `title` line
- * @returns A {@link GenerateIndexMetafileHook} implementation
+ * @returns A function writing the index file of the given directory
  */
-export const createSectionIndexHook = (
+export const createSectionIndexWriter = (
   fileName: string,
   frontMatter: (label: string) => string[],
-): GenerateIndexMetafileHook => {
-  return async (event): Promise<void> => {
-    const { dirPath, category, outputAdapter } = event.data;
+): ((section: {
+  dirPath: string;
+  category: string;
+  outputAdapter?: Maybe<OutputAdapter>;
+}) => Promise<void>) => {
+  return async ({ dirPath, category, outputAdapter }): Promise<void> => {
     const filePath = join(dirPath, fileName);
     const label = startCase(category);
     const lines = [
@@ -116,6 +119,25 @@ export const createSectionIndexHook = (
     const content = `${lines.join(MARKDOWN_EOL)}${MARKDOWN_EOL}${MARKDOWN_EOL}# ${label}${MARKDOWN_EOL}${MARKDOWN_EOL}`;
 
     await writeOutput(filePath, content, outputAdapter, dirPath);
+  };
+};
+
+/**
+ * Creates a lifecycle hook that writes a section `_index.md` file on every run.
+ *
+ * @param fileName - Name of the index file written in each section directory
+ * @param frontMatter - Returns the front matter lines placed after the `title` line
+ * @returns A {@link GenerateIndexMetafileHook} implementation
+ * @see {@link createSectionIndexWriter} for the file content
+ */
+export const createSectionIndexHook = (
+  fileName: string,
+  frontMatter: (label: string) => string[],
+): GenerateIndexMetafileHook => {
+  const writeSectionIndex = createSectionIndexWriter(fileName, frontMatter);
+
+  return async (event): Promise<void> => {
+    await writeSectionIndex(event.data);
   };
 };
 

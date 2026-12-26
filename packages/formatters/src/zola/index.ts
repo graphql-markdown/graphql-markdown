@@ -5,10 +5,13 @@
  * Zola only accepts a fixed set of top-level front matter keys, so any other
  * key is moved under `extra:`. Internal links use Zola's build-checked
  * `@/path/to/page.md` form, and admonitions are plain blockquotes with a bold
- * title. Section pages are written as `_index.md` with `sort_by = "title"`.
+ * title. Section pages are written as `_index.md` with `sort_by = "title"`; the
+ * one of the output folder is only written when missing.
  *
  * @packageDocumentation
  */
+
+import { join } from "node:path";
 
 import type {
   AdmonitionType,
@@ -18,19 +21,25 @@ import type {
   Maybe,
   MDXString,
   MetaInfo,
+  RenderFilesHook,
   TypeLink,
 } from "@graphql-markdown/types";
 import {
   extractFrontmatterTitle,
   quoteMarkdownLines,
 } from "@graphql-markdown/helpers";
+import { log, LogLevel } from "@graphql-markdown/logger";
 import {
   FRONT_MATTER_DELIMITER,
   MARKDOWN_EOL,
   MARKDOWN_EOP,
   formatFrontMatterObject,
 } from "@graphql-markdown/utils";
-import { createSectionIndexHook } from "../output.ts";
+import {
+  createSectionIndexHook,
+  createSectionIndexWriter,
+  readOptionalOutput,
+} from "../output.ts";
 import { formatMDXBadge, formatMDXDetails } from "../blocks.ts";
 import {
   formatMDXBullet,
@@ -180,12 +189,65 @@ export const createMDXFormatter = (_meta?: Maybe<MetaInfo>): Formatter => {
 /** File extension used for generated pages. */
 export const mdxExtension = ".md" as const;
 
+/** Name of the file Zola reads a section from. */
+const SECTION_INDEX_FILE = "_index.md";
+
+/** Front matter of a section, after its title. */
+const sectionFrontMatter = (): string[] => {
+  return ['sort_by: "title"'];
+};
+
 /**
  * Lifecycle hook that generates a Zola `_index.md` section file with
  * `title` and `sort_by = "title"` front matter.
  * @param event - Hook event whose `data` contains `dirPath` and `category`
  */
 export const beforeGenerateIndexMetafileHook: GenerateIndexMetafileHook =
-  createSectionIndexHook("_index.md", () => {
-    return ['sort_by: "title"'];
+  createSectionIndexHook(SECTION_INDEX_FILE, sectionFrontMatter);
+
+const writeSectionIndex = createSectionIndexWriter(
+  SECTION_INDEX_FILE,
+  sectionFrontMatter,
+);
+
+/**
+ * Makes the output folder a Zola section once all pages are written, so the
+ * pages at its root (homepage, changelog) are listed and its folders have a
+ * parent section.
+ *
+ * Nothing is written when:
+ * - `_index.md` already exists (hand-written, or `homepage: _index.md`);
+ * - `baseURL` is empty: the output folder is Zola's content root, where
+ *   `_index.md` would redefine the site homepage;
+ * - a `<folder>.md` page sits next to the output folder: both would have the
+ *   same address, which fails the Zola build.
+ * @param event - Hook event with `baseURL`, `outputDir` and `outputAdapter`
+ */
+export const afterRenderFilesHook: RenderFilesHook = async (
+  event,
+): Promise<void> => {
+  const { baseURL, outputDir, outputAdapter } = event.data;
+
+  const category = baseURL.split("/").findLast((segment) => {
+    return segment !== "" && segment !== ".";
   });
+  if (category === undefined) {
+    return;
+  }
+
+  const indexPath = join(outputDir, SECTION_INDEX_FILE);
+  if ((await readOptionalOutput(indexPath, outputAdapter)) !== undefined) {
+    return;
+  }
+
+  const siblingPage = `${outputDir}${mdxExtension}`;
+  if ((await readOptionalOutput(siblingPage, outputAdapter)) !== undefined) {
+    log(
+      `"${indexPath}" is not written: "${siblingPage}" has the same address, and Zola would fail to build.`,
+      LogLevel.warn,
+    );
+    return;
+  }
+
+  await writeSectionIndex({ dirPath: outputDir, category, outputAdapter });
+};
