@@ -10,13 +10,65 @@ import { posix, win32 } from "node:path";
 
 import { extractImportLines } from "@graphql-tools/import";
 
+/** What an import line starts with, up to what it imports. */
+const IMPORT_KEYWORD: RegExp = /^#\s*import\s+/;
+
+/** One imported name, or `*`. */
+const IMPORTED_NAME: RegExp = /^[\w.*]+$/;
+
+/** The word between the imported names and the path. */
+const FROM_KEYWORD: string = "from";
+
 /**
- * The only import forms accepted, with the path as second group: `*` or a list
- * of names followed by `from`, or the path alone. A line holding more quotes is
- * refused, as the loader could read another path from it.
+ * Tells whether what follows `import` leads to the path: nothing, or `*` or a
+ * list of names, then `from`, each set apart by spaces.
+ *
+ * @param clause - The text between `import` and the quoted path
+ * @returns `true` for one of these forms
  */
-const IMPORT_LINE: RegExp =
-  /^#\s*import\s+(?:(?:\*|[\w.*]+(?:\s*,\s*[\w.*]+)*)\s+from\s+)?(["'])([^"']*)\1\s*;?$/;
+const isImportClause = (clause: string): boolean => {
+  if (clause === "") {
+    return true;
+  }
+  const words = clause.trimEnd();
+  const names = words.slice(0, -FROM_KEYWORD.length);
+  const list = names.trimEnd();
+  const isSetApart = words !== clause && list !== names;
+  return (
+    isSetApart &&
+    words.endsWith(FROM_KEYWORD) &&
+    list.split(",").every((name) => {
+      return IMPORTED_NAME.test(name.trim());
+    })
+  );
+};
+
+/**
+ * Reads the path of an import line, accepting only forms that cannot be read
+ * another way: the quoted path ends the line, up to an optional `;`, and
+ * holds no quote. A line with more quotes is refused, as the loader could read
+ * another path from it.
+ *
+ * @param line - A line holding an import
+ * @returns The path, or `undefined` when the line is not of an accepted form
+ */
+const readImportPath = (line: string): string | undefined => {
+  const statement = (line.endsWith(";") ? line.slice(0, -1) : line).trimEnd();
+  const quote = statement.at(-1);
+  const open =
+    quote === '"' || quote === "'"
+      ? statement.lastIndexOf(quote, statement.length - 2)
+      : -1;
+  const keyword = IMPORT_KEYWORD.exec(statement)?.[0];
+  if (open < 0 || keyword === undefined || open < keyword.length) {
+    return undefined;
+  }
+  const path = statement.slice(open + 1, -1);
+  const isQuoteFree = !path.includes('"') && !path.includes("'");
+  return isQuoteFree && isImportClause(statement.slice(keyword.length, open))
+    ? path
+    : undefined;
+};
 
 /** Prefix of an import resolved like a module, which can name any file. */
 const MODULE_IMPORT_PREFIX: string = "require:";
@@ -34,7 +86,7 @@ const isLocalImport = (
   file: string,
   files: ReadonlyMap<string, unknown>,
 ): boolean => {
-  const target = IMPORT_LINE.exec(line)?.[2];
+  const target = readImportPath(line);
   return (
     target !== undefined &&
     !posix.isAbsolute(target) &&
