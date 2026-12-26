@@ -42,7 +42,7 @@ const UNFOLLOWED_MESSAGES: Record<
   "linked-folder":
     'A schema folder is a symbolic link, which the "git" changelog source does not follow. List the target folder in "schema" instead of',
   submodule:
-    'A schema folder is a submodule, which the "git" changelog source does not read. Leave it out of "schema", with a "!" location if needed:',
+    'A schema folder is a submodule, which the "git" changelog source does not read. Leave it out of "schema":',
 };
 
 /**
@@ -56,7 +56,11 @@ const findUnfollowedError = (blobs: SchemaBlob[]): Error | undefined => {
   for (const { kind, path } of blobs) {
     if (kind !== "file") {
       // The path comes last: warnings cut the message at the first path.
-      return new Error(`${UNFOLLOWED_MESSAGES[kind]} ${path}`);
+      const exclusion =
+        kind === "linked-file"
+          ? ""
+          : `. To leave all of it out, add "!${path}/**" to "schema" (a path from the repository root).`;
+      return new Error(`${UNFOLLOWED_MESSAGES[kind]} ${path}${exclusion}`);
     }
   }
   return undefined;

@@ -34,6 +34,12 @@ const LOADER_GLOB_CHARACTERS: RegExp = /[*?[{\\]/;
 /** A character class, which a literal file name may hold too. */
 const CHARACTER_CLASS: RegExp = /\[[^/]*\]/;
 
+/**
+ * The end of an exclusion removing every file below what precedes it: `**`,
+ * `**\/*`, or `**\/*.ext` for the files of one extension.
+ */
+const WHOLE_TREE_SUFFIX: RegExp = /(?:^|\/)\*\*(?:\/\*(\.[A-Za-z]+)?)?$/;
+
 /** Characters that make a path segment something else than a literal name. */
 const DYNAMIC_SEGMENT: RegExp = /[*?[\]{}()\\]/;
 
@@ -59,6 +65,8 @@ export interface SchemaPath {
   pattern: string;
   /** Whether the location is a `!` exclusion. */
   excluded: boolean;
+  /** Set on a pattern written with a leading `!`, such as `!(a)`. */
+  negated?: boolean;
 }
 
 /** Tells which repository-relative paths belong to the schema. */
@@ -278,6 +286,39 @@ const reaches = (
 };
 
 /**
+ * Tells whether an exclusion removes everything the locations could select
+ * below a folder.
+ *
+ * @param exclusion - The exclusion
+ * @param folder - A repository-relative folder
+ * @param locations - The locations selecting files through the folder
+ * @returns `true` when nothing below the folder is left
+ */
+const excludesBelow = (
+  exclusion: SchemaPath,
+  folder: string,
+  locations: SchemaPath[],
+): boolean => {
+  const suffix = WHOLE_TREE_SUFFIX.exec(exclusion.pattern);
+  if (suffix === null) {
+    return false;
+  }
+  const extension = suffix.at(1);
+  const isNarrower =
+    extension !== undefined &&
+    !locations.every(({ pattern }) => {
+      return pattern.endsWith(`*${extension}`);
+    });
+  if (isNarrower) {
+    return false;
+  }
+  const head = exclusion.pattern.slice(0, suffix.index);
+  return head === ""
+    ? folder === exclusion.folder || isUnder(folder, exclusion.folder)
+    : excludes({ ...exclusion, pattern: head }, folder);
+};
+
+/**
  * Gets the static part of a location: every file it selects is under it.
  *
  * @param path - The location
@@ -310,8 +351,9 @@ export const createSchemaMatcher = (
     return path.excluded;
   });
   const bases = locations.map(staticBase);
-  const globbed = schemaPaths.some(({ excluded, pattern }) => {
-    return excluded || pattern.startsWith(NEGATION_PREFIX);
+  // As the loader does, look at how each location is written.
+  const globbed = schemaPaths.some(({ excluded, negated }) => {
+    return excluded || negated === true;
   });
   return {
     matchesFile: (file: string): boolean => {
@@ -342,12 +384,16 @@ export const createSchemaMatcher = (
       return createSchemaMatcher(schemaPaths, found);
     },
     mayReach: (folder: string): boolean => {
+      const reaching = locations.filter((location) => {
+        return reaches(location, folder);
+      });
       return (
-        locations.some((location) => {
-          return reaches(location, folder);
-        }) &&
+        reaching.length > 0 &&
         !exclusions.some((exclusion) => {
-          return excludes(exclusion, folder);
+          return (
+            excludes(exclusion, folder) ||
+            excludesBelow(exclusion, folder, reaching)
+          );
         })
       );
     },

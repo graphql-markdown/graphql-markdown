@@ -8,8 +8,7 @@
 
 import { posix, win32 } from "node:path";
 
-/** A line the loader may read as an import: it needs a quoted path. */
-const IMPORT_CANDIDATE: RegExp = /^#\s*import\s[^"']*["']/;
+import { extractImportLines } from "@graphql-tools/import";
 
 /**
  * The only import forms accepted, with the path as second group: `*` or a list
@@ -58,13 +57,12 @@ export const assertLocalImports = (
 ): void => {
   const decoder = new TextDecoder();
   for (const [file, content] of files) {
-    const refused = decoder
-      .decode(content)
-      .split("\n")
-      .some((text) => {
-        const line = text.trim();
-        return IMPORT_CANDIDATE.test(line) && !isLocalImport(line, file, files);
-      });
+    // The loader's own reading, which leaves out strings and descriptions.
+    const refused = extractImportLines(
+      decoder.decode(content),
+    ).importLines.some((line) => {
+      return !isLocalImport(line, file, files);
+    });
     if (refused) {
       // No path here: warnings cut the message at the first one.
       throw new Error(
