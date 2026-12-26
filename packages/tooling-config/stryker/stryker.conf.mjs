@@ -1,5 +1,10 @@
 // @ts-check
 
+// Set by mutation.yml on a shard of a package: the files it mutates, as a JSON
+// array. The score of a shard alone means nothing, so mutation-shards.mts
+// applies the `break` threshold to the merged report instead.
+const shardFiles = process.env.MUTATION_SHARD_FILES;
+
 /**
  * @type {import('@stryker-mutator/api/core').PartialStrykerOptions}
  */
@@ -29,13 +34,17 @@ const config = {
   ],
   ignoreStatic: true,
   inPlace: false,
-  mutate: ["src/**/*.ts"],
+  mutate: shardFiles === undefined ? ["src/**/*.ts"] : JSON.parse(shardFiles),
   packageManager: "npm",
   reporters: ["html", "json"],
   symlinkNodeModules: true,
   testRunner: "vitest",
   testRunnerNodeArgs: [],
-  thresholds: { high: 85, low: 75, break: 70 },
+  thresholds: {
+    high: 85,
+    low: 75,
+    break: shardFiles === undefined ? 70 : null,
+  },
   tsconfigFile: "tsconfig.json",
   typescriptChecker: {
     prioritizePerformanceOverAccuracy: true,

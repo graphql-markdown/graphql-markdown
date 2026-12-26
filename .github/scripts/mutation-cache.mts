@@ -43,7 +43,7 @@ const HASH_LENGTH = 16;
 // Shared by every package; its other folders do not affect test results.
 const SHARED_PACKAGE = "tooling-config";
 const SHARED_INPUTS =
-  /^(?:tsconfig\.base\.json$|patches\/|packages\/tooling-config\/(?:stryker|tsconfig|vitest)\/|\.github\/(?:actions\/setup\/|workflows\/mutation\.yml$|scripts\/mutation-cache\.mts$))/;
+  /^(?:tsconfig\.base\.json$|patches\/|packages\/tooling-config\/(?:stryker|tsconfig|vitest)\/|\.github\/(?:actions\/setup\/|workflows\/mutation\.yml$|scripts\/mutation-(?:cache|shards)\.mts$))/;
 
 // Installed at the root, and able to change what a mutant run reports.
 const TOOLS = [
