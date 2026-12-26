@@ -336,6 +336,8 @@ You can build the documentation locally with the command (run from the repositor
 ./website/scripts/build-docs.sh /tmp/graphql-markdown-docs-build
 ```
 
+CI runs the same build on pull requests that touch the documentation, the website, the packages or `.github/` (see [`.github/workflows/docs-build.yml`](.github/workflows/docs-build.yml)). A broken link, anchor or Markdown link fails it.
+
 You can then serve the built site locally:
 
 ```shell
