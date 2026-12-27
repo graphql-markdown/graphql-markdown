@@ -35,6 +35,8 @@ export interface SnapshotEntryFile {
   changes: SchemaChange[];
   /** Whether the entry was compared against an empty schema. */
   initial?: boolean;
+  /** File names of the entries this one follows, empty for the first one. */
+  parents?: string[];
   /** Full SDL of this schema version (the baseline for the next update). */
   sdl: string;
 }

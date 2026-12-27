@@ -976,7 +976,7 @@ describe("snapshot", () => {
         entryFile({ sdl: "type Query {" }),
       );
       await expect(updateSnapshot(schema, dir)).rejects.toThrow(
-        /^The newest snapshot entry "old\.json" could not be loaded \([\s\S]+\).*Nothing was written/,
+        /^The snapshot entry "old\.json" could not be loaded \([\s\S]+\).*Nothing was written/,
       );
       expect(await readdir(dir)).toEqual(["old.json"]);
     });
