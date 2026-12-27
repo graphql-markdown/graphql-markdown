@@ -138,18 +138,6 @@ describe("generation with hidden types", () => {
 
       expect(links.length).toBeGreaterThan(0);
       expect([...new Set(deadLinks)].toSorted()).toStrictEqual([]);
-      expect([
-        ...new Set(
-          content
-            .split("\n")
-            .filter((l) => {
-              return /\]\((#|#hidden[\w-]*)\)/.test(l);
-            })
-            .map((l) => {
-              return l.trim();
-            }),
-        ),
-      ]).toStrictEqual([]);
       // nor to an empty or missing anchor
       expect(content).not.toMatch(/\]\((#|#hidden[\w-]*)\)/);
       // while the names stay readable
