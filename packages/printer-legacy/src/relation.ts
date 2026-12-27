@@ -129,9 +129,10 @@ export const printRelationOf = <T>(
         }
         const name = `\`${link.text}\``;
         // `#` stands for an entity without a page, so there is nothing to link
+        const label = link.url === "#" ? name : `[${name}](${link.url})`;
         return {
           text: link.text,
-          line: `${link.url === "#" ? name : `[${name}](${link.url})`}  ${badge}`,
+          line: `${label}  ${badge}`,
         };
       }),
     );
