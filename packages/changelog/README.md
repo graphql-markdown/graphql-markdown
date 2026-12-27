@@ -38,7 +38,7 @@ changelog: {
 ### Snapshot source
 
 - Reads entries from a committed folder (`changelog.file`, default `.graphql-markdown/changelog/`): one JSON file per entry (`<iso-date>-<hash>.json`), each holding the changes **and** the full SDL of that schema version.
-- The newest entry is the baseline for the next `updateSnapshot()` call.
+- Each entry lists the entries it follows (`parents`). The next `updateSnapshot()` call compares with the ones nothing follows; after a merge of branches it records only what none of them has.
 
 ### Rendering
 
