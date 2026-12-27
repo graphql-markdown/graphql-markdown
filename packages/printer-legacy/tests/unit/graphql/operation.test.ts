@@ -32,6 +32,15 @@ describe("operation", () => {
         getType: () => {
           return new GraphQLObjectType({ name: "Test", fields: {} });
         },
+        getQueryType: () => {
+          return undefined;
+        },
+        getMutationType: () => {
+          return undefined;
+        },
+        getSubscriptionType: () => {
+          return undefined;
+        },
       } as unknown as GraphQLSchema,
     };
 

@@ -6,6 +6,7 @@
 
 import type {
   CategoryFolder,
+  GraphQLType,
   MDXString,
   Maybe,
   PrintLinkOptions,
@@ -33,6 +34,7 @@ import {
   isNonNullType,
   isObjectType,
   isOperation,
+  isPagelessType,
   isScalarType,
   isUnionType,
 } from "@graphql-markdown/graphql";
@@ -397,8 +399,9 @@ export const toLink = (
   );
 
   // Arguments, fields and other entities without a category have no page of
-  // their own in either layout, so they keep the in-page fallback link.
-  if (!category) {
+  // their own in either layout, so they keep the in-page fallback link, as do
+  // root and namespace types.
+  if (!category || isPagelessType(graphQLNamedType, options.schema)) {
     return fallback;
   }
 
@@ -541,6 +544,15 @@ export const printLink = <T>(
   if (isLinkType(arg)) {
     link = arg;
   } else {
+    const namedType = getNamedType(arg as unknown as GraphQLType);
+    // A type named in a signature is not a heading: without a page, it has no
+    // anchor to link to either
+    if (isPagelessType(namedType, options.schema)) {
+      const name = getTypeName(namedType);
+      return hasOptionWithAttributes(options)
+        ? options.formatMDXNameEntity!(printLinkAttributes(arg, name))
+        : options.formatMDXNameEntity!(name, options.parentType);
+    }
     link = toLink(arg, getTypeName(arg, toString(arg)), undefined, options);
   }
 

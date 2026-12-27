@@ -42,6 +42,7 @@ import {
   isValidDirectiveLocation,
   getDirectiveLocationForASTPath,
   IntrospectionError,
+  isPagelessType,
 } from "../../src/introspection";
 import { loadSchema } from "../../src/loader";
 
@@ -1091,6 +1092,34 @@ describe("introspection", () => {
       expect(() => {
         return getDirectiveLocationForASTPath(node as ASTNode);
       }).toThrow();
+    });
+  });
+
+  describe("isPagelessType", () => {
+    const schema = buildSchema(`
+      schema { query: Root }
+      type AdminQuery { deep: DeepAdminQuery }
+      type DeepAdminQuery { ping: String }
+      type User { q: AdminQuery }
+      type Root { admin: AdminQuery, me: User }
+    `);
+
+    test.each([
+      ["Root", true],
+      ["AdminQuery", true],
+      ["DeepAdminQuery", true],
+      ["User", false],
+      ["String", false],
+    ])("returns whether %s has no page", (name, expected) => {
+      expect.assertions(1);
+
+      expect(isPagelessType(schema.getType(name), schema)).toBe(expected);
+    });
+
+    test("returns false without a schema", () => {
+      expect.assertions(1);
+
+      expect(isPagelessType(schema.getType("Root"), undefined)).toBe(false);
     });
   });
 });
