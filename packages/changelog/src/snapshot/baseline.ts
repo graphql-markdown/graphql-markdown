@@ -116,20 +116,22 @@ export const openEntry = async (
 /**
  * Reads which entries each entry follows, one file at a time so their content
  * does not add up in memory. A generated entry without `parents` follows the
- * previous one by name. Missing parents are ignored.
+ * previous one by name, as does an unreadable one. Missing parents are ignored.
  *
  * @param dir - The snapshot directory
  * @param names - All the entry names, newest name first
  * @param generated - The generated ones
- * @returns A promise resolving to the history
+ * @returns A promise resolving to the history and the unreadable generated
+ *   entries
  */
 const readHistory = async (
   dir: string,
   names: string[],
   generated: string[],
-): Promise<SnapshotHistory> => {
+): Promise<{ history: SnapshotHistory; unreadable: string[] }> => {
   const listed = new Set(names);
   const history = new Map<string, string[]>();
+  const unreadable: string[] = [];
   for (const fileName of names) {
     const index = generated.indexOf(fileName);
     const previous = index === -1 ? [] : generated.slice(index + 1, index + 2);
@@ -141,8 +143,10 @@ const readHistory = async (
       );
       parents = parseSnapshotFile(content, fileName, false).parents;
     } catch {
-      // Unusable: it only matters if the update has to read it again.
-      parents = [];
+      // It only matters more if the update has to read it again.
+      if (index !== -1) {
+        unreadable.push(fileName);
+      }
     }
     history.set(
       fileName,
@@ -151,7 +155,7 @@ const readHistory = async (
       }),
     );
   }
-  return history;
+  return { history, unreadable };
 };
 
 /**
@@ -175,7 +179,7 @@ export const findBaseline = async (dir: string): Promise<UpdateHistory> => {
     const heads = newest === undefined ? [] : [newest.fileName];
     return { history: new Map(), heads };
   }
-  const history = await readHistory(dir, names, generated);
+  const { history, unreadable } = await readHistory(dir, names, generated);
   const heads = findHeads(history, generated);
   if (heads.length === 0) {
     const circle = findCycle(history, generated[0])
@@ -186,6 +190,15 @@ export const findBaseline = async (dir: string): Promise<UpdateHistory> => {
     throw new Error(
       `The snapshot entries ${circle} follow each other in a circle, so there is no newest entry. Nothing was written. Restore them from version control, then run the command again.`,
     );
+  }
+  // An unreadable head stops the update with its own error.
+  for (const fileName of unreadable) {
+    if (!heads.includes(fileName)) {
+      log(
+        `The snapshot entry "${fileName}" could not be read, so it is taken to follow the entry before it. Restore it from version control.`,
+        LogLevel.warn,
+      );
+    }
   }
   return { history, heads };
 };

@@ -239,6 +239,32 @@ describe("update of an unusual history", () => {
     await expect(record(dir, "a", "b")).resolves.toEqual([]);
   });
 
+  test("records only the new change after a damaged middle entry", async () => {
+    const dir = await branch();
+    const [, middle] = await chain(dir, [], ["a"], ["a", "b"], ["a", "b", "c"]);
+    await writeFile(join(dir, middle), "<<<<<<< HEAD");
+
+    await expect(record(dir, "a", "b", "c", "d")).resolves.toEqual([
+      added("d"),
+    ]);
+    expect(log).toHaveBeenCalledExactlyOnceWith(
+      `The snapshot entry "${middle}" could not be read, so it is taken to follow the entry before it. Restore it from version control.`,
+      "warn",
+    );
+  });
+
+  test("stops on a damaged last entry and writes nothing", async () => {
+    const dir = await branch();
+    const names = await chain(dir, [], ["a"]);
+    await writeFile(join(dir, names[1]), "<<<<<<< HEAD");
+
+    await expect(record(dir, "a", "b")).rejects.toThrow(
+      `The snapshot entry "${names[1]}" could not be read (invalid JSON)`,
+    );
+    await expect(files(dir)).resolves.toEqual(names);
+    expect(log).not.toHaveBeenCalled();
+  });
+
   test("stops on an unreadable entry nothing follows", async () => {
     const dir = await merged();
     const head = (await files(dir))[1];
