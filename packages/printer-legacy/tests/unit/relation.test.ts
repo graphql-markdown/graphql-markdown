@@ -207,12 +207,12 @@ describe("relation", () => {
       );
 
       expect(relation).toMatchInlineSnapshot(`
-"### RelationOf
+        "### RelationOf
 
-[\`Bar\`](#)  <mark class="gqlmd-mdx-badge">interface</mark><span class="gqlmd-mdx-bullet">&nbsp;●&nbsp;</span>[\`Baz\`](#)  <mark class="gqlmd-mdx-badge">subscription</mark><span class="gqlmd-mdx-bullet">&nbsp;●&nbsp;</span>[\`Foo\`](#)  <mark class="gqlmd-mdx-badge">query</mark>
+        \`Bar\`  <mark class="gqlmd-mdx-badge">interface</mark><span class="gqlmd-mdx-bullet">&nbsp;●&nbsp;</span>\`Baz\`  <mark class="gqlmd-mdx-badge">subscription</mark><span class="gqlmd-mdx-bullet">&nbsp;●&nbsp;</span>\`Foo\`  <mark class="gqlmd-mdx-badge">query</mark>
 
-"
-`);
+        "
+      `);
     });
     test("sorts relations by name regardless of link URL", async () => {
       expect.hasAssertions();
@@ -253,6 +253,33 @@ describe("relation", () => {
       expect(relation.indexOf("`folder`")).toBeLessThan(
         relation.indexOf("`Folder`"),
       );
+    });
+
+    test("prints the name alone for a relation without a page", async () => {
+      expect.assertions(2);
+
+      const linkSpy = vi
+        .spyOn(Link, "getRelationLink")
+        .mockReturnValue({ text: "hidden", url: "#" });
+
+      mockGraphQL.isNamedType.mockReturnValue(true);
+      mockGraphQL.isOperation.mockReturnValue(false);
+
+      const relation = await printRelationOf(
+        new GraphQLScalarType({ name: "String" }),
+        "RelationOf",
+        () => {
+          return {
+            queries: [{ name: "hidden" } as unknown as GraphQLOperationType],
+          };
+        },
+        { ...DEFAULT_OPTIONS, schema: {} as GraphQLSchema },
+      );
+
+      linkSpy.mockRestore();
+
+      expect(relation).toContain("`hidden`  ");
+      expect(relation).not.toContain("](");
     });
 
     test("sorts relations with the same name by link URL", async () => {
@@ -403,20 +430,20 @@ describe("relation", () => {
         mockGraphQL.getRelationOfImplementation,
       ).toHaveBeenCalledExactlyOnceWith(type, schemaMap);
       expect(relations).toMatchInlineSnapshot(`
-"### Returned By
+        "### Returned By
 
-[\`Foo\`](#)  <mark class="gqlmd-mdx-badge">query</mark>
+        \`Foo\`  <mark class="gqlmd-mdx-badge">query</mark>
 
-### Member Of
+        ### Member Of
 
-[\`Bar\`](#)  <mark class="gqlmd-mdx-badge">query</mark>
+        \`Bar\`  <mark class="gqlmd-mdx-badge">query</mark>
 
-### Implemented By
+        ### Implemented By
 
-[\`Baz\`](#)  <mark class="gqlmd-mdx-badge">query</mark>
+        \`Baz\`  <mark class="gqlmd-mdx-badge">query</mark>
 
-"
-`);
+        "
+      `);
     });
   });
 

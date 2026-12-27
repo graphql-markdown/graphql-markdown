@@ -377,13 +377,18 @@ export const toLink = (
     id: slugify(getQualifiedName(name, options)),
   };
 
-  if (typeof type !== "object" || !hasPrintableDirective(type, options)) {
+  if (typeof type !== "object" || type === null) {
     return fallback;
   }
 
   // GraphQL overload resolution can include a void branch in this monorepo; runtime value is a named type here.
   // eslint-disable-next-line @typescript-eslint/no-confusing-void-expression
   const graphQLNamedType = getNamedType(type as never);
+
+  // The directives are on the named type, not on its list or non-null wrappers
+  if (!hasPrintableDirective(graphQLNamedType, options)) {
+    return fallback;
+  }
 
   const isFlat = isHierarchy(options, TypeHierarchy.FLAT);
 
@@ -545,9 +550,12 @@ export const printLink = <T>(
     link = arg;
   } else {
     const namedType = getNamedType(arg as unknown as GraphQLType);
-    // A type named in a signature is not a heading: without a page, it has no
-    // anchor to link to either
-    if (isPagelessType(namedType, options.schema)) {
+    // A type named in a signature is not a heading: without a page (pageless or
+    // hidden), it has no anchor to link to either
+    if (
+      isPagelessType(namedType, options.schema) ||
+      !hasPrintableDirective(namedType, options)
+    ) {
       const name = getTypeName(namedType);
       return hasOptionWithAttributes(options)
         ? options.formatMDXNameEntity!(printLinkAttributes(arg, name))
