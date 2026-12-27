@@ -661,6 +661,51 @@ describe("link", () => {
     });
   });
 
+  describe("hidden types", () => {
+    const type = { name: "Hidden" };
+    const wrapper = { ofType: type };
+    const options = {
+      ...DEFAULT_OPTIONS,
+      basePath: "docs",
+      formatMDXNameEntity: (name: string): string => {
+        return name;
+      },
+      skipDocDirectives: [{ name: "hide" }],
+    } as unknown as PrintLinkOptions;
+
+    beforeEach(() => {
+      // only the named type carries the directive, not its wrapper
+      mockGraphQL.hasDirective.mockImplementation((entity: unknown) => {
+        return entity === type;
+      });
+      mockGraphQL.isObjectType.mockReturnValue(true);
+      mockGraphQL.getNamedType.mockReturnValue(type as never);
+      mockGraphQL.getTypeName.mockReturnValue(type.name);
+    });
+
+    afterEach(() => {
+      mockGraphQL.hasDirective.mockReset();
+      mockGraphQL.isObjectType.mockReset();
+      mockGraphQL.getNamedType.mockReset();
+      mockGraphQL.getTypeName.mockReset();
+    });
+
+    test("toLink() returns no page URL for a wrapped type", () => {
+      expect.assertions(1);
+
+      expect(Link.toLink(wrapper, type.name, undefined, options).url).toBe("#");
+    });
+
+    test.each([[type], [wrapper]])(
+      "printLink() prints the name alone for %o",
+      (entity) => {
+        expect.assertions(1);
+
+        expect(Link.printLink(entity, options)).toBe(type.name);
+      },
+    );
+  });
+
   describe("printLinkAttributes()", () => {
     test.each([[null], [undefined]])(
       "returns default text when set if type is %p",

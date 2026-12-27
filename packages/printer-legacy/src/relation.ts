@@ -124,12 +124,15 @@ export const printRelationOf = <T>(
     data.push(
       ...types.map((t: unknown): { text: string; line: string } => {
         const link = getRelationLink(category, t, options);
-        return link
-          ? {
-              text: link.text,
-              line: `[\`${link.text}\`](${link.url})  ${badge}`,
-            }
-          : { text: "", line: "" };
+        if (!link) {
+          return { text: "", line: "" };
+        }
+        const name = `\`${link.text}\``;
+        // `#` stands for an entity without a page, so there is nothing to link
+        return {
+          text: link.text,
+          line: `${link.url === "#" ? name : `[${name}](${link.url})`}  ${badge}`,
+        };
       }),
     );
   }
