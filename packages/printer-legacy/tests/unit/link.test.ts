@@ -69,7 +69,7 @@ import { DEFAULT_OPTIONS, TypeHierarchy } from "../../src/const/options";
 import * as Group from "../../src/group";
 vi.mock("../../src/group", () => {
   return {
-    getGroup: vi.fn(() => {
+    getGroupLabel: vi.fn(() => {
       return "";
     }),
   };
@@ -177,7 +177,7 @@ describe("link", () => {
 
   describe("toLink()", () => {
     beforeEach(() => {
-      mockGroup.getGroup.mockReturnValue("");
+      mockGroup.getGroupLabel.mockReturnValue("");
       mockPrintableDirective(true);
     });
 
@@ -342,8 +342,10 @@ describe("link", () => {
       );
       mockGraphQL.isDirectiveType.mockReturnValueOnce(true);
       mockGraphQL.isApiType.mockReturnValue(true);
-      mockUtils.slugify.mockReturnValue(slug);
-      mockGroup.getGroup.mockReturnValueOnce("group");
+      mockUtils.slugify.mockImplementation((value) => {
+        return value === "group" ? "group" : slug;
+      });
+      mockGroup.getGroupLabel.mockReturnValueOnce("group");
 
       const link = Link.toLink(type, entityName, undefined, {
         ...DEFAULT_OPTIONS,
@@ -974,10 +976,32 @@ describe("link", () => {
         formatCategoryFolderName,
       });
 
-      expect(formatCategoryFolderName).toHaveBeenCalledWith(
-        "My Types",
-        "types",
-      );
+      expect(formatCategoryFolderName).toHaveBeenCalledWith("My Types", {
+        level: "api",
+        registeredName: "types",
+      });
+    });
+
+    test("tells the formatter the level of each folder", () => {
+      expect.hasAssertions();
+
+      const formatCategoryFolderName = vi.fn((name: string) => {
+        return name;
+      });
+
+      mockGroup.getGroupLabel.mockReturnValueOnce("userStuff");
+
+      Link.toLink(scalar, "Date", undefined, {
+        ...options,
+        groups: {},
+        formatCategoryFolderName,
+      });
+
+      expect(formatCategoryFolderName.mock.calls).toStrictEqual([
+        ["userstuff", { level: "group", registeredName: "userStuff" }],
+        ["My Types", { level: "api", registeredName: "types" }],
+        ["scalars", { level: "category" }],
+      ]);
     });
   });
 

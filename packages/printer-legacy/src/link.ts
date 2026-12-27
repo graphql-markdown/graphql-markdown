@@ -5,6 +5,7 @@
  */
 
 import type {
+  CategoryFolder,
   MDXString,
   Maybe,
   PrintLinkOptions,
@@ -43,7 +44,7 @@ import {
   toString,
 } from "@graphql-markdown/utils";
 
-import { getGroup } from "./group.ts";
+import { getGroupLabel } from "./group.ts";
 import { DEPRECATED, ROOT_TYPE_LOCALE } from "./const/strings.ts";
 import { TypeHierarchy } from "./const/options.ts";
 
@@ -263,7 +264,7 @@ const getQualifiedName = (name: string, options: PrintLinkOptions): string => {
  * @param category - The resolved category folder of the type
  * @param isFlat - Whether the flat hierarchy option is active
  * @param options - Configuration options for link generation
- * @returns The two optional folder segments, in URL order
+ * @returns The deprecated folder segment and the group name, in URL order
  */
 const getLinkFolders = (
   type: unknown,
@@ -272,16 +273,16 @@ const getLinkFolders = (
   options: PrintLinkOptions,
 ): {
   deprecatedFolder: string;
-  groupFolder: string;
+  groupName: string;
 } => {
   if (isFlat) {
-    return { deprecatedFolder: "", groupFolder: "" };
+    return { deprecatedFolder: "", groupName: "" };
   }
 
   return {
     deprecatedFolder: getLinkDeprecatedFolder(type, options.deprecated),
-    groupFolder: options.groups
-      ? getGroup(type, options.groups, category as SchemaEntity)
+    groupName: options.groups
+      ? getGroupLabel(type, options.groups, category as SchemaEntity)
       : "",
   };
 };
@@ -291,14 +292,18 @@ const getLinkFolders = (
  *
  * @param folder - The folder segment to format
  * @param options - Configuration options for link generation
+ * @param description - Level of the folder
  * @returns The formatted folder, or `folder` unchanged when empty or no formatter is set
  */
 const formatLinkFolder = (
   folder: string,
   options: PrintLinkOptions,
+  description: CategoryFolder,
 ): string => {
-  return folder && options.formatCategoryFolderName
-    ? options.formatCategoryFolderName(folder)
+  // A group name can have an empty slug and still own an ordered folder (`01-`)
+  const name = description.registeredName ?? folder;
+  return name && options.formatCategoryFolderName
+    ? options.formatCategoryFolderName(folder, description)
     : folder;
 };
 
@@ -326,7 +331,10 @@ const getFormattedApiGroupFolder = (
   const defaultFolder = getApiGroupFolder(type);
 
   if (options.formatCategoryFolderName) {
-    return options.formatCategoryFolderName(folder, defaultFolder);
+    return options.formatCategoryFolderName(folder, {
+      level: "api",
+      registeredName: defaultFolder,
+    });
   }
 
   // Default names are path segments already; custom ones may not be
@@ -394,7 +402,7 @@ export const toLink = (
     return fallback;
   }
 
-  const { deprecatedFolder, groupFolder } = getLinkFolders(
+  const { deprecatedFolder, groupName } = getLinkFolders(
     type,
     category,
     isFlat,
@@ -418,10 +426,13 @@ export const toLink = (
 
   const url = pathUrl.join(
     options.basePath,
-    formatLinkFolder(deprecatedFolder, options),
-    formatLinkFolder(groupFolder, options),
+    formatLinkFolder(deprecatedFolder, options, { level: "deprecated" }),
+    formatLinkFolder(groupName && slugify(groupName), options, {
+      level: "group",
+      registeredName: groupName,
+    }),
     getFormattedApiGroupFolder(type, options),
-    isFlat ? "" : formatLinkFolder(category, options),
+    isFlat ? "" : formatLinkFolder(category, options, { level: "category" }),
     ...namespaceFolders,
     leafSegment,
   );

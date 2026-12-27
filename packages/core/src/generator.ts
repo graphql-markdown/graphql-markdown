@@ -8,6 +8,7 @@
  * @packageDocumentation
  */
 import type {
+  CategoryFolder,
   ChangelogEntry,
   ChangeBadgeLookup,
   DiffMethodConfig,
@@ -847,12 +848,9 @@ const runGeneration = async (
         ...printerOptions,
         formatCategoryFolderName: (
           categoryName: string,
-          apiGroupKey?: string,
+          folder?: CategoryFolder,
         ): string => {
-          return renderer.resolvePrintedCategoryFolder(
-            categoryName,
-            apiGroupKey,
-          );
+          return renderer.resolvePrintedCategoryFolder(categoryName, folder);
         },
       },
     );

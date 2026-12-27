@@ -14,14 +14,14 @@ import { getNamedType } from "@graphql-markdown/graphql";
 import { hasStringProperty, slugify } from "@graphql-markdown/utils";
 
 /**
- * Retrieves the group name for a given GraphQL type based on its category and group mapping.
+ * Retrieves the group name of a GraphQL type, as written in the group mapping.
  *
  * @param type - The GraphQL type to get the group for
  * @param groups - Mapping of schema entities to their group names
  * @param typeCategory - The category of the schema entity
- * @returns The slugified group name or empty string if no group is found
+ * @returns The group name or empty string if no group is found
  */
-export const getGroup = (
+export const getGroupLabel = (
   type: unknown,
   groups: Maybe<SchemaEntitiesGroupMap>,
   typeCategory: Maybe<SchemaEntity>,
@@ -49,5 +49,21 @@ export const getGroup = (
     return "";
   }
 
-  return slugify(categoryGroups[typeName]);
+  return categoryGroups[typeName] ?? "";
+};
+
+/**
+ * Retrieves the group name for a given GraphQL type based on its category and group mapping.
+ *
+ * @param type - The GraphQL type to get the group for
+ * @param groups - Mapping of schema entities to their group names
+ * @param typeCategory - The category of the schema entity
+ * @returns The slugified group name or empty string if no group is found
+ */
+export const getGroup = (
+  type: unknown,
+  groups: Maybe<SchemaEntitiesGroupMap>,
+  typeCategory: Maybe<SchemaEntity>,
+): string => {
+  return slugify(getGroupLabel(type, groups, typeCategory));
 };
