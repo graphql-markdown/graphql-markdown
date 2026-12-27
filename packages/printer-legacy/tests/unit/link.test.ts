@@ -54,6 +54,7 @@ vi.mock("@graphql-markdown/graphql", () => {
     isNonNullType: vi.fn(),
     isObjectType: vi.fn(),
     isOperation: vi.fn(),
+    isPagelessType: vi.fn(),
     isScalarType: vi.fn(),
     isUnionType: vi.fn(),
   };
@@ -619,6 +620,44 @@ describe("link", () => {
           "url": "docs/graphql/queries-analytics-aggregate-tournaments",
         }
       `);
+    });
+  });
+
+  describe("types without a page", () => {
+    const type = { name: "AdminQuery" };
+    const options = {
+      ...DEFAULT_OPTIONS,
+      basePath: "docs",
+      formatMDXNameEntity: (name: string): string => {
+        return name;
+      },
+      sectionHeaderId: true,
+    } as unknown as PrintLinkOptions;
+
+    beforeEach(() => {
+      mockGraphQL.isPagelessType.mockReturnValue(true);
+      mockGraphQL.isObjectType.mockReturnValue(true);
+      mockGraphQL.getNamedType.mockReturnValue(type as never);
+      mockGraphQL.getTypeName.mockReturnValue(type.name);
+    });
+
+    afterEach(() => {
+      mockGraphQL.isPagelessType.mockReset();
+      mockGraphQL.isObjectType.mockReset();
+      mockGraphQL.getNamedType.mockReset();
+      mockGraphQL.getTypeName.mockReset();
+    });
+
+    test("toLink() returns no page URL", () => {
+      expect.assertions(1);
+
+      expect(Link.toLink(type, type.name, undefined, options).url).toBe("#");
+    });
+
+    test("printLink() prints the name alone, without an anchor", () => {
+      expect.assertions(1);
+
+      expect(Link.printLink(type, options)).toBe(type.name);
     });
   });
 

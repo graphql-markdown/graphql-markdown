@@ -697,6 +697,63 @@ export const getFields = (type: unknown): unknown[] => {
 };
 
 /**
+ * Lists the object types documented without a page of their own: the root
+ * operation types, documented as one page per operation, and the types only
+ * grouping namespaced operations (`AdminQuery`).
+ *
+ * @param schema - a GraphQL schema.
+ *
+ * @returns the names of the types without a page.
+ */
+const getPagelessTypeNames = (schema: Maybe<GraphQLSchema>): Set<string> => {
+  const rootTypes = [
+    [schema?.getQueryType(), "query"],
+    [schema?.getMutationType(), "mutation"],
+    [schema?.getSubscriptionType(), "subscription"],
+  ] as const;
+
+  return new Set<string>(
+    rootTypes.flatMap(([rootType, operationKind]) => {
+      return rootType
+        ? [
+            rootType.name,
+            ...getOperationNamespaceTypeNames(rootType, operationKind),
+          ]
+        : [];
+    }),
+  );
+};
+
+const pagelessTypeNamesCache = new WeakMap<GraphQLSchema, Set<string>>();
+
+/**
+ * Checks whether a type is documented without a page of its own, so nothing
+ * should link to one.
+ *
+ * @param type - a GraphQL named type.
+ * @param schema - the schema declaring the type, if known.
+ *
+ * @returns `true` for a root operation type or an operation namespace type of
+ * `schema`, `false` otherwise or without a schema.
+ */
+export const isPagelessType = (
+  type: unknown,
+  schema: Maybe<GraphQLSchema>,
+): boolean => {
+  if (!schema || !isObjectType(type)) {
+    return false;
+  }
+
+  let names = pagelessTypeNamesCache.get(schema);
+  if (!names) {
+    names = getPagelessTypeNames(schema);
+    pagelessTypeNamesCache.set(schema, names);
+  }
+
+  return names.has(type.name);
+};
+
+/**
  * Returns an introspection map of the GraphQL schema.
  * This is the entry point for GraphQL-Markdown schema parsing features.
  *
@@ -765,20 +822,7 @@ export const getFields = (type: unknown): unknown[] => {
  *
  */
 export const getSchemaMap = (schema: Maybe<GraphQLSchema>): SchemaMap => {
-  const namespaceTypeNames = new Set<string>([
-    ...getOperationNamespaceTypeNames(
-      schema?.getQueryType() ?? undefined,
-      "query",
-    ),
-    ...getOperationNamespaceTypeNames(
-      schema?.getMutationType() ?? undefined,
-      "mutation",
-    ),
-    ...getOperationNamespaceTypeNames(
-      schema?.getSubscriptionType() ?? undefined,
-      "subscription",
-    ),
-  ]);
+  const pagelessTypeNames = getPagelessTypeNames(schema);
 
   const objects = getTypeFromSchema<GraphQLObjectType>(
     schema,
@@ -787,7 +831,7 @@ export const getSchemaMap = (schema: Maybe<GraphQLSchema>): SchemaMap => {
   const filteredObjects = objects
     ? (Object.fromEntries(
         Object.entries(objects).filter(([typeName]) => {
-          return !namespaceTypeNames.has(typeName);
+          return !pagelessTypeNames.has(typeName);
         }),
       ) as Record<string, GraphQLObjectType>)
     : undefined;

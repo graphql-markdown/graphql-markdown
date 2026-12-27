@@ -2,7 +2,7 @@
  * `groupByDirective` folders: the links of the pages must point to the written
  * files, whatever the group names.
  */
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -16,6 +16,7 @@ import type {
 import { generateDocFromSchema } from "../../src/generator";
 import { DEFAULT_OPTIONS } from "../../src/config";
 import { resetEvents } from "../../src/events/emitter";
+import { checkPageLinks } from "../__utils__/dead-links";
 
 // Spaces, capitals, camelCase, accents, digits, non Latin letters, names of
 // category, api and deprecated folders, and two names with the same slug
@@ -106,31 +107,10 @@ describe("generation with groupByDirective", () => {
         },
       });
 
-      const pages = readdirSync(outputDir, {
-        recursive: true,
-        encoding: "utf8",
-      })
-        .filter((file) => {
-          return file.endsWith(".md");
-        })
-        .map((file) => {
-          return file.replaceAll("\\", "/").slice(0, -".md".length);
-        });
-      const links = pages.flatMap((page) => {
-        const content = readFileSync(join(outputDir, `${page}.md`), "utf8");
-        return [...content.matchAll(/\]\((\/schema\/[^)#]+)/g)].map(
-          ([, link]) => {
-            return link.slice(BASE_PATH.length);
-          },
-        );
-      });
+      const { links, deadLinks } = checkPageLinks(outputDir, BASE_PATH);
 
       expect(links.length).toBeGreaterThan(GROUPS.length);
-      expect(
-        links.filter((link) => {
-          return !pages.includes(link);
-        }),
-      ).toStrictEqual([]);
+      expect(deadLinks).toStrictEqual([]);
     }
   });
 });
