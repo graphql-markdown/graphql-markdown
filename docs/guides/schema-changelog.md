@@ -211,7 +211,16 @@ bunx gqlmd changelog update
 </TabItem>
 </Tabs>
 
-**3. Commit the snapshot folder** together with the schema change. Each `gqlmd changelog update` writes one JSON file (`<date>-<hash>.json`) holding the changes **and** the full SDL of that schema version. The next update is compared with the newest entry, so there is no shared "latest" file and branches do not conflict.
+**3. Commit the snapshot folder** together with the schema change. Each `gqlmd changelog update` writes one JSON file (`<date>-<hash>.json`) holding the changes **and** the full SDL of that schema version. Each entry names the entries it follows (`parents`), so there is no shared "latest" file and branches do not conflict.
+
+With branches:
+
+- Run the command on the branch before the pull request, or on `main` after the merge: both work.
+- After a merge, the next update records only the changes that no entry has, such as a conflict resolved by hand, and the new entry follows both branches. With nothing to record, no file is written. Squash and rebase merges are fine.
+- The same change recorded on both branches is listed in both entries.
+- `parents` is written by the command: do not edit it.
+- To undo an entry, delete its file and run the command again.
+- Entries of the same day are ordered by their time. ["Latest" badges](#change-badges) cover the newest entry only, so after a merge they show the changes of one branch.
 
 Do not commit the command's [lock file](/docs/reference/settings#gqlmd-changelog-update): add `.update.lock*` to your `.gitignore`.
 
