@@ -218,9 +218,9 @@ With branches:
 - Run the command on the branch before the pull request, or on `main` after the merge: both work.
 - After a merge, the next update records only the changes that no entry has, such as a conflict resolved by hand, and the new entry follows both branches. With nothing to record, no file is written. Squash and rebase merges are fine.
 - The same change recorded on both branches is listed in both entries.
-- `parents` is written by the command: do not edit it.
-- To undo an entry, delete its file and run the command again.
-- Entries of the same day are ordered by their time. ["Latest" badges](#change-badges) cover the newest entry only, so after a merge they show the changes of one branch.
+- `parents` lists the entry or entries this one comes after. The command writes it: do not edit it.
+- To undo the last entry, delete its file and run the command again.
+- Entries of the same day are ordered by their time. With [`changelog.badges.latest: "entry"`](#show-new-and-updated-badges), badges cover the newest entry only, so after a merge they show the changes of one branch. `latest: "release"` does the same with snapshots.
 
 Do not commit the command's [lock file](/docs/reference/settings#gqlmd-changelog-update): add `.update.lock*` to your `.gitignore`.
 
