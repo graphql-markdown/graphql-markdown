@@ -170,13 +170,14 @@ export const remainingChanges = (
 ): SchemaChange[] => {
   const remaining = new Map<string, SchemaChange>();
   for (const { changes, recorded } of heads) {
+    const others = recorded.map(({ net, side }) => {
+      return { netKeys: new Set(net.map(changeKey)), side };
+    });
     for (const change of changes) {
       const key = changeKey(change);
-      const isRecorded = recorded.some(({ net, side }) => {
+      const isRecorded = others.some(({ netKeys, side }) => {
         return (
-          net.some((other) => {
-            return changeKey(other) === key;
-          }) &&
+          netKeys.has(key) &&
           !side.some((own) => {
             return touches(change, own);
           })
