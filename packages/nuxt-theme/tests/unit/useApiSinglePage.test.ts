@@ -279,12 +279,12 @@ describe("useApiSinglePageNavigation", () => {
     const nav = useApiSinglePageNavigation(
       [],
       undefined,
-      "/api-reference/changelog",
+      "/api-reference/schema_changelog",
     );
     expect(nav).toEqual([
       {
         title: "Changelog",
-        path: "/api-reference/changelog",
+        path: "/api-reference/schema_changelog",
         isDeprecated: false,
       },
     ]);
@@ -473,17 +473,17 @@ describe("useChangelogPath", () => {
 
   it("returns the changelog page of the schema being browsed", async () => {
     withPages([
-      "/api-reference/changelog",
+      "/api-reference/schema_changelog",
       "/api-reference/types/objects/project",
     ]);
     const path = await useChangelogPath(() => {
       return "/api-reference/types/objects/project";
     });
-    expect(path.value).toBe("/api-reference/changelog");
+    expect(path.value).toBe("/api-reference/schema_changelog");
   });
 
-  it("ignores a schema type named changelog", async () => {
-    withPages(["/api-reference/types/objects/changelog"]);
+  it("ignores a schema type named schema_changelog", async () => {
+    withPages(["/api-reference/types/objects/schema_changelog"]);
     const path = await useChangelogPath(() => {
       return "/api-reference";
     });
@@ -491,19 +491,19 @@ describe("useChangelogPath", () => {
   });
 
   it("picks the nearest changelog on a site with several schemas", async () => {
-    withPages(["/docs/a/changelog", "/docs/b/changelog"]);
+    withPages(["/docs/a/schema_changelog", "/docs/b/schema_changelog"]);
     const path = await useChangelogPath(() => {
       return "/docs/b/types/objects/user";
     });
-    expect(path.value).toBe("/docs/b/changelog");
+    expect(path.value).toBe("/docs/b/schema_changelog");
   });
 
   it("finds a changelog written at the site root", async () => {
-    withPages(["/changelog"]);
+    withPages(["/schema_changelog"]);
     const path = await useChangelogPath(() => {
       return "/types/objects/project";
     });
-    expect(path.value).toBe("/changelog");
+    expect(path.value).toBe("/schema_changelog");
   });
 
   it("returns undefined when no changelog was generated", async () => {

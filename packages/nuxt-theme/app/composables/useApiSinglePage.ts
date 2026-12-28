@@ -303,7 +303,7 @@ const nearestChangelogPath = (
   changelogPaths: string[],
   routePath: string,
 ): string | undefined => {
-  // Every path here is a changelog page (`<folder>/changelog`): its folder is
+  // Every path here is a changelog page (`<folder>/schema_changelog`): its folder is
   // the path without the last segment ("" for a page at the site root).
   const folderOf = (path: string): string => {
     const segments = path.split("/").filter(Boolean).slice(0, -1);

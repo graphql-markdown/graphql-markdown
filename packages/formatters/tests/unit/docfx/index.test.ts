@@ -416,8 +416,8 @@ describe("afterRenderFilesHook", () => {
   };
 
   test("adds a root Changelog entry when a changelog page was written", async () => {
-    expect(await run("changelog.md")).toBe(
-      "- name: Changelog\n  href: changelog.md\n",
+    expect(await run("SCHEMA_CHANGELOG.md")).toBe(
+      "- name: Changelog\n  href: SCHEMA_CHANGELOG.md\n",
     );
   });
 

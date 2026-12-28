@@ -21,14 +21,14 @@ describe("isChangelogDoc", () => {
 
   it("trusts the marker, whatever the path or title", () => {
     expect(
-      isChangelogDoc({ path: "/api-reference/changelog", meta: marker }),
+      isChangelogDoc({ path: "/api-reference/schema_changelog", meta: marker }),
     ).toBe(true);
     expect(
       isChangelogDoc({ path: "/api-reference/history", meta: marker }),
     ).toBe(true);
     expect(
       isChangelogDoc({
-        path: "/api-reference/types/objects/changelog",
+        path: "/api-reference/types/objects/schema_changelog",
         meta: marker,
       }),
     ).toBe(true);
@@ -37,12 +37,12 @@ describe("isChangelogDoc", () => {
   it("never takes an entity titled Changelog for the page without the marker", () => {
     const meta = { kind: "objects", title: "Changelog" };
     for (const path of [
-      "/api-reference/types/objects/changelog",
-      "/api-reference/02-objects/changelog",
-      "/api-reference/queries/billing/changelog",
-      "/api-reference/billing/types/enums/changelog",
-      "/api-reference/objects-changelog",
-      "/api-reference/queries-changelog",
+      "/api-reference/types/objects/schema_changelog",
+      "/api-reference/02-objects/schema_changelog",
+      "/api-reference/queries/billing/schema_changelog",
+      "/api-reference/billing/types/enums/schema_changelog",
+      "/api-reference/objects-schema_changelog",
+      "/api-reference/queries-schema_changelog",
     ]) {
       expect(isChangelogDoc({ path, meta })).toBe(false);
       expect(isChangelogDoc({ path })).toBe(false);
@@ -50,22 +50,36 @@ describe("isChangelogDoc", () => {
   });
 
   it("falls back to the path for the root changelog page", () => {
-    expect(isChangelogDoc({ path: "/api-reference/changelog" })).toBe(true);
-    expect(isChangelogDoc({ path: "/api-reference/changelog/" })).toBe(true);
-    expect(isChangelogDoc({ path: "/api-reference/changelog", meta: {} })).toBe(
+    expect(isChangelogDoc({ path: "/api-reference/schema_changelog" })).toBe(
       true,
     );
-    expect(isChangelogDoc({ path: "/api-reference/billing/changelog" })).toBe(
+    expect(isChangelogDoc({ path: "/api-reference/schema_changelog/" })).toBe(
+      true,
+    );
+    expect(
+      isChangelogDoc({ path: "/api-reference/schema_changelog", meta: {} }),
+    ).toBe(true);
+    expect(
+      isChangelogDoc({ path: "/api-reference/billing/schema_changelog" }),
+    ).toBe(true);
+  });
+
+  it("ignores the letter case of the path", () => {
+    expect(isChangelogDoc({ path: "/api-reference/SCHEMA_CHANGELOG" })).toBe(
       true,
     );
   });
 
+  it("leaves a plain changelog page without the marker alone", () => {
+    expect(isChangelogDoc({ path: "/api-reference/changelog" })).toBe(false);
+  });
+
   it("never matches lookalikes", () => {
-    expect(isChangelogDoc({ path: "/api-reference/changelog-entries" })).toBe(
-      false,
-    );
-    expect(isChangelogDoc({ path: "/api-reference/changelog/types" })).toBe(
-      false,
-    );
+    expect(
+      isChangelogDoc({ path: "/api-reference/schema_changelog-entries" }),
+    ).toBe(false);
+    expect(
+      isChangelogDoc({ path: "/api-reference/schema_changelog/types" }),
+    ).toBe(false);
   });
 });

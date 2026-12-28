@@ -300,8 +300,8 @@ describe("afterRenderFilesHook changelog entry", () => {
   };
 
   test("lists the changelog page when one was written", async () => {
-    expect(await run("changelog.md")).toContain(
-      "* [Changelog](/graphql/changelog.md)",
+    expect(await run("SCHEMA_CHANGELOG.md")).toContain(
+      "* [Changelog](/graphql/SCHEMA_CHANGELOG.md)",
     );
   });
 

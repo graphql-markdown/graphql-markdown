@@ -62,11 +62,11 @@ describe("toSinglePageSearchSections", () => {
   });
 
   it("keeps the standalone changelog page's ids in flat mode", () => {
-    const id = "/api-reference/changelog#2026-12-01";
+    const id = "/api-reference/schema_changelog#2026-12-01";
     for (const isOnSinglePage of [true, false]) {
       const [file] = toSinglePageSearchSections([section({ id })], true, {
         isOnSinglePage,
-        changelogPath: "/api-reference/changelog",
+        changelogPath: "/api-reference/schema_changelog",
       });
       expect(file!.id).toBe(id);
     }
@@ -108,7 +108,10 @@ describe("withSearchGroupIds", () => {
 
   it("gives each of several top-level pages its own group", () => {
     const guide = { title: "Guide", path: "/api-reference/guide" };
-    const changelog = { title: "Changelog", path: "/api-reference/changelog" };
+    const changelog = {
+      title: "Changelog",
+      path: "/api-reference/schema_changelog",
+    };
     const groups = withSearchGroupIds([
       { title: "Types", children: [{ title: "User", path: "/user" }] },
       guide,
@@ -123,7 +126,7 @@ describe("withSearchGroupIds", () => {
   it("leaves top-level pages unwrapped when there is no branch", () => {
     const pages = [
       { title: "Guide", path: "/guide" },
-      { title: "Changelog", path: "/changelog" },
+      { title: "Changelog", path: "/schema_changelog" },
     ];
     expect(withSearchGroupIds(pages)).toEqual(pages);
   });
@@ -140,7 +143,10 @@ describe("withSearchGroupIds", () => {
   it("wraps a top-level page in its own group next to branches", () => {
     // Nuxt UI only lists a top-level node's children once any node has some,
     // so a bare page (the changelog) would have no search results.
-    const changelog = { title: "Changelog", path: "/api-reference/changelog" };
+    const changelog = {
+      title: "Changelog",
+      path: "/api-reference/schema_changelog",
+    };
     const [, group] = withSearchGroupIds([
       { title: "Types", children: [{ title: "User", path: "/user" }] },
       changelog,

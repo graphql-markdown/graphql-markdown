@@ -329,8 +329,8 @@ Badges describe the latest changes, not the last time you generated. Pages skipp
 
 ## What you get
 
-- A **Schema changes** page at the root of the generated documentation, written after the homepage, through your configured [`outputAdapter`](/docs/reference/settings#outputadapter).
-- With the [Nuxt theme](/docs/guides/nuxt), the page keeps its own route (`/api-reference/changelog`) and is linked as **Changelog** in the sidebar: it is not an entry of the single-page API reference.
+- A **Schema changes** page at the root of the generated documentation (`SCHEMA_CHANGELOG.md` or `.mdx`, so it does not clash with your own `CHANGELOG.md`), written after the homepage, through your configured [`outputAdapter`](/docs/reference/settings#outputadapter).
+- With the [Nuxt theme](/docs/guides/nuxt), the page keeps its own route (`/api-reference/schema_changelog`) and is linked as **Changelog** in the sidebar: it is not an entry of the single-page API reference.
 - Entries newest first (those covered by the [badges](#show-new-and-updated-badges) open with `*Latest changes*`), each entry's changes grouped into **Breaking**, **Dangerous**, **Safe** and **Other**.
 - Names in a change message link to their documentation page, built with the same link generation as the type pages themselves:
   - **Linked**: types and directives, including built-in directives such as `@deprecated` when they have a page, and queries, mutations and subscriptions, [namespaced](/docs/guides/namespaced-operations) ones included (`Query.user` links to the page of the `user` query, `AdminQuery.users` to the page of `admin.users`).

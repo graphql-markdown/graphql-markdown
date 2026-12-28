@@ -885,7 +885,7 @@ Publish a "what changed in the API" page next to the generated documentation, bu
 
 ### `changelog`
 
-Opt-in setting, off by default: the changelog page is generated only when this option is set. It requires the optional `@graphql-markdown/changelog` package; when the package is not installed, a warning is logged and the changelog page is not written; a page from an earlier run stays, unless you use `--force`. There is no CLI flag: set it in your configuration file.
+Opt-in setting, off by default: the changelog page (`SCHEMA_CHANGELOG.md` or `.mdx`) is generated only when this option is set. It requires the optional `@graphql-markdown/changelog` package; when the package is not installed, a warning is logged and the changelog page is not written; a page from an earlier run stays, unless you use `--force`. There is no CLI flag: set it in your configuration file.
 
 | Setting     | CLI flag        | Default |
 | ----------- | --------------- | ------- |
