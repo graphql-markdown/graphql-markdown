@@ -56,7 +56,7 @@ docs/graphql/*.md
 
 Files are listed in the order given, so keep `index.md` first. The `Gemfile` needs `yard` and `kramdown`.
 
-The `docs/graphql/*.md` line also includes the changelog page (`changelog.md`). If you list files one by one, add `docs/graphql/changelog.md`.
+The `docs/graphql/*.md` line also includes the changelog page (`SCHEMA_CHANGELOG.md`). If you list files one by one, add `docs/graphql/SCHEMA_CHANGELOG.md`.
 
 Link to a generated page from a Ruby docstring with:
 
@@ -78,7 +78,6 @@ Link to a generated page from a Ruby docstring with:
 ## Limitations
 
 - **Syntax highlighting**: YARD only highlights Ruby. The demo adds GraphQL and JSON highlighters in [syntax_highlight.rb](https://github.com/graphql-markdown/demo-yard/blob/main/yard/syntax_highlight.rb).
-- **Project changelog**: YARD names a page after its file name, so your own `CHANGELOG.md` and the schema changelog become `file.CHANGELOG.html` and `file.changelog.html`. On case-insensitive disks (the default on macOS and Windows) one overwrites the other, and a project `changelog.md` does so on every system: the file listed last in `.yardopts` wins. To keep both, give yours another name, for example `ln -s CHANGELOG.md HISTORY.md`, and list `HISTORY.md` in `.yardopts`.
 - **Other Markdown providers** (redcarpet, commonmarker): `~~~` fences work, but `markdown="1"` notices are kramdown-only.
 
 ## Custom Overrides

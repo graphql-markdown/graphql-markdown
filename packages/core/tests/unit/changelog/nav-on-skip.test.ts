@@ -115,11 +115,11 @@ describe("navigation of a changelog page added to an unchanged schema", () => {
     expect(first.skipped).toBe(false);
     expect(afterRenderFilesHook).toHaveBeenCalledTimes(1);
     const { data } = afterRenderFilesHook.mock.calls[0][0];
-    expect(data.changelogPage).toBe("changelog.mdx");
+    expect(data.changelogPage).toBe("SCHEMA_CHANGELOG.mdx");
     expect(data.pages.flat().filter(Boolean)).toHaveLength(first.pages);
     expect(first.pages).toBeGreaterThan(0);
     // written even without any entry yet, so the run is forced only once
-    expect(existsSync(join(root, "docs", "changelog.mdx"))).toBe(true);
+    expect(existsSync(join(root, "docs", "SCHEMA_CHANGELOG.mdx"))).toBe(true);
 
     const second = await generateUnchanged();
 
@@ -134,7 +134,7 @@ describe("navigation of a changelog page added to an unchanged schema", () => {
     const run = await generateUnchanged({ formatter: undefined });
 
     expect(run.skipped).toBe(true);
-    expect(existsSync(join(root, "docs", "changelog.md"))).toBe(true);
+    expect(existsSync(join(root, "docs", "SCHEMA_CHANGELOG.md"))).toBe(true);
   });
 
   test("does not regenerate when a diff hook vetoes generation", async () => {
@@ -146,7 +146,7 @@ describe("navigation of a changelog page added to an unchanged schema", () => {
 
     expect(run.skipped).toBe(true);
     expect(afterRenderFilesHook).not.toHaveBeenCalled();
-    expect(existsSync(join(root, "docs", "changelog.mdx"))).toBe(true);
+    expect(existsSync(join(root, "docs", "SCHEMA_CHANGELOG.mdx"))).toBe(true);
   });
 
   test("still skips when the changelog cannot be generated", async () => {

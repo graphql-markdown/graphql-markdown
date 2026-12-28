@@ -18,8 +18,11 @@ import { badgeWindowOptions, normalizeBadgesSettings } from "./badges.ts";
 import { warnChangelogFailure, type ChangelogReleaseInfo } from "./entries.ts";
 import { loadChangelogModule } from "./loader.ts";
 
-/** Output file name of the generated changelog page (without extension). */
-export const CHANGELOG_PAGE_NAME = "changelog";
+/**
+ * Output file name of the generated changelog page (without extension). It does
+ * not clash with a project's own `CHANGELOG.md`, also on case-insensitive disks.
+ */
+export const CHANGELOG_PAGE_NAME = "SCHEMA_CHANGELOG";
 
 /**
  * Options for {@link writeChangelogPage}.

@@ -143,7 +143,7 @@ const findChangelogPage = async (dir) => {
     recursive: true,
   });
   const page = entries.find((entry) => {
-    return /(^|[\\/])changelog\.mdx?$/.test(entry);
+    return /(^|[\\/])SCHEMA_CHANGELOG\.mdx?$/.test(entry);
   });
   expect(page).toBeDefined();
   return fs.readFile(path.join(dir, DOCS_DIR, page), "utf8");
@@ -307,7 +307,7 @@ extensions:
     });
     expect(
       pages.filter((entry) => {
-        return /(^|[\\/])changelog\.mdx?$/.test(entry);
+        return /(^|[\\/])SCHEMA_CHANGELOG\.mdx?$/.test(entry);
       }),
     ).toStrictEqual([]);
   }, 60000);

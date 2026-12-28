@@ -1237,7 +1237,7 @@ describe("generator", () => {
         // prettify flag, transform (none without a formatter module).
         expect(CoreRenderer.writePageOutput).toHaveBeenCalledWith(
           expect.anything(),
-          join("output dir", "changelog.md"),
+          join("output dir", "SCHEMA_CHANGELOG.md"),
           "rendered changelog",
           true,
           undefined,
@@ -1441,7 +1441,7 @@ describe("generator", () => {
       });
 
       test.each([
-        ["enabled", { source: "snapshot" as const }, "changelog.md"],
+        ["enabled", { source: "snapshot" as const }, "SCHEMA_CHANGELOG.md"],
         ["disabled", undefined, undefined],
       ])(
         "reports the written changelog page to the render files hook when %s",
@@ -1792,7 +1792,7 @@ describe("generator", () => {
         expect(formatMDXFrontmatter).not.toHaveBeenCalled();
         expect(CoreRenderer.writePageOutput).toHaveBeenCalledWith(
           expect.anything(),
-          join("output dir", "changelog.mdx"),
+          join("output dir", "SCHEMA_CHANGELOG.mdx"),
           "rendered changelog",
           true,
           undefined,
@@ -1816,13 +1816,13 @@ describe("generator", () => {
         });
 
         const call = vi.mocked(CoreRenderer.writePageOutput).mock.calls[0]!;
-        expect(call[1]).toBe(join("output dir", "changelog.mdx"));
+        expect(call[1]).toBe(join("output dir", "SCHEMA_CHANGELOG.mdx"));
         const boundTransform = call[4];
         expect(boundTransform).toBeTypeOf("function");
         // The bound transform hands the page to the hook with its context.
         expect(boundTransform!("content")).toBe("content transformed");
         expect(transform).toHaveBeenCalledWith("content", {
-          filePath: join("output dir", "changelog.mdx"),
+          filePath: join("output dir", "SCHEMA_CHANGELOG.mdx"),
           outputDir: "output dir",
           baseURL: "base URL",
           linkRoot: "link root",

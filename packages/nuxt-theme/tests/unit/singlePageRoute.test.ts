@@ -10,7 +10,7 @@ describe("isSinglePageRoute", () => {
 
   it("does not match another route under the base", () => {
     expect(
-      isSinglePageRoute("/api-reference/changelog", "/api-reference"),
+      isSinglePageRoute("/api-reference/schema_changelog", "/api-reference"),
     ).toBe(false);
   });
 });

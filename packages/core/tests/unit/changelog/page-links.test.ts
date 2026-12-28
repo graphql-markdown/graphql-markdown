@@ -73,7 +73,10 @@ describe("changelog page entity links", () => {
     const page = files.find((file) => {
       return file.endsWith(join("objects", "project.md"));
     })!;
-    const changelog = await readFile(join(outputDir, "changelog.md"), "utf8");
+    const changelog = await readFile(
+      join(outputDir, "SCHEMA_CHANGELOG.md"),
+      "utf8",
+    );
     return {
       link: changelog.replace("link:", ""),
       page: `/schema/${relative(outputDir, join(outputDir, page))

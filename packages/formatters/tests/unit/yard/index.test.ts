@@ -248,7 +248,7 @@ describe("afterRenderFilesHook", () => {
       data: {
         outputDir,
         outputAdapter: adapter,
-        changelogPage: "changelog.md",
+        changelogPage: "SCHEMA_CHANGELOG.md",
         pages: [[page("Objects", "Alpha", "objects-alpha.md")]],
       },
     } as never);
@@ -259,7 +259,7 @@ describe("afterRenderFilesHook", () => {
         "",
         "- [`Alpha`](file.objects-alpha.html)",
         "",
-        "[Changelog](file.changelog.html)",
+        "[Changelog](file.SCHEMA_CHANGELOG.html)",
         "",
       ].join("\n"),
     );
