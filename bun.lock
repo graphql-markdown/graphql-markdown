@@ -12,10 +12,10 @@
         "@graphql-eslint/eslint-plugin": "5.0.0",
         "@graphql-tools/graphql-file-loader": "catalog:graphql-tools",
         "@graphql-tools/json-file-loader": "catalog:graphql-tools",
-        "@stryker-mutator/api": "10.2.0",
-        "@stryker-mutator/core": "10.2.0",
-        "@stryker-mutator/typescript-checker": "10.2.0",
-        "@stryker-mutator/vitest-runner": "10.2.0",
+        "@stryker-mutator/api": "10.3.0",
+        "@stryker-mutator/core": "10.3.0",
+        "@stryker-mutator/typescript-checker": "10.3.0",
+        "@stryker-mutator/vitest-runner": "10.3.0",
         "@types/node": "26.6.12",
         "@typescript-eslint/eslint-plugin": "8.77.0",
         "@typescript-eslint/parser": "8.77.0",
@@ -364,7 +364,7 @@
       },
       "devDependencies": {
         "@graphql-markdown/tooling-config": "workspace:^",
-        "@stryker-mutator/api": "10.2.0",
+        "@stryker-mutator/api": "10.3.0",
       },
     },
     "packages/tooling-config": {
@@ -376,7 +376,7 @@
         "jsr": "0.16.1",
       },
       "peerDependencies": {
-        "@stryker-mutator/api": "10.2.0",
+        "@stryker-mutator/api": "10.3.0",
         "typedoc": "0.28.20",
         "typedoc-plugin-frontmatter": "1.3.3",
         "typedoc-plugin-markdown": "4.14.2",
@@ -1221,17 +1221,17 @@
 
     "@standard-schema/spec": ["@standard-schema/spec@1.1.0", "", {}, "sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w=="],
 
-    "@stryker-mutator/api": ["@stryker-mutator/api@10.2.0", "", { "dependencies": { "mutation-testing-metrics": "3.8.4", "mutation-testing-report-schema": "3.8.4", "tslib": "~2.8.0", "typed-inject": "~5.0.0" } }, "sha512-Yx2Ypy24tOrs2zbsAf0YZ2IzXliZLa9ujZvUSi/66u2SqwZaLz9mwD9vKMm2RaOWESqvz06af/uDPYHpTN694w=="],
+    "@stryker-mutator/api": ["@stryker-mutator/api@10.3.0", "", { "dependencies": { "mutation-testing-metrics": "3.8.4", "mutation-testing-report-schema": "3.8.4", "tslib": "~2.8.0", "typed-inject": "~5.0.0" } }, "sha512-dg/DaObhuzb8HFpmyio5tQ1eNHGoBm7HLbgkAXV8NfMfEQNTaP88IB1LscYSR95goqBhk044YDtWhAF6rnfuaQ=="],
 
-    "@stryker-mutator/core": ["@stryker-mutator/core@10.2.0", "", { "dependencies": { "@inquirer/prompts": "^8.0.0", "@stryker-mutator/api": "10.2.0", "@stryker-mutator/instrumenter": "10.2.0", "@stryker-mutator/util": "10.2.0", "ajv": "~8.20.0", "chalk": "~5.6.0", "commander": "~14.0.0", "diff-match-patch": "1.0.5", "emoji-regex": "~10.6.0", "execa": "~9.6.0", "json-rpc-2.0": "^1.7.0", "jsonc-parser": "^3.3.1", "lodash.groupby": "~4.6.0", "minimatch": "~10.2.4", "mutation-server-protocol": "~0.4.0", "mutation-testing-elements": "3.8.4", "mutation-testing-metrics": "3.8.4", "mutation-testing-report-schema": "3.8.4", "npm-run-path": "~6.0.0", "progress": "~2.0.3", "rxjs": "~7.8.1", "semver": "^7.6.3", "source-map": "~0.7.4", "tree-kill": "~1.2.2", "tslib": "2.8.1", "typed-inject": "~5.0.0", "typed-rest-client": "~2.3.0" }, "bin": { "stryker": "bin/stryker.js" } }, "sha512-FvvSY6v7E8fDAJVpKy1AToK/gDP7NHV1hihkNoBhpbg9+mXfx/dgMz7jXo9CUQCk2Kc5cm4CKR4MpXCGJPvMXA=="],
+    "@stryker-mutator/core": ["@stryker-mutator/core@10.3.0", "", { "dependencies": { "@inquirer/prompts": "^8.0.0", "@stryker-mutator/api": "10.3.0", "@stryker-mutator/instrumenter": "10.3.0", "@stryker-mutator/util": "10.3.0", "ajv": "~8.20.0", "chalk": "~5.6.0", "commander": "~14.0.0", "diff-match-patch": "1.0.5", "emoji-regex": "~10.6.0", "execa": "~9.6.0", "json-rpc-2.0": "^1.7.0", "jsonc-parser": "^3.3.1", "lodash.groupby": "~4.6.0", "minimatch": "~10.2.4", "mutation-server-protocol": "~0.4.0", "mutation-testing-elements": "3.8.4", "mutation-testing-metrics": "3.8.4", "mutation-testing-report-schema": "3.8.4", "npm-run-path": "~6.0.0", "progress": "~2.0.3", "rxjs": "~7.8.1", "semver": "^7.6.3", "source-map": "~0.7.4", "tree-kill": "~1.2.2", "tslib": "2.8.1", "typed-inject": "~5.0.0", "typed-rest-client": "~2.3.0" }, "bin": { "stryker": "bin/stryker.js" } }, "sha512-VTr3ivrttKbzHzvoHTeUM1uwIUqtEicct/znb6SL/ufAT5IWBUDIC0xHYSNBeak0j7fmR3FZo8qX5sHrDHu0oQ=="],
 
-    "@stryker-mutator/instrumenter": ["@stryker-mutator/instrumenter@10.2.0", "", { "dependencies": { "@babel/core": "~8.0.0", "@babel/generator": "~8.0.0", "@babel/parser": "~8.0.0", "@babel/plugin-proposal-decorators": "~8.0.0", "@babel/plugin-transform-explicit-resource-management": "^8.0.0", "@babel/preset-react": "~8.0.0", "@babel/preset-typescript": "~8.0.0", "@babel/traverse": "~8.0.4", "@stryker-mutator/api": "10.2.0", "@stryker-mutator/util": "10.2.0", "angular-html-parser": "~10.11.0", "semver": "~7.8.0", "tslib": "2.8.1", "weapon-regex": "~2.0.0" } }, "sha512-GA2efjjrPL+Yh42ZJhP9Zo6vCLI9YHtY8tZEPs+4oBrL+wNu1ZA41gsl63o6FImDaBjUELMbIj7SM9haXPANXw=="],
+    "@stryker-mutator/instrumenter": ["@stryker-mutator/instrumenter@10.3.0", "", { "dependencies": { "@babel/core": "~8.0.0", "@babel/generator": "~8.0.0", "@babel/parser": "~8.0.0", "@babel/plugin-proposal-decorators": "~8.0.0", "@babel/plugin-transform-explicit-resource-management": "^8.0.0", "@babel/preset-react": "~8.0.0", "@babel/preset-typescript": "~8.0.0", "@babel/traverse": "~8.0.4", "@stryker-mutator/api": "10.3.0", "@stryker-mutator/util": "10.3.0", "angular-html-parser": "~10.11.0", "semver": "~7.8.0", "tslib": "2.8.1", "weapon-regex": "~2.0.0" } }, "sha512-PVCZCXF+jqbXQ7MWd3Xnw64kwMDOHTR7MI+9lhkmIDpe7l4xTBmguu+SVvIN87mXELt91PSjklV0OzF8ogI6Rg=="],
 
-    "@stryker-mutator/typescript-checker": ["@stryker-mutator/typescript-checker@10.2.0", "", { "dependencies": { "@stryker-mutator/api": "10.2.0", "@stryker-mutator/util": "10.2.0", "semver": "~7.8.0" }, "peerDependencies": { "@stryker-mutator/core": "10.2.0", "typescript": ">=3.6" } }, "sha512-/RWgSGpZo1GdsQUltNLcHx3dicAFQ5hrx6uhHqQGkUvGPlm6tSk9TU6H3RjPRwL4VEFdvXGxVpU61Y71F8+KKA=="],
+    "@stryker-mutator/typescript-checker": ["@stryker-mutator/typescript-checker@10.3.0", "", { "dependencies": { "@stryker-mutator/api": "10.3.0", "@stryker-mutator/util": "10.3.0", "semver": "~7.8.0" }, "peerDependencies": { "@stryker-mutator/core": "10.3.0", "typescript": ">=3.6.0 <7.0.0 || >=7.1.0" } }, "sha512-K3PVam8QXVNYd+ybdriInJVpMhOSDkLWU7s9jGIBSXsQmXLl4CM4z22mWeDA/wCX+KTjq2cxofl1iRzNfR97/g=="],
 
-    "@stryker-mutator/util": ["@stryker-mutator/util@10.2.0", "", {}, "sha512-qO4brQ7IlXiQSBSh6hF9NRdNJ9jwBI4dX5+QS4Qq5DhXoMcW/2GWcEBMWHlEUzw4lcIR/lr7H4+8XQikymaOsg=="],
+    "@stryker-mutator/util": ["@stryker-mutator/util@10.3.0", "", {}, "sha512-zZyMORBLfPj254d5RUN4ACTboNA4MYK7RxPQJlA9DsuqtFYlizsg6t7fTKrApgohptxM9TAXTPpx8SsQErjiCg=="],
 
-    "@stryker-mutator/vitest-runner": ["@stryker-mutator/vitest-runner@10.2.0", "", { "dependencies": { "@stryker-mutator/api": "10.2.0", "@stryker-mutator/util": "10.2.0", "semver": "^7.7.4", "tslib": "~2.8.0" }, "peerDependencies": { "@stryker-mutator/core": "10.2.0", "vitest": ">=2.0.0" } }, "sha512-SXQjy/nezu9W2bn6DszXuU6JMQYBLHs2w2l5T+JEkWjXyjYnkTPwqmGTuo6iyBNdfMxIEU3L4mLhiRzZpBmGLQ=="],
+    "@stryker-mutator/vitest-runner": ["@stryker-mutator/vitest-runner@10.3.0", "", { "dependencies": { "@stryker-mutator/api": "10.3.0", "@stryker-mutator/util": "10.3.0", "semver": "^7.7.4", "tslib": "~2.8.0" }, "peerDependencies": { "@stryker-mutator/core": "10.3.0", "vitest": ">=2.0.0" } }, "sha512-ehyTHTfWRqvBTIZexfzt7pM8IyyWGiGRWOiBu3tJ7IF0YkoXX7SxOWQYX54ySbIHrONeYf+U2t4OBD7HJt89sA=="],
 
     "@swc/helpers": ["@swc/helpers@0.5.23", "", { "dependencies": { "tslib": "^2.8.0" } }, "sha512-5lSsMOTXURePglDfvuAQUqkGek9Hg2kksOYay2m0+XR++b2NWYL/4sWyuvVBIs8oKnJaxkdi9whaL/sqN13afw=="],
 
