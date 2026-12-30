@@ -50,7 +50,7 @@
         "typedoc": "0.28.20",
         "typedoc-docusaurus-theme": "1.4.3",
         "typedoc-plugin-frontmatter": "1.3.3",
-        "typedoc-plugin-markdown": "4.14.1",
+        "typedoc-plugin-markdown": "4.14.2",
         "typescript": "6.0.3",
         "unionfs": "4.6.0",
         "vitest": "5.1.2",
@@ -379,7 +379,7 @@
         "@stryker-mutator/api": "10.2.0",
         "typedoc": "0.28.20",
         "typedoc-plugin-frontmatter": "1.3.3",
-        "typedoc-plugin-markdown": "4.14.1",
+        "typedoc-plugin-markdown": "4.14.2",
         "vite": "8.4.6",
       },
       "optionalPeers": [
@@ -3277,7 +3277,7 @@
 
     "typedoc-plugin-frontmatter": ["typedoc-plugin-frontmatter@1.3.3", "", { "dependencies": { "yaml": "^2.8.1" }, "peerDependencies": { "typedoc": "0.28.x", "typedoc-plugin-markdown": ">=4.11.0" } }, "sha512-J7MUgoyJ0M6Mk1MLOzsy2U1YIrE64F2VQLHzzphmXmsjc8di572QsFvCoueaT+9JvQ7KkjyKcV6tUzit0szBiw=="],
 
-    "typedoc-plugin-markdown": ["typedoc-plugin-markdown@4.14.1", "", { "peerDependencies": { "typedoc": "0.28.x" } }, "sha512-24XX0oqyBsjBIBNoSH4wbgQkouci/CmgmO1ZBSaVkrcflqXFL2PQ5zFOpkz+Ewow5xQ3q2You+wrcmilNepRKg=="],
+    "typedoc-plugin-markdown": ["typedoc-plugin-markdown@4.14.2", "", { "peerDependencies": { "typedoc": "0.28.x" } }, "sha512-noG7LyB7a9pv88DaGINvEg74wrc2SEMKntANgt8eI5siykGn+68YR5kb42Xflfd7eojNTTu6idPmPPdhV2IoIw=="],
 
     "typescript": ["typescript@6.0.3", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="],
 
