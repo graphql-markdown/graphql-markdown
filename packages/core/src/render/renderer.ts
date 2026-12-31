@@ -65,15 +65,23 @@ import {
   createLimiter,
 } from "./helpers.ts";
 
-// Regex patterns to parse page metadata from file paths
-// Matches: path/to/category/page-name.md(x) or path\to\category\page-name.md(x)
-// Only allows alphanumeric and hyphens in category and page names
-// NOSONAR - pattern is safe, hyphen in character class doesn't cause backtracking
-const PAGE_REGEX = /(?<category>[a-z0-9-]+)[\\/]+(?<pageId>[a-z0-9-]+)\.mdx?$/i; // NOSONAR
-const PAGE_REGEX_FLAT = /(?<pageId>[a-z0-9-]+)\.mdx?$/i; // NOSONAR
-
 /** Category reported for every page under flat hierarchy, which has no folders. */
 const FLAT_PAGE_CATEGORY = "schema";
+
+/**
+ * End of a flat page path. A single name character before the extension is
+ * enough, which keeps matching linear.
+ */
+const FLAT_PAGE_PATTERN = /[a-z0-9-]\.mdx?$/i;
+
+/** Page file name of a nested hierarchy. */
+const PAGE_FILE_PATTERN = /^[a-z0-9-]+\.mdx?$/i;
+
+/** Path separators, both POSIX and Windows. */
+const PATH_SEPARATOR_PATTERN = /[\\/]+/;
+
+/** Characters not allowed in a category, only the run after the last one counts. */
+const NON_CATEGORY_PATTERN = /[^a-z0-9-]+/i;
 
 /**
  * Builds the file name (without extension) of a rendered entity page.
@@ -98,23 +106,27 @@ const getEntityFileName = (name: string, prefix?: SchemaEntity): string => {
  * Derives the sidebar category of a rendered page from its relative path.
  *
  * @param pagePath - Page path relative to the output directory
- * @param pageRegex - Page path pattern for the active hierarchy
+ * @param isFlat - Whether the hierarchy is flat
  * @returns The category, or `undefined` if the path is not a valid page path
  */
 const getRenderedPageCategory = (
   pagePath: string,
-  pageRegex: RegExp,
+  isFlat: boolean,
 ): string | undefined => {
-  const page = pageRegex.exec(pagePath);
+  if (isFlat) {
+    return FLAT_PAGE_PATTERN.test(pagePath) ? FLAT_PAGE_CATEGORY : undefined;
+  }
 
-  if (!page?.groups) {
+  const segments = pagePath.split(PATH_SEPARATOR_PATTERN);
+  const file = segments.pop();
+  const category = segments.pop()?.split(NON_CATEGORY_PATTERN).at(-1);
+
+  if (!category || !file || !PAGE_FILE_PATTERN.test(file)) {
     return undefined;
   }
 
   // Strip numeric prefix from category if it was applied when categorySort is enabled
-  return pageRegex === PAGE_REGEX_FLAT
-    ? FLAT_PAGE_CATEGORY
-    : startCase(stripNumericPrefix(page.groups.category));
+  return startCase(stripNumericPrefix(category));
 };
 
 /**
@@ -653,7 +665,7 @@ export class Renderer {
 
     const category = getRenderedPageCategory(
       relative(this.outputDir, filePath),
-      isFlat ? PAGE_REGEX_FLAT : PAGE_REGEX,
+      isFlat,
     );
 
     if (category === undefined) {
