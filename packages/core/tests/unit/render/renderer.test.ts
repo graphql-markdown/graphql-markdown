@@ -365,6 +365,63 @@ describe("renderer", () => {
         );
       });
 
+      test.each([
+        { pagePath: "objects\\foo-bar.mdx", category: "Objects" },
+        { pagePath: "types/objects/foo-bar.md", category: "Objects" },
+        { pagePath: "01-objects/foo-bar.mdx", category: "Objects" },
+        { pagePath: "foo_bar/page.md", category: "Bar" },
+        { pagePath: "foo-bar.mdx", category: undefined },
+        { pagePath: "objects/foo-bar.txt", category: undefined },
+        { pagePath: "objects_/foo-bar.mdx", category: undefined },
+        { pagePath: "objects/foo_bar.mdx", category: undefined },
+      ])(
+        "returns category $category for page path $pagePath",
+        async ({ pagePath, category }) => {
+          expect.assertions(1);
+
+          vi.spyOn(Printer, "printType").mockResolvedValue(
+            "Lorem ipsum" as MDXString,
+          );
+          vi.spyOn(path, "relative").mockReturnValueOnce(pagePath);
+
+          const meta = await rendererInstance.renderTypeEntities(
+            "test",
+            "FooBar",
+            "TestType",
+          );
+
+          expect(meta?.category).toBe(category);
+        },
+      );
+
+      test.each([
+        { pagePath: "objects-foo_bar.mdx", category: "schema" },
+        { pagePath: "foo-bar.md", category: "schema" },
+        { pagePath: "foo-bar_.mdx", category: undefined },
+        { pagePath: "foo-bar.txt", category: undefined },
+      ])(
+        "returns category $category for flat page path $pagePath",
+        async ({ pagePath, category }) => {
+          expect.assertions(1);
+
+          vi.spyOn(Printer, "printType").mockResolvedValue(
+            "Lorem ipsum" as MDXString,
+          );
+          vi.spyOn(path, "relative").mockReturnValueOnce(pagePath);
+          replaceProperty(rendererInstance, "options", {
+            hierarchy: { [TypeHierarchy.FLAT]: {} },
+          });
+
+          const meta = await rendererInstance.renderTypeEntities(
+            "test",
+            "FooBar",
+            "TestType",
+          );
+
+          expect(meta?.category).toBe(category);
+        },
+      );
+
       test("uses frontmatter configuration when available", async () => {
         expect.assertions(1);
 
