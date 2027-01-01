@@ -15,43 +15,47 @@ import TabItem from "@theme/TabItem";
 
 # Publish a schema changelog
 
-This guide publishes a **"Schema changes"** page next to your generated documentation: a "what changed in the API" history your readers can browse without reading `git log`. The changelog is opt-in — it is generated only when you set the [`changelog`](/docs/reference/settings#changelog) option — and it requires the optional `@graphql-markdown/changelog` package.
+This guide publishes a **"Schema changes"** page next to your generated documentation: a "what changed in the API" history your readers can browse without reading `git log`. The changelog is opt-in — it is generated only when you set the [`changelog`](/docs/reference/settings#changelog) option — and it requires the optional `@graphql-markdown/changelog` package. The default git source also requires `@graphql-markdown/git-diff`.
 
-## Install the changelog package
+## Install the changelog packages
+
+For the git source, which is the default, install both packages:
 
 <Tabs groupId="package-manager" queryString>
 <TabItem value="npm" label="npm" default>
 
 ```shell
-npm install @graphql-markdown/changelog
+npm install @graphql-markdown/changelog @graphql-markdown/git-diff
 ```
 
 </TabItem>
 <TabItem value="pnpm" label="pnpm">
 
 ```shell
-pnpm add @graphql-markdown/changelog
+pnpm add @graphql-markdown/changelog @graphql-markdown/git-diff
 ```
 
 </TabItem>
 <TabItem value="yarn" label="yarn">
 
 ```shell
-yarn add @graphql-markdown/changelog
+yarn add @graphql-markdown/changelog @graphql-markdown/git-diff
 ```
 
 </TabItem>
 <TabItem value="bun" label="bun">
 
 ```shell
-bun add @graphql-markdown/changelog
+bun add @graphql-markdown/changelog @graphql-markdown/git-diff
 ```
 
 </TabItem>
 </Tabs>
 
+For the [snapshot source](#snapshot-source-remote-schemas), install only `@graphql-markdown/changelog`.
+
 :::caution
-Setting `changelog` without the package installed logs a warning, and the changelog page is not written. A page from an earlier run stays, unless you use `--force`.
+If `@graphql-markdown/changelog` is missing, or `@graphql-markdown/git-diff` with the git source, the documentation is generated, a warning is logged and the changelog page is not written. A page from an earlier run stays, unless you use `--force`.
 
 :::
 
@@ -174,6 +178,8 @@ changelog: {
 The default folder is per project instance: the default instance uses `.graphql-markdown/changelog`, and an instance with another `id` (several graphql-config projects, or several Docusaurus plugin instances) uses `.graphql-markdown/changelog-<id>`, so instances never share a snapshot folder. An explicit `file` always wins.
 
 **2. Record an entry locally** each time the schema changes:
+
+The `gqlmd changelog update` command comes from `@graphql-markdown/cli`.
 
 :::info
 The command reads the `changelog` option from your GraphQL Config file, not from the Docusaurus plugin options. If you use Docusaurus, set `changelog` in the GraphQL Config file, so that the command and the site use the same folder. Remove it from the plugin options, so that it is set in one place only. That folder must then be inside the project. The GraphQL Config file must also provide `schema` and `loaders`. For a plugin instance with an `id`, declare a GraphQL Config project of that name and run `gqlmd changelog:<id> update`.
@@ -319,7 +325,7 @@ Each run logs which window is badged, for example (the text is an example) `Chan
 
 ### After upgrading
 
-After you upgrade GraphQL-Markdown or its diff packages, the git history cache is rebuilt once, on the next run. There is nothing to do, with one exception on Deno and with JSR packages: if your diff package (`@graphql-markdown/diff` by default) is not a direct dependency installed in the project's `node_modules` folder, after upgrading another diff module or `@graphql-inspector/core`, delete the `git-history-cache/` folder in [`tmpDir`](/docs/reference/settings#tmpdir).
+After you upgrade `@graphql-markdown/git-diff` or the diff packages, the git history cache is rebuilt once, on the next run. There is nothing to do, with one exception on Deno and with JSR packages: if your diff package (`@graphql-markdown/diff` by default) is not a direct dependency installed in the project's `node_modules` folder, after upgrading another diff module or `@graphql-inspector/core`, delete the `git-history-cache/` folder in [`tmpDir`](/docs/reference/settings#tmpdir).
 
 :::warning Needs a diff module that reports change paths
 Badges are built from the `changePath` and `category` of each change. Both the default `@graphql-markdown/diff` and `@graphql-markdown/diff-inspector` report them. A [custom diff module](/docs/customize/custom-diff-module#change-path-and-category) that does not gets **no badge**, and a warning is logged. Snapshot entries recorded before change paths existed are never rewritten: run `gqlmd changelog update` after the next schema change to record an entry that has them.

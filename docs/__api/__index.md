@@ -13,6 +13,7 @@ GraphQL-Markdown is organized into several packages:
 - [@graphql-markdown/diff-inspector](/api/diff-inspector) - GraphQL Inspector based diff module with configurable rules
 - [@graphql-markdown/docusaurus](/api/category/graphql-markdowndocusaurus/) - Docusaurus plugin integration
 - [@graphql-markdown/formatters](/api/category/graphql-markdownformatters/) - Formatter presets for all supported documentation frameworks
+- [@graphql-markdown/git-diff](/api/category/graphql-markdowngit-diff/) - Reads the git history of schema files and compares the revisions
 - [@graphql-markdown/graphql](/api/category/graphql-markdowngraphql/) - GraphQL schema utilities and helpers
 - [@graphql-markdown/helpers](/api/category/graphql-markdownhelpers/) - Helper functions for documentation generation
 - [@graphql-markdown/logger](/api/logger) - Logger used by the GraphQL-Markdown packages

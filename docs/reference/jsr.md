@@ -14,7 +14,7 @@ import TabItem from "@theme/TabItem";
 
 # JSR
 
-The GraphQL-Markdown libraries are also published on [JSR](https://jsr.io/@graphql-markdown): `core`, `graphql`, `utils`, `formatters`, `printer-legacy`, `helpers`, `diff`, `diff-inspector`, `changelog`, `logger`, `telemetry` and `types`. Use them to generate the documentation from your own code, as shown in [Use the API](/docs/get-started#use-the-api).
+The GraphQL-Markdown libraries are also published on [JSR](https://jsr.io/@graphql-markdown): `core`, `graphql`, `utils`, `formatters`, `printer-legacy`, `helpers`, `diff`, `diff-inspector`, `changelog`, `git-diff`, `logger`, `telemetry` and `types`. Use them to generate the documentation from your own code, as shown in [Use the API](/docs/get-started#use-the-api).
 
 The CLI (`gqlmd`), the Docusaurus plugin, the scaffolder and the Nuxt theme are published on npm only. JSR has no executables, so use npm to get the `gqlmd` command.
 
@@ -64,11 +64,13 @@ Some features load their package only when they are used, so a JSR install does 
 | [GraphQL Config](/docs/reference/configuration#graphql-config) file | `graphql-config`                                               |
 | [`pretty`](/docs/reference/settings#pretty)                         | `prettier`                                                     |
 | [`diffMethod`](/docs/reference/settings#diffmethod)                 | `@graphql-markdown/diff` or `@graphql-markdown/diff-inspector` |
-| [Schema changelog](/docs/guides/schema-changelog)                   | `@graphql-markdown/changelog`                                  |
+| [Schema changelog](/docs/guides/schema-changelog)                   | `@graphql-markdown/changelog`, `@graphql-markdown/git-diff`    |
 | [`formatter`](/docs/reference/settings#formatter) presets           | `@graphql-markdown/formatters`                                 |
+
+The schema changelog needs `@graphql-markdown/git-diff` only with the `git` source (default). On Deno, there is nothing to add for these two packages: `@graphql-markdown/changelog` is fetched from JSR on the first run, at its latest version. With the `git` source, it then fetches a `@graphql-markdown/git-diff` version from the range it declares.
 
 - **Node.js and Bun**: install the packages for the features you use, for example `npm install graphql-config`.
 - **Deno**: the packages are fetched from JSR or npm the first time the feature runs. Allow it with `--allow-import` (or `-A`), see [Deno permissions for dynamic imports](https://docs.deno.com/runtime/fundamentals/modules/#dynamic-imports).
 - On Deno, a loader or other package named without a version is fetched at its latest version. Pin one with an `npm:` specifier, for example `GraphQLFileLoader: "npm:@graphql-tools/graphql-file-loader@^9.0.0"`.
 
-If a schema loader, a `formatter` preset or a configured `diffMethod` module cannot be loaded, the generation stops with an error. If `prettier`, `graphql-config` or `@graphql-markdown/changelog` cannot be loaded, a message is logged and the generation continues without that feature: pages are not formatted, the GraphQL Config file is ignored, or the changelog page is not generated.
+If a schema loader, a `formatter` preset or a configured `diffMethod` module cannot be loaded, the generation stops with an error. If `prettier`, `graphql-config`, `@graphql-markdown/changelog` or `@graphql-markdown/git-diff` cannot be loaded, a message is logged and the generation continues without that feature: pages are not formatted, the GraphQL Config file is ignored, or the changelog page is not generated. `@graphql-markdown/git-diff` is only loaded with the `git` source.
