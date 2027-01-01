@@ -58,14 +58,14 @@ If your project uses GraphQL.js 16, install from npm instead. Installing from JS
 
 Some features load their package only when they are used, so a JSR install does not include it:
 
-| Feature                                                             | Package                                                        |
-| ------------------------------------------------------------------- | -------------------------------------------------------------- |
-| [Schema loaders](/docs/guides/schema-loading)                       | `@graphql-tools/*-loader`                                      |
-| [GraphQL Config](/docs/reference/configuration#graphql-config) file | `graphql-config`                                               |
-| [`pretty`](/docs/reference/settings#pretty)                         | `prettier`                                                     |
-| [`diffMethod`](/docs/reference/settings#diffmethod)                 | `@graphql-markdown/diff` or `@graphql-markdown/diff-inspector` |
-| [Schema changelog](/docs/guides/schema-changelog)                   | `@graphql-markdown/changelog`, `@graphql-markdown/diff-git`    |
-| [`formatter`](/docs/reference/settings#formatter) presets           | `@graphql-markdown/formatters`                                 |
+| Feature                                                             | Package                                                                                      |
+| ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| [Schema loaders](/docs/guides/schema-loading)                       | `@graphql-tools/*-loader`                                                                    |
+| [GraphQL Config](/docs/reference/configuration#graphql-config) file | `graphql-config`                                                                             |
+| [`pretty`](/docs/reference/settings#pretty)                         | `prettier`                                                                                   |
+| [`diffMethod`](/docs/reference/settings#diffmethod)                 | `@graphql-markdown/diff`, `@graphql-markdown/diff-inspector` or `@graphql-markdown/diff-git` |
+| [Schema changelog](/docs/guides/schema-changelog)                   | `@graphql-markdown/changelog`, `@graphql-markdown/diff-git`                                  |
+| [`formatter`](/docs/reference/settings#formatter) presets           | `@graphql-markdown/formatters`                                                               |
 
 The schema changelog needs `@graphql-markdown/diff-git` only with the `git` source (default). On Deno, there is nothing to add for these two packages: `@graphql-markdown/changelog` is fetched from JSR on the first run, at its latest version. With the `git` source, it then fetches a `@graphql-markdown/diff-git` version from the range it declares.
 
@@ -73,4 +73,4 @@ The schema changelog needs `@graphql-markdown/diff-git` only with the `git` sour
 - **Deno**: the packages are fetched from JSR or npm the first time the feature runs. Allow it with `--allow-import` (or `-A`), see [Deno permissions for dynamic imports](https://docs.deno.com/runtime/fundamentals/modules/#dynamic-imports).
 - On Deno, a loader or other package named without a version is fetched at its latest version. Pin one with an `npm:` specifier, for example `GraphQLFileLoader: "npm:@graphql-tools/graphql-file-loader@^9.0.0"`.
 
-If a schema loader, a `formatter` preset or a configured `diffMethod` module cannot be loaded, the generation stops with an error. If `prettier`, `graphql-config`, `@graphql-markdown/changelog` or `@graphql-markdown/diff-git` cannot be loaded, a message is logged and the generation continues without that feature: pages are not formatted, the GraphQL Config file is ignored, or the changelog page is not generated. `@graphql-markdown/diff-git` is only loaded with the `git` source.
+If a schema loader, a `formatter` preset or a configured `diffMethod` module cannot be loaded, the generation stops with an error. If `prettier`, `graphql-config`, `@graphql-markdown/changelog` or `@graphql-markdown/diff-git` cannot be loaded, a message is logged and the generation continues without that feature: pages are not formatted, the GraphQL Config file is ignored, or the changelog page is not generated. For the changelog, `@graphql-markdown/diff-git` is only loaded with the `git` source. It is also loaded when [`diffMethod`](/docs/reference/settings#diffmethod) names it.

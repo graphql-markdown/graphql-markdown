@@ -603,6 +603,12 @@ diffMethod: {
 diffMethod: { module: "./lib/my-diff.mjs", method: "MY-METHOD" },
 ```
 
+The first-party modules are:
+
+- `@graphql-markdown/diff`: the default choice, compares with the schema of the last generation (`SCHEMA-DIFF`, `SCHEMA-HASH`).
+- `@graphql-markdown/diff-inspector`: the same comparison with configurable rules (`SCHEMA-DIFF`).
+- `@graphql-markdown/diff-git`: for CI, compares with a git revision when there is no schema reference yet (`SCHEMA-DIFF`). Its only option is `options.ref`, required: the branch, `origin/<branch>`, tag or commit sha the existing docs were built from. See [compare with a git revision](/docs/customize/custom-diff-module#compare-with-a-git-revision-with-diff-git).
+
 `@graphql-markdown/diff-inspector` supports the `SCHEMA-DIFF` method and these `options.rules` names: `ignoreDescriptionChanges`, `safeUnreachable`, `suppressRemovalOfDeprecatedField`, `dangerousBreaking`, `simplifyChanges` and `ignoreDirectives`. The `ignoreDirectives` rule requires `options.config.directives`, a non-empty array of directive names. An unknown rule, or a method the module does not support, stops the generation with an error.
 
 #### String form
@@ -613,7 +619,7 @@ The string form still works, but module method strings are deprecated. Any other
 - `"FORCE"`: same as `"NONE"`; use [`force`](#force) instead.
 - `"SCHEMA-DIFF"` and `"SCHEMA-HASH"`: deprecated. These strings no longer load any diff module (including `@graphql-markdown/diff`): no schema comparison is done, the documentation is always regenerated, and one deprecation warning is logged per run. Install `@graphql-markdown/diff` and migrate to the object form (see [Upgrade to 1.47](/docs/guides/upgrade-1-47)).
 
-With a diff module that stores a schema reference (such as `@graphql-markdown/diff`), the schema reference is saved in [`tmpDir`](#tmpdir) after each successful generation (never after a failed one). When the schema and the [`homepage`](#homepage) file are unchanged and the output folder already contains files, generation is skipped and a message says so. The documentation is generated when the schema or the `homepage` file changed, when there is no reference yet, or when the output folder is empty or missing. A custom `outputAdapter` is never skipped.
+With a diff module that stores a schema reference (such as `@graphql-markdown/diff`), the schema reference is saved in [`tmpDir`](#tmpdir) after each successful generation (never after a failed one). When the schema and the [`homepage`](#homepage) file are unchanged and the output folder already contains files, generation is skipped and a message says so. The documentation is generated when the schema or the `homepage` file changed, when there is no reference yet (`@graphql-markdown/diff-git` then compares with `ref` instead), or when the output folder is empty or missing. A custom `outputAdapter` is never skipped.
 
 With an unchanged schema, the documentation is also generated once when [`changelog`](#changelog) is set, the changelog page does not exist yet, and a formatter or a custom module exports [`afterRenderFilesHook`](/docs/reference/hooks), where a navigation can be built (as the DocFX, mdBook, Docsify and YARD presets do). A hook that sets `event.output` to `false` still skips the generation.
 
@@ -636,6 +642,8 @@ Core does not bundle a diff module: install the one you configure. A configured 
 npm install @graphql-markdown/diff
 # or the Inspector module with configurable rules:
 npm install @graphql-markdown/diff-inspector
+# or, to compare with a git revision in CI:
+npm install @graphql-markdown/diff-git
 ```
 
 </TabItem>
@@ -645,6 +653,8 @@ npm install @graphql-markdown/diff-inspector
 pnpm add @graphql-markdown/diff
 # or the Inspector module with configurable rules:
 pnpm add @graphql-markdown/diff-inspector
+# or, to compare with a git revision in CI:
+pnpm add @graphql-markdown/diff-git
 ```
 
 </TabItem>
@@ -654,6 +664,8 @@ pnpm add @graphql-markdown/diff-inspector
 yarn add @graphql-markdown/diff
 # or the Inspector module with configurable rules:
 yarn add @graphql-markdown/diff-inspector
+# or, to compare with a git revision in CI:
+yarn add @graphql-markdown/diff-git
 ```
 
 </TabItem>
@@ -663,6 +675,8 @@ yarn add @graphql-markdown/diff-inspector
 bun add @graphql-markdown/diff
 # or the Inspector module with configurable rules:
 bun add @graphql-markdown/diff-inspector
+# or, to compare with a git revision in CI:
+bun add @graphql-markdown/diff-git
 ```
 
 </TabItem>
@@ -691,7 +705,7 @@ By default, each project gets its own private folder, named after the resolved o
 The default folder is checked before use: it must be a real folder (not a symbolic link), owned by the current user, and not writable by the group or by others. Its two parent folders are checked the same way. A folder of yours that is writable by others is set to `0700` first. If a check fails, a warning is logged, the schema is treated as changed, and nothing is read or written there. A folder you set with `tmpDir` or `--tmp` is used as is, without these checks.
 
 :::tip Caching in CI
-To skip regeneration and reuse the changelog history in CI, cache the default folder, or set `tmpDir` to a folder inside the workspace and cache that one. Jobs that cached the former default `/tmp/@graphql-markdown/docusaurus` must switch to the new location.
+To skip regeneration and reuse the changelog history in CI, cache the default folder, or set `tmpDir` to a folder inside the workspace and cache that one. To compare with a git revision instead of caching the reference, see [`@graphql-markdown/diff-git`](/docs/customize/custom-diff-module#compare-with-a-git-revision-with-diff-git). Jobs that cached the former default `/tmp/@graphql-markdown/docusaurus` must switch to the new location.
 :::
 
 ### `telemetry`
@@ -954,7 +968,7 @@ The generated page is written at the output root, after the homepage, through th
 
 #### `changelog.diff`
 
-The diff module used to compare two schema revisions. It takes the same object form as [`diffMethod`](#diffmethod) — `{ module, method, options? }`, the string form is not accepted — with the same module specifier rules. It defaults to the plain `@graphql-markdown/diff` comparison (no rules), **independently of `diffMethod`**: the rules chosen to skip regeneration (for example `ignoreDescriptionChanges`) are often not what a changelog should hide. `@graphql-markdown/diff-git` is not a diff module and cannot be set here. If the module cannot be loaded, the changelog page is not written (a page from an earlier run stays, unless you use `--force`) and a warning names `changelog.diff`; `gqlmd changelog update` stops with an error and records nothing.
+The diff module used to compare two schema revisions. It takes the same object form as [`diffMethod`](#diffmethod) — `{ module, method, options? }`, the string form is not accepted — with the same module specifier rules. It defaults to the plain `@graphql-markdown/diff` comparison (no rules), **independently of `diffMethod`**: the rules chosen to skip regeneration (for example `ignoreDescriptionChanges`) are often not what a changelog should hide. `@graphql-markdown/diff-git` cannot be set here: this setting needs a module that compares two schemas, and it compares the current schema with a git revision. If the module cannot be loaded, the changelog page is not written (a page from an earlier run stays, unless you use `--force`) and a warning names `changelog.diff`; `gqlmd changelog update` stops with an error and records nothing.
 
 ```js
 changelog: {
