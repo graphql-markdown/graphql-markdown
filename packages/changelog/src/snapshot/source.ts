@@ -20,6 +20,7 @@ import { lstat } from "node:fs/promises";
 import { join } from "node:path";
 import {
   compareSchemas as defaultCompareSchemas,
+  isSchemaChange,
   printSchemaReference,
 } from "@graphql-markdown/diff";
 import { log, LogLevel } from "@graphql-markdown/logger";
@@ -27,8 +28,7 @@ import type {
   ChangelogDiffModule,
   GraphQLSchema,
 } from "@graphql-markdown/types";
-import { writeFileAtomically } from "@graphql-markdown/utils";
-import { compareCodeUnits } from "../compare.ts";
+import { compareCodeUnits, writeFileAtomically } from "@graphql-markdown/utils";
 import { loadSchemaFromSdl } from "../schema/loader.ts";
 import {
   nothingWritten,
@@ -37,7 +37,6 @@ import {
 } from "./errors.ts";
 import { withSnapshotLock } from "./lock.ts";
 import { dateOnly } from "../entry/dates.ts";
-import { isSchemaChange } from "../entry/validation.ts";
 import type {
   ChangelogEntry,
   CompareSchemasFn,

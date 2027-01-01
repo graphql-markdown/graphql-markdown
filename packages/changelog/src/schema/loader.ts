@@ -17,8 +17,8 @@ import { GraphQLFileLoader } from "@graphql-tools/graphql-file-loader";
 import { GraphQLSchema } from "graphql";
 
 import { SCHEMA_REF } from "@graphql-markdown/diff";
+import { compareCodeUnits } from "@graphql-markdown/utils";
 
-import { compareCodeUnits } from "../compare.ts";
 import { GRAPHQL_FILE_PATTERN } from "./files.ts";
 
 /**

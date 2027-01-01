@@ -9,8 +9,8 @@ import { lstat, realpath } from "node:fs/promises";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
 
 import type { ChangelogConfig } from "@graphql-markdown/types";
+import { isUpwardRelative } from "@graphql-markdown/utils";
 
-import { isUpwardRelative } from "../paths.ts";
 import { snapshotDirError } from "./errors.ts";
 import { DEFAULT_SNAPSHOT_DIR } from "./source.ts";
 

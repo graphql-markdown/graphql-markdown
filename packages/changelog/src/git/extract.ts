@@ -11,6 +11,7 @@ import { dirname, isAbsolute, join, posix, relative, sep } from "node:path";
 
 import { log, LogLevel } from "@graphql-markdown/logger";
 import type { GraphQLSchema } from "@graphql-markdown/types";
+import { isUpwardRelative } from "@graphql-markdown/utils";
 
 import {
   listSchemaBlobsAtRef,
@@ -30,7 +31,6 @@ import {
   type SchemaMatcher,
   type SchemaPath,
 } from "../schema/matcher.ts";
-import { isUpwardRelative } from "../paths.ts";
 import type { GitContext } from "../types.ts";
 
 /** Length of the abbreviated revision shown in log messages. */
