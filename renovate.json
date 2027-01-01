@@ -61,9 +61,9 @@
       "enabled": false
     },
     {
-      "description": "minimatch 11 matches extglobs differently from Node's glob, used by the GraphQL file loader whose files the changelog must select. Applies to security updates too.",
+      "description": "minimatch 11 matches extglobs differently from Node's glob, used by the GraphQL file loader whose files the git history must select. Applies to security updates too.",
       "matchFileNames": [
-        "packages/changelog/package.json"
+        "packages/git-diff/package.json"
       ],
       "matchPackageNames": [
         "minimatch"
