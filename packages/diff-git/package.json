@@ -1,7 +1,7 @@
 {
   "name": "@graphql-markdown/diff-git",
   "homepage": "https://graphql-markdown.dev",
-  "description": "Git history of GraphQL schema changes for GraphQL-Markdown, read from the schema files committed to a repository.",
+  "description": "Git support for GraphQL-Markdown: reads the git history of schema files for the changelog, and compares the schema with a git revision.",
   "bugs": {
     "url": "https://github.com/graphql-markdown/graphql-markdown/issues"
   },

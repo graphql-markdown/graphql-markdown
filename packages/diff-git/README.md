@@ -8,7 +8,7 @@ The git support of the [GraphQL-Markdown](https://graphql-markdown.dev) schema c
 
 Install it next to [`@graphql-markdown/changelog`](https://www.npmjs.com/package/@graphql-markdown/changelog) for the `git` source, which is the default. The `snapshot` source does not need it.
 
-It is not a diff module: it cannot be set in `diffMethod` or `changelog.diff`. Use [`@graphql-markdown/diff`](https://www.npmjs.com/package/@graphql-markdown/diff) or [`@graphql-markdown/diff-inspector`](https://www.npmjs.com/package/@graphql-markdown/diff-inspector) there.
+It is also a diff module for CI: set it in [`diffMethod`](https://graphql-markdown.dev/docs/reference/settings#diffmethod) to skip generation when the schema did not change since a git revision. It cannot be set in `changelog.diff`, which needs a module that compares two schemas.
 
 ## Installation
 
@@ -16,9 +16,27 @@ It is not a diff module: it cannot be set in `diffMethod` or `changelog.diff`. U
 npm install @graphql-markdown/changelog @graphql-markdown/diff-git
 ```
 
+For `diffMethod` only, `changelog` is not needed:
+
+```shell
+npm install @graphql-markdown/diff-git
+```
+
 ## Usage
 
-The package needs no configuration of its own. Set the [`changelog`](https://graphql-markdown.dev/docs/reference/settings#changelog) option, see [Publish a schema changelog](https://graphql-markdown.dev/docs/guides/schema-changelog).
+For the changelog, the package needs no configuration of its own. Set the [`changelog`](https://graphql-markdown.dev/docs/reference/settings#changelog) option, see [Publish a schema changelog](https://graphql-markdown.dev/docs/guides/schema-changelog).
+
+As a diff module, set `ref` to the revision the existing docs were built from:
+
+```js
+diffMethod: {
+  module: "@graphql-markdown/diff-git",
+  method: "SCHEMA-DIFF",
+  options: { ref: "origin/main" },
+},
+```
+
+See [compare with a git revision](https://graphql-markdown.dev/docs/customize/custom-diff-module#compare-with-a-git-revision-with-diff-git).
 
 ## Documentation
 

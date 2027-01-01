@@ -19,6 +19,7 @@ import {
   SchemaFileLimitError,
   MAX_TREE_DEPTH,
   isNonSchemaFileName,
+  NON_SDL_SOURCE_PATTERN,
 } from "../schema/files.ts";
 import type { SchemaMatcher } from "../schema/matcher.ts";
 
@@ -203,7 +204,7 @@ const hasUnsafeRefChar = (value: string): boolean => {
  * @param ref - The ref to check
  * @returns `true` when the ref is safe to resolve
  */
-const isSafeRef = (ref: string): boolean => {
+export const isSafeRef = (ref: string): boolean => {
   return (
     ref !== "" &&
     !ref.startsWith("/") &&
@@ -405,6 +406,37 @@ const collectSchemaBlob = (result: SchemaBlob[], blob: SchemaBlob): void => {
   result.push(blob);
 };
 
+/** A file of the schema paths that is in another schema format than SDL. */
+export interface NonSdlFile {
+  path: string;
+  oid: string;
+}
+
+/**
+ * Collects a file entry of a tree that is part of the schema, or tells that it
+ * is in another schema format.
+ *
+ * @param result - The collected schema blobs
+ * @param entry - The entry, with its repository-relative path
+ * @param matcher - The compiled schema paths
+ * @param onNonSdlFile - Told the file when it is in another schema format
+ * @throws When the cap on schema files is exceeded
+ */
+const visitFileEntry = (
+  result: SchemaBlob[],
+  entry: { type: string; mode: string; path: string; oid: string },
+  matcher: SchemaMatcher,
+  onNonSdlFile?: (file: NonSdlFile) => void,
+): void => {
+  const { path, oid } = entry;
+  const kind = classifyEntry(entry, matcher);
+  if (kind !== undefined) {
+    collectSchemaBlob(result, { path, oid, kind });
+  } else if (NON_SDL_SOURCE_PATTERN.test(path) && matcher.matchesFile(path)) {
+    onNonSdlFile?.({ path, oid });
+  }
+};
+
 /**
  * Tells whether a tree holds a file.
  *
@@ -444,6 +476,8 @@ const hasBlob = async (
  * @param ref - The revision (commit sha or "HEAD")
  * @param matcher - The compiled schema paths
  * @param cache - isomorphic-git's object cache
+ * @param onNonSdlFile - Told each file of the schema paths that is in another
+ *   schema format, and therefore not listed
  * @returns A promise resolving to the {@link SchemaBlob} list
  */
 export const listSchemaBlobsAtRef = async (
@@ -451,6 +485,7 @@ export const listSchemaBlobsAtRef = async (
   ref: string,
   matcher: SchemaMatcher,
   cache: object,
+  onNonSdlFile?: (file: NonSdlFile) => void,
 ): Promise<SchemaBlob[]> => {
   // Resolve the ref to a commit, then read its tree.
   const repository = await openRepository(repoRoot);
@@ -481,11 +516,8 @@ export const listSchemaBlobsAtRef = async (
           await walkTree(entry.oid, entryPath, depth + 1);
         }
       } else {
-        const found = { ...entry, path: entryPath };
-        const kind = classifyEntry(found, revisionMatcher);
-        if (kind !== undefined) {
-          collectSchemaBlob(result, { path: entryPath, oid: entry.oid, kind });
-        }
+        const file = { ...entry, path: entryPath };
+        visitFileEntry(result, file, revisionMatcher, onNonSdlFile);
       }
     }
   };
