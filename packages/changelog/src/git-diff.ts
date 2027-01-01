@@ -15,10 +15,10 @@ import { OPTIONAL_DEPENDENCY_RANGES } from "./optional-dependencies.ts";
 const GIT_DIFF_MODULE: string = "@graphql-markdown/git-diff";
 
 /** Error codes of a module that cannot be resolved (ESM and CommonJS). */
-const NOT_FOUND_CODES: readonly unknown[] = [
+const NOT_FOUND_CODES: ReadonlySet<unknown> = new Set([
   "ERR_MODULE_NOT_FOUND",
   "MODULE_NOT_FOUND",
-];
+]);
 
 /** The package or module a resolution error reports as missing. */
 const MISSING_MODULE_NAME: RegExp = /Cannot find (?:package|module) '([^']+)'/;
@@ -43,7 +43,7 @@ const toLoadError = (error: unknown): Error => {
   const message = error instanceof Error ? error.message : String(error);
   const code = (error as { code?: unknown } | null | undefined)?.code;
   if (
-    NOT_FOUND_CODES.includes(code) &&
+    NOT_FOUND_CODES.has(code) &&
     (MISSING_MODULE_NAME.exec(message)?.[1] === GIT_DIFF_MODULE ||
       PNP_MISSING_MODULE.test(message))
   ) {
@@ -64,8 +64,8 @@ const toLoadError = (error: unknown): Error => {
  * Loads the optional `@graphql-markdown/git-diff` package.
  *
  * @returns A promise resolving to the module
- * @throws Error when the package is not installed, cannot be loaded, or does
- *   not match the version of this package
+ * @throws Error when the package is not installed or cannot be loaded
+ * @throws TypeError when the package does not match the version of this package
  */
 export const loadGitDiffModule = async (): Promise<GitDiffModule> => {
   // Resolved into a variable first: tsgo's CJS emit of `import(fn(x))` with
@@ -81,7 +81,7 @@ export const loadGitDiffModule = async (): Promise<GitDiffModule> => {
     throw toLoadError(error);
   }
   if (typeof gitDiff.getGitHistory !== "function") {
-    throw new Error(
+    throw new TypeError(
       `The "${GIT_DIFF_MODULE}" and "@graphql-markdown/changelog" versions do not match. Update both packages`,
     );
   }
