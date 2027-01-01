@@ -209,6 +209,25 @@ describe("startWatchSession", () => {
     await session.close();
   });
 
+  test("resolves the hasher again only when the schema location changes", async () => {
+    const session = await start();
+    mocks.resolveHasher.mockClear();
+    await touch();
+
+    expect(mocks.resolveHasher).not.toHaveBeenCalled();
+
+    mocks.buildConfig.mockImplementation(async () => {
+      return { ...baseConfig(), schemaLocation: "/p/other.graphql" };
+    });
+    await touch();
+
+    expect(mocks.resolveHasher).toHaveBeenCalledExactlyOnceWith(
+      "SCHEMA-HASH",
+      expect.objectContaining({ schemaLocation: "/p/other.graphql" }),
+    );
+    await session.close();
+  });
+
   test("applies --watch-clean to the first run only", async () => {
     const session = await start({ clean: true });
     await touch();
