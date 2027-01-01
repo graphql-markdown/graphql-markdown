@@ -10,7 +10,6 @@
  * @module \@graphql-markdown/changelog
  */
 
-import { compareSchemas as defaultCompareSchemas } from "@graphql-markdown/diff";
 import { log, LogLevel } from "@graphql-markdown/logger";
 import type {
   ChangelogConfig,
@@ -19,26 +18,14 @@ import type {
   GraphQLSchema,
 } from "@graphql-markdown/types";
 
-import { MAX_CHANGELOG_ENTRIES, getGitSource } from "./git/source.ts";
+import { loadGitDiffModule } from "./git-diff.ts";
 import {
   MAX_SNAPSHOT_ENTRIES,
   readSnapshotEntries,
 } from "./snapshot/source.ts";
 import { resolveSnapshotDir } from "./snapshot/dir.ts";
-import { schemaLocationToPaths } from "./schema/location.ts";
-import type {
-  ChangelogEntry,
-  ChangelogRuntimeOptions,
-  CompareSchemasFn,
-} from "./types.ts";
+import type { ChangelogEntry, ChangelogRuntimeOptions } from "./types.ts";
 
-export {
-  MAX_CHANGELOG_ENTRIES,
-  UNRELEASED_LABEL,
-  getGitSource,
-  getGitSourceEntries,
-} from "./git/source.ts";
-export type { GitSourceResult } from "./git/source.ts";
 export {
   buildBadgeIndexFromWindow,
   buildChangeBadgeIndex,
@@ -72,24 +59,16 @@ export type {
   ChangelogEntry,
   ChangelogRuntimeOptions,
   CompareSchemasFn,
-  GitCommit,
   SnapshotEntryFile,
 } from "./types.ts";
 export type { ChangelogConfig, ChangelogResult } from "@graphql-markdown/types";
 
 /**
- * Resolves the comparison function for the changelog: the configured diff
- * module's `compareSchemas`, or the plain `@graphql-markdown/diff`
- * comparison (no rules) when the module is absent or has no `compareSchemas`.
- *
- * @param diffModule - The configured diff module, when any
- * @returns The comparison function
+ * Maximum number of committed history entries kept in the changelog.
+ * Beyond this bound the newest entries win and a log line reports the
+ * truncation.
  */
-const resolveCompare = (
-  diffModule: ChangelogDiffModule | null | undefined,
-): CompareSchemasFn => {
-  return diffModule?.compareSchemas ?? defaultCompareSchemas;
-};
+export const MAX_CHANGELOG_ENTRIES: number = 100;
 
 /**
  * Warns about the git-only options (`since`, `labels`) set with the snapshot
@@ -121,8 +100,9 @@ const warnGitOnlyOptions = (config: ChangelogConfig): void => {
  * Generates the changelog entries for a schema, with the release information.
  *
  * - `source: "git"` (default): entries are built from the commits touching
- *   `schemaPaths` (see `getGitSourceEntries`), plus an "Unreleased" entry
- *   when the working tree differs from HEAD.
+ *   `schemaPaths` by `@graphql-markdown/git-diff`,
+ *   loaded on demand, plus an "Unreleased" entry when the working tree differs
+ *   from HEAD.
  * - `source: "snapshot"`: entries are read from the snapshot directory
  *   (`changelog.file`, default `.graphql-markdown/changelog/`, or
  *   `.graphql-markdown/changelog-<id>/` for a non-default `runtime.instanceId`), capped at
@@ -153,8 +133,6 @@ export const generateChangelogResult = async (
   runtime: ChangelogRuntimeOptions = {},
 ): Promise<ChangelogResult> => {
   const cwd = runtime.cwd ?? process.cwd();
-  const compare = resolveCompare(diffModule);
-  const compareOptions = config.diff?.options;
 
   if ((config.source ?? "git") === "snapshot") {
     warnGitOnlyOptions(config);
@@ -174,13 +152,15 @@ export const generateChangelogResult = async (
     };
   }
 
-  const git = await getGitSource({
-    config,
+  const { getGitHistory } = await loadGitDiffModule();
+  const git = await getGitHistory({
     schema,
-    schemaPaths: schemaLocationToPaths(schemaLocation),
+    schemaLocation,
     tmpDir,
-    compare,
-    compareOptions,
+    since: config.since,
+    labels: config.labels,
+    compare: diffModule?.compareSchemas,
+    compareModule: config.diff,
     cwd,
     maxEntries: runtime.maxEntries ?? MAX_CHANGELOG_ENTRIES,
     isDefaultTmpDir: runtime.isDefaultTmpDir ?? false,

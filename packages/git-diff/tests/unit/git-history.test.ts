@@ -55,14 +55,13 @@ vi.mock("../../src/git/limits", async (importOriginal) => {
   return { ...(await importOriginal<object>()), MAX_BASELINE_LOOKBACK: 5 };
 });
 
-import { selectBadgedEntries } from "../../src/badges";
 import { listSchemaBlobsAtRef } from "../../src/git/adapter";
 import { MAX_BASELINE_LOOKBACK } from "../../src/git/limits";
-import { getGitSource } from "../../src/git/source";
+import { getGitHistory } from "../../src/git/source";
 import { createSchemaMatcher } from "../../src/schema/matcher";
 import { resolveRepoPaths } from "../../src/schema/repo-paths";
-import { generateChangelog } from "../../src/index";
-import type { ChangelogEntry } from "../../src/index";
+import { gitEntries } from "../helpers/git-entries";
+import type { ChangelogEntry } from "../../src/types";
 
 const logMock = vi.mocked(log);
 
@@ -200,7 +199,7 @@ describe("git source history", () => {
     } = {},
   ): Promise<ChangelogEntry[]> => {
     const location = options.location ?? "schema.graphql";
-    return generateChangelog(
+    return gitEntries(
       options.since === undefined ? {} : { since: options.since },
       await loadSchema(join(dir, location), {
         loaders: [new GraphQLFileLoader()],
@@ -334,15 +333,13 @@ describe("git source history", () => {
       git(dir, "switch", "-q", "main");
       const merged = merge(dir, 3, "feature");
 
-      const { entries, latestRelease } = await getGitSource({
-        config: {},
+      const { entries, latestRelease } = await getGitHistory({
         schema: await loadSchema(join(dir, "schema.graphql"), {
           loaders: [new GraphQLFileLoader()],
         }),
-        schemaPaths: ["schema.graphql"],
+        schemaLocation: ["schema.graphql"],
         tmpDir,
         compare: compareSchemas,
-        compareOptions: undefined,
         cwd: dir,
         maxEntries: 10,
       });
@@ -351,9 +348,6 @@ describe("git source history", () => {
       expect(entries[0]?.ref).toBe(merged);
       expect(entries[0]?.release).toBeUndefined();
       expect(entries[0]?.label).toBe("2024-01-03");
-      expect(
-        selectBadgedEntries(entries, { latest: "release", latestRelease }),
-      ).toStrictEqual([]);
     });
   });
 
@@ -698,7 +692,7 @@ describe("git source history", () => {
       // An uncommitted change of an excluded file is not "Unreleased".
       await writeFile(join(dir, excluded), "type Secret { four: Int }\n");
 
-      const entries = await generateChangelog(
+      const entries = await gitEntries(
         {},
         schema,
         location,
@@ -722,7 +716,7 @@ describe("git source history", () => {
       });
 
       await expect(
-        generateChangelog(
+        gitEntries(
           {},
           schema,
           ["*.graphql", "!schema.graphql"],
@@ -740,7 +734,7 @@ describe("git source history", () => {
       });
 
       await expect(
-        generateChangelog({}, schema, ["!schema.graphql"], tmpDir, undefined, {
+        gitEntries({}, schema, ["!schema.graphql"], tmpDir, undefined, {
           cwd: dir,
         }),
       ).rejects.toThrow("requires at least one schema path");
@@ -847,7 +841,7 @@ describe("git source history", () => {
       async (location, exclusion) => {
         await linkFolder();
 
-        const entries = await generateChangelog(
+        const entries = await gitEntries(
           {},
           await loadSchema(join(dir, "schema/a.graphql"), {
             loaders: [new GraphQLFileLoader()],
@@ -958,7 +952,7 @@ describe("git source history", () => {
       ).toStrictEqual(listed);
       await expect(run({ location: "s/q.graphql" })).resolves.toHaveLength(1);
       await expect(
-        generateChangelog(
+        gitEntries(
           {},
           await loadSchema(join(dir, "s/q.graphql"), {
             loaders: [new GraphQLFileLoader()],
@@ -981,7 +975,7 @@ describe("git source history", () => {
       const location = ["s/**/*.graphql", "!s/!(internal)/**"];
 
       await expect(
-        generateChangelog(
+        gitEntries(
           {},
           await loadSchema(location, {
             cwd: dir,
@@ -1005,7 +999,7 @@ describe("git source history", () => {
       const location = [".graphql/**/*.graphql", "!.graphql/generated/**/*"];
 
       await expect(
-        generateChangelog(
+        gitEntries(
           {},
           await loadSchema(location, {
             cwd: dir,
@@ -1041,7 +1035,7 @@ describe("git source history", () => {
         'adding "!s/t.graphql" to it.',
       );
       await expect(
-        generateChangelog(
+        gitEntries(
           {},
           await loadSchema(join(dir, "s/a.graphql"), {
             loaders: [new GraphQLFileLoader()],
@@ -1088,7 +1082,7 @@ describe("git source history", () => {
           "real/D.graphql": "type D { a: Int }\n",
         });
         const read = async (paths: string[]) => {
-          return generateChangelog(
+          return gitEntries(
             {},
             await loadSchema(join(dir, folder, "s/a.graphql"), {
               loaders: [new GraphQLFileLoader()],
@@ -1201,7 +1195,7 @@ describe("git source history", () => {
       // The main working tree moves elsewhere: its history must not be read.
       await commit(dir, 4, { "s/a.graphql": query("z") });
 
-      const entries = await generateChangelog(
+      const entries = await gitEntries(
         {},
         await loadSchema(join(linked, "s/{b,more}.graphql"), {
           loaders: [new GraphQLFileLoader()],
@@ -1228,7 +1222,7 @@ describe("git source history", () => {
       });
       git(dir, "worktree", "add", "-q", "-b", "feature", linked);
       const read = async (location: string) => {
-        return generateChangelog(
+        return gitEntries(
           {},
           await loadSchema(join(linked, "s/p[1].graphql"), {
             loaders: [new GraphQLFileLoader()],
@@ -1254,7 +1248,7 @@ describe("git source history", () => {
       git(dir, "clone", "-q", "--depth", "2", `file://${dir}`, clone);
       try {
         const read = async (): Promise<string[]> => {
-          const entries = await generateChangelog(
+          const entries = await gitEntries(
             {},
             await loadSchema(join(clone, "schema.graphql"), {
               loaders: [new GraphQLFileLoader()],

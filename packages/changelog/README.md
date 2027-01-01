@@ -6,9 +6,17 @@
 
 A schema changelog for [GraphQL-Markdown](https://graphql-markdown.dev): it builds a "what changed in the API" history from **git** (for SDL schema files committed to the repository) or from **snapshots** (for remote schemas), and renders it as an MDX page through the active formatter.
 
-Revisions are compared through the configured diff module's `compareSchemas` (see [`@graphql-markdown/diff`](https://www.npmjs.com/package/@graphql-markdown/diff) and [`@graphql-markdown/diff-inspector`](https://www.npmjs.com/package/@graphql-markdown/diff-inspector)), so a custom diff module also changes the changelog. When no module is configured, it falls back to the plain `@graphql-markdown/diff` comparison.
+Revisions are compared with the `compareSchemas` function of the module set in `changelog.diff`, not in `diffMethod` (see [`@graphql-markdown/diff`](https://www.npmjs.com/package/@graphql-markdown/diff) and [`@graphql-markdown/diff-inspector`](https://www.npmjs.com/package/@graphql-markdown/diff-inspector)). When `changelog.diff` is not set, the plain `@graphql-markdown/diff` comparison is used.
 
 ## Installation
+
+For the git source (default), also install [`@graphql-markdown/git-diff`](https://www.npmjs.com/package/@graphql-markdown/git-diff):
+
+```shell
+npm install @graphql-markdown/changelog @graphql-markdown/git-diff
+```
+
+For the snapshot source, no git library is needed:
 
 ```shell
 npm install @graphql-markdown/changelog
@@ -28,8 +36,10 @@ changelog: {
 
 ### Git source (default)
 
+Requires `@graphql-markdown/git-diff`, which reads the history in pure JavaScript: no git executable is needed. If it is missing, a warning shows the install command, and the changelog page is not written.
+
 - Lists the commits touching the schema file(s), bounded by `since` and a maximum number of entries.
-- Loads the schema at each revision (`git archive <sha> <paths> | tar -x`, then `GraphQLFileLoader`) and diffs consecutive revisions with the diff module's `compareSchemas`.
+- Loads the schema at each revision (reads the schema files from the git objects, then `GraphQLFileLoader`) and diffs consecutive revisions with the diff module's `compareSchemas`.
 - Entry = `{ ref, date, label?, changes }`. The label is the git tag pointing at the commit, or the commit date.
 - Uncommitted working-tree changes are shown as an "Unreleased" entry (diff of HEAD vs the current schema), computed on every run and never cached.
 - The committed history is cached in `tmpDir`, keyed by HEAD sha + config hash.

@@ -80,6 +80,7 @@ jobs:
             ./packages/diff-inspector \
             ./packages/docusaurus \
             ./packages/formatters \
+            ./packages/git-diff \
             ./packages/graphql \
             ./packages/helpers \
             ./packages/logger \

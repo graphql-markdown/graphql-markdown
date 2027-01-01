@@ -57,7 +57,7 @@ jobs:
           DIRECT_PACKAGES: ${{ needs.changes.outputs.direct_packages }}
           # Number of parallel jobs that mutate a package; 1 when not listed.
           # A package cannot have more shards than it has files to mutate.
-          SHARDS_PER_PACKAGE: '{"changelog": 4}'
+          SHARDS_PER_PACKAGE: '{"changelog": 4, "git-diff": 4}'
         run: |
           # Only packages with their own `stryker.conf.mjs` can be mutated:
           # `direct_packages` also lists workspace packages without one (e.g.

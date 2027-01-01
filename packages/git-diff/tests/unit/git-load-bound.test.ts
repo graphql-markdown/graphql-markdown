@@ -15,7 +15,7 @@ vi.mock("../../src/git/limits", async (importOriginal) => {
 
 import { log } from "@graphql-markdown/logger";
 
-import { generateChangelog } from "../../src/index";
+import { gitEntries } from "../helpers/git-entries";
 
 describe("bound on loaded revisions", () => {
   let dir: string;
@@ -39,7 +39,7 @@ describe("bound on loaded revisions", () => {
       git("commit", "-qm", `c${size}`);
       shas.unshift(git("rev-parse", "HEAD"));
     }
-    const entries = await generateChangelog(
+    const entries = await gitEntries(
       {},
       buildSchema(sdl),
       "schema.graphql",

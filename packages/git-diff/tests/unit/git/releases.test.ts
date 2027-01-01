@@ -14,11 +14,17 @@ import { GraphQLFileLoader } from "@graphql-tools/graphql-file-loader";
 import { loadSchema } from "@graphql-tools/load";
 
 import { computeReleaseInfo } from "../../../src/git/releases";
-import { getGitSource, getGitSourceEntries } from "../../../src/git/source";
+import { getGitHistory } from "../../../src/git/source";
 import { compareSchemas } from "@graphql-markdown/diff";
 
 /** First commit date of the fixtures, 2025-01-01T00:00:00Z in epoch seconds. */
 const FIXTURE_EPOCH_SECONDS = 1_735_689_600;
+
+/** Identifies `compareSchemas`, so that the history is cached. */
+const DIFF_MODULE = {
+  module: "@graphql-markdown/diff",
+  method: "SCHEMA-DIFF",
+};
 
 /** Seconds counter: every commit gets a distinct, increasing date. */
 let fixtureClock = 0;
@@ -85,13 +91,13 @@ describe("release membership", () => {
     const schema = await loadSchema(join(dir, "schema.graphql"), {
       loaders: [new GraphQLFileLoader()],
     });
-    return getGitSource({
-      config: { labels },
+    return getGitHistory({
+      labels,
       schema,
-      schemaPaths: ["schema.graphql"],
+      schemaLocation: ["schema.graphql"],
       tmpDir,
       compare: compareSchemas,
-      compareOptions: undefined,
+      compareModule: DIFF_MODULE,
       cwd: dir,
       maxEntries: 100,
     });
@@ -199,23 +205,22 @@ describe("release membership", () => {
     ).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 
-  test("keeps getGitSourceEntries returning the entries and caches the release", async () => {
+  test("keeps returning the entries and caches the release", async () => {
     const a = await schemaCommit();
     git(dir, "tag", "v1");
     const schema = await loadSchema(join(dir, "schema.graphql"), {
       loaders: [new GraphQLFileLoader()],
     });
     const options = {
-      config: {},
       schema,
-      schemaPaths: ["schema.graphql"],
+      schemaLocation: ["schema.graphql"],
       tmpDir,
       compare: compareSchemas,
-      compareOptions: undefined,
+      compareModule: DIFF_MODULE,
       cwd: dir,
       maxEntries: 100,
     };
-    const first = await getGitSourceEntries(options);
+    const { entries: first } = await getGitHistory(options);
     expect(releases(first)).toEqual({ [a]: "v1" });
     const cacheDir = join(tmpDir, "git-history-cache");
     const [file] = (await readdir(cacheDir)).filter((n) => {
@@ -224,9 +229,11 @@ describe("release membership", () => {
     const cache = JSON.parse(
       await readFile(join(cacheDir, file as string), "utf8"),
     ) as { version: number; entries: { ref: string; release?: string }[] };
-    expect(cache.version).toBe(6);
+    expect(cache.version).toBe(7);
     expect(releases(cache.entries)).toEqual({ [a]: "v1" });
-    expect(releases(await getGitSourceEntries(options))).toEqual({ [a]: "v1" });
+    expect(releases((await getGitHistory(options)).entries)).toEqual({
+      [a]: "v1",
+    });
   });
 
   /** Commits with a fixed committer/author date. */
@@ -331,7 +338,7 @@ describe("release membership", () => {
     expect(releases(rebuilt.entries)).toEqual({ [a]: "v1" });
     expect(
       (JSON.parse(await readFile(path, "utf8")) as { version: number }).version,
-    ).toBe(6);
+    ).toBe(7);
     const hit = await source();
     expect(releases(hit.entries)).toEqual({ [a]: "v1" });
     expect(hit.latestRelease).toBe("v1");

@@ -208,6 +208,68 @@ export interface ChangelogResult {
  */
 export type ChangelogDiffModule = Pick<DiffModule, "compareSchemas">;
 
+/** Options of the `getGitHistory` function of `@graphql-markdown/git-diff`. */
+export interface GitHistoryOptions {
+  /** The current (working-tree) schema. */
+  schema: GraphQLSchema;
+  /**
+   * The configured schema location (one location or a list): the files it
+   * selects are read, globs and `!` exclusions included, and URLs are skipped
+   * with a warning.
+   */
+  schemaLocation: unknown;
+  /** The directory git commands run from. */
+  cwd: string;
+  /** The tool cache directory, holding the history cache. */
+  tmpDir: string;
+  /**
+   * Whether `tmpDir` is the default cache folder chosen by core; when true, the
+   * cache directory is validated with `ensureSafeDir` from
+   * `@graphql-markdown/utils` before being read or written.
+   */
+  isDefaultTmpDir?: boolean;
+  /** Oldest git ref to include (tag or commit sha). */
+  since?: string;
+  /** Entry label format. Defaults to `"tags"`. */
+  labels?: "dates" | "tags";
+  /** The maximum number of committed history entries. */
+  maxEntries: number;
+  /**
+   * Compares two schema revisions. Defaults to `compareSchemas` of
+   * `@graphql-markdown/diff`. Without `compareModule`, a given `compare` cannot
+   * be identified, so the committed history is not cached.
+   */
+  compare?: NonNullable<DiffModule["compareSchemas"]>;
+  /**
+   * The configured module `compare` comes from. Its options are passed to
+   * `compare`, and it identifies `compare` in the cache key, so changing the
+   * module or its options recomputes the history.
+   */
+  compareModule?: DiffMethodConfig;
+}
+
+/** The history of a schema read from git. */
+export interface GitHistory {
+  /** The entries, newest first. */
+  entries: ChangelogEntry[];
+  /** The newest tag reachable from HEAD, when any. */
+  latestRelease: string | undefined;
+  /** Whether at least one tag is reachable from HEAD. */
+  hasTags: boolean;
+}
+
+/**
+ * Contract of the optional `@graphql-markdown/git-diff` package, which the
+ * changelog loads for its `"git"` source.
+ */
+export interface GitDiffModule {
+  /**
+   * Builds the history from the commits touching the schema files, with an
+   * "Unreleased" entry when the working tree differs from HEAD.
+   */
+  getGitHistory: (options: GitHistoryOptions) => Promise<GitHistory>;
+}
+
 /**
  * Contract of the optional `@graphql-markdown/changelog` package, which core
  * and the CLI load dynamically (with `changelog` set) without depending on it.

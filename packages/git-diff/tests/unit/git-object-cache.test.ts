@@ -43,7 +43,7 @@ vi.mock("@graphql-markdown/logger", () => {
   return { log: vi.fn(), LogLevel: { info: "info", warn: "warn" } };
 });
 
-import { generateChangelog } from "../../src/index";
+import { gitEntries } from "../helpers/git-entries";
 
 /**
  * A file name that can be read as a pattern, so that a run asks whether the
@@ -70,7 +70,7 @@ describe("git object cache", () => {
     reads.length = 0;
     const tmpDir = await mkdtemp(join(tmpdir(), "gqlmd-object-cache-"));
     tmpDirs.push(tmpDir);
-    const entries = await generateChangelog(
+    const entries = await gitEntries(
       { since },
       buildSchema("type Query { a: Int b: Int c: Int d: Int }"),
       SCHEMA_FILE,
