@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { DEFAULT_SNAPSHOT_DIR } from "../../../src/snapshot/source";
 import { defaultSnapshotDir } from "../../../src/snapshot/dir";
 
-/** Cache folder of `@graphql-markdown/git-diff`, which can share the parent. */
+/** Cache folder of `@graphql-markdown/diff-git`, which can share the parent. */
 const GIT_CACHE_DIR_NAME = "git-history-cache";
 
 describe("snapshot folders next to the git history cache", () => {

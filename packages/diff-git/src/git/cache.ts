@@ -20,7 +20,7 @@ import { fileExists, writeFileAtomically } from "@graphql-markdown/utils";
 
 import { isChangelogEntry } from "../entry/validation.ts";
 import type { ChangelogEntry } from "../types.ts";
-import { VERSION as GIT_DIFF_VERSION } from "../version.ts";
+import { VERSION as DIFF_GIT_VERSION } from "../version.ts";
 
 /**
  * Version of the cache file format; bumped to invalidate old caches.
@@ -32,7 +32,7 @@ import { VERSION as GIT_DIFF_VERSION } from "../version.ts";
  * Version 5: entries follow the first-parent history.
  * Version 6: entries follow the files selected by the schema locations, and
  * only hold schema changes (but for the initial and tagged revisions).
- * Version 7: the key holds the git-diff package version instead of the
+ * Version 7: the key holds the diff-git package version instead of the
  * changelog one.
  */
 const CACHE_VERSION: number = 7;
@@ -287,7 +287,7 @@ export const hashDiffModule = async (
  * repositories sharing the same `tmpDir` never collide on a cache file
  * (cross-repo cache poisoning). The tag list hash makes adding, removing, or
  * moving a tag invalidate the cache, since labels come from tags. The
- * git-diff and diff package versions and the diff module fingerprint (see
+ * diff-git and diff package versions and the diff module fingerprint (see
  * {@link hashDiffModule}) are hashed too, so upgrading these packages, the
  * diff module or the `@graphql-inspector/core` it declares, or editing a file
  * diff module, recomputes the history. Other dependency upgrades do not. The
@@ -311,7 +311,7 @@ export const hashConfig = (input: {
     .update(
       JSON.stringify({
         version: CACHE_VERSION,
-        gitDiffVersion: GIT_DIFF_VERSION,
+        diffGitVersion: DIFF_GIT_VERSION,
         diffVersion: DIFF_VERSION,
         ...input,
       }),

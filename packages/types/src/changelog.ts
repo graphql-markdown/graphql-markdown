@@ -208,7 +208,7 @@ export interface ChangelogResult {
  */
 export type ChangelogDiffModule = Pick<DiffModule, "compareSchemas">;
 
-/** Options of the `getGitHistory` function of `@graphql-markdown/git-diff`. */
+/** Options of the `getGitHistory` function of `@graphql-markdown/diff-git`. */
 export interface GitHistoryOptions {
   /** The current (working-tree) schema. */
   schema: GraphQLSchema;
@@ -259,10 +259,10 @@ export interface GitHistory {
 }
 
 /**
- * Contract of the optional `@graphql-markdown/git-diff` package, which the
+ * Contract of the optional `@graphql-markdown/diff-git` package, which the
  * changelog loads for its `"git"` source.
  */
-export interface GitDiffModule {
+export interface DiffGitModule {
   /**
    * Builds the history from the commits touching the schema files, with an
    * "Unreleased" entry when the working tree differs from HEAD.

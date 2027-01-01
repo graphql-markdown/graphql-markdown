@@ -10,10 +10,10 @@ Revisions are compared with the `compareSchemas` function of the module set in `
 
 ## Installation
 
-For the git source (default), also install [`@graphql-markdown/git-diff`](https://www.npmjs.com/package/@graphql-markdown/git-diff):
+For the git source (default), also install [`@graphql-markdown/diff-git`](https://www.npmjs.com/package/@graphql-markdown/diff-git):
 
 ```shell
-npm install @graphql-markdown/changelog @graphql-markdown/git-diff
+npm install @graphql-markdown/changelog @graphql-markdown/diff-git
 ```
 
 For the snapshot source, no git library is needed:
@@ -36,7 +36,7 @@ changelog: {
 
 ### Git source (default)
 
-Requires `@graphql-markdown/git-diff`, which reads the history in pure JavaScript: no git executable is needed. If it is missing, a warning shows the install command, and the changelog page is not written.
+Requires `@graphql-markdown/diff-git`, which reads the history in pure JavaScript: no git executable is needed. If it is missing, a warning shows the install command, and the changelog page is not written.
 
 - Lists the commits touching the schema file(s), bounded by `since` and a maximum number of entries.
 - Loads the schema at each revision (reads the schema files from the git objects, then `GraphQLFileLoader`) and diffs consecutive revisions with the diff module's `compareSchemas`.

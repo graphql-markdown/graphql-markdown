@@ -77,10 +77,10 @@ jobs:
             ./packages/core \
             ./packages/create-graphql-markdown-docs \
             ./packages/diff \
+            ./packages/diff-git \
             ./packages/diff-inspector \
             ./packages/docusaurus \
             ./packages/formatters \
-            ./packages/git-diff \
             ./packages/graphql \
             ./packages/helpers \
             ./packages/logger \

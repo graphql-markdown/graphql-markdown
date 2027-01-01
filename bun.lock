@@ -68,15 +68,15 @@
         "@graphql-tools/load": "catalog:graphql-tools",
       },
       "devDependencies": {
-        "@graphql-markdown/git-diff": "workspace:^",
+        "@graphql-markdown/diff-git": "workspace:^",
         "@graphql-markdown/tooling-config": "workspace:^",
       },
       "peerDependencies": {
-        "@graphql-markdown/git-diff": "workspace:^",
+        "@graphql-markdown/diff-git": "workspace:^",
         "graphql": "catalog:",
       },
       "optionalPeers": [
-        "@graphql-markdown/git-diff",
+        "@graphql-markdown/diff-git",
       ],
     },
     "packages/cli": {
@@ -171,6 +171,27 @@
         "graphql": "catalog:",
       },
     },
+    "packages/diff-git": {
+      "name": "@graphql-markdown/diff-git",
+      "version": "1.0.0",
+      "dependencies": {
+        "@graphql-markdown/diff": "workspace:^",
+        "@graphql-markdown/logger": "workspace:^",
+        "@graphql-markdown/types": "workspace:^",
+        "@graphql-markdown/utils": "workspace:^",
+        "@graphql-tools/graphql-file-loader": "catalog:graphql-tools",
+        "@graphql-tools/import": "catalog:graphql-tools",
+        "@graphql-tools/load": "catalog:graphql-tools",
+        "isomorphic-git": "^1.45.14",
+        "minimatch": "^10.2.6",
+      },
+      "devDependencies": {
+        "@graphql-markdown/tooling-config": "workspace:^",
+      },
+      "peerDependencies": {
+        "graphql": "catalog:",
+      },
+    },
     "packages/diff-inspector": {
       "name": "@graphql-markdown/diff-inspector",
       "version": "1.0.0",
@@ -226,27 +247,6 @@
       "optionalPeers": [
         "@graphql-markdown/core",
       ],
-    },
-    "packages/git-diff": {
-      "name": "@graphql-markdown/git-diff",
-      "version": "1.0.0",
-      "dependencies": {
-        "@graphql-markdown/diff": "workspace:^",
-        "@graphql-markdown/logger": "workspace:^",
-        "@graphql-markdown/types": "workspace:^",
-        "@graphql-markdown/utils": "workspace:^",
-        "@graphql-tools/graphql-file-loader": "catalog:graphql-tools",
-        "@graphql-tools/import": "catalog:graphql-tools",
-        "@graphql-tools/load": "catalog:graphql-tools",
-        "isomorphic-git": "^1.45.14",
-        "minimatch": "^10.2.6",
-      },
-      "devDependencies": {
-        "@graphql-markdown/tooling-config": "workspace:^",
-      },
-      "peerDependencies": {
-        "graphql": "catalog:",
-      },
     },
     "packages/graphql": {
       "name": "@graphql-markdown/graphql",
@@ -768,13 +768,13 @@
 
     "@graphql-markdown/diff": ["@graphql-markdown/diff@workspace:packages/diff"],
 
+    "@graphql-markdown/diff-git": ["@graphql-markdown/diff-git@workspace:packages/diff-git"],
+
     "@graphql-markdown/diff-inspector": ["@graphql-markdown/diff-inspector@workspace:packages/diff-inspector"],
 
     "@graphql-markdown/docusaurus": ["@graphql-markdown/docusaurus@workspace:packages/docusaurus"],
 
     "@graphql-markdown/formatters": ["@graphql-markdown/formatters@workspace:packages/formatters"],
-
-    "@graphql-markdown/git-diff": ["@graphql-markdown/git-diff@workspace:packages/git-diff"],
 
     "@graphql-markdown/graphql": ["@graphql-markdown/graphql@workspace:packages/graphql"],
 

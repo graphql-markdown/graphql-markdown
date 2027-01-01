@@ -1,5 +1,5 @@
 /**
- * Internal types of the `@graphql-markdown/git-diff` package.
+ * Internal types of the `@graphql-markdown/diff-git` package.
  *
  * @module
  */

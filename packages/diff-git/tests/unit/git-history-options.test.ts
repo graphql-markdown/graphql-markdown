@@ -54,8 +54,8 @@ describe("getGitHistory options", () => {
   };
 
   beforeEach(async () => {
-    dir = await mkdtemp(join(tmpdir(), "git-diff-options-"));
-    tmpDir = await mkdtemp(join(tmpdir(), "git-diff-options-cache-"));
+    dir = await mkdtemp(join(tmpdir(), "diff-git-options-"));
+    tmpDir = await mkdtemp(join(tmpdir(), "diff-git-options-cache-"));
     git("init", "-q", "-b", "main");
     git("config", "user.email", "test@example.com");
     git("config", "user.name", "Test");

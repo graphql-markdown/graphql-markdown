@@ -13,7 +13,7 @@ const DATE_ONLY_LENGTH: number = 10;
  * Extracts the date part (`YYYY-MM-DD`) of a strict ISO 8601 date string,
  * for display labels.
  *
- * `@graphql-markdown/git-diff` has a private copy for the labels it caches, as
+ * `@graphql-markdown/diff-git` has a private copy for the labels it caches, as
  * its cache is invalidated by its own version.
  *
  * @param date - The strict ISO 8601 date

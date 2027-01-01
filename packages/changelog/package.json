@@ -73,15 +73,15 @@
     "@graphql-tools/load": "catalog:graphql-tools"
   },
   "devDependencies": {
-    "@graphql-markdown/git-diff": "workspace:^",
+    "@graphql-markdown/diff-git": "workspace:^",
     "@graphql-markdown/tooling-config": "workspace:^"
   },
   "peerDependencies": {
-    "@graphql-markdown/git-diff": "workspace:^",
+    "@graphql-markdown/diff-git": "workspace:^",
     "graphql": "catalog:"
   },
   "peerDependenciesMeta": {
-    "@graphql-markdown/git-diff": {
+    "@graphql-markdown/diff-git": {
       "optional": true
     }
   },

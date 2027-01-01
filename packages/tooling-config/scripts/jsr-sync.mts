@@ -26,7 +26,7 @@ export const JSR_PACKAGES = [
   "printer-legacy",
   "diff",
   "diff-inspector",
-  "git-diff",
+  "diff-git",
   "changelog",
   "telemetry",
   "core",
@@ -38,7 +38,7 @@ export const VERSION_CONSTANTS: Partial<
 > = {
   core: "src/version.ts",
   diff: "src/version.ts",
-  "git-diff": "src/version.ts",
+  "diff-git": "src/version.ts",
 };
 const VERSION_CONSTANT =
   /(export const VERSION\s*(?::\s*string\s*)?=\s*")([^"]*)(")/;

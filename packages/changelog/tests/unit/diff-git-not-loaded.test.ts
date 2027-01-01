@@ -1,11 +1,11 @@
 import { buildSchema } from "graphql";
 
-const gitDiff = vi.hoisted(() => {
+const diffGit = vi.hoisted(() => {
   return { loaded: false };
 });
 
-vi.mock("@graphql-markdown/git-diff", () => {
-  gitDiff.loaded = true;
+vi.mock("@graphql-markdown/diff-git", () => {
+  diffGit.loaded = true;
   return { getGitHistory: vi.fn() };
 });
 
@@ -15,7 +15,7 @@ vi.mock("@graphql-markdown/logger", () => {
 
 import { generateChangelogResult } from "../../src/index";
 
-describe("use of @graphql-markdown/git-diff", () => {
+describe("use of @graphql-markdown/diff-git", () => {
   test("is not loaded for the snapshot source", async () => {
     await generateChangelogResult(
       { source: "snapshot" },
@@ -26,6 +26,6 @@ describe("use of @graphql-markdown/git-diff", () => {
       { instanceId: "never-recorded" },
     );
 
-    expect(gitDiff.loaded).toBe(false);
+    expect(diffGit.loaded).toBe(false);
   });
 });

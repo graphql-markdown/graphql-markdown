@@ -18,7 +18,7 @@ import type {
   GraphQLSchema,
 } from "@graphql-markdown/types";
 
-import { loadGitDiffModule } from "./git-diff.ts";
+import { loadDiffGitModule } from "./diff-git.ts";
 import {
   MAX_SNAPSHOT_ENTRIES,
   readSnapshotEntries,
@@ -100,7 +100,7 @@ const warnGitOnlyOptions = (config: ChangelogConfig): void => {
  * Generates the changelog entries for a schema, with the release information.
  *
  * - `source: "git"` (default): entries are built from the commits touching
- *   `schemaPaths` by `@graphql-markdown/git-diff`,
+ *   `schemaPaths` by `@graphql-markdown/diff-git`,
  *   loaded on demand, plus an "Unreleased" entry when the working tree differs
  *   from HEAD.
  * - `source: "snapshot"`: entries are read from the snapshot directory
@@ -152,7 +152,7 @@ export const generateChangelogResult = async (
     };
   }
 
-  const { getGitHistory } = await loadGitDiffModule();
+  const { getGitHistory } = await loadDiffGitModule();
   const git = await getGitHistory({
     schema,
     schemaLocation,

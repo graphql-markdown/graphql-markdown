@@ -198,9 +198,9 @@ Support packages:
 - `printer-legacy` - Legacy markdown generation
 - `formatters` - Framework presets (Docusaurus, Starlight, MkDocs, Hugo, mdBook, Fumadocs, Vocs, DocFX)
 - `diff` - Schema diffing (optional)
+- `diff-git` - Git history of schema files, for the changelog `git` source (optional)
 - `diff-inspector` - GraphQL Inspector based schema diffing (optional)
 - `changelog` - Schema changelog (optional)
-- `git-diff` - Git history of schema files, for the changelog `git` source (optional)
 - `helpers` - Directive helpers (optional)
 
 Tooling:
@@ -432,7 +432,7 @@ Packages are published in dependency order, computed by [`getBuildSequence()`](p
 2. `utils`, `telemetry`
 3. `logger`, `graphql`
 4. `helpers`, `diff`
-5. `diff-inspector`, `git-diff`
+5. `diff-inspector`, `diff-git`
 6. `changelog`
 7. `formatters`
 8. `printer-legacy`
@@ -444,7 +444,7 @@ This snapshot is for orientation only; treat `getBuildSequence()` as authoritati
 
 #### Publishing to JSR
 
-The thirteen packages with a `packages/<pkg>/jsr.json` (`types`, `utils`, `logger`, `graphql`, `helpers`, `diff`, `diff-inspector`, `changelog`, `git-diff`, `formatters`, `printer-legacy`, `core`, `telemetry`) are also published to [JSR](https://jsr.io) as `@graphql-markdown/<pkg>`. `cli`, `docusaurus`, `scaffolder` and `nuxt-theme` stay npm-only.
+The thirteen packages with a `packages/<pkg>/jsr.json` (`types`, `utils`, `logger`, `graphql`, `helpers`, `diff`, `diff-inspector`, `changelog`, `diff-git`, `formatters`, `printer-legacy`, `core`, `telemetry`) are also published to [JSR](https://jsr.io) as `@graphql-markdown/<pkg>`. `cli`, `docusaurus`, `scaffolder` and `nuxt-theme` stay npm-only.
 
 The JSR phase of `publish-release.mts` runs only after all npm publishes succeed (in CI it is a separate `publish-jsr` job that `needs` the npm job), in the same dependency order, and skips versions already on JSR (checked directly against `https://jsr.io/@graphql-markdown/<pkg>/meta.json`). It runs the pinned, locally installed `jsr publish` (a `devDependency` of `tooling-config`, no network install) with the Deno runtime it needs pinned the same way (the exact-version `deno` npm package, passed to jsr via `DENO_BIN_PATH`, so nothing is downloaded from dl.deno.land) from each package directory, and stops at the first failure. With `--dry-run`, the JSR part is a single `deno publish --dry-run --allow-dirty` over a temporary root `deno.json` workspace listing the JSR packages, so sibling versions that are not on JSR yet resolve locally; it refuses to run if a root `deno.json` or `deno.jsonc` already exists. A real publish with JSR in scope (`--registry jsr` or `all`) aborts before the npm phase if the working tree has uncommitted changes, because `jsr publish` refuses a dirty tree. Use `--registry npm|jsr|all` (default `all`) to publish to one registry only, e.g. to re-run JSR alone:
 
