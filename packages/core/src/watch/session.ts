@@ -120,8 +120,9 @@ interface Snapshot {
    */
   homepageHash?: string;
   /**
-   * Serialized `diffMethod` of the run that produced this snapshot: the hash
-   * is only comparable against hashes produced by the same hasher (L10).
+   * Serialized `diffMethod` and `schemaLocation` of the run that produced this
+   * snapshot: the hash is only comparable against hashes produced by the same
+   * hasher (L10).
    */
   hasherKey: string;
 }
@@ -450,9 +451,9 @@ export const startWatchSession = async (
   ): Promise<WatchRunInfo> => {
     const config = await sessionConfig(params, first);
     state.config = config;
-    // The hasher follows the configured diff module; re-resolve it when the
-    // configuration changes.
-    const hasherKey = safeSerialize(config.diffMethod);
+    // The hasher follows the configured diff module and schema location;
+    // re-resolve it when either changes.
+    const hasherKey = safeSerialize([config.diffMethod, config.schemaLocation]);
     if (state.hasher === undefined || state.hasherKey !== hasherKey) {
       // L7: pass the same core diff options `checkSchemaChanges` will use later in
       // the run, so the diff module's validation cache key matches and
@@ -461,6 +462,7 @@ export const startWatchSession = async (
       // through as-is.
       state.hasher = await resolveSchemaHasher(config.diffMethod, {
         isDefaultTmpDir: config.isDefaultTmpDir,
+        schemaLocation: config.schemaLocation,
       });
       state.hasherKey = hasherKey;
     }
@@ -586,11 +588,11 @@ export const startWatchSession = async (
     state.pollKey = key;
     if (key === undefined) return;
     // L10: seed the poller with the last run's hash only when that hash was
-    // produced by the same hasher (same `diffMethod`). On a re-bind caused
-    // by a diffMethod change the stored hash comes from the old hasher
-    // algorithm — seeding it would compare apples to oranges and fire a
+    // produced by the same hasher (same `diffMethod` and `schemaLocation`). On
+    // a re-bind caused by either changing, the stored hash comes from the old
+    // hasher algorithm — seeding it would compare apples to oranges and fire a
     // spurious change on the first poll — so the poller starts fresh.
-    const hasherKey = safeSerialize(config.diffMethod);
+    const hasherKey = safeSerialize([config.diffMethod, config.schemaLocation]);
     const initialHash =
       state.last?.hasherKey === hasherKey ? state.last.hash : undefined;
     state.lease = leasePoller(

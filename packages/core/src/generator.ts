@@ -358,7 +358,7 @@ export interface SchemaDifferences {
  * Checks if there are differences in the GraphQL schema compared to a previous version.
  *
  * @param schema - The GraphQL schema to check for differences.
- * @param schemaLocation - The location/path of the schema file for logging purposes.
+ * @param schemaLocation - The location/path of the schema file, passed to the diff module.
  * @param diffMethod - The method to use for detecting differences: `NONE`/`FORCE` (or an absent value) skip the check and always regenerate, a {@link DiffMethodConfig} delegates to the configured diff module. A legacy string form is resolved like the configuration resolves it.
  * @param tmpDir - The temporary directory path used for storing and comparing schema versions.
  * @param isDefaultTmpDir - Whether `tmpDir` is the default folder, which the diff module then checks.
@@ -394,6 +394,7 @@ export const getSchemaDifferences = async (
 
   const check = await checkSchemaChanges(schema, tmpDir, resolved, {
     isDefaultTmpDir,
+    schemaLocation,
   });
   return {
     changed: check.changed,
@@ -1081,6 +1082,7 @@ const runGeneration = async (
   ) {
     await refreshSchemaReference(schema, tmpDir, differences.diffConfig, {
       isDefaultTmpDir,
+      schemaLocation: location,
       // the check above already warned about an unusable folder
       quiet: true,
     });

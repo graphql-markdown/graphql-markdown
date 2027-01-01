@@ -46,6 +46,12 @@ const UNFOLLOWED_MESSAGES: Record<
     'The schema can go through a submodule, which the "git" changelog source does not read:',
 };
 
+/** What reading the schema files of a revision needs. */
+type ExtractContext = Pick<
+  GitContext,
+  "cache" | "cwd" | "matcher" | "repoRoot" | "workDir"
+>;
+
 /** Where the schema locations are read from. */
 type Folders = Pick<GitContext, "cwd" | "repoRoot">;
 
@@ -159,7 +165,7 @@ const buildRevisionSchema = async (dir: string): Promise<GraphQLSchema> => {
  * @returns A promise resolving to the content of each file, by repository path
  */
 const readSchemaFiles = async (
-  ctx: GitContext,
+  ctx: ExtractContext,
   ref: string,
   blobs: SchemaBlob[],
 ): Promise<Map<string, Uint8Array>> => {
@@ -218,7 +224,7 @@ const checkImports = (files: ReadonlyMap<string, Uint8Array>): void => {
  * @throws InvalidRevisionError when its files do not make a schema
  */
 export const loadSchemaAtRef = async (
-  ctx: GitContext,
+  ctx: ExtractContext,
   ref: string,
 ): Promise<GraphQLSchema> => {
   const extractDir = join(ctx.workDir, ref.replaceAll(/[^a-zA-Z0-9._-]/g, "_"));

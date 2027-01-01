@@ -11,7 +11,122 @@ keywords:
 
 # Custom diff module
 
-The [`diffMethod`](/docs/reference/settings#diffmethod) object form delegates schema change detection to a module you choose: `{ module, method, options? }`. Two first-party modules exist — `@graphql-markdown/diff` (the `SCHEMA-DIFF` and `SCHEMA-HASH` methods) and `@graphql-markdown/diff-inspector` (GraphQL Inspector with configurable rules) — and you can write your own. This page shows how. For the setting itself, see [`diffMethod`](/docs/reference/settings#diffmethod) in the settings reference.
+The [`diffMethod`](/docs/reference/settings#diffmethod) object form delegates schema change detection to a module you choose: `{ module, method, options? }`. You can use a first-party module or write your own. This page covers both. For the setting itself, see [`diffMethod`](/docs/reference/settings#diffmethod) in the settings reference.
+
+## Choose a module
+
+| Module                                                                     | Methods                      | Use it to                                                                                         |
+| -------------------------------------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------- |
+| `@graphql-markdown/diff` (start here)                                      | `SCHEMA-DIFF`, `SCHEMA-HASH` | compare with the schema of the last generation                                                    |
+| `@graphql-markdown/diff-inspector`                                         | `SCHEMA-DIFF`                | ignore some changes with [rules](/docs/reference/settings#diffmethod)                             |
+| [`@graphql-markdown/diff-git`](#compare-with-a-git-revision-with-diff-git) | `SCHEMA-DIFF`                | compare with a git revision in CI, where [`tmpDir`](/docs/reference/settings#tmpdir) starts empty |
+
+## Compare with a git revision with diff-git
+
+`@graphql-markdown/diff-git` answers one question: are the docs out of date? It is meant for CI. There, `tmpDir` is empty, so `@graphql-markdown/diff` always regenerates.
+
+```shell
+npm install @graphql-markdown/diff-git
+```
+
+```js
+diffMethod: {
+  module: "@graphql-markdown/diff-git",
+  method: "SCHEMA-DIFF",
+  options: { ref: "origin/main" },
+},
+```
+
+`ref` is required. It is a branch, `origin/<branch>`, a tag or a commit sha.
+
+After each generation, the module records the schema in `tmpDir`. On the next run:
+
+| Record in `tmpDir`               | Result                                                                       |
+| -------------------------------- | ---------------------------------------------------------------------------- |
+| Same as the schema               | Skipped                                                                      |
+| Differs from the schema          | Regenerated                                                                  |
+| None (for example a fresh clone) | The schema is compared with the one committed at `ref`. No change means skip |
+
+Keep in mind:
+
+- With your own [`homepage`](/docs/reference/settings#homepage) file, a run without a record in `tmpDir` always regenerates the docs, because the homepage is not compared with `ref`. The built-in homepage has no such limit.
+- A settings change does not count as a schema change: see [changes that need `--force`](/docs/reference/settings#diffmethod).
+- Loader options that change the schema, such as [`rootTypes`](/docs/guides/custom-root-types), are not applied to the schema at `ref`. A run without a record then always regenerates the docs.
+- `SCHEMA-DIFF` is the only method. There are no rules (use `@graphql-markdown/diff-inspector`).
+- You cannot set it in [`changelog.diff`](/docs/reference/settings#changelogdiff), which needs a module that compares two schemas.
+
+### Set up CI
+
+Skipping needs the existing docs in the output folder. If you do not commit them, restore them before the run. Otherwise, every run regenerates them. A run without a record assumes that these docs were built from `ref`.
+
+#### Pull requests
+
+`actions/checkout` does not fetch the base branch in a pull request job, so fetch it before the generation. Replace `main` with your base branch:
+
+```yaml title=".github/workflows/docs.yml"
+- uses: actions/checkout@v4
+- run: git fetch --depth=1 origin main:refs/remotes/origin/main
+- run: npm ci
+# Restore the existing docs here, if they are not committed.
+- run: npx docusaurus graphql-to-doc
+```
+
+The changelog `git` source needs the full history. In that case, set [`fetch-depth: 0`](/docs/guides/schema-changelog#git-source-default) on `actions/checkout` and remove the `git fetch` step. It also fetches the base branch.
+
+#### One configuration, two refs
+
+In a JavaScript configuration file, read the ref from an environment variable:
+
+```js
+options: { ref: process.env.DOCS_REF || "origin/main" },
+```
+
+A `.graphqlrc.yml` file can read environment variables too. GraphQL Config replaces `${NAME}`, or `${NAME:default}` with a default value:
+
+```yaml title=".graphqlrc.yml"
+extensions:
+  graphql-markdown:
+    diffMethod:
+      module: "@graphql-markdown/diff-git"
+      method: "SCHEMA-DIFF"
+      options:
+        ref: "${DOCS_REF:origin/main}"
+```
+
+#### Deploy jobs
+
+Set `DOCS_REF` to the last deployed tag or commit sha, and fetch it. Do not use `origin/main`: the pushed commit would be compared with itself, and nothing would be regenerated.
+
+In this example, your deployment stores the deployed full sha in the `DEPLOYED_SHA` repository variable:
+
+```yaml title=".github/workflows/deploy.yml"
+- uses: actions/checkout@v4
+- if: vars.DEPLOYED_SHA != ''
+  run: git fetch --depth=1 origin "$DOCS_REF"
+  # For a tag: git fetch --depth=1 origin tag v1.2.0
+  env:
+    DOCS_REF: ${{ vars.DEPLOYED_SHA }}
+- run: npm ci
+# Restore the previously deployed docs here.
+- run: npx docusaurus graphql-to-doc
+  env:
+    DOCS_REF: ${{ vars.DEPLOYED_SHA }}
+```
+
+On the first deployment the variable is empty: there are no docs yet, so they are generated.
+
+### Failure cases
+
+| Case                                                                                                                                                     | Result                                  |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| `ref` is not set                                                                                                                                         | The generation stops with an error      |
+| Unknown option, or another method                                                                                                                        | The generation stops with an error      |
+| URL in `schema`                                                                                                                                          | The generation stops with an error      |
+| The package is not installed                                                                                                                             | The generation stops with an error      |
+| `ref` cannot be read                                                                                                                                     | A warning, and the docs are regenerated |
+| No schema file at `ref`, one that is [over the size limit](/docs/guides/schema-changelog#which-files-are-read), or one that is not SDL and changed since | A warning, and the docs are regenerated |
+
+The warnings apply to runs without a record. The schema must be SDL files committed to the repository. For generated, code-first or remote schemas, use `@graphql-markdown/diff`.
 
 ## How core loads your module
 
@@ -19,7 +134,7 @@ The [`diffMethod`](/docs/reference/settings#diffmethod) object form delegates sc
 - The module is loaded lazily, on the first diff check, and once per module: later checks reuse the loaded module.
 - The module must export a `checkSchemaChanges` function. `@graphql-markdown/diff` is loaded only when you name it here: the legacy strings `"SCHEMA-DIFF"` and `"SCHEMA-HASH"` do not load it. A module that cannot be loaded, or that does not export it, stops the generation with an error — there is no silent fallback.
 - When the module exports `validateOptions`, core calls it once per (`module`, `method`, `options`) combination, before the first comparison, and again whenever that combination changes. Throw from it to reject an unsupported method or invalid options.
-- Every export receives `(schema, dir, method, options?)`. `dir` is the [`tmpDir`](/docs/reference/settings#tmpdir) folder where the module keeps its reference, `method` is the configured method name, and `options` is your `diffMethod.options` merged with the core-level diff options. Core adds `isDefaultTmpDir: true` when `dir` is the default folder (see the note below). Because `method` and `options` from a GraphQL Config file merge into the options of a module set in the Docusaurus plugin options or in code, your module must validate `options` in `validateOptions` and treat them as untrusted input.
+- Every export receives `(schema, dir, method, options?)`. `dir` is the [`tmpDir`](/docs/reference/settings#tmpdir) folder where the module keeps its reference, `method` is the configured method name, and `options` is your `diffMethod.options` merged with the core-level diff options. Core adds `schemaLocation`, the configured [`schema`](/docs/reference/settings#schema) value, and `isDefaultTmpDir: true` when `dir` is the default folder (see the note below). Because `method` and `options` from a GraphQL Config file merge into the options of a module set in the Docusaurus plugin options or in code, your module must validate `options` in `validateOptions` and treat them as untrusted input.
 
 :::caution Configuration files are code-equivalent
 

@@ -629,7 +629,7 @@ describe("generator", () => {
         mockSchema,
         "temp dir",
         diffMethodConfig,
-        { isDefaultTmpDir: false },
+        { isDefaultTmpDir: false, schemaLocation: "schema location" },
       );
       expect(loggerSpy).not.toHaveBeenCalledWith(
         `No changes detected in schema "schema location".`,
@@ -1860,7 +1860,11 @@ describe("generator", () => {
           expect.anything(),
           "temp dir",
           diffMethodConfig,
-          { isDefaultTmpDir: undefined, quiet: true },
+          {
+            isDefaultTmpDir: undefined,
+            schemaLocation: options.schemaLocation,
+            quiet: true,
+          },
         );
       });
 
@@ -2780,6 +2784,7 @@ describe("generator", () => {
       );
 
       expect(checkSpy).toHaveBeenCalledWith(mockSchema, tmpDir, diffConfig, {
+        schemaLocation,
         isDefaultTmpDir: false,
       });
       expect(result).toStrictEqual({
@@ -2897,6 +2902,7 @@ describe("generator", () => {
       );
 
       expect(checkSpy).toHaveBeenCalledWith(mockSchema, tmpDir, diffConfig, {
+        schemaLocation,
         isDefaultTmpDir: false,
       });
 
@@ -2909,6 +2915,7 @@ describe("generator", () => {
       );
 
       expect(checkSpy).toHaveBeenCalledWith(mockSchema, tmpDir, diffConfig, {
+        schemaLocation,
         isDefaultTmpDir: true,
       });
     });

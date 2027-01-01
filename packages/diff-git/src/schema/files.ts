@@ -12,6 +12,14 @@
  */
 export const GRAPHQL_FILE_PATTERN: RegExp = /\.(gql|gqls|graphql|graphqls)$/;
 
+/**
+ * File names of the other formats a schema can be loaded from (introspection
+ * JSON, code modules, components and YAML): their content at a revision cannot
+ * be compared.
+ */
+export const NON_SDL_SOURCE_PATTERN: RegExp =
+  /\.(json5?|ya?ml|[cm]?[jt]s|[jt]sx|vue|svelte|astro)$/i;
+
 /** Names, in lower case, of files without extension that hold no schema. */
 const NON_SCHEMA_NAMES: ReadonlySet<string> = new Set(["license", "readme"]);
 

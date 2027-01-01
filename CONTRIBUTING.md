@@ -198,7 +198,7 @@ Support packages:
 - `printer-legacy` - Legacy markdown generation
 - `formatters` - Framework presets (Docusaurus, Starlight, MkDocs, Hugo, mdBook, Fumadocs, Vocs, DocFX)
 - `diff` - Schema diffing (optional)
-- `diff-git` - Git history of schema files, for the changelog `git` source (optional)
+- `diff-git` - Git history of schema files for the changelog `git` source, and comparison with a git revision (optional)
 - `diff-inspector` - GraphQL Inspector based schema diffing (optional)
 - `changelog` - Schema changelog (optional)
 - `helpers` - Directive helpers (optional)
