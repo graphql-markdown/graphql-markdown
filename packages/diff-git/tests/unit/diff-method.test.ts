@@ -246,6 +246,9 @@ describe("diff module", () => {
     "is changed until the next generation for a folder that had to be tightened",
     async () => {
       const moduleOptions = { ...options(), isDefaultTmpDir: true };
+      // The folder safety check also covers up to three parents: keep them in root.
+      refDir = join(root, "cache", "docs", "reference");
+      await mkdir(refDir, { recursive: true, mode: 0o700 });
       await updateSchemaReference(base, refDir, METHOD);
       await chmod(refDir, 0o777);
 
@@ -254,7 +257,11 @@ describe("diff module", () => {
           changes: undefined,
           isChanged: true,
         });
+        await expect(readFile(join(refDir, ".schema"), "utf8")).resolves.toBe(
+          "",
+        );
       }
+      expect(warnings()).toStrictEqual([]);
       await updateSchemaReference(base, refDir, METHOD);
       await expect(run(base, moduleOptions)).resolves.toStrictEqual({
         changes: [],
