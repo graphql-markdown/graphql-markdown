@@ -8,8 +8,9 @@
 import { constants } from "node:fs";
 import { lstat, open, readdir, stat, type FileHandle } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { isSchemaChange, pickSchemaChange } from "@graphql-markdown/diff";
 import { log, LogLevel } from "@graphql-markdown/logger";
-import { compareCodeUnits } from "../compare.ts";
+import { compareCodeUnits } from "@graphql-markdown/utils";
 import {
   describeFailure,
   snapshotDirError,
@@ -17,7 +18,6 @@ import {
   type UnopenedEntry,
 } from "./errors.ts";
 import { compareEntryDates, isValidEntryDate } from "../entry/dates.ts";
-import { isSchemaChange, pickSchemaChange } from "../entry/validation.ts";
 import type { SnapshotEntryFile } from "../types.ts";
 
 /**

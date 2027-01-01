@@ -18,7 +18,7 @@ import { GraphQLSchema } from "graphql";
 
 import { SCHEMA_REF } from "@graphql-markdown/diff";
 
-import { compareCodeUnits } from "../compare.ts";
+import { compareCodeUnits } from "@graphql-markdown/utils";
 import { GRAPHQL_FILE_PATTERN } from "./files.ts";
 
 /**

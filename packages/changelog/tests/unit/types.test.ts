@@ -1,7 +1,6 @@
 import { compareEntryDates } from "../../src/entry/dates";
-import { isChangelogEntry, isSchemaChange } from "../../src/entry/validation";
+import { isChangelogEntry } from "../../src/entry/validation";
 import { sanitizeLabel } from "../../src/entry/labels";
-import { isUpwardRelative } from "../../src/paths";
 
 const validChange = { message: "m", criticality: { level: "SAFE" } };
 
@@ -16,19 +15,6 @@ describe("compareEntryDates", () => {
     expect(compareEntryDates("2026-01-01", "nope")).toBe(-1);
     expect(compareEntryDates("nope", "2026-01-01")).toBe(1);
     expect(compareEntryDates("nope", "also nope")).toBe(0);
-  });
-});
-
-describe("isUpwardRelative", () => {
-  test.each([
-    ["..", true],
-    ["../a", true],
-    ["..\\a", true],
-    ["..config", false],
-    ["a/..", false],
-    ["", false],
-  ])("%j -> %s", (rel, expected) => {
-    expect(isUpwardRelative(rel)).toBe(expected);
   });
 });
 
@@ -53,65 +39,6 @@ describe("sanitizeLabel", () => {
   test("handles the whole label length", () => {
     expect(sanitizeLabel("ab")).toBe("ab");
     expect(sanitizeLabel("")).toBe("");
-  });
-});
-
-describe("isSchemaChange", () => {
-  test("accepts a structural change", () => {
-    expect(isSchemaChange(validChange)).toBe(true);
-  });
-
-  test.each([
-    { kind: "type", type: "T" },
-    { kind: "member", type: "T", member: "m" },
-    { kind: "argument", type: "T", member: "m", argument: "a" },
-    { kind: "directive", directive: "d" },
-    { kind: "directive", directive: "d", argument: "a" },
-    { kind: "schema" },
-  ])("accepts the change path %j", (changePath) => {
-    expect(
-      isSchemaChange({ ...validChange, changePath, category: "added" }),
-    ).toBe(true);
-  });
-
-  test.each([
-    ["null", null],
-    ["a string", "x"],
-    ["no message", { criticality: { level: "SAFE" } }],
-    ["numeric message", { message: 1, criticality: { level: "SAFE" } }],
-    ["no criticality", { message: "m" }],
-    ["null criticality", { message: "m", criticality: null }],
-    ["string criticality", { message: "m", criticality: "SAFE" }],
-    ["no level", { message: "m", criticality: {} }],
-    ["unknown category", { ...validChange, category: "renamed" }],
-    ["null category", { ...validChange, category: null }],
-    ["string changePath", { ...validChange, changePath: "Query.a" }],
-    ["unknown path kind", { ...validChange, changePath: { kind: "x" } }],
-    [
-      "type path without name",
-      { ...validChange, changePath: { kind: "type" } },
-    ],
-    [
-      "member path without member",
-      { ...validChange, changePath: { kind: "member", type: "T" } },
-    ],
-    [
-      "argument path with numeric argument",
-      {
-        ...validChange,
-        changePath: { kind: "argument", type: "T", member: "m", argument: 1 },
-      },
-    ],
-    [
-      "directive path with empty argument",
-      {
-        ...validChange,
-        changePath: { kind: "directive", directive: "d", argument: "" },
-      },
-    ],
-    ["numeric level", { message: "m", criticality: { level: 1 } }],
-  ])("rejects %s", (_name, value) => {
-    expect(isSchemaChange(value)).toBe(false);
   });
 });
 

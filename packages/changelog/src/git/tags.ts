@@ -8,8 +8,9 @@
 
 import { createHash } from "node:crypto";
 
+import { compareCodeUnits } from "@graphql-markdown/utils";
+
 import { listTagRefs } from "./adapter.ts";
-import { compareCodeUnits } from "../compare.ts";
 import { dateOnly } from "../entry/dates.ts";
 import type { GitCommit, GitContext } from "../types.ts";
 
