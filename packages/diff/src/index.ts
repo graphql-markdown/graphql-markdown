@@ -38,6 +38,7 @@ import {
   type DirSafety,
 } from "@graphql-markdown/utils";
 
+export { isSchemaChange, pickSchemaChange } from "./schema-change.ts";
 export { VERSION } from "./version.ts";
 
 /**
