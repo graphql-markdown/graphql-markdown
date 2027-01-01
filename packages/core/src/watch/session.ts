@@ -120,8 +120,9 @@ interface Snapshot {
    */
   homepageHash?: string;
   /**
-   * Serialized `diffMethod` of the run that produced this snapshot: the hash
-   * is only comparable against hashes produced by the same hasher (L10).
+   * Serialized `diffMethod` and `schemaLocation` of the run that produced this
+   * snapshot: the hash is only comparable against hashes produced by the same
+   * hasher (L10).
    */
   hasherKey: string;
 }
