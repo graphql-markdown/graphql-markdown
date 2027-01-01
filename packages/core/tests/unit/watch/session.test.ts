@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => {
     generate: vi.fn(),
     loadSchema: vi.fn(),
     log: vi.fn(),
+    resolveHasher: vi.fn(),
     watchers: [] as {
       files: { path: string }[];
       onChange: (paths: string[]) => void;
@@ -47,7 +48,10 @@ vi.mock("../../../src/config/graphql-config", () => {
 });
 vi.mock("../../../src/watch/schema-hash", () => {
   return {
-    resolveSchemaHasher: async (): Promise<(schema: unknown) => string> => {
+    resolveSchemaHasher: async (
+      ...args: unknown[]
+    ): Promise<(schema: unknown) => string> => {
+      mocks.resolveHasher(...args);
       return (schema) => {
         return (schema as { id: string }).id;
       };
@@ -191,6 +195,16 @@ describe("startWatchSession", () => {
         written: 2,
         outputDir: "/p/docs",
       }),
+    );
+    await session.close();
+  });
+
+  test("gives the schema location to the diff module", async () => {
+    const session = await start();
+
+    expect(mocks.resolveHasher).toHaveBeenCalledWith(
+      "SCHEMA-HASH",
+      expect.objectContaining({ schemaLocation: "/p/schema.graphql" }),
     );
     await session.close();
   });

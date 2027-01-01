@@ -461,6 +461,7 @@ export const startWatchSession = async (
       // through as-is.
       state.hasher = await resolveSchemaHasher(config.diffMethod, {
         isDefaultTmpDir: config.isDefaultTmpDir,
+        schemaLocation: config.schemaLocation,
       });
       state.hasherKey = hasherKey;
     }

@@ -645,6 +645,10 @@ export interface DiffOptions {
    * that ran earlier in the same run already logged it.
    */
   quiet?: boolean;
+  /**
+   * The configured schema location, for diff modules that read the schema files themselves.
+   */
+  schemaLocation?: unknown;
 }
 
 /**
