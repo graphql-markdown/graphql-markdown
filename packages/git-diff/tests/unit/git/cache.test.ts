@@ -15,8 +15,6 @@ import {
   pruneCache,
   type hashConfig as HashConfig,
 } from "../../../src/git/cache";
-import { DEFAULT_SNAPSHOT_DIR } from "../../../src/snapshot/source";
-import { defaultSnapshotDir } from "../../../src/snapshot/dir";
 
 const INPUT: Parameters<typeof HashConfig>[0] = {
   repoRoot: "/repo",
@@ -30,12 +28,12 @@ const INPUT: Parameters<typeof HashConfig>[0] = {
 };
 
 const hashWithVersions = async (
-  changelogVersion: string,
+  gitDiffVersion: string,
   diffVersion: string,
 ): Promise<string> => {
   vi.resetModules();
   vi.doMock("../../../src/version", () => {
-    return { VERSION: changelogVersion };
+    return { VERSION: gitDiffVersion };
   });
   vi.doMock("@graphql-markdown/diff", () => {
     return { VERSION: diffVersion };
@@ -58,7 +56,7 @@ describe("hashConfig", () => {
     expect(second).toBe(first);
   });
 
-  test("changes with the changelog package version", async () => {
+  test("changes with the git-diff package version", async () => {
     expect.assertions(1);
     const first = await hashWithVersions("1.0.0", "1.0.0");
     const second = await hashWithVersions("1.0.1", "1.0.0");
@@ -171,7 +169,7 @@ describe("hashDiffModule with a package-name module", () => {
     await expect(fingerprint("missing-diff")).resolves.toBe("unknown");
   });
 
-  test("looks a package module up from the changelog package", async () => {
+  test("looks a package module up from the git-diff package", async () => {
     expect.assertions(1);
     await expect(
       hashDiffModule(root, { module: "@graphql-markdown/diff" }),
@@ -196,13 +194,6 @@ describe("pruneCache next to snapshot folders", () => {
 
   afterEach(() => {
     rmSync(tmpDir, { recursive: true, force: true });
-  });
-
-  test("never uses a snapshot folder name for the cache", () => {
-    expect.assertions(2);
-    const cacheDir = join(".graphql-markdown", CACHE_DIR_NAME);
-    expect(cacheDir).not.toBe(DEFAULT_SNAPSHOT_DIR);
-    expect(cacheDir).not.toBe(defaultSnapshotDir("cache"));
   });
 
   test.each(["changelog", "work-snapshots", CACHE_DIR_NAME])(

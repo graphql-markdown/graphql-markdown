@@ -21,7 +21,12 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 
 import { log, LogLevel } from "@graphql-markdown/logger";
-import type { ChangelogConfig, GraphQLSchema } from "@graphql-markdown/types";
+import { compareSchemas as defaultCompareSchemas } from "@graphql-markdown/diff";
+import type {
+  GitHistory,
+  GitHistoryOptions,
+  GraphQLSchema,
+} from "@graphql-markdown/types";
 import { ensureSafeDir } from "@graphql-markdown/utils";
 
 import {
@@ -47,19 +52,13 @@ import { WALK_BOUND } from "./log.ts";
 import { computeReleaseInfo } from "./releases.ts";
 import { loadLastValidSchema } from "./revision.ts";
 import { hashTagRefs } from "./tags.ts";
+import { schemaLocationToPaths } from "../schema/location.ts";
 import { createSchemaMatcher } from "../schema/matcher.ts";
 import { resolveRepoPaths } from "../schema/repo-paths.ts";
-import type { ChangelogEntry, CompareSchemasFn, GitContext } from "../types.ts";
-
-/**
- * Maximum number of committed history entries kept in the changelog.
- * Beyond this bound the newest entries win and a log line reports the
- * truncation.
- */
-export const MAX_CHANGELOG_ENTRIES: number = 100;
+import type { ChangelogEntry, GitContext } from "../types.ts";
 
 /** Label of the working-tree entry diffed against HEAD. */
-export const UNRELEASED_LABEL: string = "Unreleased";
+const UNRELEASED_LABEL: string = "Unreleased";
 
 /**
  * Resolves the repository root from a directory inside it.
@@ -137,44 +136,6 @@ const validateSinceRef = async (
 };
 
 /**
-/**
- * Options for {@link getGitSourceEntries}.
- */
-export interface GitSourceOptions {
-  /** The normalized changelog configuration. */
-  config: ChangelogConfig;
-  /** The current (working-tree) schema. */
-  schema: GraphQLSchema;
-  /** The schema file paths, relative to `cwd`. */
-  schemaPaths: string[];
-  /** The tool cache directory. */
-  tmpDir: string;
-  /** The diff module's `compareSchemas` (already resolved, with the plain `@graphql-markdown/diff` fallback applied by the caller). */
-  compare: CompareSchemasFn;
-  /** Options forwarded to `compare`. */
-  compareOptions: Record<string, unknown> | undefined;
-  /** The directory git commands run from. */
-  cwd: string;
-  /** The maximum number of committed entries. */
-  maxEntries: number;
-  /** Whether `tmpDir` is the default cache folder chosen by core; when true, the cache directory is validated with `ensureSafeDir` from `@graphql-markdown/utils` before being read or written. */
-  isDefaultTmpDir?: boolean;
-}
-
-/**
- * The git source result: the entries plus the release information needed to
- * tell "no tags" from "tags, but none on a changelog entry".
- */
-export interface GitSourceResult {
-  /** The changelog entries, newest first. */
-  entries: ChangelogEntry[];
-  /** The newest tag reachable from HEAD, when any. */
-  latestRelease: string | undefined;
-  /** Whether at least one tag is reachable from HEAD. */
-  hasTags: boolean;
-}
-
-/**
  * Reference files to delete when the cache directory had to be tightened. The
  * history cache files are named by key (`history-<hash>.json`), so none is
  * listed: a tightened directory is a cache miss and the atomic write replaces
@@ -235,7 +196,7 @@ interface CacheAccess {
 const loadHistory = async (
   ctx: GitContext,
   { cacheFile, headSha, configHash, readable, writable }: CacheAccess,
-): Promise<GitSourceResult> => {
+): Promise<GitHistory> => {
   const cached = readable
     ? await readCache(cacheFile, headSha, configHash)
     : undefined;
@@ -263,7 +224,7 @@ const loadHistory = async (
  * the current working-tree schema on every run. HEAD is loaded with
  * GraphQLFileLoader while the working schema comes from the caller's
  * configured loaders, so custom loaders or transforms can produce spurious
- * changes here (see the @remarks of getGitSource).
+ * changes here (see the @remarks of getGitHistory).
  *
  * @param ctx - The git context
  * @param schema - The working-tree schema
@@ -310,33 +271,34 @@ const buildUnreleasedEntries = async (
  * using custom loaders or transforms may produce spurious changes in this
  * entry.
  *
- * @param options - The git source options (see {@link GitSourceOptions})
+ * @param options - The git history options (see `GitHistoryOptions`)
  * @returns A promise resolving to the entries, newest first, with the latest
  *   reachable release and whether any tag is reachable
  */
-export const getGitSource = async (
-  options: GitSourceOptions,
-): Promise<GitSourceResult> => {
+export const getGitHistory = async (
+  options: GitHistoryOptions,
+): Promise<GitHistory> => {
   const {
-    config,
     schema,
-    schemaPaths,
+    schemaLocation,
     tmpDir,
-    compare,
-    compareOptions,
+    since,
+    compare = defaultCompareSchemas,
+    compareModule,
     cwd,
     maxEntries,
     isDefaultTmpDir = false,
   } = options;
+  const schemaPaths = schemaLocationToPaths(schemaLocation);
   const repoRoot = await getRepoRoot(cwd);
   const shallow = await warnIfShallowClone(repoRoot);
   // One per run, never kept: the repository may change before the next one.
   const cache = {};
   const resolvedPaths = resolveRepoPaths(repoRoot, cwd, schemaPaths);
   const sinceSha =
-    config.since === undefined
+    since === undefined
       ? undefined
-      : await validateSinceRef(repoRoot, config.since, cache);
+      : await validateSinceRef(repoRoot, since, cache);
   const headSha = await resolveHead(repoRoot);
   const matcher = createSchemaMatcher(resolvedPaths);
   await assertSchemaFilesAtHead(
@@ -367,7 +329,7 @@ export const getGitSource = async (
   );
 
   try {
-    const labels = config.labels ?? "tags";
+    const labels = options.labels ?? "tags";
     // Labels come from tags: hash the tag list into the cache key so adding,
     // removing, or moving a tag (even at an unchanged HEAD) invalidates the
     // cached history and relabels the entries.
@@ -380,9 +342,9 @@ export const getGitSource = async (
         return JSON.stringify(path);
       }),
       maxEntries,
-      diff: config.diff,
+      diff: compareModule,
       tagsHash,
-      diffModuleHash: await hashDiffModule(cwd, config.diff),
+      diffModuleHash: await hashDiffModule(cwd, compareModule),
     });
     const cacheFile = getCacheFilePath(cacheDir, repoRoot, headSha, configHash);
 
@@ -395,7 +357,7 @@ export const getGitSource = async (
       maxEntries,
       workDir,
       compare,
-      compareOptions,
+      compareOptions: compareModule?.options,
       cache,
     };
 
@@ -414,17 +376,4 @@ export const getGitSource = async (
       await pruneCache(cacheDir);
     }
   }
-};
-
-/**
- * Builds the changelog entries from the git history of the schema files.
- * See {@link getGitSource}, which also returns the release information.
- *
- * @param options - The git source options (see {@link GitSourceOptions})
- * @returns A promise resolving to the entries, newest first
- */
-export const getGitSourceEntries = async (
-  options: GitSourceOptions,
-): Promise<ChangelogEntry[]> => {
-  return (await getGitSource(options)).entries;
 };

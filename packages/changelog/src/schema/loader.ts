@@ -8,7 +8,7 @@
  * @module
  */
 
-import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -17,63 +17,18 @@ import { GraphQLFileLoader } from "@graphql-tools/graphql-file-loader";
 import { GraphQLSchema } from "graphql";
 
 import { SCHEMA_REF } from "@graphql-markdown/diff";
-import { compareCodeUnits } from "@graphql-markdown/utils";
-
-import { GRAPHQL_FILE_PATTERN } from "./files.ts";
 
 /**
- * Recursively collects the GraphQL files under a directory.
+ * Creates the empty schema used as the diff baseline when there is no former
+ * schema. Diffing against it reports every type as added.
  *
- * @param dir - The directory to walk
- * @returns A promise resolving to the absolute file paths, sorted for
- *   deterministic loading order
- */
-const collectGraphQLFiles = async (dir: string): Promise<string[]> => {
-  const entries = await readdir(dir, {
-    recursive: true,
-    withFileTypes: true,
-  });
-  return (
-    entries
-      .filter((entry) => {
-        return entry.isFile() && GRAPHQL_FILE_PATTERN.test(entry.name);
-      })
-      .map((entry) => {
-        return join(entry.parentPath, entry.name);
-      })
-      // code-unit order is deterministic for file paths.
-      .sort(compareCodeUnits)
-  );
-};
-
-/**
- * Creates the empty schema used as the diff baseline when a revision has no
- * schema files (e.g. the schema file was added later, or deleted at that
- * revision). Diffing against it reports every type as added (or removed).
+ * `@graphql-markdown/git-diff` has a private copy: it does not depend on this
+ * package, which only loads it on demand.
  *
  * @returns A new empty `GraphQLSchema`
  */
 export const emptySchema = (): GraphQLSchema => {
   return new GraphQLSchema({});
-};
-
-/**
- * Loads the schema from all GraphQL files under a directory (typically a
- * `git archive` extraction). Multiple files are merged by `loadSchema`, the
- * same way a multi-file schema is loaded from the working tree.
- *
- * @param dir - The directory holding the extracted schema files
- * @returns A promise resolving to the loaded schema, or an empty schema when
- *   the directory contains no GraphQL file
- */
-export const loadSchemaFromDir = async (
-  dir: string,
-): Promise<GraphQLSchema> => {
-  const files = await collectGraphQLFiles(dir);
-  if (files.length === 0) {
-    return emptySchema();
-  }
-  return loadSchema(files, { loaders: [new GraphQLFileLoader()] });
 };
 
 /**

@@ -48,9 +48,9 @@ import { log as gitLog } from "isomorphic-git";
 
 import { log } from "@graphql-markdown/logger";
 
-import { generateChangelog } from "../../src/index";
+import { gitEntries } from "../helpers/git-entries";
 import { MAX_SCHEMA_FILE_BYTES } from "../../src/schema/files";
-import type { ChangelogEntry } from "../../src/index";
+import type { ChangelogEntry } from "../../src/types";
 
 const gitLogMock = vi.mocked(gitLog);
 const logMock = vi.mocked(log);
@@ -113,13 +113,13 @@ describe("git source edge cases", () => {
     dir: string,
     tmpDir: string,
     options: {
-      config?: Parameters<typeof generateChangelog>[0];
+      config?: Parameters<typeof gitEntries>[0];
       paths?: string[];
-      runtime?: Parameters<typeof generateChangelog>[5];
+      runtime?: Parameters<typeof gitEntries>[5];
       file?: string;
     } = {},
   ): Promise<ChangelogEntry[]> => {
-    return generateChangelog(
+    return gitEntries(
       options.config ?? {},
       await loadCurrent(dir, options.file),
       options.paths ?? ["schema.graphql"],
@@ -270,7 +270,7 @@ describe("git source edge cases", () => {
       const previous = process.env.PATH;
       process.env.PATH = "";
       try {
-        const entries = await generateChangelog(
+        const entries = await gitEntries(
           {},
           schema,
           ["schema.graphql"],
@@ -517,7 +517,7 @@ describe("git source edge cases", () => {
           "type Query { a: Int, b: Int }\n",
         );
         const schema = await loadCurrent(dir);
-        const entries = await generateChangelog(
+        const entries = await gitEntries(
           {},
           schema,
           [schemaPath],
@@ -546,7 +546,7 @@ describe("git source edge cases", () => {
         "type Query { a: Int, b: Int }\n",
       );
       const schema = await loadCurrent(dir);
-      const entries = await generateChangelog(
+      const entries = await gitEntries(
         { since: sha1.slice(0, 7) },
         schema,
         ["schema.graphql"],
@@ -571,7 +571,7 @@ describe("git source edge cases", () => {
         "type Query { a: Int, b: Int }\n",
       );
       const schema = await loadCurrent(dir);
-      const entries = await generateChangelog(
+      const entries = await gitEntries(
         { since: "v1.0.0" },
         schema,
         ["schema.graphql"],
@@ -596,7 +596,7 @@ describe("git source edge cases", () => {
         },
       });
       const schema = await loadCurrent(dir);
-      const entries = await generateChangelog(
+      const entries = await gitEntries(
         {},
         schema,
         ["schema.graphql"],

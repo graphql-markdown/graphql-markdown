@@ -13,6 +13,7 @@
     // Type-only check of the package index against the shared contract: run by
     // tsgo (ts:check), imported by nothing.
     "packages/changelog/src/contract.ts",
+    "packages/git-diff/src/contract.ts",
     ".github/scripts/**",
     "**/stryker.conf.mjs",
     "packages/tooling-config/scripts/**",
@@ -156,6 +157,10 @@
         "patterns": ["packages/formatters/src/**"],
       },
       {
+        "name": "git-diff",
+        "patterns": ["packages/git-diff/src/**"],
+      },
+      {
         "name": "graphql",
         "patterns": ["packages/graphql/src/**"],
       },
@@ -203,7 +208,7 @@
     "rules": [
       {
         "from": "changelog",
-        "allow": ["diff", "logger", "types", "utils"],
+        "allow": ["diff", "git-diff", "logger", "types", "utils"],
       },
       {
         "from": "cli",
@@ -237,6 +242,10 @@
       {
         "from": "formatters",
         "allow": ["helpers", "logger", "types", "utils"],
+      },
+      {
+        "from": "git-diff",
+        "allow": ["diff", "logger", "types", "utils"],
       },
       {
         "from": "graphql",

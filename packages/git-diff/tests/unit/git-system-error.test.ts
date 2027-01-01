@@ -7,7 +7,7 @@ import { buildSchema } from "graphql";
 
 import { listSchemaBlobsAtRef } from "../../src/git/adapter";
 import type * as Adapter from "../../src/git/adapter";
-import { generateChangelog } from "../../src/index";
+import { gitEntries } from "../helpers/git-entries";
 import { loadSchemaFromDir } from "../../src/schema/loader";
 import type * as Loader from "../../src/schema/loader";
 
@@ -74,7 +74,7 @@ describe("git source system errors", () => {
   ])("stops on %s without caching", async (_name, message, fail) => {
     fail();
     const run = async () => {
-      return generateChangelog(
+      return gitEntries(
         {},
         buildSchema("type Query { a: Int }"),
         "schema.graphql",

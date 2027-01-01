@@ -15,6 +15,10 @@
       "entry": ["vitest.config.mjs", "src/contract.ts!"],
       "project": ["**/*.ts!"]
     },
+    "packages/git-diff": {
+      "entry": ["vitest.config.mjs", "src/contract.ts!"],
+      "project": ["**/*.ts!"]
+    },
     "packages/types": {
       "ignoreDependencies": [
         "@graphql-tools/load",

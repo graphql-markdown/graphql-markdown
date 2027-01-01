@@ -70,16 +70,20 @@
     "@graphql-markdown/types": "workspace:^",
     "@graphql-markdown/utils": "workspace:^",
     "@graphql-tools/graphql-file-loader": "catalog:graphql-tools",
-    "@graphql-tools/import": "catalog:graphql-tools",
-    "@graphql-tools/load": "catalog:graphql-tools",
-    "isomorphic-git": "^1.45.14",
-    "minimatch": "^10.2.6"
+    "@graphql-tools/load": "catalog:graphql-tools"
   },
   "devDependencies": {
+    "@graphql-markdown/git-diff": "workspace:^",
     "@graphql-markdown/tooling-config": "workspace:^"
   },
   "peerDependencies": {
+    "@graphql-markdown/git-diff": "workspace:^",
     "graphql": "catalog:"
+  },
+  "peerDependenciesMeta": {
+    "@graphql-markdown/git-diff": {
+      "optional": true
+    }
   },
   "resolutions": {
     "braces": "3.0.3"

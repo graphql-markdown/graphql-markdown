@@ -26,6 +26,7 @@ export const JSR_PACKAGES = [
   "printer-legacy",
   "diff",
   "diff-inspector",
+  "git-diff",
   "changelog",
   "telemetry",
   "core",
@@ -35,15 +36,16 @@ export const JSR_PACKAGES = [
 export const VERSION_CONSTANTS: Partial<
   Record<(typeof JSR_PACKAGES)[number], string>
 > = {
-  changelog: "src/version.ts",
   core: "src/version.ts",
   diff: "src/version.ts",
+  "git-diff": "src/version.ts",
 };
 const VERSION_CONSTANT =
   /(export const VERSION\s*(?::\s*string\s*)?=\s*")([^"]*)(")/;
 
 // Source files holding the Deno version ranges of optional dependencies.
 export const OPTIONAL_DEPENDENCY_FILES: Record<string, string> = {
+  changelog: "src/optional-dependencies.ts",
   core: "src/optional-dependencies.ts",
   utils: "src/module/optional-dependencies.ts",
 };
