@@ -16,6 +16,7 @@ import {
 } from "node:path";
 
 import { isUpwardRelative } from "@graphql-markdown/utils";
+
 import { isExclusion, NEGATION_PREFIX, type SchemaPath } from "./matcher.ts";
 
 /** The literal folder and the pattern of a location. */
