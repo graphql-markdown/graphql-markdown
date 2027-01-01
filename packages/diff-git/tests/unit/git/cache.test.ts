@@ -28,12 +28,12 @@ const INPUT: Parameters<typeof HashConfig>[0] = {
 };
 
 const hashWithVersions = async (
-  gitDiffVersion: string,
+  diffGitVersion: string,
   diffVersion: string,
 ): Promise<string> => {
   vi.resetModules();
   vi.doMock("../../../src/version", () => {
-    return { VERSION: gitDiffVersion };
+    return { VERSION: diffGitVersion };
   });
   vi.doMock("@graphql-markdown/diff", () => {
     return { VERSION: diffVersion };
@@ -56,7 +56,7 @@ describe("hashConfig", () => {
     expect(second).toBe(first);
   });
 
-  test("changes with the git-diff package version", async () => {
+  test("changes with the diff-git package version", async () => {
     expect.assertions(1);
     const first = await hashWithVersions("1.0.0", "1.0.0");
     const second = await hashWithVersions("1.0.1", "1.0.0");
@@ -169,7 +169,7 @@ describe("hashDiffModule with a package-name module", () => {
     await expect(fingerprint("missing-diff")).resolves.toBe("unknown");
   });
 
-  test("looks a package module up from the git-diff package", async () => {
+  test("looks a package module up from the diff-git package", async () => {
     expect.assertions(1);
     await expect(
       hashDiffModule(root, { module: "@graphql-markdown/diff" }),

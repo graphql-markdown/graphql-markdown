@@ -1,5 +1,5 @@
 {
-  "name": "@graphql-markdown/git-diff",
+  "name": "@graphql-markdown/diff-git",
   "version": "1.0.0",
   "license": "MIT",
   "exports": {

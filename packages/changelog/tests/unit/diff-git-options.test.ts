@@ -1,11 +1,11 @@
 import { buildSchema } from "graphql";
 
-const gitDiff = vi.hoisted(() => {
+const diffGit = vi.hoisted(() => {
   return { getGitHistory: vi.fn() };
 });
 
-vi.mock("@graphql-markdown/git-diff", () => {
-  return { getGitHistory: gitDiff.getGitHistory };
+vi.mock("@graphql-markdown/diff-git", () => {
+  return { getGitHistory: diffGit.getGitHistory };
 });
 
 vi.mock("@graphql-markdown/logger", () => {
@@ -19,9 +19,9 @@ import {
 
 const SCHEMA = buildSchema("type Query { a: Int }");
 
-describe("use of @graphql-markdown/git-diff", () => {
+describe("use of @graphql-markdown/diff-git", () => {
   beforeEach(() => {
-    gitDiff.getGitHistory.mockReset().mockResolvedValue({
+    diffGit.getGitHistory.mockReset().mockResolvedValue({
       entries: [],
       latestRelease: undefined,
       hasTags: false,
@@ -38,7 +38,7 @@ describe("use of @graphql-markdown/git-diff", () => {
       { cwd: "/project" },
     );
 
-    expect(gitDiff.getGitHistory).toHaveBeenCalledWith({
+    expect(diffGit.getGitHistory).toHaveBeenCalledWith({
       schema: SCHEMA,
       schemaLocation: "schema.graphql",
       tmpDir: "tmp",
@@ -65,7 +65,7 @@ describe("use of @graphql-markdown/git-diff", () => {
       { cwd: "/project", maxEntries: 2, isDefaultTmpDir: true },
     );
 
-    expect(gitDiff.getGitHistory).toHaveBeenCalledWith(
+    expect(diffGit.getGitHistory).toHaveBeenCalledWith(
       expect.objectContaining({
         compare: compareSchemas,
         compareModule: diff,

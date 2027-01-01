@@ -1,5 +1,5 @@
 {
-  "name": "@graphql-markdown/git-diff",
+  "name": "@graphql-markdown/diff-git",
   "homepage": "https://graphql-markdown.dev",
   "description": "Git history of GraphQL schema changes for GraphQL-Markdown, read from the schema files committed to a repository.",
   "bugs": {
@@ -10,7 +10,7 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/graphql-markdown/graphql-markdown.git",
-    "directory": "packages/git-diff"
+    "directory": "packages/diff-git"
   },
   "author": {
     "name": "Gregory Heitz"

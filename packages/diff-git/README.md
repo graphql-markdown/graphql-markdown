@@ -1,7 +1,7 @@
-# @graphql-markdown/git-diff
+# @graphql-markdown/diff-git
 
-[![Latest Version](https://img.shields.io/npm/v/@graphql-markdown/git-diff?style=flat)](https://www.npmjs.com/package/@graphql-markdown/git-diff)
-[![JSR](https://jsr.io/badges/@graphql-markdown/git-diff)](https://jsr.io/@graphql-markdown/git-diff)
+[![Latest Version](https://img.shields.io/npm/v/@graphql-markdown/diff-git?style=flat)](https://www.npmjs.com/package/@graphql-markdown/diff-git)
+[![JSR](https://jsr.io/badges/@graphql-markdown/diff-git)](https://jsr.io/@graphql-markdown/diff-git)
 [![GitHub License](https://img.shields.io/github/license/graphql-markdown/graphql-markdown?style=flat)](https://raw.githubusercontent.com/graphql-markdown/graphql-markdown/main/LICENSE)
 
 The git support of the [GraphQL-Markdown](https://graphql-markdown.dev) schema changelog: it reads the history of committed SDL schema files and compares the revisions. It reads the repository in pure JavaScript, so no git executable is needed.
@@ -13,7 +13,7 @@ It is not a diff module: it cannot be set in `diffMethod` or `changelog.diff`. U
 ## Installation
 
 ```shell
-npm install @graphql-markdown/changelog @graphql-markdown/git-diff
+npm install @graphql-markdown/changelog @graphql-markdown/diff-git
 ```
 
 ## Usage

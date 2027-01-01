@@ -15,7 +15,7 @@ import TabItem from "@theme/TabItem";
 
 # Publish a schema changelog
 
-This guide publishes a **"Schema changes"** page next to your generated documentation: a "what changed in the API" history your readers can browse without reading `git log`. The changelog is opt-in — it is generated only when you set the [`changelog`](/docs/reference/settings#changelog) option — and it requires the optional `@graphql-markdown/changelog` package. The default git source also requires `@graphql-markdown/git-diff`.
+This guide publishes a **"Schema changes"** page next to your generated documentation: a "what changed in the API" history your readers can browse without reading `git log`. The changelog is opt-in — it is generated only when you set the [`changelog`](/docs/reference/settings#changelog) option — and it requires the optional `@graphql-markdown/changelog` package. The default git source also requires `@graphql-markdown/diff-git`.
 
 ## Install the changelog packages
 
@@ -25,28 +25,28 @@ For the git source, which is the default, install both packages:
 <TabItem value="npm" label="npm" default>
 
 ```shell
-npm install @graphql-markdown/changelog @graphql-markdown/git-diff
+npm install @graphql-markdown/changelog @graphql-markdown/diff-git
 ```
 
 </TabItem>
 <TabItem value="pnpm" label="pnpm">
 
 ```shell
-pnpm add @graphql-markdown/changelog @graphql-markdown/git-diff
+pnpm add @graphql-markdown/changelog @graphql-markdown/diff-git
 ```
 
 </TabItem>
 <TabItem value="yarn" label="yarn">
 
 ```shell
-yarn add @graphql-markdown/changelog @graphql-markdown/git-diff
+yarn add @graphql-markdown/changelog @graphql-markdown/diff-git
 ```
 
 </TabItem>
 <TabItem value="bun" label="bun">
 
 ```shell
-bun add @graphql-markdown/changelog @graphql-markdown/git-diff
+bun add @graphql-markdown/changelog @graphql-markdown/diff-git
 ```
 
 </TabItem>
@@ -55,7 +55,7 @@ bun add @graphql-markdown/changelog @graphql-markdown/git-diff
 For the [snapshot source](#snapshot-source-remote-schemas), install only `@graphql-markdown/changelog`.
 
 :::caution
-If `@graphql-markdown/changelog` is missing, or `@graphql-markdown/git-diff` with the git source, the documentation is generated, a warning is logged and the changelog page is not written. A page from an earlier run stays, unless you use `--force`.
+If `@graphql-markdown/changelog` is missing, or `@graphql-markdown/diff-git` with the git source, the documentation is generated, a warning is logged and the changelog page is not written. A page from an earlier run stays, unless you use `--force`.
 
 :::
 
@@ -325,7 +325,7 @@ Each run logs which window is badged, for example (the text is an example) `Chan
 
 ### After upgrading
 
-After you upgrade `@graphql-markdown/git-diff` or the diff packages, the git history cache is rebuilt once, on the next run. There is nothing to do, with one exception on Deno and with JSR packages: if your diff package (`@graphql-markdown/diff` by default) is not a direct dependency installed in the project's `node_modules` folder, after upgrading another diff module or `@graphql-inspector/core`, delete the `git-history-cache/` folder in [`tmpDir`](/docs/reference/settings#tmpdir).
+After you upgrade `@graphql-markdown/diff-git` or the diff packages, the git history cache is rebuilt once, on the next run. There is nothing to do, with one exception on Deno and with JSR packages: if your diff package (`@graphql-markdown/diff` by default) is not a direct dependency installed in the project's `node_modules` folder, after upgrading another diff module or `@graphql-inspector/core`, delete the `git-history-cache/` folder in [`tmpDir`](/docs/reference/settings#tmpdir).
 
 :::warning Needs a diff module that reports change paths
 Badges are built from the `changePath` and `category` of each change. Both the default `@graphql-markdown/diff` and `@graphql-markdown/diff-inspector` report them. A [custom diff module](/docs/customize/custom-diff-module#change-path-and-category) that does not gets **no badge**, and a warning is logged. Snapshot entries recorded before change paths existed are never rewritten: run `gqlmd changelog update` after the next schema change to record an entry that has them.

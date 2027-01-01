@@ -15,7 +15,7 @@
       "entry": ["vitest.config.mjs", "src/contract.ts!"],
       "project": ["**/*.ts!"]
     },
-    "packages/git-diff": {
+    "packages/diff-git": {
       "entry": ["vitest.config.mjs", "src/contract.ts!"],
       "project": ["**/*.ts!"]
     },

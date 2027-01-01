@@ -16,7 +16,7 @@
 
   "references": [
     { "path": "../diff" },
-    { "path": "../git-diff" },
+    { "path": "../diff-git" },
     { "path": "../logger" },
     { "path": "../types" },
     { "path": "../utils" }

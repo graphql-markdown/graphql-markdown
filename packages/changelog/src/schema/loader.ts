@@ -22,7 +22,7 @@ import { SCHEMA_REF } from "@graphql-markdown/diff";
  * Creates the empty schema used as the diff baseline when there is no former
  * schema. Diffing against it reports every type as added.
  *
- * `@graphql-markdown/git-diff` has a private copy: it does not depend on this
+ * `@graphql-markdown/diff-git` has a private copy: it does not depend on this
  * package, which only loads it on demand.
  *
  * @returns A new empty `GraphQLSchema`

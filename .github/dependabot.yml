@@ -37,7 +37,7 @@ updates:
   # the GraphQL file loader. The npm entry takes security updates only (limit 0);
   # the bun entry holds version updates too.
   - package-ecosystem: "npm"
-    directory: "/packages/git-diff"
+    directory: "/packages/diff-git"
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 0
