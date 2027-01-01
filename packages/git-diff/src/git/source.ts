@@ -75,19 +75,23 @@ const getRepoRoot = async (cwd: string): Promise<string> => {
 /**
  * Tells what may be done with the cache of the committed history. A shallow
  * history is never cached: fetching the missing commits keeps `HEAD`, so the
- * cached history would still be served.
+ * cached history would still be served. Nor is a history built with an
+ * unidentified comparison: the cache key cannot tell it from the default one.
  *
  * @param dirSafety - The safety of the cache directory
  * @param shallow - Whether the repository is a shallow clone
+ * @param identified - Whether the cache key identifies the comparison
  * @returns Whether the cache may be read and written
  */
 const cacheAccessOf = (
   dirSafety: Awaited<ReturnType<typeof ensureSafeDir>>["safety"],
   shallow: boolean,
+  identified: boolean,
 ): { readable: boolean; writable: boolean } => {
+  const cacheable = identified && !shallow;
   return {
-    readable: dirSafety === "safe" && !shallow,
-    writable: dirSafety !== "unsafe" && !shallow,
+    readable: dirSafety === "safe" && cacheable,
+    writable: dirSafety !== "unsafe" && cacheable,
   };
 };
 
@@ -263,7 +267,8 @@ const buildUnreleasedEntries = async (
  * the most recent cache files on every run. The "Unreleased" entry — the
  * diff of HEAD against the current working-tree schema — is computed on
  * every run and never cached; it is omitted when the working tree
- * introduces no change.
+ * introduces no change. With a `compare` and no `compareModule`, the cache of
+ * the committed history is neither read nor written.
  *
  * @remarks
  * The Unreleased entry compares HEAD (loaded with GraphQLFileLoader)
@@ -365,7 +370,11 @@ export const getGitHistory = async (
       cacheFile,
       headSha,
       configHash,
-      ...cacheAccessOf(dirSafety, shallow),
+      ...cacheAccessOf(
+        dirSafety,
+        shallow,
+        compareModule !== undefined || options.compare === undefined,
+      ),
     });
     const unreleased = await buildUnreleasedEntries(ctx, schema);
     return { ...history, entries: [...unreleased, ...history.entries] };

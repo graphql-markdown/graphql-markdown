@@ -20,6 +20,12 @@ import { compareSchemas } from "@graphql-markdown/diff";
 /** First commit date of the fixtures, 2025-01-01T00:00:00Z in epoch seconds. */
 const FIXTURE_EPOCH_SECONDS = 1_735_689_600;
 
+/** Identifies `compareSchemas`, so that the history is cached. */
+const DIFF_MODULE = {
+  module: "@graphql-markdown/diff",
+  method: "SCHEMA-DIFF",
+};
+
 /** Seconds counter: every commit gets a distinct, increasing date. */
 let fixtureClock = 0;
 
@@ -91,6 +97,7 @@ describe("release membership", () => {
       schemaLocation: ["schema.graphql"],
       tmpDir,
       compare: compareSchemas,
+      compareModule: DIFF_MODULE,
       cwd: dir,
       maxEntries: 100,
     });
@@ -209,6 +216,7 @@ describe("release membership", () => {
       schemaLocation: ["schema.graphql"],
       tmpDir,
       compare: compareSchemas,
+      compareModule: DIFF_MODULE,
       cwd: dir,
       maxEntries: 100,
     };

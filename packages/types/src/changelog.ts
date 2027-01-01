@@ -236,7 +236,8 @@ export interface GitHistoryOptions {
   maxEntries: number;
   /**
    * Compares two schema revisions. Defaults to `compareSchemas` of
-   * `@graphql-markdown/diff`.
+   * `@graphql-markdown/diff`. Without `compareModule`, a given `compare` cannot
+   * be identified, so the committed history is not cached.
    */
   compare?: NonNullable<DiffModule["compareSchemas"]>;
   /**

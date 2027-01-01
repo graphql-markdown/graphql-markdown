@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -89,6 +89,35 @@ describe("getGitHistory options", () => {
       expect.anything(),
       other.options,
     );
+  });
+
+  const historyFiles = async (): Promise<string[]> => {
+    const files = await readdir(join(tmpDir, "git-history-cache"));
+    return files.filter((file) => {
+      return file.startsWith("history-");
+    });
+  };
+
+  test("never caches a compare without compareModule", async () => {
+    const defaults = await history();
+    const cached = await historyFiles();
+    const changes = await compareSchemas(
+      buildSchema(FIRST_SDL),
+      buildSchema(SECOND_SDL),
+    );
+    const custom = changes.map((change) => {
+      return { ...change, message: "custom" };
+    });
+    const compare = vi.fn<typeof compareSchemas>().mockResolvedValue(custom);
+
+    const { entries } = await history(compare);
+
+    // The committed revisions and HEAD against the working tree.
+    expect(compare.mock.calls.length).toBeGreaterThan(1);
+    expect(entries[0]?.changes).toStrictEqual(custom);
+    await expect(historyFiles()).resolves.toStrictEqual(cached);
+    // toEqual: the cache drops the undefined properties of the changes.
+    expect((await history()).entries).toEqual(defaults.entries);
   });
 
   test("compares with @graphql-markdown/diff without compare", async () => {
