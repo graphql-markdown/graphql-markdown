@@ -20,6 +20,7 @@ import {
   ensureDir,
   fileExists,
   fsOutputAdapter,
+  isUpwardRelative,
   saveFile,
   writeFileAtomically,
 } from "../../../src/fs/fs";
@@ -290,5 +291,18 @@ describe("fs", () => {
       });
       expect(leftovers).toHaveLength(0);
     });
+  });
+});
+
+describe("isUpwardRelative", () => {
+  test.each([
+    ["..", true],
+    ["../a", true],
+    ["..\\a", true],
+    ["..config", false],
+    ["a/..", false],
+    ["", false],
+  ])("%j -> %s", (rel, expected) => {
+    expect(isUpwardRelative(rel)).toBe(expected);
   });
 });
