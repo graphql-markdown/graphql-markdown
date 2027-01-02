@@ -162,3 +162,102 @@ describe("maskErrorUrls", () => {
     expect(value.message).toBe(pointer);
   });
 });
+
+describe("a text that is one URL", () => {
+  test.each([
+    ["https://h.test/g?a=x)SECRET", "https://h.test/g?a=***"],
+    ["https://h.test/g?a=x>SECRET", "https://h.test/g?a=***"],
+    [`https://h.test/g?a=x"SECRET`, "https://h.test/g?a=***"],
+    ["https://u:a)SECRET@h.test/g", "https://***:***@h.test/g"],
+  ])("masks %s as a whole", (text, expected) => {
+    expect(maskUrlsInText(text)).toBe(expected);
+    expect(maskUrlsInText(expected)).toBe(expected);
+  });
+});
+
+describe("URLs the parser accepts with typos", () => {
+  test.each([
+    "https:/h.test/g?t=SECRET",
+    "https:h.test/g?t=SECRET",
+    "https:\\\\h.test/g?t=SECRET",
+    "  https://h.test/g?t=SECRET  ",
+    "\u0001https://h.test/g?t=SECRET\u001f",
+    "ht\ttps://h.test/g?t=SECRET",
+    "htt\nps:/h.test/g?t=SECRET",
+    "WSS:h.test/g?t=SECRET",
+  ])("masks %j and is stable", (pointer) => {
+    const masked = maskPointer(pointer);
+    expect(masked).not.toContain("SECRET");
+    expect(masked).toContain("h.test/g?t=***");
+    expect(maskPointer(masked)).toBe(masked);
+  });
+
+  test.each([
+    "https:/h.test/g?t=SECRET",
+    "https:\\\\h.test/g?t=SECRET",
+    "http:/h.test/g?t=SECRET;",
+  ])("masks %j inside a text and is stable", (url) => {
+    const masked = maskUrlsInText(`in: ${url} - failed`);
+    expect(masked).not.toContain("SECRET");
+    expect(masked).toMatch(/^in: https?:\/\/h\.test\/g\?t=\*\*\*;? - failed$/);
+    expect(maskUrlsInText(masked)).toBe(masked);
+  });
+
+  test.each([
+    "C:\\dir\\schema.graphql",
+    "C:/dir/schema.graphql",
+    "./a.graphql",
+    "git:main:schema.graphql",
+    "github:owner/repo#main:schema.graphql",
+    "./**/*.graphql",
+    "!./x.graphql",
+    `"""See https:h.test""" type Query { a: Int }`,
+  ])("leaves %j untouched", (pointer) => {
+    expect(maskPointer(pointer)).toBe(pointer);
+    expect(maskUrlsInText(pointer)).toBe(pointer);
+  });
+
+  test.each(["http:/", "http:/;", `http:/${";".repeat(10)}a `])(
+    "handles a long run of %j in linear time",
+    (run) => {
+      const text = ` ${run.repeat(20_000)}`;
+      expect(() => {
+        maskUrlsInText(text);
+      }).not.toThrow();
+    },
+  );
+
+  test("handles long runs of spaces in linear time", () => {
+    const text = `a${" ".repeat(100_000)}a`;
+    expect(maskPointer(text)).toBe(text);
+  });
+});
+
+describe("maskErrorUrls normalised pointer", () => {
+  test.each([
+    ["HTTPS://H.test/g?a=x)SECRET", "https://h.test/g?a=x)SECRET"],
+    ["https://u:a)SECRET@H.test/a b", "https://u:a)SECRET@h.test/a%20b"],
+    ["https://H.test/g?a=)SECRET#f", "https://h.test/g?a=)SECRET"],
+    ["https://h.test/g?a=)SECRET#f", "https://h.test/g?a=)SECRET"],
+    ["https:/h.test/g?a=)SECRET", "https://h.test/g?a=)SECRET"],
+  ])("masks the error of %s that holds %s", (pointer, echoed) => {
+    const error = new Error(`failed ${echoed} end`);
+    maskErrorUrls(error, [pointer]);
+    expect(error.message).not.toContain("SECRET");
+    expect(error.message).toMatch(/^failed https:.*h\.test.* end$/);
+  });
+});
+
+describe("URLs glued to each other", () => {
+  test.each([
+    ["https://a/)https://u:SECRET@b", "https://a/)https://***:***@b/"],
+    ["https://a/g,https://u:SECRET@b/g", "https://a/g,https://***:***@b/g"],
+    ["https://a/g?next=https://x/y?token=SECRET", "https://a/g?next=***"],
+  ])("masks %s and is stable", (text, expected) => {
+    expect(maskUrlsInText(text)).toBe(expected);
+    expect(maskUrlsInText(expected)).toBe(expected);
+    expect(maskUrlsInText(`in: ${text} - failed`)).toBe(
+      `in: ${expected} - failed`,
+    );
+  });
+});

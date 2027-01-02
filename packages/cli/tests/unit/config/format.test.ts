@@ -79,6 +79,12 @@ describe("config-format", () => {
       );
     });
 
+    test("masks a token holding a `)` in a URL value", () => {
+      expect(maskSecrets("https://api.example.com/graphql?token=x)y")).toBe(
+        "https://api.example.com/graphql?token=***",
+      );
+    });
+
     test("masks values under secret-looking keys", () => {
       expect(
         maskSecrets({
