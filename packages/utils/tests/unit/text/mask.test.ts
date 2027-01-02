@@ -261,3 +261,30 @@ describe("URLs glued to each other", () => {
     );
   });
 });
+
+describe("maskUrlsInText surrounding whitespace", () => {
+  test.each([
+    " https://u:a)SECRET@h.test/g",
+    "https://u:a)SECRET@h.test/g\n",
+    "https://u:a)SEC\tRET@h.test/g",
+  ])("masks %j as one URL and is stable", (text) => {
+    const masked = maskUrlsInText(text);
+    expect(masked).toBe("https://***:***@h.test/g");
+    expect(maskUrlsInText(masked)).toBe(masked);
+  });
+});
+
+describe("URLs without anything to mask", () => {
+  test.each([
+    "Read https://graphql.org/learn/. Or http://a.io, then",
+    "https://graphql.org/learn/. Or http://a.io, then",
+    "HTTPS://H.test",
+    " https://h.test/a b\n",
+  ])("returns %j as given", (text) => {
+    expect(maskUrlsInText(text)).toBe(text);
+  });
+
+  test("returns a credential-free pointer as given", () => {
+    expect(maskPointer("HTTPS://H.test/a b")).toBe("HTTPS://H.test/a b");
+  });
+});

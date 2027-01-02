@@ -61,7 +61,8 @@ const toUrlText = (pointer: string): string | undefined => {
  * Masks the credentials of a schema pointer: URL user info, every query
  * value (the whole parameter when it has none, as it may be a bare token) and
  * the fragment (tokens often travel there). A token in the path cannot be
- * recognised and is not masked. Other pointers are returned untouched.
+ * recognised and is not masked. Other pointers, and URLs without user info,
+ * query and fragment, are returned untouched.
  *
  * @param pointer - Schema pointer as written in the configuration.
  * @returns The pointer that is safe to print.
@@ -71,6 +72,10 @@ export const maskPointer = (pointer: string): string => {
   if (text === undefined) return pointer;
   try {
     const url = new URL(text);
+    // Nothing to mask: normalising would only alter the text around the URL.
+    if (!(url.username || url.password || url.search || url.hash)) {
+      return pointer;
+    }
     if (url.username) url.username = MASK;
     if (url.password) url.password = MASK;
     if (url.search) url.search = maskQuery(url);
@@ -158,7 +163,9 @@ const maskSchemeUrls = (text: string): string => {
  * @returns The text with each URL masked, the rest left unchanged.
  */
 export const maskUrlsInText = (text: string): string => {
-  const isOneUrl = !WHITESPACE.test(text) && toUrlText(text) !== undefined;
+  // Tested as the parser reads it: it ignores outer spaces and inner tabs.
+  const url = toUrlText(text);
+  const isOneUrl = url !== undefined && !WHITESPACE.test(url);
   // The scan below also runs on one URL: another may be glued to it, and
   // parsing the whole reads that one as a mere path.
   const whole = isOneUrl ? maskPointer(text) : text;
