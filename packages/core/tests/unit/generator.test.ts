@@ -571,6 +571,19 @@ describe("generator", () => {
       );
     });
 
+    test("does not log URL credentials when the schema is missing", async () => {
+      vi.mocked(GraphQL.getDocumentLoaders).mockResolvedValueOnce(undefined);
+      const loggerSpy = vi.spyOn(console, "error");
+
+      await generateDocFromSchema({
+        schemaLocation: "https://x.test/graphql?SECRET",
+      } as unknown as GeneratorOptions);
+
+      expect(loggerSpy).toHaveBeenCalledWith(
+        'Failed to load GraphQL schema from location "https://x.test/graphql?***".',
+      );
+    });
+
     test("reports a missing schema to telemetry", async () => {
       vi.mocked(GraphQL.getDocumentLoaders).mockResolvedValueOnce(undefined);
       const telemetry = { trigger: "cli" as const };
@@ -999,6 +1012,32 @@ describe("generator", () => {
 
       beforeEach(() => {
         vi.mocked(readdir).mockResolvedValue([] as never);
+      });
+
+      test.each([
+        ["generated", true],
+        ["skipped", false],
+      ])("does not log URL credentials on a %s run", async (_, changed) => {
+        setup();
+        mockSchemaCheck({ changed });
+        vi.mocked(readdir).mockResolvedValue([file] as never);
+        const spies = [
+          vi.spyOn(console, "info"),
+          vi.spyOn(console, "warn"),
+          vi.spyOn(console, "error"),
+        ];
+
+        await generate(diffMethodConfig, {
+          schemaLocation: "https://x.test/graphql?SECRET",
+        });
+
+        const logs = JSON.stringify(
+          spies.flatMap((spy) => {
+            return spy.mock.calls;
+          }),
+        );
+        expect(logs).toContain("https://x.test/graphql?***");
+        expect(logs).not.toContain("SECRET");
       });
 
       test("skips an unchanged schema with existing output", async () => {

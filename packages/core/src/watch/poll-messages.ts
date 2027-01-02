@@ -3,7 +3,7 @@
  *
  * @module watch/poll-messages
  */
-import { maskUrlsInText } from "./mask.ts";
+import { maskUrlsInText } from "@graphql-markdown/utils";
 import type { PollerStateInfo } from "./poller.ts";
 
 const AUTH_HINT = "Check the loader headers or token.";

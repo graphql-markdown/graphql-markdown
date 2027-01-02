@@ -14,7 +14,12 @@ import type {
   Maybe,
   Options,
 } from "@graphql-markdown/types";
-import { createStagingAdapter, fsOutputAdapter } from "@graphql-markdown/utils";
+import {
+  createStagingAdapter,
+  fsOutputAdapter,
+  maskPointer,
+  maskUrlsInText,
+} from "@graphql-markdown/utils";
 
 import { buildConfig } from "../config/index.ts";
 import { generateDocFromSchema, loadGraphqlSchema } from "../generator.ts";
@@ -33,7 +38,6 @@ import {
   readInputState,
 } from "./input-state.ts";
 import { resolveWatchInputs, type WatchInputs } from "./inputs.ts";
-import { maskPointer, maskUrlsInText } from "./mask.ts";
 import {
   createPoller,
   DEFAULT_POLL_INTERVAL_SEC,
