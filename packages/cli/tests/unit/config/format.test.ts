@@ -79,6 +79,12 @@ describe("config-format", () => {
       );
     });
 
+    test("masks a token holding a `)` in a URL value", () => {
+      expect(maskSecrets("https://api.example.com/graphql?token=x)y")).toBe(
+        "https://api.example.com/graphql?token=***",
+      );
+    });
+
     test("masks values under secret-looking keys", () => {
       expect(
         maskSecrets({
@@ -297,6 +303,33 @@ describe("config-format", () => {
       const source = { apiKey: "abc" };
       maskSecrets(source);
       expect(source.apiKey).toBe("abc");
+    });
+  });
+
+  describe("URLs with raw spaces", () => {
+    test.each([
+      ["https://u:pa ss@h.io/g", "https://***:***@h.io/g"],
+      ["https://h.io/g?token=abc def", "https://h.io/g?token=***"],
+      [" https://u:a)b@h.io/g", "https://***:***@h.io/g"],
+    ])("masks %j in values, keys and URL objects", (text, expected) => {
+      expect(maskSecrets(text)).toBe(expected);
+      expect(maskSecrets({ [text]: {} })).toEqual({ [expected]: {} });
+      expect(maskSecrets([text])).toEqual([expected]);
+      expect(maskSecrets(expected)).toBe(expected);
+    });
+
+    test("masks a URL object", () => {
+      const url = new URL("https://u:pa ss@h.io/g?token=abc def");
+      expect(maskSecrets(url)).toBe("https://***:***@h.io/g?token=***");
+    });
+
+    test.each([
+      "https://u:SECRET@h.io/g is the endpoint, see http://a.io.",
+      "https://h.io is 100% up #SECRET",
+    ])("masks %j, followed by prose, and is stable", (text) => {
+      const masked = maskSecrets(text);
+      expect(masked).not.toContain("SECRET");
+      expect(maskSecrets(masked)).toBe(masked);
     });
   });
 

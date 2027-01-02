@@ -6,7 +6,7 @@
  *
  * @module watch/scheduler
  */
-import { maskUrlsInText } from "./mask.ts";
+import { maskUrlsInText } from "@graphql-markdown/utils";
 import { log } from "@graphql-markdown/logger";
 
 /** Quiet time after the last change before a run starts, so one save triggers one run. */

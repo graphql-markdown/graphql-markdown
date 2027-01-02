@@ -158,6 +158,20 @@
         "default": "./dist/text/url.js"
       }
     },
+    "./mask": {
+      "require": {
+        "types": "./dist/text/mask.d.ts",
+        "default": "./dist/text/mask.js"
+      },
+      "import": {
+        "types": "./dist/text/mask.d.ts",
+        "default": "./dist/text/mask.js"
+      },
+      "default": {
+        "types": "./dist/text/mask.d.ts",
+        "default": "./dist/text/mask.js"
+      }
+    },
     "./prettier": {
       "require": {
         "types": "./dist/text/prettier.d.ts",

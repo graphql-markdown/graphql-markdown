@@ -9,6 +9,7 @@ import { GraphQLSchema, OperationTypeNode } from "graphql";
 import { loadSchema as asyncLoadSchema } from "@graphql-tools/load";
 import {
   hasStrippableChars,
+  maskErrorUrls,
   runtimeModuleSpecifier,
 } from "@graphql-markdown/utils";
 import type {
@@ -87,6 +88,9 @@ const validateLoaderSpecifierScheme = (
  *
  * @returns a GraphQL schema.
  *
+ * @throws the error of the loaders when the schema cannot be loaded, with the
+ *   credentials of the schema URLs masked.
+ *
  * @example
  * ```js
  * import { loadSchema } from "@graphql-markdown/utils/graphql"
@@ -114,10 +118,13 @@ export const loadSchema = async (
     loadOptions = rest;
   }
 
-  const schema: GraphQLSchema = await asyncLoadSchema(
-    schemaLocation,
-    loadOptions,
-  );
+  let schema: GraphQLSchema;
+  try {
+    schema = await asyncLoadSchema(schemaLocation, loadOptions);
+  } catch (error: unknown) {
+    maskErrorUrls(error, [schemaLocation].flat());
+    throw error;
+  }
 
   if (!rootTypes) {
     return schema;

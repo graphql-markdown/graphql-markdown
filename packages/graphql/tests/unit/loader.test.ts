@@ -80,6 +80,34 @@ describe("loader", () => {
     });
   });
 
+  describe("loadSchema() errors", () => {
+    test("rejects with the same error, its credentials masked", async () => {
+      expect.hasAssertions();
+
+      const location = "https://user:pass@x.test/graphql?SECRET";
+      const failure = new Error(`Unable to load ${location}`);
+      vi.doMock("@graphql-tools/load", () => {
+        return { loadSchema: vi.fn().mockRejectedValue(failure) };
+      });
+      vi.resetModules();
+
+      try {
+        const { loadSchema: isolatedLoadSchema } =
+          await import("../../src/loader");
+
+        await expect(
+          isolatedLoadSchema(location, { loaders: [] }),
+        ).rejects.toBe(failure);
+        expect(failure.message).toBe(
+          "Unable to load https://***:***@x.test/graphql?***",
+        );
+      } finally {
+        vi.doUnmock("@graphql-tools/load");
+        vi.resetModules();
+      }
+    });
+  });
+
   describe("getDocumentLoaders()", () => {
     test("keeps configuration order when module imports resolve out of order", async () => {
       expect.hasAssertions();

@@ -42,6 +42,7 @@ import {
 
 import {
   fsOutputAdapter,
+  maskPointer,
   runtimeModuleSpecifier,
   toString,
 } from "@graphql-markdown/utils";
@@ -290,10 +291,12 @@ export const getFormatterFromMDXModule = (
 /** Schema location once the configuration is loaded: one source or a list. */
 type SchemaLocation = string[] | string;
 
+// For log messages: the credentials of a schema URL are masked.
 const formatSchemaLocation = (schemaLocation: SchemaLocation): string => {
-  return Array.isArray(schemaLocation)
-    ? schemaLocation.join(", ")
-    : toString(schemaLocation);
+  const locations = Array.isArray(schemaLocation)
+    ? schemaLocation
+    : [toString(schemaLocation)];
+  return locations.map(maskPointer).join(", ");
 };
 
 /**
