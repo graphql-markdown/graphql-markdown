@@ -5,6 +5,7 @@ export * from "./text/frontmatter.ts";
 export * from "./fs/fs.ts";
 export * from "./guards.ts";
 export * from "./text/markdown.ts";
+export * from "./text/mask.ts";
 export * from "./module/module.ts";
 export * from "./module/module-specifier.ts";
 export * from "./object.ts";

@@ -10,6 +10,7 @@
     "./fs": "./src/fs/fs.ts",
     "./guards": "./src/guards.ts",
     "./markdown": "./src/text/markdown.ts",
+    "./mask": "./src/text/mask.ts",
     "./module": "./src/module/module.ts",
     "./object": "./src/object.ts",
     "./prettier": "./src/text/prettier.ts",
