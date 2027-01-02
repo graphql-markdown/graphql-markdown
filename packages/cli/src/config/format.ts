@@ -4,7 +4,7 @@
  * @module config-format
  */
 import type { ConfigFormat } from "@graphql-markdown/types";
-import { maskUrlsInText } from "@graphql-markdown/core";
+import { maskPointer, maskUrlsInText } from "@graphql-markdown/core";
 
 /**
  * Output formats accepted by `--format`.
@@ -235,6 +235,17 @@ const maskHeaders = (headers: object): unknown => {
 };
 
 /**
+ * Masks the URLs of a string. A string that starts as a URL is first masked as a
+ * whole, as it may hold raw spaces; the URLs left inside it are masked next.
+ *
+ * @param text - String that may hold URLs with credentials.
+ * @returns The string with each URL masked.
+ */
+const maskString = (text: string): string => {
+  return maskUrlsInText(maskPointer(text));
+};
+
+/**
  * Masks one object entry when its key names a secret or a headers object.
  */
 const maskSecretEntry: EntryMapper = (key, item) => {
@@ -263,7 +274,7 @@ const maskSecretEntry: EntryMapper = (key, item) => {
  */
 const normalizeForMasking = (value: object): unknown => {
   if (value instanceof URL) {
-    return maskUrlsInText(value.href);
+    return maskString(value.href);
   }
   if (value instanceof Date) {
     return Number.isNaN(value.getTime()) ? String(value) : value.toISOString();
@@ -283,9 +294,11 @@ const normalizeForMasking = (value: object): unknown => {
 
 /**
  * Deep copy of a value in which secrets are masked: every string has its URL
- * credentials, query values and fragments masked, values under a key matching
- * the secret key pattern are replaced by `"***"`, and every header value under
- * a `headers` key is replaced by `"***"`. Object keys are URL-masked too.
+ * credentials, query values and fragments masked (a string that starts as a URL
+ * is read as one URL, raw spaces included), values under a key matching the
+ * secret key pattern are replaced by `"***"`, and every header value under a
+ * `headers` key is replaced by `"***"`. Object keys and URL objects are masked
+ * like strings.
  * Functions are kept as-is, cycles become `"[Circular]"`, class instances keep
  * their prototype, and URL, Date, Map and binary values are converted.
  *
@@ -295,10 +308,10 @@ const normalizeForMasking = (value: object): unknown => {
 export const maskSecrets = (value: unknown): unknown => {
   return copyDeep(value, {
     mapLeaf: (leaf) => {
-      return typeof leaf === "string" ? maskUrlsInText(leaf) : leaf;
+      return typeof leaf === "string" ? maskString(leaf) : leaf;
     },
     mapEntry: maskSecretEntry,
-    mapKey: maskUrlsInText,
+    mapKey: maskString,
     normalize: normalizeForMasking,
     keepPrototype: true,
   });

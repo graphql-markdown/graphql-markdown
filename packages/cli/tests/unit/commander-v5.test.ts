@@ -8,6 +8,9 @@ import { getGraphQLMarkdownCli } from "../../src/index";
 vi.mock("@graphql-markdown/core", () => {
   return {
     buildConfig: vi.fn(),
+    maskPointer: (pointer: string) => {
+      return pointer;
+    },
     maskUrlsInText: (text: string) => {
       return text;
     },
