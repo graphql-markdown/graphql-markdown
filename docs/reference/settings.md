@@ -825,6 +825,8 @@ The printed configuration hides secrets in every format. These values are replac
 - every value under `headers`;
 - any key that looks like a secret: `token`, `authorization`, `auth`, `bearer`, `apiKey`, `privateKey`, `password`, `passphrase`, `jwt`, `key`, and similar names.
 
+URLs are masked the same way in the generation logs. A query parameter without a value is masked as a whole, and a token in the URL path (`/v1/<token>/graphql`) is not masked.
+
 Check the output anyway before sharing it.
 
 ### `gqlmd config show`
